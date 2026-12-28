@@ -121,6 +121,7 @@ be-bench2 cmd ball-env be-ballenv-bench2 uv run python -m evals.ballenv G1 --see
 be-test3 cmd ball-env be-ballenv-test3 sh tools/test-one.sh tests/test_ballenv.py
 be-lint3 cmd ball-env be-ballenv-lint3 npm run lint
 be-bench3 cmd ball-env be-ballenv-bench3 uv run python -m evals.ballenv G1 --seed 0 --episode-s 6 --profile
+cf-emu3 cmd card-fetch cf-emu3 sh tools/test-one.sh tests/test_ballid_emu.py
 cf-bid cmd card-fetch cf-bid sh tools/test-one.sh tests/test_ballid.py
 cf-emu2 cmd card-fetch cf-emu2 sh tools/test-one.sh tests/test_ballid_emu.py
 cf-mut cmd cf-mut cf-mut sh tools/test-one.sh tests/test_ballid.py
