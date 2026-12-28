@@ -5342,3 +5342,34 @@ gl-nom-base-G1 cmd gl-eval gl-nom-base-G1 uv run --frozen python -m evals.shake 
 gl-nom-fast-G1 cmd gl-eval gl-nom-fast-G1 uv run --frozen python -m evals.shake --kind tennis --tests G1 --seeds 1200-1231 --ctl fastNominal:calm=1000,e=4,v=100,u=100 --workers 4 --build {}
 gl-nom-base-G2 cmd gl-eval gl-nom-base-G2 uv run --frozen python -m evals.shake --kind tennis --tests G2 --seeds 1200-1231 --ctl baseNominal: --workers 4 --build {}
 gl-nom-fast-G2 cmd gl-eval gl-nom-fast-G2 uv run --frozen python -m evals.shake --kind tennis --tests G2 --seeds 1200-1231 --ctl fastNominal:calm=1000,e=4,v=100,u=100 --workers 4 --build {}
+gm-c60-G1 cmd gl-eval gm-c60-G1 uv run --frozen python -m evals.shake --kind tennis --tests G1 --seeds 1200-1231 --ctl c60:calm=60 --workers 4
+gm-c40m-G1 cmd gl-eval gm-c40m-G1 uv run --frozen python -m evals.shake --kind tennis --tests G1 --seeds 1200-1231 --ctl c40m:calm=40,e=3.3,v=110,u=90 --workers 4
+gm-c60m-G1 cmd gl-eval gm-c60m-G1 uv run --frozen python -m evals.shake --kind tennis --tests G1 --seeds 1200-1231 --ctl c60m:calm=60,e=3.3,v=110,u=90 --workers 4
+gm-c40f-G1 cmd gl-eval gm-c40f-G1 uv run --frozen python -m evals.shake --kind tennis --tests G1 --seeds 1200-1231 --ctl c40f:calm=40,e=4,v=100,u=100 --workers 4
+gm-c60f-G1 cmd gl-eval gm-c60f-G1 uv run --frozen python -m evals.shake --kind tennis --tests G1 --seeds 1200-1231 --ctl c60f:calm=60,e=4,v=100,u=100 --workers 4
+gm-c60-G2 cmd gl-eval gm-c60-G2 uv run --frozen python -m evals.shake --kind tennis --tests G2 --seeds 1200-1231 --ctl c60:calm=60 --workers 4
+gm-c40m-G2 cmd gl-eval gm-c40m-G2 uv run --frozen python -m evals.shake --kind tennis --tests G2 --seeds 1200-1231 --ctl c40m:calm=40,e=3.3,v=110,u=90 --workers 4
+gm-c60m-G2 cmd gl-eval gm-c60m-G2 uv run --frozen python -m evals.shake --kind tennis --tests G2 --seeds 1200-1231 --ctl c60m:calm=60,e=3.3,v=110,u=90 --workers 4
+gm-c40f-G2 cmd gl-eval gm-c40f-G2 uv run --frozen python -m evals.shake --kind tennis --tests G2 --seeds 1200-1231 --ctl c40f:calm=40,e=4,v=100,u=100 --workers 4
+gm-c60f-G2 cmd gl-eval gm-c60f-G2 uv run --frozen python -m evals.shake --kind tennis --tests G2 --seeds 1200-1231 --ctl c60f:calm=60,e=4,v=100,u=100 --workers 4
+gm-c60-H1 cmd gl-eval gm-c60-H1 uv run --frozen python -m evals.shake --kind tennis --tests H1 --seeds 1200-1231 --ctl c60:calm=60 --workers 4
+gm-c40m-H1 cmd gl-eval gm-c40m-H1 uv run --frozen python -m evals.shake --kind tennis --tests H1 --seeds 1200-1231 --ctl c40m:calm=40,e=3.3,v=110,u=90 --workers 4
+gm-c60m-H1 cmd gl-eval gm-c60m-H1 uv run --frozen python -m evals.shake --kind tennis --tests H1 --seeds 1200-1231 --ctl c60m:calm=60,e=3.3,v=110,u=90 --workers 4
+gm-c40f-H1 cmd gl-eval gm-c40f-H1 uv run --frozen python -m evals.shake --kind tennis --tests H1 --seeds 1200-1231 --ctl c40f:calm=40,e=4,v=100,u=100 --workers 4
+gm-c60f-H1 cmd gl-eval gm-c60f-H1 uv run --frozen python -m evals.shake --kind tennis --tests H1 --seeds 1200-1231 --ctl c60f:calm=60,e=4,v=100,u=100 --workers 4
+gm-rand-base-G1 cmd gl-eval gm-rand-base-G1 uv run --frozen python -m evals.shake --kind rand --tests G1 --seeds 1200-1231 --ctl base: --workers 4
+gm-rand-c40-G1 cmd gl-eval gm-rand-c40-G1 uv run --frozen python -m evals.shake --kind rand --tests G1 --seeds 1200-1231 --ctl c40:calm=40 --workers 4
+gm-rand-fast-G1 cmd gl-eval gm-rand-fast-G1 uv run --frozen python -m evals.shake --kind rand --tests G1 --seeds 1200-1231 --ctl fast:calm=1000,e=4,v=100,u=100 --workers 4
+gm-rand-c60-G1 cmd gl-eval gm-rand-c60-G1 uv run --frozen python -m evals.shake --kind rand --tests G1 --seeds 1200-1231 --ctl c60:calm=60 --workers 4
+gm-rand-c40m-G1 cmd gl-eval gm-rand-c40m-G1 uv run --frozen python -m evals.shake --kind rand --tests G1 --seeds 1200-1231 --ctl c40m:calm=40,e=3.3,v=110,u=90 --workers 4
+gm-rand-c60m-G1 cmd gl-eval gm-rand-c60m-G1 uv run --frozen python -m evals.shake --kind rand --tests G1 --seeds 1200-1231 --ctl c60m:calm=60,e=3.3,v=110,u=90 --workers 4
+gm-rand-c40f-G1 cmd gl-eval gm-rand-c40f-G1 uv run --frozen python -m evals.shake --kind rand --tests G1 --seeds 1200-1231 --ctl c40f:calm=40,e=4,v=100,u=100 --workers 4
+gm-rand-c60f-G1 cmd gl-eval gm-rand-c60f-G1 uv run --frozen python -m evals.shake --kind rand --tests G1 --seeds 1200-1231 --ctl c60f:calm=60,e=4,v=100,u=100 --workers 4
+gm-rand-base-G2 cmd gl-eval gm-rand-base-G2 uv run --frozen python -m evals.shake --kind rand --tests G2 --seeds 1200-1231 --ctl base: --workers 4
+gm-rand-c40-G2 cmd gl-eval gm-rand-c40-G2 uv run --frozen python -m evals.shake --kind rand --tests G2 --seeds 1200-1231 --ctl c40:calm=40 --workers 4
+gm-rand-fast-G2 cmd gl-eval gm-rand-fast-G2 uv run --frozen python -m evals.shake --kind rand --tests G2 --seeds 1200-1231 --ctl fast:calm=1000,e=4,v=100,u=100 --workers 4
+gm-rand-c60-G2 cmd gl-eval gm-rand-c60-G2 uv run --frozen python -m evals.shake --kind rand --tests G2 --seeds 1200-1231 --ctl c60:calm=60 --workers 4
+gm-rand-c40m-G2 cmd gl-eval gm-rand-c40m-G2 uv run --frozen python -m evals.shake --kind rand --tests G2 --seeds 1200-1231 --ctl c40m:calm=40,e=3.3,v=110,u=90 --workers 4
+gm-rand-c60m-G2 cmd gl-eval gm-rand-c60m-G2 uv run --frozen python -m evals.shake --kind rand --tests G2 --seeds 1200-1231 --ctl c60m:calm=60,e=3.3,v=110,u=90 --workers 4
+gm-rand-c40f-G2 cmd gl-eval gm-rand-c40f-G2 uv run --frozen python -m evals.shake --kind rand --tests G2 --seeds 1200-1231 --ctl c40f:calm=40,e=4,v=100,u=100 --workers 4
+gm-rand-c60f-G2 cmd gl-eval gm-rand-c60f-G2 uv run --frozen python -m evals.shake --kind rand --tests G2 --seeds 1200-1231 --ctl c60f:calm=60,e=4,v=100,u=100 --workers 4
