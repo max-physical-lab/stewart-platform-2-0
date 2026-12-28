@@ -270,9 +270,17 @@ def _covariance(X, Z, y, beta, bread, zmap, bins, ntt):
     return bread @ meat @ bread
 
 
+# An uneven skin pulls the ball the same way each time it lies on the same place, as a heavy side does, and the
+# rows' own scatter does not see it: a tennis ball with no heavy side reads as 0.31 mm, 5.1 (rms) times the error
+# of the rows (24 simulated machines); the same ball smooth reads as 0.04 mm, at most 0.07.
+SKIN = 5.0
+OFFSET_SE_MIN = 0.04  # mm
+
+
 def _offset_read(beta, cov, alpha, nc, nch):
     """(|delta| mm, its standard error): per-chunk |beta|^2 noise-corrected, combined over chunks;
-    the error is the larger of chunk scatter and the delta method on |beta|^2."""
+    the error is SKIN times the larger of chunk scatter and the delta method on |beta|^2, at least
+    OFFSET_SE_MIN."""
     d2, var_d2 = [], 0.0
     for c in range(nch):
         idx = [5 + c * nc + j for j in range(3)]
@@ -284,7 +292,7 @@ def _offset_read(beta, cov, alpha, nc, nch):
     offset = float(math.sqrt(float(np.mean(d2)))) if d2 else 0.0
     se_scatter = float(np.std(offs) / math.sqrt(len(offs))) if len(offs) > 1 else 0.0
     se_delta = math.sqrt(var_d2) / max(nch, 1) / alpha**2 / (2.0 * max(offset, 0.1))
-    return offset, float(max(se_scatter, se_delta))
+    return offset, max(SKIN * float(max(se_scatter, se_delta)), OFFSET_SE_MIN)
 
 
 def estimate(t_sight, xy, t_pose, pose, ref_accel, radius_mm, dur):

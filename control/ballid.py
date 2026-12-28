@@ -33,7 +33,8 @@ levels' marks is not asked, and the card is read from the recording, not from a 
 Measured in simulation (evals/ballid.py --study, the card at 60 s, drawn balls it was not tuned on):
 seeds 600-699: k off by 0.075 rms (bias +0.017), 95 % within twice the stated error, the offset off by
 0.08 mm rms; seeds 700-899: 0.055 rms (bias +0.010), 97 % within twice the stated error, offset 0.08 mm
-rms. No ball of the 300 reached the rail (the farthest came to 98 mm; the rail is at 120 mm).
+rms. A heavy side is told from 0.6 mm on for a tennis ball (its felt pulls alike, evals/ballidfit.py SKIN) and
+from 0.1 mm for a smooth one. No ball of the 300 reached the rail (the farthest came to 98 mm; the rail is at 120 mm).
 """
 
 from __future__ import annotations

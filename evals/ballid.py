@@ -166,17 +166,19 @@ def run_one(seed: int, secs: float = 60.0) -> dict:
 def card_from_estimate(radius_mm: float, e: dict) -> str:
     """The card for one read ball, in plain words for the person at the machine: its size, its k with
     its error (and the solid/shell word the error allows), how far its heavy side is off centre with its
-    error, and its drag."""
+    error, or that none is told (within two of them), and its drag."""
     words = classify(e["k"], e["k_se"], radius_mm)
     said = (
         f"k = {e['k']:.3f} ± {e['k_se']:.3f} ({words})"
         if words
         else f"k = {e['k']:.3f} ± {e['k_se']:.3f} (too wide to call solid or shell)"
     )
+    off, off_se = e["offset_mm"], e["offset_se"]
+    side = f"{off:.2f} ± {off_se:.2f} mm off centre" if off > 2 * off_se else f"none told (under {2 * off_se:.2g} mm)"
     note = " (the shell word takes one hollow ball with nothing inside)" if words else ""
     return (
         f"radius {radius_mm:.1f} mm; {said}; "
-        f"heavy side {e['offset_mm']:.2f} ± {e['offset_se']:.2f} mm off centre; "
+        f"heavy side {side}; "
         f"drag {e['drag_c']:.0f} mm/s² rolling + {e['drag_q']:.4f}/mm quadratic{note}"
     )
 
@@ -295,10 +297,12 @@ def summary(rows: list[dict]) -> str:
         err = np.array([e["k"] - r["truth"]["k"] for e, r in zip(est, got, strict=True)])
         z = np.abs(err / np.array([e["k_se"] for e in est]))
         off = np.array([e["offset_mm"] - r["truth"]["heavy_mm"] for e, r in zip(est, got, strict=True)])
+        off_z = np.abs(off / np.array([e["offset_se"] for e in est]))
         solid, thin = _told(got, dur, 0.40, "solid"), _told(got, dur, 2 / 3, "thin shell")
         lines.append(
             f"{key} s: n={len(got)} of {len(rows)} bias {err.mean():+.3f} rms {np.sqrt((err**2).mean()):.3f} "
             f"|z|<1 {(z < 1).mean():.2f} |z|<2 {(z < 2).mean():.2f} offset rms {np.sqrt((off**2).mean()):.2f} mm "
+            f"|z|<2 {(off_z < 2).mean():.2f} "
             f"solid {solid[0]}/{solid[1]} thin {thin[0]}/{thin[1]}"
         )
     far = [r["r_max_mm"] for r in rows if "r_max_mm" in r]
