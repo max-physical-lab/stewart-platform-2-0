@@ -63,14 +63,14 @@ async def played_id(c, live) -> dict[str, Any]:
 
 
 def read(said: str) -> tuple[float, float]:
-    """(k, heavy side mm) parsed off a card."""
+    """(k, heavy side mm; 0 where none is told) parsed off a card."""
 
     def num(pattern: str) -> float:
         m = re.search(pattern, said)
         assert m is not None, said
         return float(m.group(1))
 
-    return num(r"k = ([0-9.]+) ±"), num(r"heavy side ([0-9.]+) ±")
+    return num(r"k = ([0-9.]+) ±"), 0.0 if "heavy side none told" in said else num(r"heavy side ([0-9.]+) ±")
 
 
 @pytest.mark.parametrize(

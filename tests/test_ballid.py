@@ -11,6 +11,7 @@ the oracle that does not share them.
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -18,9 +19,10 @@ import pytest
 from control.ballid import A_CAP, REACH, SPEED, programme
 from control.reference import asks
 from core.units import G_MM
+from evals import ballid
 from evals.ballid import _no_card, card_from_estimate, classify, shell_wall_mm
 from evals.ballidfit import DT, estimate
-from hw.ball import shell_k
+from hw.ball import BALLS, shell_k
 
 
 def _synthetic(seed: int, k_true: float, heavy_mm: float, radius_mm: float, relief_sd: float = 130.0):
@@ -99,6 +101,15 @@ def test_estimator_reads_the_ball(seed, k_true, heavy_mm, radius_mm):
     assert abs(e["k"] - k_true) < 0.05
     assert e["k_se"] < 0.06
     assert abs(e["offset_mm"] - heavy_mm) < 0.4
+
+
+@pytest.mark.parametrize(("heavy_mm", "told"), [(0.0, False), (1.5, True)])
+def test_felt_is_not_told_as_a_heavy_side(monkeypatch, heavy_mm, told):
+    """The skin of a tennis ball pulls it alike at every turn, as a heavy side does: the stated error covers it."""
+    monkeypatch.setattr(ballid, "drawn_ball", lambda seed: replace(BALLS["tennis"], heavy=heavy_mm * 1e-3))
+    e = ballid.run_one(1040, 20.0)["est"]["20"]
+    assert abs(e["offset_mm"] - heavy_mm) < 2 * e["offset_se"]
+    assert ("none told" not in card_from_estimate(33.5, e)) is told
 
 
 def test_shell_words_only_where_the_error_allows():
