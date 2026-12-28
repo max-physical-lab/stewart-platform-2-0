@@ -41,9 +41,10 @@ class Range:
 RANGES: dict[str, Range] = {
     "breakaway_deg": Range(
         1.0,
-        7.5,
-        "MEASURED, REAL tennis ball: 2.1° (docs/simulation.md). ASSUMED above it: a surface that holds by itself as the tennis ball did where it held "
-        "most, 1.7° to over 5° by spot (#644) and 6.6–7.2° laid on the plate (12-24). roll_s = radius·tan(angle).",
+        4.2,
+        "MEASURED, REAL tennis ball: 2.1° (docs/simulation.md); the upper bound, a surface that holds twice as much, is ASSUMED. It is the surface's own hold: a "
+        "ball's dents and heavy side hold it too and are drawn on their own (relief_deg, steep_deg, heavy_mm), as the tennis ball laid on the plate went at "
+        "6.6–7.2° (12-24), 2.1 + 0.7 + 4.0. roll_s = radius·tan(angle).",
     ),
     "radius": Range(
         0.020,
