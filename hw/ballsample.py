@@ -60,10 +60,10 @@ RANGES: dict[str, Range] = {
     ),
     "k": Range(
         0.4,
-        1.13,
-        "PHYSICS: I = k·m·r², the solid sphere 2/5 to the thin shell 2/3 (hw/ball.py: ping-pong 0.66, tennis 0.55, golf 0.40); MEASURED above it: the REAL "
-        "ping-pong ball on the PMMA plate accelerates 0.47–0.60 per g·sin θ (#1087, 16 steps of ab81-0927, per 40 s run), its shell's physics 0.60; the "
-        "loss below it is not isolated (#788) and is drawn here as inertia (k = 1/0.47 − 1 = 1.13), the one term of the plant that sets that gain",
+        0.86,
+        "PHYSICS: I = k·m·r², the solid sphere 2/5 to the thin shell 2/3 (hw/ball.py: ping-pong 0.66, tennis 0.55, golf 0.40); MEASURED above it: all of a "
+        "REAL ball's F levels in one fit read ping-pong 0.75 (95 %: 0.66–0.85) and a soft baseball 0.75 (0.63–0.86, less the reading's own bias on a dented "
+        "ball); one 40 s run alone scatters over 0.45–0.9, so no single run is a bound",
     ),
     "restitution": Range(
         0.70,
