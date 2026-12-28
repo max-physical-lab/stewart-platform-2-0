@@ -5292,3 +5292,25 @@ g12-rand-G1-1200 cmd slow-eval-old g12-rand-G1-1200 uv run --frozen python -m ev
 g12-rand-G1-1216 cmd slow-eval-old g12-rand-G1-1216 uv run --frozen python -m evals.shake --kind rand --tests G1 --seeds 1216-1231 --ctl base: --workers 4
 g12-rand-G2-1200 cmd slow-eval-old g12-rand-G2-1200 uv run --frozen python -m evals.shake --kind rand --tests G2 --seeds 1200-1215 --ctl base: --workers 4
 g12-rand-G2-1216 cmd slow-eval-old g12-rand-G2-1216 uv run --frozen python -m evals.shake --kind rand --tests G2 --seeds 1216-1231 --ctl base: --workers 4
+bis-00-G1 cmd bis-00 bis-00-G1 uv run --frozen python -m evals.balltests G1 --seeds 1200-1231 --truth tennis -j 4 -o /tmp/o
+bis-00-G2 cmd bis-00 bis-00-G2 uv run --frozen python -m evals.balltests G2 --seeds 1200-1231 --truth tennis -j 4 -o /tmp/o
+bis-01-G1 cmd bis-01 bis-01-G1 uv run --frozen python -m evals.balltests G1 --seeds 1200-1231 --truth tennis -j 4 -o /tmp/o
+bis-01-G2 cmd bis-01 bis-01-G2 uv run --frozen python -m evals.balltests G2 --seeds 1200-1231 --truth tennis -j 4 -o /tmp/o
+bis-02-G1 cmd bis-02 bis-02-G1 uv run --frozen python -m evals.balltests G1 --seeds 1200-1231 --truth tennis -j 4 -o /tmp/o
+bis-02-G2 cmd bis-02 bis-02-G2 uv run --frozen python -m evals.balltests G2 --seeds 1200-1231 --truth tennis -j 4 -o /tmp/o
+bis-03-G1 cmd bis-03 bis-03-G1 uv run --frozen python -m evals.balltests G1 --seeds 1200-1231 --truth tennis -j 4 -o /tmp/o
+bis-03-G2 cmd bis-03 bis-03-G2 uv run --frozen python -m evals.balltests G2 --seeds 1200-1231 --truth tennis -j 4 -o /tmp/o
+bis-04-G1 cmd bis-04 bis-04-G1 uv run --frozen python -m evals.balltests G1 --seeds 1200-1231 --truth tennis -j 4 -o /tmp/o
+bis-04-G2 cmd bis-04 bis-04-G2 uv run --frozen python -m evals.balltests G2 --seeds 1200-1231 --truth tennis -j 4 -o /tmp/o
+bis-05-G1 cmd bis-05 bis-05-G1 uv run --frozen python -m evals.balltests G1 --seeds 1200-1231 --truth tennis -j 4 -o /tmp/o
+bis-05-G2 cmd bis-05 bis-05-G2 uv run --frozen python -m evals.balltests G2 --seeds 1200-1231 --truth tennis -j 4 -o /tmp/o
+bis-06-G1 cmd bis-06 bis-06-G1 uv run --frozen python -m evals.balltests G1 --seeds 1200-1231 --truth tennis -j 4 -o /tmp/o
+bis-06-G2 cmd bis-06 bis-06-G2 uv run --frozen python -m evals.balltests G2 --seeds 1200-1231 --truth tennis -j 4 -o /tmp/o
+bis-07-G1 cmd bis-07 bis-07-G1 uv run --frozen python -m evals.balltests G1 --seeds 1200-1231 --truth tennis -j 4 -o /tmp/o
+bis-07-G2 cmd bis-07 bis-07-G2 uv run --frozen python -m evals.balltests G2 --seeds 1200-1231 --truth tennis -j 4 -o /tmp/o
+bis-08-G1 cmd bis-08 bis-08-G1 uv run --frozen python -m evals.balltests G1 --seeds 1200-1231 --truth tennis -j 4 -o /tmp/o
+bis-08-G2 cmd bis-08 bis-08-G2 uv run --frozen python -m evals.balltests G2 --seeds 1200-1231 --truth tennis -j 4 -o /tmp/o
+bis-09-G1 cmd bis-09 bis-09-G1 uv run --frozen python -m evals.balltests G1 --seeds 1200-1231 --truth tennis -j 4 -o /tmp/o
+bis-09-G2 cmd bis-09 bis-09-G2 uv run --frozen python -m evals.balltests G2 --seeds 1200-1231 --truth tennis -j 4 -o /tmp/o
+bis-10-G1 cmd bis-10 bis-10-G1 uv run --frozen python -m evals.balltests G1 --seeds 1200-1231 --truth tennis -j 4 -o /tmp/o
+bis-10-G2 cmd bis-10 bis-10-G2 uv run --frozen python -m evals.balltests G2 --seeds 1200-1231 --truth tennis -j 4 -o /tmp/o
