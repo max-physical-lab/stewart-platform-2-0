@@ -5280,3 +5280,15 @@ slow9-new-rand-F2 cmd slow-eval-new slow9-new-rand-F2 uv run --frozen python -m 
 slow9-firm-rand-F3 cmd slow-eval-old slow9-firm-rand-F3 uv run --frozen python -m evals.shake --kind rand --tests F3 --seeds 1100-1115 --ctl firm:turn=1000000000 --workers 4
 slow9-base-rand-F3 cmd slow-eval-old slow9-base-rand-F3 uv run --frozen python -m evals.shake --kind rand --tests F3 --seeds 1100-1115 --ctl base: --workers 4
 slow9-new-rand-F3 cmd slow-eval-new slow9-new-rand-F3 uv run --frozen python -m evals.shake --kind rand --tests F3 --seeds 1100-1115 --ctl new: --workers 4
+g12-tennis-G1-1200 cmd slow-eval-old g12-tennis-G1-1200 uv run --frozen python -m evals.shake --kind tennis --tests G1 --seeds 1200-1215 --ctl base: --workers 4
+g12-tennis-G1-1216 cmd slow-eval-old g12-tennis-G1-1216 uv run --frozen python -m evals.shake --kind tennis --tests G1 --seeds 1216-1231 --ctl base: --workers 4
+g12-tennis-G2-1200 cmd slow-eval-old g12-tennis-G2-1200 uv run --frozen python -m evals.shake --kind tennis --tests G2 --seeds 1200-1215 --ctl base: --workers 4
+g12-tennis-G2-1216 cmd slow-eval-old g12-tennis-G2-1216 uv run --frozen python -m evals.shake --kind tennis --tests G2 --seeds 1216-1231 --ctl base: --workers 4
+g12-mild-G1-1200 cmd slow-eval-old g12-mild-G1-1200 uv run --frozen python -m evals.shake --kind tennis:relief=0.0087,steep=0.055,steep_share=0.25 --tests G1 --seeds 1200-1215 --ctl base: --workers 4
+g12-mild-G1-1216 cmd slow-eval-old g12-mild-G1-1216 uv run --frozen python -m evals.shake --kind tennis:relief=0.0087,steep=0.055,steep_share=0.25 --tests G1 --seeds 1216-1231 --ctl base: --workers 4
+g12-mild-G2-1200 cmd slow-eval-old g12-mild-G2-1200 uv run --frozen python -m evals.shake --kind tennis:relief=0.0087,steep=0.055,steep_share=0.25 --tests G2 --seeds 1200-1215 --ctl base: --workers 4
+g12-mild-G2-1216 cmd slow-eval-old g12-mild-G2-1216 uv run --frozen python -m evals.shake --kind tennis:relief=0.0087,steep=0.055,steep_share=0.25 --tests G2 --seeds 1216-1231 --ctl base: --workers 4
+g12-rand-G1-1200 cmd slow-eval-old g12-rand-G1-1200 uv run --frozen python -m evals.shake --kind rand --tests G1 --seeds 1200-1215 --ctl base: --workers 4
+g12-rand-G1-1216 cmd slow-eval-old g12-rand-G1-1216 uv run --frozen python -m evals.shake --kind rand --tests G1 --seeds 1216-1231 --ctl base: --workers 4
+g12-rand-G2-1200 cmd slow-eval-old g12-rand-G2-1200 uv run --frozen python -m evals.shake --kind rand --tests G2 --seeds 1200-1215 --ctl base: --workers 4
+g12-rand-G2-1216 cmd slow-eval-old g12-rand-G2-1216 uv run --frozen python -m evals.shake --kind rand --tests G2 --seeds 1216-1231 --ctl base: --workers 4
