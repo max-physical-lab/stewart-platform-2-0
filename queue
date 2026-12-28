@@ -125,8 +125,6 @@ cf-emu3 cmd card-fetch cf-emu3 sh tools/test-one.sh tests/test_ballid_emu.py
 cf-bid cmd card-fetch cf-bid sh tools/test-one.sh tests/test_ballid.py
 cf-emu2 cmd card-fetch cf-emu2 sh tools/test-one.sh tests/test_ballid_emu.py
 cf-mut cmd cf-mut cf-mut sh tools/test-one.sh tests/test_ballid.py
-slow9testb cmd slow-ball-firm slow9-testb sh tools/test-one.sh tests/test_balancer.py
-slow9testc cmd slow-ball-firm slow9-testc sh tools/test-one.sh tests/test_balance_reference.py
 bh11emu cmd ball-card-hub bh11-emu sh tools/test-one.sh tests/test_ballid_emu.py
 bh11id cmd ball-card-hub bh11-id sh tools/test-one.sh tests/test_ballid.py
 bh11cmp cmd ball-card-hub bh11-cmp sh tools/test-one.sh tests/test_balltest_emu.py
@@ -5248,42 +5246,6 @@ bh6t9 cmd ball-card-hub bh-t-balref sh tools/test-one.sh tests/test_balance_refe
 bh7lint cmd ball-card-hub bh-lint2 npm run lint
 bh7verb cmd ball-card-hub bh-t-verbs2 sh tools/test-one.sh tests/test_verbs.py tests/test_verbs_parity.py
 bh8lint cmd ball-card-hub bh-lint3 npm run lint
-slow9-firm-tennis-F1a cmd slow-eval-old slow9-firm-tennis-F1a uv run --frozen python -m evals.shake --kind tennis --tests F1 --seeds 1100-1115 --ctl firm:turn=1000000000 --workers 4
-slow9-base-tennis-F1a cmd slow-eval-old slow9-base-tennis-F1a uv run --frozen python -m evals.shake --kind tennis --tests F1 --seeds 1100-1115 --ctl base: --workers 4
-slow9-new-tennis-F1a cmd slow-eval-new slow9-new-tennis-F1a uv run --frozen python -m evals.shake --kind tennis --tests F1 --seeds 1100-1115 --ctl new: --workers 4
-slow9-firm-tennis-F1b cmd slow-eval-old slow9-firm-tennis-F1b uv run --frozen python -m evals.shake --kind tennis --tests F1 --seeds 1116-1131 --ctl firm:turn=1000000000 --workers 4
-slow9-base-tennis-F1b cmd slow-eval-old slow9-base-tennis-F1b uv run --frozen python -m evals.shake --kind tennis --tests F1 --seeds 1116-1131 --ctl base: --workers 4
-slow9-new-tennis-F1b cmd slow-eval-new slow9-new-tennis-F1b uv run --frozen python -m evals.shake --kind tennis --tests F1 --seeds 1116-1131 --ctl new: --workers 4
-slow9-firm-tennis-F2 cmd slow-eval-old slow9-firm-tennis-F2 uv run --frozen python -m evals.shake --kind tennis --tests F2 --seeds 1100-1115 --ctl firm:turn=1000000000 --workers 4
-slow9-base-tennis-F2 cmd slow-eval-old slow9-base-tennis-F2 uv run --frozen python -m evals.shake --kind tennis --tests F2 --seeds 1100-1115 --ctl base: --workers 4
-slow9-new-tennis-F2 cmd slow-eval-new slow9-new-tennis-F2 uv run --frozen python -m evals.shake --kind tennis --tests F2 --seeds 1100-1115 --ctl new: --workers 4
-slow9-firm-tennis-F3 cmd slow-eval-old slow9-firm-tennis-F3 uv run --frozen python -m evals.shake --kind tennis --tests F3 --seeds 1100-1115 --ctl firm:turn=1000000000 --workers 4
-slow9-base-tennis-F3 cmd slow-eval-old slow9-base-tennis-F3 uv run --frozen python -m evals.shake --kind tennis --tests F3 --seeds 1100-1115 --ctl base: --workers 4
-slow9-new-tennis-F3 cmd slow-eval-new slow9-new-tennis-F3 uv run --frozen python -m evals.shake --kind tennis --tests F3 --seeds 1100-1115 --ctl new: --workers 4
-slow9-firm-mild-F1a cmd slow-eval-old slow9-firm-mild-F1a uv run --frozen python -m evals.shake --kind tennis:relief=0.0087,steep=0.055,steep_share=0.25 --tests F1 --seeds 1100-1115 --ctl firm:turn=1000000000 --workers 4
-slow9-base-mild-F1a cmd slow-eval-old slow9-base-mild-F1a uv run --frozen python -m evals.shake --kind tennis:relief=0.0087,steep=0.055,steep_share=0.25 --tests F1 --seeds 1100-1115 --ctl base: --workers 4
-slow9-new-mild-F1a cmd slow-eval-new slow9-new-mild-F1a uv run --frozen python -m evals.shake --kind tennis:relief=0.0087,steep=0.055,steep_share=0.25 --tests F1 --seeds 1100-1115 --ctl new: --workers 4
-slow9-firm-mild-F1b cmd slow-eval-old slow9-firm-mild-F1b uv run --frozen python -m evals.shake --kind tennis:relief=0.0087,steep=0.055,steep_share=0.25 --tests F1 --seeds 1116-1131 --ctl firm:turn=1000000000 --workers 4
-slow9-base-mild-F1b cmd slow-eval-old slow9-base-mild-F1b uv run --frozen python -m evals.shake --kind tennis:relief=0.0087,steep=0.055,steep_share=0.25 --tests F1 --seeds 1116-1131 --ctl base: --workers 4
-slow9-new-mild-F1b cmd slow-eval-new slow9-new-mild-F1b uv run --frozen python -m evals.shake --kind tennis:relief=0.0087,steep=0.055,steep_share=0.25 --tests F1 --seeds 1116-1131 --ctl new: --workers 4
-slow9-firm-mild-F2 cmd slow-eval-old slow9-firm-mild-F2 uv run --frozen python -m evals.shake --kind tennis:relief=0.0087,steep=0.055,steep_share=0.25 --tests F2 --seeds 1100-1115 --ctl firm:turn=1000000000 --workers 4
-slow9-base-mild-F2 cmd slow-eval-old slow9-base-mild-F2 uv run --frozen python -m evals.shake --kind tennis:relief=0.0087,steep=0.055,steep_share=0.25 --tests F2 --seeds 1100-1115 --ctl base: --workers 4
-slow9-new-mild-F2 cmd slow-eval-new slow9-new-mild-F2 uv run --frozen python -m evals.shake --kind tennis:relief=0.0087,steep=0.055,steep_share=0.25 --tests F2 --seeds 1100-1115 --ctl new: --workers 4
-slow9-firm-mild-F3 cmd slow-eval-old slow9-firm-mild-F3 uv run --frozen python -m evals.shake --kind tennis:relief=0.0087,steep=0.055,steep_share=0.25 --tests F3 --seeds 1100-1115 --ctl firm:turn=1000000000 --workers 4
-slow9-base-mild-F3 cmd slow-eval-old slow9-base-mild-F3 uv run --frozen python -m evals.shake --kind tennis:relief=0.0087,steep=0.055,steep_share=0.25 --tests F3 --seeds 1100-1115 --ctl base: --workers 4
-slow9-new-mild-F3 cmd slow-eval-new slow9-new-mild-F3 uv run --frozen python -m evals.shake --kind tennis:relief=0.0087,steep=0.055,steep_share=0.25 --tests F3 --seeds 1100-1115 --ctl new: --workers 4
-slow9-firm-rand-F1a cmd slow-eval-old slow9-firm-rand-F1a uv run --frozen python -m evals.shake --kind rand --tests F1 --seeds 1100-1115 --ctl firm:turn=1000000000 --workers 4
-slow9-base-rand-F1a cmd slow-eval-old slow9-base-rand-F1a uv run --frozen python -m evals.shake --kind rand --tests F1 --seeds 1100-1115 --ctl base: --workers 4
-slow9-new-rand-F1a cmd slow-eval-new slow9-new-rand-F1a uv run --frozen python -m evals.shake --kind rand --tests F1 --seeds 1100-1115 --ctl new: --workers 4
-slow9-firm-rand-F1b cmd slow-eval-old slow9-firm-rand-F1b uv run --frozen python -m evals.shake --kind rand --tests F1 --seeds 1116-1131 --ctl firm:turn=1000000000 --workers 4
-slow9-base-rand-F1b cmd slow-eval-old slow9-base-rand-F1b uv run --frozen python -m evals.shake --kind rand --tests F1 --seeds 1116-1131 --ctl base: --workers 4
-slow9-new-rand-F1b cmd slow-eval-new slow9-new-rand-F1b uv run --frozen python -m evals.shake --kind rand --tests F1 --seeds 1116-1131 --ctl new: --workers 4
-slow9-firm-rand-F2 cmd slow-eval-old slow9-firm-rand-F2 uv run --frozen python -m evals.shake --kind rand --tests F2 --seeds 1100-1115 --ctl firm:turn=1000000000 --workers 4
-slow9-base-rand-F2 cmd slow-eval-old slow9-base-rand-F2 uv run --frozen python -m evals.shake --kind rand --tests F2 --seeds 1100-1115 --ctl base: --workers 4
-slow9-new-rand-F2 cmd slow-eval-new slow9-new-rand-F2 uv run --frozen python -m evals.shake --kind rand --tests F2 --seeds 1100-1115 --ctl new: --workers 4
-slow9-firm-rand-F3 cmd slow-eval-old slow9-firm-rand-F3 uv run --frozen python -m evals.shake --kind rand --tests F3 --seeds 1100-1115 --ctl firm:turn=1000000000 --workers 4
-slow9-base-rand-F3 cmd slow-eval-old slow9-base-rand-F3 uv run --frozen python -m evals.shake --kind rand --tests F3 --seeds 1100-1115 --ctl base: --workers 4
-slow9-new-rand-F3 cmd slow-eval-new slow9-new-rand-F3 uv run --frozen python -m evals.shake --kind rand --tests F3 --seeds 1100-1115 --ctl new: --workers 4
 g12-tennis-G1-1200 cmd slow-eval-old g12-tennis-G1-1200 uv run --frozen python -m evals.shake --kind tennis --tests G1 --seeds 1200-1215 --ctl base: --workers 4
 g12-tennis-G1-1216 cmd slow-eval-old g12-tennis-G1-1216 uv run --frozen python -m evals.shake --kind tennis --tests G1 --seeds 1216-1231 --ctl base: --workers 4
 g12-tennis-G2-1200 cmd slow-eval-old g12-tennis-G2-1200 uv run --frozen python -m evals.shake --kind tennis --tests G2 --seeds 1200-1215 --ctl base: --workers 4
