@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from control.estimator import HISTORY, BallKF, KFSpec
-from control.kfkernel import PULL_SD
+from control.kfkernel import HAND_PULL
 
 DT, FRAME = 1 / 800, 7  # s a host tick, ticks a frame (114 a second)
 DRAG = 113.0  # mm/s², a tennis ball's
@@ -92,6 +92,21 @@ def test_what_pulls_a_rolling_ball_is_followed_by_the_way_it_rolls(speed, most):
         lambda s: off.append(s["bias"] - uneven(b.p) + DRAG * b.v / max(np.hypot(*b.v), 1e-9)),
     )
     assert math.sqrt(np.mean(np.square(off[400:])) * 2) < most
+
+
+@pytest.mark.parametrize(("pull", "most"), [(None, 6.0), (uneven, 88.0)])
+def test_how_uneven_a_ball_is_is_found_as_it_rolls(pull, most):
+    """mm/s² rms per axis that the pull of its places is off by after 4 s round a circle: 4 of a smooth ball (12 when every ball is taken for the most uneven)
+    and 80 of one as uneven as a tennis ball (100 when every ball is taken for a smooth one)."""
+    b = Ball(v=(60.0, 0.0), drag=DRAG, pull=pull, noise=0.05)
+    off: list[Vec] = []
+
+    def tilt(t: float) -> Vec:
+        return np.array([DRAG, 0.0]) + 8 * (60.0 * np.array([math.cos(t), math.sin(t)]) - b.v)
+
+    b.run(4.0, tilt)
+    b.run(4.0, tilt, lambda s: off.append(s["pull"] - b.pull(b.p)))
+    assert math.sqrt(np.mean(np.square(off))) < most
 
 
 def test_the_drag_turns_with_the_ball_and_the_level_does_not():
@@ -282,7 +297,7 @@ def test_what_a_hand_holds_is_not_pulled_there():
         b.p = b.p + (2.0 if i % 2 else -2.0)
         b.run(0.5, lambda t: np.array([-1500.0, 300.0]), lambda s: pulls.append(np.hypot(*(s["pull"] - s["level"]))))
     s = b.kf.state()
-    assert max(pulls) <= PULL_SD * KFSpec().uneven + 1e-6 and s["lies"] and np.hypot(*s["pull"]) < 300.0, s
+    assert max(pulls) <= HAND_PULL + 1e-6 and s["lies"] and np.hypot(*s["pull"]) < 300.0, s
     x = b.kf.x
     assert x is not None and not x[10:18].any(), (
         x
@@ -306,7 +321,7 @@ def test_a_ball_that_a_hand_carries_is_not_pulled_by_more_than_any_place_does():
     """It goes at the hand's speed against the tilt."""
     b, pulls = Ball(v=(60.0, 0.0), pull=lambda p: np.array([1500.0, 0.0])), []
     b.run(1.0, lambda t: np.array([-1500.0, 0.0]), lambda s: pulls.append(np.hypot(*(s["pull"] - s["level"]))))
-    assert max(pulls) <= PULL_SD * KFSpec().uneven + 1e-6
+    assert max(pulls) <= HAND_PULL + 1e-6
 
 
 def test_a_ball_that_a_hand_brought_on_shows_the_level_once_it_rolls():
@@ -593,20 +608,22 @@ def test_the_heavy_vector_is_found_over_turns_and_said_half_a_turn_ahead():
     assert float(np.linalg.norm(said - half[2])) < 100.0, (said, half[2])
 
 
-def test_a_deep_pit_does_not_make_a_heavy_ball_forget_its_heavy_side():
-    """mm/s²: a pit deeper than any place is taken for reads as a hand (`kfkernel._not_its_own`), and what a hand has turned faces anew. Right after the pit the
-    heavy vector is still within 130 of the truth (about 95; forgotten: 190; facing as it did before the pit was felt: 330), and as open as any ball's."""
+@pytest.mark.parametrize(("secs", "hand", "most"), [(0.04, False, 40.0), (0.15, True, 130.0)])
+def test_a_deep_pit_does_not_make_a_heavy_ball_forget_its_heavy_side(secs, hand, most):
+    """mm/s², a pull of 4000 on a ball known for a smooth one: a pit is not taken for a hand, and leaves the heavy vector as it was (12 off; 100 where every ball
+    is taken for the most uneven). A pull no pit has for so long is a hand's (`kfkernel._not_its_own`), and what a hand has turned faces anew: about 120 off
+    (forgotten: 190; facing as it did before: 330), and as open as any ball's."""
     b = _on_circle((120.0, 60.0, -150.0))
     b.run(8.0, lambda ball: _circle(ball, 0.0))
     b.pit = np.array([4000.0, 0.0])
-    b.run(0.04, lambda ball: _circle(ball, 0.0))
+    b.run(secs, lambda ball: _circle(ball, 0.0))
     b.pit = np.zeros(2)
     open_ = 0.0
     for _ in range(round(0.1 / DT)):
         b.step(_circle(b, 0.0))
         open_ = max(open_, b.kf.P[18, 18])
-    assert open_ > 0.9 * KFSpec().heavy_sd ** 2, "the pit was not taken for a hand"
-    assert float(np.linalg.norm(b.kf.state()["heavy"] - b.h)) < 130.0, (b.kf.state(), b.h)
+    assert (open_ > 0.9 * KFSpec().heavy_sd ** 2) == hand, open_
+    assert float(np.linalg.norm(b.kf.state()["heavy"] - b.h)) < most, (b.kf.state(), b.h)
 
 
 def test_a_round_ball_learns_no_heavy_vector():
