@@ -1,3 +1,4 @@
+sg-pp-hr cmd main sg-pp-hr uv run python -m evals.simgap sim F1 F2 F3 G1 G2 G4 G5 --truth pingpong:heavy=4.4e-4,roll=8.5e-5 --draws 0-7 -j 4 > $OUT/r.txt
 sg-pp-h cmd main sg-pp-h uv run python -m evals.simgap sim F1 F2 F3 G1 G2 G4 G5 --truth pingpong:heavy=4.4e-4 --draws 0-7 -j 4 > $OUT/r.txt
 sg-pp-F1F2F3 cmd main sg-pp-F1F2F3 uv run python -m evals.simgap sim F1 F2 F3 --truth pingpong --draws 0-15 -j 4 > $OUT/r.txt
 sg-pp-G4G5 cmd main sg-pp-G4G5 uv run python -m evals.simgap sim G4 G5 --truth pingpong --draws 0-15 -j 4 > $OUT/r.txt
