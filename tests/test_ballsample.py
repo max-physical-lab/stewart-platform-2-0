@@ -84,24 +84,36 @@ def test_a_spec_is_a_name_a_seed_or_a_catalog_ball_with_fields_replaced():
     assert heavy.heavy == 0.00044 and heavy.radius == BALLS["pingpong"].radius and is_unknown(heavy.name)
 
 
-def test_the_bench_ball_of_a_study_is_the_bench_ball_with_what_was_measured_to_differ_drawn_a_run():
-    own, tennis = OWN["tennis"], BALLS["tennis"]
+@pytest.mark.parametrize("name", OWN)
+def test_the_bench_ball_of_a_study_is_the_bench_ball_with_what_was_measured_to_differ_drawn_a_run(name: str):
+    own, base = OWN[name], BALLS[name]
 
     def said(b: Ball) -> dict[str, float]:
         deg = {"roll_deg": b.roll / b.radius, "relief_deg": b.relief}
-        return {k: math.degrees(math.atan(x)) for k, x in deg.items()} | {"steep_share": b.steep_share}
+        plain = {"steep_share": b.steep_share, "heavy_mm": b.heavy * 1e3}
+        return {k: math.degrees(math.atan(x)) for k, x in deg.items()} | plain
 
-    balls = [resolve(of_run("tennis", s)) for s in range(40)]
-    assert said(tennis).keys() == own.keys()
-    for name, r in own.items():
-        got, near = [said(b)[name] for b in balls], 0.2 * (r.hi - r.lo)
-        assert r.lo <= min(got) < r.lo + near and r.hi - near < max(got) <= r.hi, name
-        assert r.lo < said(tennis)[name] < r.hi and "MEASURED" in r.origin, name
+    balls = [resolve(of_run(name, s)) for s in range(40)]
+    for key, r in own.items():
+        got, near = [said(b)[key] for b in balls], 0.2 * (r.hi - r.lo)
+        assert r.lo <= min(got) < r.lo + near and r.hi - near < max(got) <= r.hi, key
+        assert "MEASURED" in r.origin, key
     assert len({b.relief_seed for b in balls}) == 40, "another place of its surface under it every time"
-    same = {k: getattr(tennis, k) for k in ("name", "roll", "relief", "steep_share", "relief_seed")}
+    same = {k: getattr(base, k) for k in ("name", "roll", "relief", "steep_share", "heavy", "relief_seed")}
     for b in balls:
-        assert replace(b, **same) == tennis
-    assert resolve("tennis:draw=7") == resolve(of_run("tennis", 7)) and resolve("tennis:draw=7,relief=0").relief == 0
+        assert replace(b, **same) == base
+        assert all(said(b)[k] == said(base)[k] for k in said(b).keys() - own.keys())
+    assert resolve(f"{name}:draw=7") == resolve(of_run(name, 7)) and resolve(f"{name}:draw=7,relief=0").relief == 0
+
+
+def test_the_tennis_ball_of_the_catalog_is_one_of_those_drawn():
+    own, b = OWN["tennis"], BALLS["tennis"]
+    said = {
+        "roll_deg": math.degrees(math.atan(b.roll / b.radius)),
+        "relief_deg": math.degrees(math.atan(b.relief)),
+        "steep_share": b.steep_share,
+    }
+    assert said.keys() == own.keys() and all(r.lo < said[k] < r.hi for k, r in own.items())
 
 
 @pytest.mark.parametrize("spec", ["tennis:relief=0", "golf", "rand:3"])

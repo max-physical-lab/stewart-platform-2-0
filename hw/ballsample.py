@@ -16,6 +16,7 @@ calibration is a truth that differs from the belief.
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, fields, replace
 
 import numpy as np
@@ -159,7 +160,23 @@ OWN: dict[str, dict[str, Range]] = {
             "MEASURED, REAL tennis ball: 0.5° with steep places on 0.4 of the surface fits its ball tests as well as 0.7° with 0.3; 0.9° does not",
         ),
         "steep_share": Range(0.25, 0.4, "MEASURED with relief_deg"),
-    }
+    },
+    "pingpong": {
+        "heavy_mm": Range(
+            0.3,
+            0.5,
+            "MEASURED, REAL ping-pong ball: its centre of mass 0.44 mm off its middle (#2123); the machines its ball tests of 12-26 allow (evals/allowed_pingpong.json) "
+            "have half their balls from 0.29 to 0.46. A ball without pulls itself about by 7 to 13 mm/s² where REAL's does by 81 to 138 and one of 0.44 by 65 to 110",
+        ),
+        "roll_deg": Range(
+            0.2,
+            0.6,
+            "MEASURED with heavy_mm: on 11 ball tests of 12-26 it drags by 10 to 53 mm/s², simulated ones of 0.24° by 24 to 36",
+        ),
+        "relief_deg": Range(
+            0.0, 0.6, "MEASURED with heavy_mm: the middle half of what those ball tests allow; 0 is a round ball"
+        ),
+    },
 }
 
 _HARD = (CONTACT_W, 1.0e-3, 8.0)  # contact_w, tau, tau_v of ping-pong (hw/ball.py)
@@ -212,14 +229,13 @@ def _drawn(base: Ball, seed: int) -> Ball:
             f"nothing of {base.name} was measured to differ from one time to the next (only of {', '.join(OWN)})"
         )
     rng = np.random.default_rng(seed)
-    r = {name: rg.draw(rng) for name, rg in own.items()}
-    return replace(
-        base,
-        roll=base.radius * math.tan(math.radians(r["roll_deg"])),
-        relief=math.tan(math.radians(r["relief_deg"])),
-        steep_share=r["steep_share"],
-        relief_seed=float(seed),
-    )
+    as_field: dict[str, Callable[[float], tuple[str, float]]] = {
+        "roll_deg": lambda x: ("roll", base.radius * math.tan(math.radians(x))),
+        "relief_deg": lambda x: ("relief", math.tan(math.radians(x))),
+        "steep_share": lambda x: ("steep_share", x),
+        "heavy_mm": lambda x: ("heavy", x * 1e-3),
+    }
+    return replace(base, **dict(as_field[name](rg.draw(rng)) for name, rg in own.items()), relief_seed=float(seed))
 
 
 def _bad_rolling(b: Ball) -> list[str]:
