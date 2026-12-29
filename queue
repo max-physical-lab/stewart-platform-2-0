@@ -425,3 +425,4 @@ sgo-0-15-F1F2F3 cmd trial-pp-own sgo-0-15-F1F2F3 uv run python -m evals.simgap s
 sgo-0-15-G1G2 cmd trial-pp-own sgo-0-15-G1G2 uv run python -m evals.simgap sim G1 G2 --truth pingpong --draws 0-15 -j 4 > $OUT/r.txt
 sgo-0-15-G4G5 cmd trial-pp-own sgo-0-15-G4G5 uv run python -m evals.simgap sim G4 G5 --truth pingpong --draws 0-15 -j 4 > $OUT/r.txt
 sgo-16-31-F1F2F3 cmd trial-pp-own sgo-16-31-F1F2F3 uv run python -m evals.simgap sim F1 F2 F3 --truth pingpong --draws 16-31 -j 4 > $OUT/r.txt
+sgo-16-31-G1G2 cmd trial-pp-own sgo-16-31-G1G2 uv run python -m evals.simgap sim G1 G2 --truth pingpong --draws 16-31 -j 4 > $OUT/r.txt
