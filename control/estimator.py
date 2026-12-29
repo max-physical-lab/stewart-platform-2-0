@@ -23,8 +23,12 @@ its hold for a pull. It is said to lie once its frames show no speed (control/kf
 pulls it then, to within about its drag. Where its drag alone may have stopped it, it tells of d too, as far as any one place does, and each place once.
 From there on x stands still until a frame shows it elsewhere, or all of them together that it creeps.
 
+**How uneven a ball is** differs from ball to ball: a new one is taken for the most uneven there is (`uneven`), and as it rolls for what its places have
+pulled by (kfkernel `uneven_found`). Taken for more than it is, a smooth ball has the plate turn against places that are not there; for less, a pit comes as a
+surprise.
+
 **A ball in a hand** is held or carried by what the model does not have, and what it does there teaches nothing of the plate or of the ball: d, f and c go back
-to what they were before it. The hand shows where a ball goes as no place pulls one (more than PULL_SD of `uneven` off the level) and where it stops (it stood
+to what they were before it. The hand shows where a ball goes as no place pulls one (more than HAND_PULL off the level) and where it stops (it stood
 for a while before it is said to lie). After the first they are no surer than those of a ball just found: a hand that brought it may have taught them before.
 
 **Frames that do not show the ball** (a glint, a hand, the camera's own hops) are told by how far they are off where the ball should be, against what frames
@@ -62,7 +66,7 @@ FRAME_S = 1 / 120  # s between two frames (vision/camd_modes.py "ball")
 class KFSpec:
     meas_mm: float = 0.3  # position noise per axis: pixels + the host's pose belief
     accel: float = 30.0  # mm/s^1.5 (√PSD), unmodeled white acceleration: low, so camera noise does not read as velocity
-    uneven: float = 350.0  # mm/s², σ of the pull of one place about the plate's level (a tennis ball's: 180; docs/balance-limits.md)
+    uneven: float = 350.0  # mm/s², σ of the pull of one place about the plate's level, of a ball that has not rolled yet and at most (a tennis ball's: 180; docs/balance-limits.md)
     uneven_mm: float = 2.5  # mm, the way over which it changes
     sight_mm: float = 0.2  # mm, σ per axis of the error of a sighting that turns with the ball: a capsule-toy ball's measured 0.21 (hw/ballsample.py)
     sight_way: float = 1.0  # mm, the way over which it changes: that ball's
@@ -99,6 +103,7 @@ class BallKF:
         self._radius = self._heavy_radius = float(radius_mm)  # the last sighting's, and the one `heavy` was learnt at
         self._s = _Numbers(*map(float, astuple(spec)), self._radius)
         self.x: np.ndarray | None = None  # control/kfkernel.py's x, now
+        self._uneven2 = 0.0  # mm²/s⁴: kfkernel.uneven_found of this ball (`_any_ball`)
         self._hit = -np.inf  # until when x is a ball just hit, as one frame has it (kfkernel `_hit`), not _x taken on
         self.t = 0.0
         self.seen = -np.inf  # exposure time of the last frame with the ball
@@ -165,6 +170,7 @@ class BallKF:
         inputs = np.array(self._in).reshape(-1, 4)
         changed = self._told_radius(radius)
         if self.x is None:
+            self._any_ball()
             kfkernel.begin(self._x, self.P, self._m, self._Z, t_meas, z0, z1, blur, self._level, self._s)
             self.x = self._x.copy()
             kfkernel.on(self.x, inputs, t_meas, self._s)
@@ -213,7 +219,21 @@ class BallKF:
             kfkernel.forget_heavy(self._x, self.P, self._Z, self._s)
             x[18:21] = 0.0
             self._heavy_radius = self._radius
+            self._any_ball()
+        elif not hit and self._m[kfkernel.LIES] == 0:
+            self._rolled(math.hypot(self._x[2], self._x[3]) * max(taken - self._at, 0.0))
         return taken
+
+    def _any_ball(self) -> None:
+        """Nothing is known of how uneven the ball is."""
+        self._uneven2 = (self.spec.uneven / kfkernel.UNEVEN_BY) ** 2
+        self._s = self._s._replace(uneven=self.spec.uneven)
+
+    def _rolled(self, way: float) -> None:
+        """`way` mm more have shown how uneven it is."""
+        self._uneven2 = kfkernel.uneven_found(self._x, self.P, self._uneven2, way, self._s)
+        found = max(kfkernel.UNEVEN_BY * math.sqrt(self._uneven2), kfkernel.UNEVEN_MIN)
+        self._s = self._s._replace(uneven=min(found, self.spec.uneven))
 
     def restart(self) -> None:
         """What was followed was not this ball, or is lost: forget it, keep the inputs and the plate's level; the next frame starts anew."""

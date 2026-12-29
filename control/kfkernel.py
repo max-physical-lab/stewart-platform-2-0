@@ -31,9 +31,13 @@ SLOW = 8.0  # mm/s: the speed about which the drag turns round with the ball
 HEAVY_STEP = 0.1  # rad: the largest turn of the heavy vector done in one piece (`_heavy_ab`'s polynomials are exact to the last bit there)
 # mm/s² and a share: no ball rolls worse, none feels a tilt more differently from the one the host takes it for
 DRAG_MAX, GAIN_MAX = 1000.0, 0.3
-# × `uneven`: no place pulls a ball farther than this off the plate's level: what seems to is a hand that holds the ball, or carries it (`_not_its_own`). A deep
-# pit and a heavy side together do too, up to 7 times in 20 s; at 3 none does, but a ball that a hand carries off and lets go runs 60 mm past its target
-PULL_SD = 2.0
+# mm/s²: no place pulls a ball farther than this off the plate's level: what seems to is a hand that holds the ball, or carries it (`_not_its_own`). A deep
+# pit and a heavy side together do too, up to 7 times in 20 s; at 1050 none does, but a ball that a hand carries off and lets go runs 60 mm past its target
+HAND_PULL = 700.0
+# `uneven_found`: the way (mm) over which it is found; the share of the filter's own error taken out of what it finds (all of it makes a tennis ball smooth,
+# 48-79 mm/s² of its 167, and none makes a smooth ball rough, 190); × what is found, and no less than (mm/s²), what a place is taken for: a ball pulls hardest
+# in its few steep pits, which a frame shows late
+UNEVEN_WAY, UNEVEN_OWN, UNEVEN_BY, UNEVEN_MIN = 60.0, 0.5, 2.0, 100.0
 LEVEL_WALK, DRAG_WALK = 20.0, 10.0  # mm/s² per √s
 
 NOISE_GAP = 0.06  # s: four frames within this long tell the noise; over a gap they do not
@@ -308,6 +312,19 @@ def step(x, P, a0, a1, dt, s):
 
 
 @numba.njit(cache=True)
+def uneven_found(x, P, was, rolled, s):
+    """The mean square (mm²/s⁴ per axis) of the pull of this ball's places about the level, found to be `was` before it rolled `rolled` mm more. What the filter
+    says of a place is smaller than its pull by the share `told` of the prior that the frames have settled, and has some of the rest in it as its own error."""
+    prior = s.uneven * s.uneven
+    ex, ey = x[4] - x[6], x[5] - x[7]
+    left = (P[4, 4] + P[5, 5] + P[6, 6] + P[7, 7] - 2 * P[4, 6] - 2 * P[5, 7]) / 2
+    told = min(max(1 - left / prior, 0.0), 1.0)
+    share = min(rolled / UNEVEN_WAY, 1.0)
+    new = (ex * ex + ey * ey) / 2 - UNEVEN_OWN * told * (1 - told) * prior
+    return max(was + share * (new - told * told * was), 0.0)
+
+
+@numba.njit(cache=True)
 def _made_up(F, P, i, j, sd, way):
     """What a step forgets of what `_changes` with the way, put back into P: any one's is `sd`."""
     var, slope = sd * sd, sd * sd / (way * way)
@@ -488,7 +505,8 @@ def _odd(x, P, m, Z, t, z0, z1, R, s):
     forecast by more than ODD_SD of what the frames before missed it by is odd, and only the third odd one in a row is believed. Where nothing that is known of
     the ball can have brought it there (`far`; for a ball that lay the one way to be odd) that one is not believed either, but where the three lie on one line,
     as two always do: then the ball was hit. It is where they say, and as fast as the time they span can tell, against `v0`. Three that agree with nothing, not
-    with each other either, and the last of them within BESIDE, are a camera that has got worse: the noise is taken for twice as much, until they agree again."""
+    with each other either, and the last of them within BESIDE, are a camera that has got worse: the noise is taken for twice as much, until they agree again.
+    After an odd one what pulls the ball may be any ball's, not only what this one's places have shown."""
     dx, dy, n = z0 - x[0] - x[13], z1 - x[1] - x[14], m[ODD]
     off = dx * dx + dy * dy
     miss = off / ((_sighting_var(P, 0) + _sighting_var(P, 1)) / 2 + R)
@@ -498,6 +516,9 @@ def _odd(x, P, m, Z, t, z0, z1, R, s):
         if miss <= ODD_SD * ODD_SD * (1.0 if m[LIES] > 0 else m[MISS]):
             m[ODD] = 0.0
             return False
+    if m[LIES] == 0:  # (a hand that takes up a smooth ball is not known for one from what this ball's places pull by)
+        for i in (4, 5):
+            P[i, i] += max(HAND_PULL * HAND_PULL / 4 - s.uneven * s.uneven, 0.0)
     a, b = m[ODDS : ODDS + 3], m[ODDS + 3 : ODDS + 6]
     if far and n == 2:
         span = t - a[0]
@@ -576,13 +597,13 @@ def _unlearns(x, m, Z, t):
 
 
 @numba.njit(cache=True)
-def _not_its_own(x, a0, a1, was, s):
+def _not_its_own(x, a0, a1, was):
     """Whether the ball goes as none does by itself: it would take a pull no place has, with the level, the drag and the gain as they `was` at the oldest of
     its last frames (what they have changed by since then, under the tilt's pull a, may be the hand's too)."""
     n, gain, drag = math.sqrt(x[2] * x[2] + x[3] * x[3] + SLOW * SLOW), x[9] - was[6], x[8] - was[5]
     ex = x[4] - was[3] + (x[18] - was[7]) + gain * a0 - drag * x[2] / n
     ey = x[5] - was[4] + (x[19] - was[8]) + gain * a1 - drag * x[3] / n
-    return ex * ex + ey * ey > (PULL_SD * s.uneven) ** 2
+    return ex * ex + ey * ey > HAND_PULL * HAND_PULL
 
 
 @numba.njit(cache=True)
@@ -600,7 +621,7 @@ def frame(x, P, m, Z, t, z0, z1, R, blur, a0, a1, s):
     x[8] = min(max(x[8], 0.0), DRAG_MAX)
     x[9] = min(max(x[9], -GAIN_MAX), GAIN_MAX)
     was = Z[max(0, int(m[COUNT]) - FRAMES) % FRAMES]
-    if _not_its_own(x, a0, a1, was, s):
+    if _not_its_own(x, a0, a1, was):
         _unlearns(x, m, Z, was[0])
         _unsure(x, P, s.level0 * s.level0, s)
     lean = math.sqrt(x[6] * x[6] + x[7] * x[7])
@@ -614,7 +635,7 @@ def frame(x, P, m, Z, t, z0, z1, R, blur, a0, a1, s):
         m[LIES], m[AT], m[AT + 1], m[SINCE] = 1.0, px, py, t
         x[0], x[1], x[2], x[3] = px - x[13], py - x[14], 0.0, 0.0
         _unlearns(x, m, Z, t - STILL_S)  # (it stood all that time)
-        zx, zy, most = -(1 + x[9]) * a0 - x[18], -(1 + x[9]) * a1 - x[19], PULL_SD * s.uneven
+        zx, zy, most = -(1 + x[9]) * a0 - x[18], -(1 + x[9]) * a1 - x[19], HAND_PULL
         if (zx - x[6]) ** 2 + (zy - x[7]) ** 2 > most * most:  # (held by something else, it says nothing)
             x[4], x[5] = x[6], x[7]
             return
