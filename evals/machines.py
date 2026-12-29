@@ -41,9 +41,12 @@ MACHINE = {
         "MEASURED, REAL: exposure to the host, 24.6 to 25.1 the median of each of 20 runs of 12-25, 95 % of the frames under 26.3 at the most",
     ),
     "noise_px": Range(
-        0.04,
+        0.02,
         0.15,
-        "MEASURED, REAL: the sightings of a ball at rest scatter by 0.014 to 0.046 mm in 39 of the 40 axes of 20 runs of 12-25, 0.089 in the last (0.33 mm a px)",
+        "MEASURED, REAL: what a frame of a rolling ball is off the parabola through the three before it is a noise of 0.007 to 0.014 mm (tennis, ping-pong, soft "
+        "baseball; 30 ball tests) and of 0.033 to 0.055 (a capsule-toy ball; 4), at 0.33 mm a px. At rest it is 0.004 to 0.006: the 0.014 to 0.046 that a "
+        "resting ball's sightings scatter by is a slow wander, not a noise from frame to frame",
+        log=True,
     ),
 }
 BUILD = {  # x the simulated machine's own (evals/perturb.py)
