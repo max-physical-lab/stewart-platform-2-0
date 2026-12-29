@@ -2,6 +2,7 @@
 words; host/machine/absent.py: an open's failure is sorted into its cause (what the board state reads while no session is open)."""
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -84,6 +85,11 @@ def test_the_states_are_in_layer_order():
 def test_the_frame_block_names_its_legs_and_why():
     b = classify(Facts(state="off", fault="legs [2, 4] give no read", unread=(2, 4)))
     assert b["state"] == "legs_unread" and b["legs"] == [2, 4]
+    # the power came back with leg 4's cable off: that leg is named, not the supply
+    dark = Facts(state="fault", fault="no reply", unread=(0, 1, 2, 3, 4, 5), motor="on")
+    b = classify(replace(dark, back=(0, 1, 2, 3, 5)))
+    assert (b["state"], b["legs"]) == ("legs_unread", [4]) and "no answer from the drive of legs [4]" in str(b["why"])
+    assert classify(replace(dark, back=(0, 1), motor="off"))["state"] == "no_motor_power"
     assert classify(Facts(state="off", qok=0b111011))["legs"] == [2]
     assert classify(Facts(state="on", mode="move")) == {"state": "running", "why": "move", "legs": []}
 

@@ -244,6 +244,7 @@ def facts(
         host_dead=failed,
         link_lost=lost,
         unread=tuple(unread(st)),
+        back=tuple(st.back or ()),
         state=st.state,
         fault=st.fault,
         pose_lost=pose_lost,

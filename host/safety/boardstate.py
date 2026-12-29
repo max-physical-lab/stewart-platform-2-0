@@ -13,7 +13,8 @@ means (host/client/digest.py says it to an agent; what to run is host/safety/pow
                 no_answer       the port opened but the G474 gave no status
                 link_down       a session's link went silent (its own reconnect goes on)
     drives      no_motor_power  the G474 answers but no leg gives an encoder read (the motor supply is off, or no drive answers)
-                legs_unread     the G474 answers but some legs give no encoder read (those drives)
+                legs_unread     the G474 answers but some legs give no encoder read (those drives), or none does and some drives answer
+                                (the legs named are the ones whose drive does not)
     board       booting         the firmware configures the drives and finds each crank
                 fault           the firmware's fault (a drive tripped or went silent): the other legs hold
                 enabling        the drives come on where they stand, then every leg goes a little out and back to show that its motor follows
@@ -158,6 +159,7 @@ class Facts:
     tripped: str | None = (
         None  # the runner's last guard trip, until the drives are on again (host/served/rtrun.py on_telemetry)
     )
+    back: tuple[int, ...] = ()  # the legs with no crank angle whose drive answers the heartbeat (STATUS.back)
     motor: str | None = (
         None  # the G474's motor supply switch as its last HEALTH said: 'on' / 'off' (None: no switch to tell, e.g. an older firmware)
     )
@@ -181,19 +183,27 @@ def classify(f: Facts) -> Board:
     if (
         f.unread and f.state != "booting"
     ):  # (booting: no reads yet, by design) the drives' layer comes before the firmware's word for it
-        return _drives(f.unread, f.fault, f.motor)
+        return _drives(f)
     return _firmware(f) or _position(f) or _ready(f)
 
 
 MOTOR_OFF_WHY = "the host switched the motor power off (power motor on brings it back)"  # the switch said off: not a supply that is missing
+BOOTED_WHY = "every drive answers and none has a crank angle yet"
 NO_SUPPLY_WHY = "no supply seen: the motor power is on and no drive answers"  # the switch said on: the supply or the drives are not there
 
 
-def _drives(unread: tuple[int, ...], why: str | None, motor: str | None = None) -> Board:
-    state = "no_motor_power" if len(unread) == 6 or not unread else "legs_unread"
-    if state == "no_motor_power" and motor in ("on", "off"):
-        why = MOTOR_OFF_WHY if motor == "off" else NO_SUPPLY_WHY
-    return _out(state, why, unread)
+def _drives(f: Facts) -> Board:
+    if len(f.unread) < 6:
+        return _out("legs_unread", f.fault, f.unread)
+    if f.motor == "off":
+        return _out("no_motor_power", MOTOR_OFF_WHY, f.unread)
+    silent = [leg for leg in f.unread if leg not in f.back]
+    if f.back and silent:  # some drives answer, so the supply is there: the silent ones are what is wrong
+        why = f"no answer from the drive of legs {silent}; those of legs {list(f.back)} answer, with no crank angle yet"
+        return _out("legs_unread", why, silent)
+    if f.back:
+        return _out("no_motor_power", BOOTED_WHY, f.unread)
+    return _out("no_motor_power", NO_SUPPLY_WHY if f.motor == "on" else f.fault, f.unread)
 
 
 def _absent(f: Facts) -> Board:
