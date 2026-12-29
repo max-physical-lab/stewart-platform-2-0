@@ -10,6 +10,9 @@ from pathlib import Path
 
 from core import paths
 
+# Why: only a stuck git may end a lookup. It takes 0.4 s, and 65 s in macOS's background band under load, where a queued
+# deploy runs while the bench is powered; ended there, the deploy is told that the daemon is missing.
+HANG_S = 600.0
 _STAMPED: dict[tuple[str, int, int], str] = {}  # (path, mtime_ns, size) -> the key its stamp names; known keys only
 started: Binary | None = (
     None  # the daemon the hub resolved at its start (start()); a status of a hub with no daemon of its own reads it
@@ -51,7 +54,7 @@ def _ask(root: str, cache: str, *args: str) -> tuple[str, str]:
             env={**os.environ, "SP2_RTCORE_CACHE": cache},
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=HANG_S,
         )
     except (OSError, subprocess.SubprocessError) as exc:
         return "", str(exc)
@@ -117,7 +120,7 @@ def _runnable(path: Path) -> bool:
 def _head_sha(root: str) -> str | None:
     """The checkout's commit, None outside git."""
     try:
-        done = subprocess.run(["git", "-C", root, "rev-parse", "HEAD"], capture_output=True, text=True, timeout=30)
+        done = subprocess.run(["git", "-C", root, "rev-parse", "HEAD"], capture_output=True, text=True, timeout=HANG_S)
     except (OSError, subprocess.SubprocessError):
         return None
     return done.stdout.strip() or None if done.returncode == 0 else None
