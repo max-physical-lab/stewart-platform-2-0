@@ -1405,3 +1405,4 @@ fwl3 cmd fw-log-frame fwl-emu-b for i in 1 2 3 4 5; do echo "run $i" >> $OUT/r.t
 fwl4 cmd fw-log-frame fwl-rust sh tools/rust-test.sh -p sp2-daemon > $OUT/r.txt 2>&1; echo rc=$? >> $OUT/r.txt
 fwl6 cmd fw-log-frame fwl-red2 git checkout d81097f46c -- rtcore && sh tools/test-one.sh tests/test_realdiag_emu.py > $OUT/r.txt 2>&1; echo rc=$? >> $OUT/r.txt
 fwl7 cmd fw-log-frame fwl-emu2a for i in 1 2 3 4 5; do echo "run $i" >> $OUT/r.txt; sh tools/test-one.sh tests/test_realdiag_emu.py >> $OUT/r.txt 2>&1; echo "rc=$?" >> $OUT/r.txt; done
+fwl8 cmd fw-log-frame fwl-emu2b for i in 1 2 3 4 5; do echo "run $i" >> $OUT/r.txt; sh tools/test-one.sh tests/test_realdiag_emu.py >> $OUT/r.txt 2>&1; echo "rc=$?" >> $OUT/r.txt; done
