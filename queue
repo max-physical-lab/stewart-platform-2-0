@@ -422,3 +422,4 @@ ko1632-1663-s3w20-tennis-H3 cmd main ko1632-1663-s3w20-tennis-H3 echo IiIiVGhyb3
 sg-pp-r6 cmd main sg-pp-r6 uv run python -m evals.simgap sim F1 F2 F3 G1 G2 G4 G5 --truth pingpong:heavy=4.4e-4,roll=8.5e-5,relief=0.0105 --draws 0-7 -j 4 > $OUT/r.txt
 sg-pp-r6s cmd main sg-pp-r6s uv run python -m evals.simgap sim F1 F2 F3 G1 G2 G4 G5 --truth pingpong:heavy=4.4e-4,roll=8.5e-5,relief=0.0105,relief_len=2e-3 --draws 0-7 -j 4 > $OUT/r.txt
 sgo-0-15-F1F2F3 cmd trial-pp-own sgo-0-15-F1F2F3 uv run python -m evals.simgap sim F1 F2 F3 --truth pingpong --draws 0-15 -j 4 > $OUT/r.txt
+sgo-0-15-G1G2 cmd trial-pp-own sgo-0-15-G1G2 uv run python -m evals.simgap sim G1 G2 --truth pingpong --draws 0-15 -j 4 > $OUT/r.txt
