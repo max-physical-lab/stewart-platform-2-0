@@ -1,3 +1,11 @@
+fwh-1 cmd fw-log-frame fwh-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work fw-log-frame --again /tmp/again
+fwh-2 cmd fw-log-frame fwh-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work fw-log-frame --again /tmp/again
+fwh-3 cmd fw-log-frame fwh-3 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work fw-log-frame --again /tmp/again
+fwh-4 cmd fw-log-frame fwh-4 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work fw-log-frame --again /tmp/again
+fwh-5 cmd fw-log-frame fwh-5 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work fw-log-frame --again /tmp/again
+fwh-6 cmd fw-log-frame fwh-6 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work fw-log-frame --again /tmp/again
+fwh-7 cmd fw-log-frame fwh-7 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work fw-log-frame --again /tmp/again
+fwh-8 cmd fw-log-frame fwh-8 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work fw-log-frame --again /tmp/again
 fwg-1 cmd fw-log-frame fwg-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work fw-log-frame --again /tmp/again
 fwg-2 cmd fw-log-frame fwg-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work fw-log-frame --again /tmp/again
 fwg-3 cmd fw-log-frame fwg-3 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work fw-log-frame --again /tmp/again
