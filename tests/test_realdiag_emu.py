@@ -2,6 +2,7 @@
 board's is; a machine that streams (a drive on) refuses it with its code and reads nothing."""
 
 import re
+import threading
 
 import pytest
 
@@ -36,6 +37,49 @@ def test_fw_log_on_the_emulator_is_the_cores_text_and_parses(cold):
         "booting",
         "fault",
     )  # the drives are not on: the read was allowed
+
+
+def _fan_asked_at_once(machine, log_first):
+    """A fan command and a `fw log` asked at once, from two threads, `log_first` asked first when true.
+    Both answers, as `(fan_state, log)`; either answer's failure is raised here, in the test's thread."""
+    asking = threading.Event()
+    outcome = {}
+
+    def ask(name, call):
+        def run():
+            asking.set()
+            try:
+                outcome[name] = call()
+            except Exception as e:  # asserted on below, in this thread
+                outcome[name] = e
+
+        return run
+
+    fan = threading.Thread(target=ask("fan", lambda: machine.fan(500)), daemon=True, name="fan-at-once")
+    log = threading.Thread(target=ask("log", lambda: machine.diag(1.0)), daemon=True, name="log-at-once")
+    first, second = (log, fan) if log_first else (fan, log)
+    first.start()
+    assert asking.wait(5), "the first ask never started"
+    second.start()
+    first.join(10)
+    second.join(10)
+    assert not first.is_alive() and not second.is_alive(), "an answer never came"
+    for name in ("fan", "log"):
+        if isinstance(outcome[name], Exception):
+            raise AssertionError(f"{name} was not answered: {outcome[name]!r}") from outcome[name]
+    return outcome["fan"], outcome["log"]
+
+
+def test_a_command_asked_just_before_fw_log_is_answered(cold):
+    fan, got = _fan_asked_at_once(cold.machine, log_first=False)
+    assert fan.level == 500
+    assert got["complete"] and got["text"].endswith("LOG end\n")
+
+
+def test_a_command_asked_at_once_after_fw_log_is_answered(cold):
+    fan, got = _fan_asked_at_once(cold.machine, log_first=True)
+    assert fan.level == 500
+    assert got["complete"] and got["text"].endswith("LOG end\n")
 
 
 def test_a_streaming_machine_refuses_and_reads_nothing(booted):

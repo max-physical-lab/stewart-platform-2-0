@@ -28,6 +28,7 @@ pub(super) const UNANCHORED_ENABLE: &str = "no STATUS of this connection on a re
 #[allow(clippy::too_many_arguments)]
 pub(super) fn flush_outbound(
     port: &PortFd,
+    dec: &mut Decoder,
     cfg: &mut SerialConfig,
     seq: &mut u16,
     origin: Instant,
@@ -210,7 +211,7 @@ pub(super) fn flush_outbound(
                     "streaming: Release first (console is read with drives off)".to_string(),
                 )
             } else {
-                match read_diag_log(port, wait_s, origin, shutdown) {
+                match read_diag_log(port, wait_s, origin, shutdown, dec, cfg, ch, st, stop, link) {
                     Ok(t) => (true, t),
                     Err(e) => (false, e),
                 }

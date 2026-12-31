@@ -621,6 +621,7 @@ fn pump_connected(
         ch.beat.enter(Phase::Flush);
         if let Err(why) = flush_outbound(
             port,
+            dec,
             cfg,
             seq,
             origin,
@@ -1193,8 +1194,10 @@ pub(crate) mod offline_tests {
             pending_motion: None,
             enable_seq: None,
         };
+        let mut dec = Decoder::new();
         let got = flush_outbound(
             &port,
+            &mut dec,
             &mut config(),
             &mut 0,
             origin,
@@ -1279,8 +1282,10 @@ pub(crate) mod offline_tests {
             pending_motion: None,
             enable_seq: None,
         };
+        let mut dec = Decoder::new();
         let got = flush_outbound(
             &port,
+            &mut dec,
             &mut cfg,
             &mut 0,
             origin,

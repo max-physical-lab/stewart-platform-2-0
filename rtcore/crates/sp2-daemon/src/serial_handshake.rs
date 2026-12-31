@@ -17,7 +17,7 @@ mod console;
 mod probe;
 
 pub use connect::handshake;
-pub use console::read_diag_log;
+pub(crate) use console::read_diag_log;
 pub use probe::ProbeSeqs;
 
 const CONNECT_TIMEOUT_S: f64 = 3.0;
