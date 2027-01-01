@@ -19,7 +19,7 @@ from __future__ import annotations
 import logging
 import threading
 
-from host import jsonlog
+from hwc.ops import jsonlog
 from host.session import powerverb
 from . import realturn
 

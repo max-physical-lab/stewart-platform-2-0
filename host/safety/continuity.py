@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, TypeIs, TypedDict
 
-from core import durable
+from hwc.ops import durable
 from host.base.fwcfg import QOK_ALL  # the firmware's qok mask (fwcfg is stdlib only, as this module is)
 
 # Of a turn: the refusal limit for a leg's residue from its reference. The firmware owns it (fw_turn_pick); tests/test_fw_pins.py pins this copy
@@ -165,7 +165,7 @@ def write_last_pose(
     doubt_why: str | None = None,
     doubt_t: float | None = None,
 ) -> None:
-    """Durable through core/durable.py: a crash leaves the old file whole. Owner process only; the caller checks `may_write` and the pacer.
+    """Durable through hwc.ops.durable: a crash leaves the old file whole. Owner process only; the caller checks `may_write` and the pacer.
     A non-finite q (or t) raises ValueError before any file is made: the file never holds a NaN. A doubt's reason and time ride beside
     `doubt` when given, so the next open says them again instead of a generic turn unknown."""
     rec: dict[str, Any] = {"v": 1, "t": t, "seq": seq, "frame": frame, "q_rad": [float(x) for x in q], "rest": rest} | (

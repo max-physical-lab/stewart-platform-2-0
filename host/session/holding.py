@@ -29,7 +29,8 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from urllib.parse import quote
 
-from core import durable, paths
+from core import paths
+from hwc.ops import durable
 from host.cal.calhist import flock
 from host.contract.verbs import SCOPES, admits
 

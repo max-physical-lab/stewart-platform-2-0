@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import json
 
-from core import durable
+from hwc.ops import durable
 from hw.ball import BALLS
 from host.machine.balllag import OUT, PROTOCOL, lag_terms
 from host.machine.timing import FILES

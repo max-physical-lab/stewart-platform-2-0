@@ -12,7 +12,7 @@ from contextlib import nullcontext
 
 import logging
 
-from host import jsonlog
+from hwc.ops import jsonlog
 from host.link import stopnote, wire
 from host.machine import light as lightmod
 from host.machine import motorsupply

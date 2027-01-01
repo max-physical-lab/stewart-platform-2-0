@@ -48,7 +48,7 @@ import tty
 from dataclasses import replace
 
 
-from host import jsonlog
+from hwc.ops import jsonlog
 from host.base.rate import HOST_HZ
 from host.emu import board as B
 from host.emu import geomsim
@@ -515,7 +515,7 @@ def esp_wires(plant: str, board: B.Board, seed: int) -> list:
 
 
 def main(argv=None) -> None:
-    jsonlog.configure()  # the host's one log format (host/jsonlog.py): the emulator's stderr lines are JSON too
+    jsonlog.configure()  # the host's one log format (hwc.ops.jsonlog): the emulator's stderr lines are JSON too
     args = _parse(argv)
     ident = None if args.geometry == "cad" or args.plant != "mujoco" else geomsim.load_or_refuse(rig_of())
     mech = None if ident is None else ident["legs"]

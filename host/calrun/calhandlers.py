@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import logging
 
-from host import jsonlog
+from hwc.ops import jsonlog
 from host.session import leasing
 from host.calrun import calcurrent, calreads, calwrites
 from host.cal import calib as _calib

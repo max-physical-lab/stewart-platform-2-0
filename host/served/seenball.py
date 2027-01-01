@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 from core import paths
-from core.durable import replace_file
+from hwc.ops.durable import replace_file
 
 
 def path(kind: str) -> Path:

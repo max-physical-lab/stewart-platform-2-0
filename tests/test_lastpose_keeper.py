@@ -7,7 +7,7 @@ from typing import Any, cast
 
 import pytest
 
-from core import durable
+from hwc.ops import durable
 from host.safety import continuity as c
 from host.safety.lastpose import HOUSEKEEP, Keeper
 

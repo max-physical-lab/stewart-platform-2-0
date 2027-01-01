@@ -18,7 +18,8 @@ from typing import Any
 
 from . import calhist
 from .calhist import Entry, canonical
-from core import durable, owner
+from core import owner
+from hwc.ops import durable
 from core.paths import calibration_path
 from ..link.calmodel import CalibrationError
 from ..link.calmodel import validate

@@ -22,7 +22,7 @@ from hwc.serve import deployinfo as hwc_deployinfo
 
 from core import paths
 from core.rig import rig_of
-from host import jsonlog
+from hwc.ops import jsonlog
 from host.base.stallwatch import LoopWatch
 from host.base.buildid import BUILD
 from host.base.rigdata import PLATFORM

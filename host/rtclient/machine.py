@@ -17,7 +17,7 @@ import numpy as np
 
 from core import cpuuse, paths
 from kin.tilt import TiltCone
-from host import jsonlog
+from hwc.ops import jsonlog
 from host.base import stallctx
 from host.base.rate import HOST_HZ
 from host.link import stopnote, wire

@@ -20,7 +20,7 @@ from pathlib import Path
 import mujoco
 import numpy as np
 
-from core import durable
+from hwc.ops import durable
 from hw.ball import Ball
 from hw.params import HOLD_SOLIMP, HOLD_SOLREF
 from plant import mjb
@@ -85,7 +85,7 @@ def specs(i: dict) -> mujoco.MjSpec:
 
 
 def build(i: dict, out: str, name: str | None) -> None:
-    """Compile `inputs` and write `out` + .mjb and .json, each whole (core/durable.py), the json last: it marks a complete set. `name`: the name the caller gave the model
+    """Compile `inputs` and write `out` + .mjb and .json, each whole (hwc.ops.durable), the json last: it marks a complete set. `name`: the name the caller gave the model
     (plant/mjb.py); this process's own must match it, so a source that changed between the two is refused, not cached under the old name."""
 
     if name is not None and mjb.name(i) != name:

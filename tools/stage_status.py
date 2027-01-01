@@ -10,7 +10,7 @@ import os
 import subprocess
 from pathlib import Path
 
-from core import durable
+from hwc.ops import durable
 from jobreg import _now  # beside this file: tools/ is not a package (tools/stages.py puts it on the path)
 
 ROOT = Path(__file__).resolve().parent.parent

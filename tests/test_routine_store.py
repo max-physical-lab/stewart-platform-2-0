@@ -52,7 +52,7 @@ def test_a_taken_name_and_a_saved_routine_are_refused_and_nothing_is_written_ove
 
 
 def test_a_failed_document_write_takes_its_table_back(tmp_path, monkeypatch):
-    from core import durable
+    from hwc.ops import durable
 
     real = durable.write_file
 

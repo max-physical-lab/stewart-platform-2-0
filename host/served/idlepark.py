@@ -25,7 +25,7 @@ import time
 from functools import partial
 from pathlib import Path
 
-from core import durable
+from hwc.ops import durable
 from host.base.refused import PASSING, Refused
 from host.safety.certify import Work
 from host.session import leasing

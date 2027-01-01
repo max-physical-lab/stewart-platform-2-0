@@ -33,7 +33,7 @@ import numpy as np
 from hwc.serve.deployinfo import energized
 
 from core import paths
-from host import jsonlog
+from hwc.ops import jsonlog
 from host.base.stopthread import join as join_thread
 from host.base.worker import Worker
 from host.cal import calib

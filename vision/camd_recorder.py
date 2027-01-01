@@ -22,7 +22,7 @@ from typing import Protocol
 import cv2
 import numpy as np
 
-from core import durable
+from hwc.ops import durable
 
 IMG_EVERY = 0.5  # s between saved images in mode=plate
 LENS_MIN = 20  # corners a lens-mode frame needs to be kept

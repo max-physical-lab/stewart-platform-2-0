@@ -37,7 +37,7 @@ from pathlib import Path
 from typing import Any
 
 from core import paths
-from host import jsonlog
+from hwc.ops import jsonlog
 from host.base.buildid import BUILD
 from host.base.refused import JOURNAL_LATE, Refused, is_int
 from host.base.rigdata import PARK_TOL

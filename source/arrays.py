@@ -12,7 +12,7 @@ memory and not shared. Every array handed out is read-only, from the disk or not
 every process (numba refuses at typing). build() returns arrays of its own: in memory they are frozen as views, not copied, so
 an array build() also holds elsewhere could still be written through that other name.
 
-A set is a directory of .npy files written by the building process into a temporary directory, flushed to the medium and renamed into place (core/durable.py): a
+A set is a directory of .npy files written by the building process into a temporary directory, flushed to the medium and renamed into place (hwc.ops.durable): a
 reader sees a whole set or none, after a crash too. One build per set at a time across processes (flock): the others wait, then map
 it. SP2_ARRAY_CACHE moves the cache (default ~/.cache/sp2-arrays). A set costs seconds to build again, so each build drops the sets no
 process mapped for GC_DAYS; a process holding a dropped set's files keeps
@@ -32,7 +32,7 @@ from pathlib import Path
 
 import numpy as np
 
-from core import durable
+from hwc.ops import durable
 from source.jitcache import key as source_key
 from source.jitdir import TOOLCHAIN
 
@@ -109,7 +109,7 @@ def _frozen(arrays: tuple[np.ndarray, ...]) -> tuple[np.ndarray, ...]:
 
 
 def _save(out: Path, arrays: tuple[np.ndarray, ...]) -> None:
-    """The set in place (core/durable.py: each file and the directory flushed to the medium, then renamed; raises with nothing in
+    """The set in place (hwc.ops.durable: each file and the directory flushed to the medium, then renamed; raises with nothing in
     place, a temporary left only by a kill)."""
     tmp = Path(tempfile.mkdtemp(prefix=".tmp-", dir=out.parent))
     try:

@@ -26,8 +26,7 @@ from importlib import metadata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))  # the repo's core package under isolated mode
-from core import durable
+from hwc.ops import durable
 
 BASELINE = ROOT / "tools" / "complexity_baseline.json"
 CC_LIMIT = 16  # the offence is cyclomatic complexity >= 16

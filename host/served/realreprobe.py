@@ -10,7 +10,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from host import jsonlog
+from hwc.ops import jsonlog
 from host.base.fwcfg import const
 from host.base.linkvocab import LinkError, Unanswered
 from host.base.refused import Refused

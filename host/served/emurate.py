@@ -18,7 +18,7 @@ import logging
 import threading
 import time
 
-from host import jsonlog
+from hwc.ops import jsonlog
 from host.session.basicmodes import at_rest
 
 IDLE_S = 60.0  # s of the idle state before the clock slows

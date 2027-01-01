@@ -12,7 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
-from host import jsonlog
+from hwc.ops import jsonlog
 from ..cal.calstore import CalStore, Conflict
 
 _LOG = logging.getLogger("host.served.reallive")

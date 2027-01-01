@@ -55,7 +55,7 @@ from host.tapes import tape
 from hw.ball import BALLS, BENCH
 from .realsensor import open_sensor
 from host.session.basicmodes import cut
-from host import jsonlog
+from hwc.ops import jsonlog
 
 if TYPE_CHECKING:
     from ..emu.process import EmuProcess

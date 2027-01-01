@@ -28,7 +28,7 @@ import sys
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
-from host import jsonlog
+from hwc.ops import jsonlog
 from host.session import modegate
 
 if TYPE_CHECKING:
@@ -43,7 +43,7 @@ SHAPES_MAX = 16  # the distinct failure shapes printed for one live: beyond it a
 
 
 def say(msg: str, log: EventLog | None = None) -> None:
-    """The failure's log line (host/jsonlog.py). A stream that cannot take it (full, closed, broken in any way) is no reason to stop the
+    """The failure's log line (hwc.ops.jsonlog). A stream that cannot take it (full, closed, broken in any way) is no reason to stop the
     frames: the reason is recorded in the event log when one is given (`log`), and the frames go on."""
     if sys.stderr is None:  # no stream: no line, and no fallback to stdout
         return

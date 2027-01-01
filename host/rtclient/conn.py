@@ -18,7 +18,8 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
-from core import durable, threadqos
+from core import threadqos
+from hwc.ops import durable
 
 from . import protocol as proto
 from .protocol import TapeSample, Telemetry

@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from host import jsonlog
+from hwc.ops import jsonlog
 from host.link import wire
 from host.safety.supplywant import recorded_value, save_value
 

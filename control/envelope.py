@@ -66,7 +66,8 @@ from hw.servo import SERVO_JSON
 from plant.ballbody import pivot
 from kin.tilt import lean, tilt_pose, toward
 from plant.plant import Plant
-from core import durable, paths
+from core import paths
+from hwc.ops import durable
 from core.angle import floor2
 from source import kept, provenance
 from twin import materials

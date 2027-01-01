@@ -1,4 +1,4 @@
-"""host/jsonlog.py: the host's one log format. Every line the server writes through `logging` is one JSON object with ts, level and
+"""hwc.ops.jsonlog: the host's one log format. Every line the server writes through `logging` is one JSON object with ts, level and
 event (issue #153). The converted call sites (eventlog, readypush) are the ones exercised: no server is started."""
 
 import io
@@ -9,7 +9,7 @@ from datetime import datetime
 
 import pytest
 
-from host import jsonlog
+from hwc.ops import jsonlog
 from host.base.eventlog import EventLog, io_error
 from host.served import readypush
 

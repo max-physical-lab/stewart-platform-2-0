@@ -35,7 +35,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.path.insert(0, str(ROOT))  # the repo's core package (durable writes; core.proc: the group kill both runners share)
 
 OUT = Path(
     os.environ.get("SP2_STAGES_DIR") or ROOT / "design" / "out" / "stages"
@@ -44,7 +43,7 @@ STALLED_RC = 124
 LOG_RC = 74  # EX_IOERR: the job ran, its log could not be written
 DUP_RC = 17
 
-from core.proc import kill_group, leader_start
+from hwc.ops.proc import kill_group, leader_start
 from jobreg import _now, duplicates, register, same_tree  # beside this file: tools/ is not a package
 from stage_status import Status, _slug  # the status file (tools/stage_status.py)
 from stage_pump import (
