@@ -8,7 +8,8 @@ from __future__ import annotations
 import functools
 import math
 import struct
-from typing import NamedTuple
+from collections.abc import Callable
+from typing import Any, NamedTuple
 
 from . import wirefan, wirempwr
 from .wireframe import WireError
@@ -77,43 +78,53 @@ def decode_amb_tail(b: bytes, m: MachineDef = STEWART) -> tuple[float | None, ..
     return tuple(math.radians(t / 10) if mask >> i & 1 else None for i, t in enumerate(tenths))
 
 
-def _tails(m: MachineDef) -> tuple[tuple[str, int], ...]:
-    """The tails `m`'s firmware sends, in order, each with its size; an older image's frame stops after its last."""
-    at = _layout(m)
-    return (
-        ("reset", _HEALTH_RESET.size),
-        ("turns", at.turns.size),
-        *((("aux", _HEALTH_AUX.size),) if m.esp else ()),
-        *((("fan", wirefan.TAIL.size),) if m.fan else ()),
-        ("mpwr", wirempwr.TAIL.size),
-        ("amb", at.amb.size),
-        ("down", _HEALTH_DOWN.size),
-        ("quiet", _HEALTH_QUIET.size),
-        ("tgt", _HEALTH_TGT.size),
+class _Tail(NamedTuple):
+    size: int
+    pack: Callable[[HealthMsg], bytes | None]  # None: the message has none, and no later tail goes without it
+    unpack: Callable[[bytes], dict[str, Any]]  # the HealthMsg fields it carries
+
+
+def _one(field: str, size: int, pack: Callable[[Any], bytes], unpack: Callable[[bytes], Any]) -> _Tail:
+    """A tail that is one field."""
+    return _Tail(
+        size, lambda msg: None if (v := getattr(msg, field)) is None else pack(v), lambda b: {field: unpack(b)}
     )
 
 
-def _pack_tail(name: str, msg: HealthMsg, m: MachineDef) -> bytes | None:
-    """The tail `name` of `msg` (None: it has none, and no later tail goes without it)."""
-    if name == "reset":
-        return None if msg.reset is None or msg.up_ms is None else _HEALTH_RESET.pack(msg.reset, msg.up_ms)
-    if name == "turns":
-        if msg.turns is None or msg.turns_crc is None:
-            return None
-        return _layout(m).turns.pack(*msg.turns, msg.turns_crc)
-    if name == "aux":
-        return None if msg.aux is None else _HEALTH_AUX.pack(*msg.aux)
-    if name == "fan":
-        return None if msg.fan is None else wirefan.tail(msg.fan)
-    if name == "mpwr":
-        return None if msg.mpwr is None else wirempwr.tail(msg.mpwr)
-    if name == "amb":
-        return None if msg.ambiguous is None else amb_tail(msg.ambiguous, m)
-    if name == "down":
-        return None if msg.down is None else _HEALTH_DOWN.pack(*msg.down)
-    if name == "quiet":
-        return None if msg.quiet is None else _HEALTH_QUIET.pack(*msg.quiet)
-    return None if msg.tgt is None else _HEALTH_TGT.pack(*msg.tgt)
+def _struct(field: str, layout: struct.Struct) -> _Tail:
+    return _one(field, layout.size, lambda v: layout.pack(*v), layout.unpack)
+
+
+def _reset(b: bytes) -> dict[str, Any]:
+    reset, up_ms = _HEALTH_RESET.unpack(b)
+    if reset >= len(RESETS):
+        raise WireError("health: reset cause out of range")
+    return {"reset": reset, "up_ms": up_ms}
+
+
+@functools.cache
+def _tails(m: MachineDef) -> tuple[_Tail, ...]:
+    """The tails `m`'s firmware sends, in order; an older image's frame stops after its last."""
+    turns, amb = _layout(m).turns, _layout(m).amb
+    return (
+        _Tail(
+            _HEALTH_RESET.size,
+            lambda msg: None if msg.reset is None or msg.up_ms is None else _HEALTH_RESET.pack(msg.reset, msg.up_ms),
+            _reset,
+        ),
+        _Tail(
+            turns.size,
+            lambda msg: None if msg.turns is None or msg.turns_crc is None else turns.pack(*msg.turns, msg.turns_crc),
+            lambda b: {"turns": turns.unpack(b)[: m.n], "turns_crc": turns.unpack(b)[m.n]},
+        ),
+        *((_struct("aux", _HEALTH_AUX),) if m.esp else ()),
+        *((_one("fan", wirefan.TAIL.size, wirefan.tail, wirefan.decode_tail),) if m.fan else ()),
+        _one("mpwr", wirempwr.TAIL.size, wirempwr.tail, wirempwr.decode_tail),
+        _one("ambiguous", amb.size, lambda v: amb_tail(v, m), lambda b: decode_amb_tail(b, m)),
+        _struct("down", _HEALTH_DOWN),
+        _struct("quiet", _HEALTH_QUIET),
+        _struct("tgt", _HEALTH_TGT),
+    )
 
 
 def encode_body(msg: HealthMsg, m: MachineDef = STEWART) -> bytes:
@@ -132,48 +143,33 @@ def encode_body(msg: HealthMsg, m: MachineDef = STEWART) -> bytes:
         *msg.tec,
         *msg.rec,
     )
-    for name, _ in _tails(m):
-        if (tail := _pack_tail(name, msg, m)) is None:
+    for tail in _tails(m):
+        if (packed := tail.pack(msg)) is None:
             break
-        body += tail
+        body += packed
     return body
 
 
 def decode_body(p: bytes, m: MachineDef = STEWART) -> HealthMsg:
     head = _layout(m).head
-    parts: dict[str, bytes] = {}
+    cut: list[tuple[_Tail, bytes]] = []
     end = head.size
-    for name, size in _tails(m):
+    for tail in _tails(m):
         if len(p) <= end:
             break
-        parts[name], end = p[end : end + size], end + size
+        cut.append((tail, p[end : end + tail.size]))
+        end += tail.size
     if len(p) != end:
         raise WireError("health: wrong length")
     v = head.unpack(p[: head.size])
     n, b = m.n, 6 + 5 * m.n
-    reset, up_ms = _HEALTH_RESET.unpack(parts["reset"]) if "reset" in parts else (None, None)
-    turns = _layout(m).turns.unpack(parts["turns"]) if "turns" in parts else None
-    if reset is not None and reset >= len(RESETS):
-        raise WireError("health: reset cause out of range")
+    fields: dict[str, Any] = {}
+    for tail, part in cut:
+        fields |= tail.unpack(part)
     return HealthMsg(
-        v[0],
-        v[1],
-        v[2],
-        v[3],
-        v[4],
-        v[5],
+        *v[:6],
         v[b : b + m.buses],
         v[b + m.buses : b + 2 * m.buses],
         *(v[6 + k * n : 6 + (k + 1) * n] for k in range(5)),
-        reset,
-        up_ms,
-        None if turns is None else turns[:n],
-        None if turns is None else turns[n],
-        _HEALTH_AUX.unpack(parts["aux"]) if "aux" in parts else None,
-        wirefan.decode_tail(parts["fan"]) if "fan" in parts else None,
-        wirempwr.decode_tail(parts["mpwr"]) if "mpwr" in parts else None,
-        decode_amb_tail(parts["amb"], m) if "amb" in parts else None,
-        _HEALTH_DOWN.unpack(parts["down"]) if "down" in parts else None,
-        _HEALTH_QUIET.unpack(parts["quiet"]) if "quiet" in parts else None,
-        _HEALTH_TGT.unpack(parts["tgt"]) if "tgt" in parts else None,
+        **fields,
     )
