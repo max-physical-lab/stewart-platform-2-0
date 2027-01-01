@@ -6,16 +6,17 @@ from __future__ import annotations
 import struct
 
 from .wireframe import WireError, frame, from_us, to_us
-from host.base.linkvocab import N, T_FDIAG, DiagRead, FollowDiag
+from host.base.fwcfg import STEWART, MachineDef
+from host.base.linkvocab import T_FDIAG, DiagRead, FollowDiag
 
 _HEAD = struct.Struct("<HBBBqq3fB")  # n, leg, end, hold, t, done, command, read, origin, count
 _READ = struct.Struct("<BqqB6s")  # code, asked, answered, len, data
 _DATA = 6
 
 
-def encode(msg: FollowDiag) -> bytes:
-    if not 0 <= msg.leg < N or any(len(r.data) > _DATA for r in msg.reads):
-        raise WireError(f"follow diagnosis {msg!r}: a leg 0-{N - 1}, at most {_DATA} bytes a register")
+def encode(msg: FollowDiag, m: MachineDef = STEWART) -> bytes:
+    if not 0 <= msg.leg < m.n or any(len(r.data) > _DATA for r in msg.reads):
+        raise WireError(f"follow diagnosis {msg!r}: a leg 0-{m.n - 1}, at most {_DATA} bytes a register")
     head = _HEAD.pack(
         msg.n,
         msg.leg,
@@ -34,10 +35,10 @@ def encode(msg: FollowDiag) -> bytes:
     )
 
 
-def decode(p: bytes) -> FollowDiag:
+def decode(p: bytes, m: MachineDef = STEWART) -> FollowDiag:
     n, leg, end, hold, t, done, command, read, origin, count = _HEAD.unpack(p[: _HEAD.size])
     body = p[_HEAD.size :]
-    if leg >= N or len(body) != count * _READ.size:
+    if leg >= m.n or len(body) != count * _READ.size:
         raise WireError(f"follow diagnosis: leg {leg}, {len(body)} bytes for {count} registers")
     reads = []
     for code, asked, answered, k, data in _READ.iter_unpack(body):

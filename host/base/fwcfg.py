@@ -14,12 +14,13 @@ import functools
 import operator
 import re
 from pathlib import Path
+from typing import NamedTuple
 
 CORE = Path(__file__).resolve().parents[2] / "firmware" / "g474" / "core"
 CFG = CORE / "fw_cfg.h"
 MACHINE = (
     CORE.parent / "machines" / "stewart" / "machine.h"
-)  # this host's machine (the Stewart); the gimbal has no host here
+)  # what `const` reads with no path: the Stewart's; another machine's facts come from `machine`
 OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul}
 
 
@@ -45,6 +46,41 @@ def _merged() -> dict[str, str]:
 def const(name: str, path: Path | None = None) -> float:
     """`FW_<name>`'s value (in machine.h or fw_cfg.h), evaluated (KeyError: not defined, or not a constant arithmetic expression)."""
     return float(_eval(name, _defines(path) if path is not None else _merged(), ()))
+
+
+class MachineDef(NamedTuple):
+    """What a machine's machine.h says that the host's motor layer is shaped by: its wire frames and their bounds."""
+
+    name: str
+    n: int  # drives
+    per_bus: int
+    buses: int
+    ratio: tuple[float, ...]  # motor turns per output turn, by drive
+    max_turns: int  # |whole turns| a CONFIG, ORIGIN or q_ref may name
+    fan: bool  # its HEALTH carries the fan's tail
+    esp: bool  # its HEALTH carries the ESP link's tail
+
+
+def _ratio(path: Path, i: int) -> float:
+    """`FW_RATIO_OF(i)`: a constant's name, or `((i) ? a : b)`."""
+    text = re.sub(r"/\*.*?\*/", " ", path.read_text(), flags=re.S)
+    found = re.search(r"^#define\s+FW_RATIO_OF\(i\)\s+(.+?)\s*$", text, re.M)
+    body = found.group(1) if found else ""
+    if by_drive := re.fullmatch(r"\(\(i\) \? ([\d.]+) : ([\d.]+)\)", body):
+        return float(by_drive.group(1 if i else 2))
+    if re.fullmatch(r"FW_\w+", body):
+        return const(body.removeprefix("FW_"), path)
+    raise KeyError(f"{path}: FW_RATIO_OF(i) is {body!r}, neither a constant nor ((i) ? a : b)")
+
+
+@functools.cache
+def machine(name: str = "stewart") -> MachineDef:
+    """The machine of firmware/g474/machines/`name`."""
+    path = CORE.parent / "machines" / name / "machine.h"
+    n, per_bus, buses, turns, fan, esp = (
+        int(const(k, path)) for k in ("N", "PER_BUS", "NB", "MAX_TURNS", "FAN", "ESP")
+    )
+    return MachineDef(name, n, per_bus, buses, tuple(_ratio(path, i) for i in range(n)), turns, bool(fan), bool(esp))
 
 
 @functools.cache
@@ -97,6 +133,7 @@ def _eval(name: str, defs: dict[str, str], seen: tuple[str, ...]) -> int | float
     return ev(tree)
 
 
+STEWART = machine()
 QOK_ALL = (1 << int(const("N"))) - 1  # STATUS.qok when every leg's q is valid (fw_config.c: (1u << FW_N) - 1)
 
 

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from host.base.fwcfg import CORE, QOK_ALL, const, enum
+from host.base.fwcfg import CORE, QOK_ALL, const, enum, STEWART
 from hwc.serve.refused import Refused
 
 
@@ -31,7 +31,7 @@ class Status:
     # the host acts on this and does not probe: host/served/realreprobe.py). None: this firmware has no heartbeat (the flags did not say), the legacy probe is the only way to know
 
 
-N = 6
+N = STEWART.n  # the Stewart's; a codec that serves another machine is passed its fwcfg.MachineDef
 NONE_US = -(2**63)  # "none": a time that is not known (Status NaN)
 MAX_TEXT = 200
 _WT = dict(enum("fw_wire.h", "WT_NONE", "WT_"))  # the message types (fw_wire.h)
@@ -110,7 +110,7 @@ def board_refusal(words: str) -> ValueError:
 @dataclass(frozen=True)
 class Target:
     tag: float  # s, the host clock
-    q: np.ndarray  # crank rad, (6,)
+    q: np.ndarray  # crank rad, by drive
 
 
 @dataclass(frozen=True)
@@ -126,7 +126,7 @@ class ConfigCmd:
     addr: tuple
     sign: tuple
     turns: tuple
-    current: tuple = (CURRENT_DEFAULT,) * 6  # mA per leg
+    current: tuple = (CURRENT_DEFAULT,) * N  # mA per leg
     q_ref: tuple | None = (
         None  # wire rev 2: per leg (float | None) the crank angle the host last saw it at rest at (rad, the G474's frame): a boot picks the
     )
@@ -330,13 +330,13 @@ class Reply:
     text: str = ""
 
 
-CONFIG_WIRING = struct.Struct(
-    "<6B6b6h6H"
-)  # CONFIG's wiring: addr, sign, turns, current (the frame's body after seq, and the CRC's input)
+def config_wiring(n: int) -> struct.Struct:
+    """CONFIG's wiring for `n` drives: addr, sign, turns, current (the frame's body after seq, and the CRC's input)."""
+    return struct.Struct(f"<{n}B{n}b{n}h{n}H")
 
 
-def config_crc(addr, sign, turns, current=(CURRENT_DEFAULT,) * 6) -> int:
-    return zlib.crc32(CONFIG_WIRING.pack(*addr, *sign, *turns, *current)) & 0xFFFFFFFF
+def config_crc(addr, sign, turns, current=(CURRENT_DEFAULT,) * N) -> int:
+    return zlib.crc32(config_wiring(len(addr)).pack(*addr, *sign, *turns, *current)) & 0xFFFFFFFF
 
 
 def aux_lost(prev: int | None, seq: int) -> int:

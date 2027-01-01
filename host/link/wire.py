@@ -100,8 +100,10 @@ NONE_US stands for "none yet" (Status NaN). Angles are float32 (NaN: the drive i
 
 from __future__ import annotations
 
+import functools
 import math
 import struct
+from typing import NamedTuple
 
 import numpy as np
 
@@ -145,7 +147,6 @@ from host.base.linkvocab import (  # noqa: F401 — kept so wire.<name> still re
     T_REPLY,
     T_STATUS,
     T_TARGET,
-    CONFIG_WIRING,
     AuxCmd,
     AuxLine,
     ConfigCmd,
@@ -174,24 +175,43 @@ from host.base.linkvocab import (  # noqa: F401 — kept so wire.<name> still re
     Status,
     aux_body_ok,
     config_crc,
+    config_wiring,
 )
 from host.base.fwcfg import (  # noqa: F401 — kept so wire.QOK_ALL still resolves (host/base/fwcfg.py owns it)
     QOK_ALL,
+    STEWART,
+    MachineDef,
 )
 
 # One Struct per layout: encode and decode take every size and offset from these, so no byte count is written twice.
 _SEQ = struct.Struct("<H")
 _CRC = struct.Struct("<H")  # the frame's trailing CRC-16
-_TARGET = struct.Struct("<q6f")  # tag µs, q
 _POWER = struct.Struct("<HB")  # seq, action code
 _POWER_LEG = struct.Struct("<HBB")  # seq, action code, leg (reboot)
-_CONFIG_REF = struct.Struct("<B6f")  # the CONFIG tail (wire rev 2): mask, q_ref
-_ORIGIN = struct.Struct("<H6h")  # seq, turns
 _MOTION = struct.Struct("<HI")  # seq, epoch (HEALTH quiet's count)
 _STATUS_HEAD = struct.Struct("<HBBIIqq")  # seq, state, flags, fw, cfg, now, off
-_STATUS_BODY = struct.Struct("<6q6f6BHHB")  # t, q, drives, tgt, ack, qok
 _REPLY = struct.Struct("<HB")  # seq, ok
 _AUX = struct.Struct("<HB")  # AUX / AUXLINE: seq, the body's length
+
+
+class _Layout(NamedTuple):
+    """The layouts whose size is the machine's."""
+
+    target: struct.Struct  # tag µs, q
+    config_ref: struct.Struct  # the CONFIG tail (wire rev 2): mask, q_ref
+    origin: struct.Struct  # seq, turns
+    status_body: struct.Struct  # t, q, drives, tgt, ack, qok
+
+
+@functools.cache
+def _layout(m: MachineDef) -> _Layout:
+    n = m.n
+    return _Layout(
+        struct.Struct(f"<q{n}f"),
+        struct.Struct(f"<B{n}f"),
+        struct.Struct(f"<H{n}h"),
+        struct.Struct(f"<{n}q{n}f{n}BHHB"),
+    )
 
 
 def _text(s: str | None) -> bytes:
@@ -208,26 +228,27 @@ def _read_text(b: bytes, at: int) -> tuple[str, int]:
 
 
 # ---- encode ----
-def encode(msg) -> bytes:
+def encode(msg, m: MachineDef = STEWART) -> bytes:
+    """The frame of `msg` on machine `m`'s wire."""
     try:
-        return _encode(msg)
+        return _encode(msg, m)
     except (struct.error, OverflowError) as e:
         raise WireError(f"{type(msg).__name__}: a field out of range ({e})") from e
 
 
-def _encode(msg) -> bytes:
+def _encode(msg, m: MachineDef) -> bytes:
     if isinstance(msg, HealthMsg):
-        return _encode_health(msg)
+        return _encode_health(msg, m)
     if isinstance(msg, Target):
-        return _encode_target(msg)
+        return _encode_target(msg, m)
     if isinstance(msg, PowerCmd):
-        return _encode_power(msg)
+        return _encode_power(msg, m)
     if isinstance(msg, ConfigCmd):
-        return _encode_config(msg)
+        return _encode_config(msg, m)
     if isinstance(msg, OriginCmd):
-        return _encode_origin(msg)
+        return _encode_origin(msg, m)
     if isinstance(msg, StatusMsg):
-        return _encode_status(msg)
+        return _encode_status(msg, m)
     if isinstance(msg, Reply):
         return _encode_reply(msg)
     if isinstance(msg, (AuxCmd, AuxLine)):
@@ -241,7 +262,7 @@ def _encode(msg) -> bytes:
     if isinstance(msg, MpwrCmd | MpwrState):
         return wirempwr.encode(msg)
     if isinstance(msg, FollowDiag):
-        return wirediag.encode(msg)
+        return wirediag.encode(msg, m)
     raise WireError(f"cannot encode {type(msg).__name__}")
 
 
@@ -255,63 +276,66 @@ def _decode_motion(p: bytes) -> MotionCmd:
     return MotionCmd(seq, epoch)
 
 
-def _encode_health(msg: HealthMsg) -> bytes:
-    return frame(T_HEALTH, wirehealth.encode_body(msg))
+def _encode_health(msg: HealthMsg, m: MachineDef) -> bytes:
+    return frame(T_HEALTH, wirehealth.encode_body(msg, m))
 
 
-def _encode_target(msg: Target) -> bytes:
+def _encode_target(msg: Target, m: MachineDef) -> bytes:
     q = np.asarray(msg.q, float)
-    if q.shape != (N,) or not np.isfinite(q).all():
+    if q.shape != (m.n,) or not np.isfinite(q).all():
         raise WireError(
-            f"target: six finite crank angles, not {q.tolist()}"
+            f"target: {m.n} finite crank angles, not {q.tolist()}"
         )  # (a NaN or inf never goes down to a drive)
-    return frame(T_TARGET, _TARGET.pack(to_us(msg.tag), *q))
+    return frame(T_TARGET, _layout(m).target.pack(to_us(msg.tag), *q))
 
 
-def _encode_power(msg: PowerCmd) -> bytes:
+def _encode_power(msg: PowerCmd, m: MachineDef) -> bytes:
     if msg.action not in ACTIONS:
         raise WireError(f"power {msg.action!r}: one of {ACTIONS}")
     code = ACTIONS.index(msg.action) + 1
     if msg.action in LEG_ACTIONS:
-        if msg.leg is None or not 0 <= msg.leg < N:
-            raise WireError(f"power {msg.action}: needs a leg 0-{N - 1}, not {msg.leg!r}")
+        if msg.leg is None or not 0 <= msg.leg < m.n:
+            raise WireError(f"power {msg.action}: needs a leg 0-{m.n - 1}, not {msg.leg!r}")
         return frame(T_POWER, _POWER_LEG.pack(msg.seq, code, msg.leg))
     if msg.leg is not None:
         raise WireError(f"power {msg.action} takes no leg")
     return frame(T_POWER, _POWER.pack(msg.seq, code))
 
 
-def _encode_config(msg: ConfigCmd) -> bytes:
-    body = _SEQ.pack(msg.seq) + CONFIG_WIRING.pack(*msg.addr, *msg.sign, *msg.turns, *msg.current)
+def _encode_config(msg: ConfigCmd, m: MachineDef) -> bytes:
+    body = _SEQ.pack(msg.seq) + config_wiring(m.n).pack(*msg.addr, *msg.sign, *msg.turns, *msg.current)
     if msg.q_ref is not None:  # wire rev 2's tail: mask u8, q_ref 6 x f32 (0 where the mask is clear)
-        if len(msg.q_ref) != N or any(
-            x is not None and not (math.isfinite(x) and abs(x) <= QREF_MAX) for x in msg.q_ref
+        bound = [(m.max_turns + 1) * 2 * math.pi / r for r in m.ratio]  # what fw_config_ref accepts
+        if len(msg.q_ref) != m.n or any(
+            x is not None and not (math.isfinite(x) and abs(x) <= hi) for x, hi in zip(msg.q_ref, bound, strict=True)
         ):
-            raise WireError(f"config q_ref: {N} entries, each None or finite within +-{QREF_MAX:.3g} rad")
-        body += _CONFIG_REF.pack(
+            raise WireError(f"config q_ref: {m.n} entries, each None or finite within +-{max(bound):.3g} rad")
+        body += _layout(m).config_ref.pack(
             sum(1 << i for i, x in enumerate(msg.q_ref) if x is not None), *(0.0 if x is None else x for x in msg.q_ref)
         )
     return frame(T_CONFIG, body)
 
 
-def _encode_origin(msg: OriginCmd) -> bytes:
-    return frame(T_ORIGIN, _ORIGIN.pack(msg.seq, *msg.turns))
+def _encode_origin(msg: OriginCmd, m: MachineDef) -> bytes:
+    return frame(T_ORIGIN, _layout(m).origin.pack(msg.seq, *msg.turns))
 
 
-def _encode_status(msg: StatusMsg) -> bytes:
+def _encode_status(msg: StatusMsg, m: MachineDef) -> bytes:
     st = msg.status
     flags = 1 if st.clearable else 0
     if (
         st.back is not None
     ):  # (the drive heartbeat: bit ST_PINGS says it runs, the bits above are the legs back; None writes the layout before #412)
-        if any(not 0 <= i < N for i in st.back):
-            raise WireError(f"status: back legs {st.back!r} are not in 0-{N - 1}")
+        if any(not 0 <= i < m.n for i in st.back):
+            raise WireError(f"status: back legs {st.back!r} are not in 0-{m.n - 1}")
         flags |= ST_PINGS | sum(1 << (ST_BACK_SHIFT + i) for i in set(st.back))
-    if st.state not in STATES or len(st.drives) not in (0, N) or any(d not in DRIVES for d in st.drives):
+    if st.state not in STATES or len(st.drives) not in (0, m.n) or any(d not in DRIVES for d in st.drives):
         raise WireError(f"status: state {st.state!r} / drives {st.drives!r} not on the wire")
-    drives = [DRIVES.index(d) for d in st.drives] or [DRIVES.index("off")] * N
+    drives = [DRIVES.index(d) for d in st.drives] or [DRIVES.index("off")] * m.n
     head = _STATUS_HEAD.pack(msg.seq, STATES.index(st.state), flags, msg.fw, msg.cfg, to_us(st.now), to_us(st.off))
-    body = _STATUS_BODY.pack(*(to_us(t) for t in st.t), *np.asarray(st.q, float), *drives, msg.tgt, msg.ack, msg.qok)
+    body = _layout(m).status_body.pack(
+        *(to_us(t) for t in st.t), *np.asarray(st.q, float), *drives, msg.tgt, msg.ack, msg.qok
+    )
     return frame(T_STATUS, head + body + _text(st.fault))
 
 
@@ -320,8 +344,8 @@ def _encode_reply(msg: Reply) -> bytes:
 
 
 # ---- decode ----
-def decode(raw: bytes):
-    """One frame's COBS body (the bytes before its 0x00) -> a message. WireError if it is not one."""
+def decode(raw: bytes, m: MachineDef = STEWART):
+    """One frame's COBS body (the bytes before its 0x00) on machine `m`'s wire -> a message. WireError if it is not one."""
     body = cobs_decode(raw)
     if len(body) < 3 or len(body) > MAX_FRAME:
         raise WireError(f"frame of {len(body)} bytes")
@@ -329,81 +353,83 @@ def decode(raw: bytes):
         raise WireError("bad CRC")
     kind, p = body[0], body[1:-2]
     try:
-        return _decode(kind, p)
+        return _decode(kind, p, m)
     except struct.error as e:
         raise WireError(f"type 0x{kind:02x}: body does not parse ({e})") from e
 
 
-def _decode(kind: int, p: bytes):
+def _decode(kind: int, p: bytes, m: MachineDef = STEWART):
     decoder = _DECODERS.get(kind)
     if decoder is None:
         raise WireError(f"unknown frame type 0x{kind:02x}")
-    return decoder(p)
+    return decoder(p, m) if kind in _BY_MACHINE else decoder(p)
 
 
-def _decode_target(p: bytes) -> Target:
-    tag, *q = _TARGET.unpack(p)
+def _decode_target(p: bytes, m: MachineDef) -> Target:
+    tag, *q = _layout(m).target.unpack(p)
     return Target(from_us(tag), np.array(q, float))
 
 
-def _decode_power(p: bytes) -> PowerCmd:
+def _decode_power(p: bytes, m: MachineDef) -> PowerCmd:
     seq, code = _POWER.unpack(p[: _POWER.size])
     if not 1 <= code <= len(ACTIONS):
         raise WireError(f"power action code {code}")
     action = ACTIONS[code - 1]
     if action in LEG_ACTIONS:
-        if len(p) != _POWER_LEG.size or p[_POWER.size] >= N:
-            raise WireError(f"power {action}: want one leg index 0-{N - 1}")
+        if len(p) != _POWER_LEG.size or p[_POWER.size] >= m.n:
+            raise WireError(f"power {action}: want one leg index 0-{m.n - 1}")
         return PowerCmd(seq, action, p[_POWER.size])
     if len(p) != _POWER.size:
         raise WireError(f"power {action}: trailing bytes")
     return PowerCmd(seq, action)
 
 
-def _decode_config(p: bytes) -> ConfigCmd:
-    n0 = _SEQ.size + CONFIG_WIRING.size
-    if len(p) not in (n0, n0 + _CONFIG_REF.size):
+def _decode_config(p: bytes, m: MachineDef) -> ConfigCmd:
+    wiring, config_ref, n = config_wiring(m.n), _layout(m).config_ref, m.n
+    n0 = _SEQ.size + wiring.size
+    if len(p) not in (n0, n0 + config_ref.size):
         raise WireError(f"config: {len(p)} bytes of payload")
     (seq,) = _SEQ.unpack(p[: _SEQ.size])
-    rest = CONFIG_WIRING.unpack(p[_SEQ.size : n0])
+    rest = wiring.unpack(p[_SEQ.size : n0])
     ref = None
     if len(p) > n0:
-        mask, *qs = _CONFIG_REF.unpack(p[n0:])
-        if mask >> N:
+        mask, *qs = config_ref.unpack(p[n0:])
+        if mask >> n:
             raise WireError(f"config q_ref mask 0x{mask:02x}")
         ref = tuple(q if mask >> i & 1 else None for i, q in enumerate(qs))
-    return ConfigCmd(seq, tuple(rest[:6]), tuple(rest[6:12]), tuple(rest[12:18]), tuple(rest[18:]), ref)
+    return ConfigCmd(seq, *(tuple(rest[k * n : (k + 1) * n]) for k in range(4)), ref)
 
 
-def _decode_origin(p: bytes) -> OriginCmd:
-    seq, *turns = _ORIGIN.unpack(p)
+def _decode_origin(p: bytes, m: MachineDef) -> OriginCmd:
+    seq, *turns = _layout(m).origin.unpack(p)
     return OriginCmd(seq, tuple(turns))
 
 
-def _decode_status(p: bytes) -> StatusMsg:
-    h, b = _STATUS_HEAD.size, _STATUS_HEAD.size + _STATUS_BODY.size
+def _decode_status(p: bytes, m: MachineDef) -> StatusMsg:
+    body, n = _layout(m).status_body, m.n
+    h, b = _STATUS_HEAD.size, _STATUS_HEAD.size + body.size
     seq, state, flags, fw, cfg, now, off = _STATUS_HEAD.unpack(p[:h])
-    vals = _STATUS_BODY.unpack(p[h:b])
+    vals = body.unpack(p[h:b])
     text, end = _read_text(p, b)
-    if end != len(p) or state >= len(STATES) or max(vals[12:18]) >= len(DRIVES):
+    if end != len(p) or state >= len(STATES) or max(vals[2 * n : 3 * n]) >= len(DRIVES):
         raise WireError("status fields out of range")
 
     st = Status(
-        np.array([from_us(t) for t in vals[:6]]),
-        np.array(vals[6:12], float),
+        np.array([from_us(t) for t in vals[:n]]),
+        np.array(vals[n : 2 * n], float),
         STATES[state],
-        tuple(DRIVES[d] for d in vals[12:18]),
+        tuple(DRIVES[d] for d in vals[2 * n : 3 * n]),
         text or None,
         bool(flags & 1),
         from_us(now),
         from_us(off),
-        tuple(i for i in range(N) if flags >> (ST_BACK_SHIFT + i) & 1) if flags & ST_PINGS else None,
+        tuple(i for i in range(n) if flags >> (ST_BACK_SHIFT + i) & 1) if flags & ST_PINGS else None,
     )
-    return StatusMsg(seq, st, fw, cfg, vals[18], vals[19], vals[20])
+    return StatusMsg(seq, st, fw, cfg, *vals[3 * n :])
 
 
-def _decode_health(p: bytes) -> HealthMsg:
-    return wirehealth.decode_body(p)
+def _decode_health(p: bytes, m: MachineDef) -> HealthMsg:
+    return wirehealth.decode_body(p, m)
 
 
 def _encode_aux(msg: AuxCmd | AuxLine) -> bytes:
@@ -448,13 +474,15 @@ _DECODERS = {
     T_MPWRST: wirempwr.decode_state,
     T_FDIAG: wirediag.decode,
 }
+_BY_MACHINE = (T_TARGET, T_POWER, T_CONFIG, T_ORIGIN, T_STATUS, T_HEALTH, T_FDIAG)  # their layouts are the machine's
 
 
 class Decoder:
     """A byte stream -> messages. `feed` takes whatever arrived (any split); a frame that does not parse
     is dropped and counted in `bad`; `frames` counts those that did."""
 
-    def __init__(self):
+    def __init__(self, m: MachineDef = STEWART):
+        self.m = m
         self.buf = bytearray()
         self.frames = self.bad = 0
 
@@ -467,7 +495,7 @@ class Decoder:
             if not raw:
                 continue  # (an empty frame: back-to-back delimiters)
             try:
-                out.append(decode(raw))
+                out.append(decode(raw, self.m))
                 self.frames += 1
             except WireError:
                 self.bad += 1
