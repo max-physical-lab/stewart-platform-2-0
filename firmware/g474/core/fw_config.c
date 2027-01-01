@@ -46,6 +46,7 @@ bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, con
     for (int i = 0; i < FW_N; i++) {
         if (addr[i] < 1 || addr[i] > FW_N || (seen >> addr[i] & 1)) return refuse(f, "addresses must be 1-" FW_STR(FW_N) ", each once");
         seen |= 1u << addr[i];
+        if (FW_RATIO_OF(i) != FW_RATIO_OF(addr[i] - 1)) return refuse(f, "legs of different gears do not swap addresses");
         if (sign[i] != 1 && sign[i] != -1) return refuse(f, "a sign is +1 or -1");
         if (turns[i] > FW_MAX_TURNS || turns[i] < -FW_MAX_TURNS) return refuse(f, "a turn count is within +-" FW_STR(FW_MAX_TURNS));
         if (current[i] < FW_CURRENT_MA_MIN || current[i] > FW_CURRENT_MA_CAP) return refuse(f, "a working current is within " FW_STR(FW_CURRENT_MA_MIN) "-" FW_STR(FW_CURRENT_MA_CAP) " mA");

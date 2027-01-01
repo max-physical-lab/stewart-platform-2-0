@@ -89,6 +89,7 @@
 /* crank acceleration ceiling (host/safety/accel.py A_LIM, pinned by tests/test_fw_pins.py): the
  * belt clamp slips from 6,000 deg/s^2, 5,000 ran clean */
 #define FW_ACCEL_LIM 5000.0
+#define FW_ACCEL_LIM_OF(i) FW_ACCEL_LIM /* one limit: every leg is the same drive train */
 /* |whole turns| a CONFIG or ORIGIN may name (the full space spans -6.2..+3.8 turns) */
 #define FW_MAX_TURNS 40
 

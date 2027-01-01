@@ -4,7 +4,7 @@
 # Python model does (the parity tests compare bits).
 CC ?= cc
 MACHINE ?= stewart
-CFLAGS := -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Imachines/$(MACHINE) -Itest -Iinclude $(CFLAGS)
+FLAGS := -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Imachines/$(MACHINE) -Itest -Iinclude $(CFLAGS)
 # (one directory per machine: objects of one are never another's)
 B := build/$(MACHINE)
 BP := build-prof/$(MACHINE)
@@ -28,23 +28,23 @@ $(STAMP): | $(B)
 all: $(B)/fwtest $(B)/libg474sim.$(SHLIB)
 
 $(B)/%.o: core/%.c $(wildcard core/*.h) $(wildcard ../common/*.h) $(wildcard machines/*/*.h) $(STAMP) | $(B)
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(FLAGS) -c $< -o $@
 
 $(BP)/%.o: core/%.c $(wildcard core/*.h) $(wildcard ../common/*.h) $(wildcard machines/*/*.h) $(wildcard include/hal_skip.h) $(STAMP) | $(BP)
-	$(CC) $(CFLAGS) -DHAL_PROF -c $< -o $@
+	$(CC) $(FLAGS) -DHAL_PROF -c $< -o $@
 
 # the probe build's scenario against the plain build's (test/probe_scn.h): the hooks fill their fields and change nothing the core sends
 $(BP)/fwprobe: test/probe_prof.c test/probe_scn.h $(wildcard test/ut*.h) include/hal_skip.h $(OBJP) $(STAMP) | $(BP)
-	$(CC) $(CFLAGS) -DHAL_PROF test/probe_prof.c $(OBJP) -lm -o $@
+	$(CC) $(FLAGS) -DHAL_PROF test/probe_prof.c $(OBJP) -lm -o $@
 
 probe: $(BP)/fwprobe
 	$(BP)/fwprobe
 
 $(B)/fwtest: $(UT) test/ut.h $(wildcard test/*.h) src/hal_pwm.c src/hal_mpwr.c src/hal_halt.c machines/$(MACHINE)/board.h $(OBJ) $(STAMP) | $(B)
-	$(CC) $(CFLAGS) $(UT) $(OBJ) -lm -o $@
+	$(CC) $(FLAGS) $(UT) $(OBJ) -lm -o $@
 
 $(B)/libg474sim.$(SHLIB): $(SIM) $(OBJ) $(wildcard test/*.h) $(STAMP) | $(B)
-	$(CC) $(CFLAGS) -shared $(SIM) $(OBJ) -lm -o $@
+	$(CC) $(FLAGS) -shared $(SIM) $(OBJ) -lm -o $@
 
 $(B):
 	mkdir -p $(B)
@@ -52,11 +52,17 @@ $(B):
 $(BP):
 	mkdir -p $(BP)
 
-test: $(B)/fwtest asan probe
+# every machine's unit tests (one directory each under machines/), or the one named on the command line
+TESTED := $(if $(filter command,$(origin MACHINE)),$(MACHINE),$(notdir $(wildcard machines/*)))
+test: $(TESTED:%=test-%)
+test-%:
+	$(MAKE) MACHINE=$* unit
+
+unit: $(B)/fwtest asan probe
 	$(B)/fwtest
 
 # the same unit tests under AddressSanitizer and UBSan (#564, #565: fw_boot's step_of read one past its table after a leg's boot was over, and only
-# a sanitizer saw it). CFLAGS from the environment is appended to the base flags above.
+# a sanitizer saw it). CFLAGS from the environment is appended to FLAGS above.
 asan:
 	CFLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined" $(MAKE) B=build-asan/$(MACHINE) build-asan/$(MACHINE)/fwtest
 	build-asan/$(MACHINE)/fwtest
@@ -64,4 +70,4 @@ asan:
 clean:
 	rm -rf build build-asan build-prof
 
-.PHONY: all test asan probe clean
+.PHONY: all test unit asan probe clean

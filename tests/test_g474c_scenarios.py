@@ -348,6 +348,39 @@ def test_gimbal_drives_holding_across_a_controller_reset_are_not_disabled():
     assert "enabled at power-up" in w.snap()["fault"] and not f3_offs(w) and all(dv.enabled for dv in w.p.drives)
 
 
+def test_gimbal_a_late_transceiver_and_a_holding_drive_never_disable_it_and_commands_recover():
+    """The board reset and its first polls were lost: a miss says nothing about the drive, and disabling a holding tilt drops it."""
+    w, _ = gimbal_start()
+    for dv in w.p.drives:
+        dv.enabled = dv.mute = True
+    go(w, 1.0)
+    assert w.power("stop") == "" and w.snap()["state"] == "booting"
+    for dv in w.p.drives:
+        dv.mute = False
+    go(w, 4.5)
+    assert "enabled at power-up" in w.snap()["fault"] and not f3_offs(w) and all(dv.enabled for dv in w.p.drives)
+    assert w.power("release") == ""
+    go(w, 5.5)
+    for leg in (0, 1):
+        assert w.fw.reboot(w.p.t, leg), w.fw.err
+        w.emit()
+    go(w, 7.0)
+    assert_provisioned(w)
+    assert w.power("enable") == ""
+    go(w, 9.0)
+    assert w.snap()["state"] == "on", w.snap()["fault"]
+
+
+def test_gimbal_a_dead_drive_does_not_stop_the_boot_of_a_later_one():
+    w, _ = gimbal_start()
+    dead, late = w.p.drives
+    dead.mute = late.mute = True
+    go(w, 4.0)
+    late.mute = False
+    go(w, 12.0)
+    assert "no reply" in w.snap()["fault"] and w.snap()["booted"] == 2 - 1, w.snap()
+
+
 def test_gimbal_a_drive_that_lost_its_supply_is_disabled_again_at_its_reboot():
     w, answers, seen, _ = run(
         [(3.8, "cycle", 1), (5.5, "reboot", 1)], 10.0, machine="gimbal", c_world=gimbal_world
@@ -385,7 +418,7 @@ def test_gimbal_stop_then_release():
     ],
 )
 def test_gimbal_a_drive_that_fails_faults_the_machine(event, words):
-    _, _, seen, _ = gimbal([(0.2, "power", "enable"), (0.44, "amp", 0.3), (0.45, "stream", 1), (0.9, *event)], 2.0)
+    _, _, seen, _ = gimbal([(0.2, "power", "enable"), (0.44, "amp", 0.1), (0.45, "stream", 1), (0.9, *event)], 2.0)
     assert any(words in f for f in seen), seen
 
 

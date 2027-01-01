@@ -8,7 +8,7 @@
  *   slew-limited  a step faster than the host's own certified motor speed (FW_SLEW) is cut to it, counted: the first
  *                 TARGET after Enable, far from the pose the platform holds, walks there instead of jumping;
  *   within accel  from the third admitted TARGET after Enable, fw_admit_reset or host_quiet, the second divided difference of
- *                 crank angle (host/safety/accel.py guard_reading) must stay within FW_ACCEL_LIM (5,000 deg/s^2): above it is
+ *                 crank angle (host/safety/accel.py guard_reading) must stay within the machine's FW_ACCEL_LIM_OF: above it is
  *                 a fault (targets held at the measured pose, drives never released), counted. */
 #include <stdio.h>
 
@@ -135,17 +135,16 @@ static bool accel_check(fw_t *f, const double *q, double dt, double *v) {
     for (int i = 0; i < FW_N; i++) v[i] = (q[i] - f->leg[i].prev_q) / dt;
     if (f->accel_n < 2) return true;
     double dt_avg = 0.5 * (dt + f->accel_dt);
-    double lim = FW_ACCEL_LIM_RAD * (1.0 + 1e-9) * dt_avg;
     int worst = 0;
-    double max_dv = 0.0;
+    double max_dv = 0.0, over = -INFINITY; /* the leg furthest above its own limit */
     for (int i = 0; i < FW_N; i++) {
-        double dv = fabs(v[i] - f->leg[i].vel);
-        if (!(dv <= max_dv)) { max_dv = dv; worst = i; }
+        double dv = fabs(v[i] - f->leg[i].vel), by = dv - FW_ACCEL_LIM_RAD(i) * (1.0 + 1e-9) * dt_avg;
+        if (!(by <= over)) { over = by; max_dv = dv; worst = i; }
     }
-    if (max_dv <= lim) return true;
+    if (over <= 0.0) return true;
     char m[128];
     double deg = max_dv / dt_avg * (360.0 / FW_TWO_PI);
-    snprintf(m, sizeof m, "TARGET: leg %d crank acceleration %.0f deg/s^2 > %.0f deg/s^2", worst, deg, FW_ACCEL_LIM);
+    snprintf(m, sizeof m, "TARGET: leg %d crank acceleration %.0f deg/s^2 > %.0f deg/s^2", worst, deg, FW_ACCEL_LIM_OF(worst));
     fw_fail(f, m, false);
     f->usb_accel++;
     rejected(f, &f->usb_rejected, "refused: crank acceleration over limit");

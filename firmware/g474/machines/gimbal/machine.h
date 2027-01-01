@@ -28,10 +28,10 @@
  * subdivisions and rpm x 16 / subdivision otherwise (same document); the boot provisions FW_SUBDIV */
 #define FW_RPM_MAX 1500.0
 #define FW_F5_RPM 1500
-/* deg/s^2 of the output. Measured as followed on the real gimbal: tilt 180 deg in T_ref 0.5 s on the 7th-order law, planned peak
- * 5409 (pan-tilt-gimbal 46d0259^ docs/gimbal-motion-control-design.md, real runs of 2026-10-09; the peak is from research_notes
- * motion_profiles.md). Pan was followed only to 1202 in the same runs */
-#define FW_ACCEL_LIM 5400.0
+/* deg/s^2 of each output, as followed on the real gimbal (pan-tilt-gimbal 46d0259^ docs/gimbal-motion-control-design.md, runs of
+ * 2026-10-09): tilt 180 deg in T_ref 0.5 s on the 7th-order law, planned peak 5409 (from research_notes motion_profiles.md); pan only
+ * to 1202 in the same runs */
+#define FW_ACCEL_LIM_OF(i) ((i) ? 5400.0 : 1200.0)
 #define FW_ACCEL_SEED 1 /* checked from the first TARGET after an Enable, against the held position at rest */
 
 /* no end stop and no software range: the only bound is the F5 coordinate's signed 24 bits (+-511.99 motor turns of 16384 counts

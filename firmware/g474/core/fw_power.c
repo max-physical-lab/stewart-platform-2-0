@@ -49,7 +49,7 @@ static bool refuse(fw_t *f, const char *what, unsigned mask, const char *tail) {
 static bool enable_from(fw_state s) { return s == FW_OFF || s == FW_STOPPED || s == FW_FAULT; }
 static bool release_from(fw_state s) { return s == FW_ON || s == FW_STOPPED || s == FW_FAULT; }
 static bool stop_from(const fw_t *f, fw_state s) {
-    return s == FW_ON || s == FW_ENABLING || s == FW_FAULT || s == FW_CLEARING || (s == FW_BOOTING && f->adopted_mask);
+    return s == FW_ON || s == FW_ENABLING || s == FW_FAULT || s == FW_CLEARING || (s == FW_BOOTING && (f->adopted_mask || !FW_SUPPLY_SWITCH));
 }
 static bool clear_from(fw_state s) { return s == FW_FAULT || s == FW_OFF; }
 

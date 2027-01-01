@@ -164,9 +164,9 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_REWRITES 3
 #define FW_SLEW_DT 0.01          /* the time one TARGET may be credited with (s): after a gap the step is no larger than this */
 #define FW_SLEW(i) (FW_RPM_MAX * 2 * 3.14159265358979323846 / 60.0 / FW_RATIO_OF(i)) /* crank rad/s, per drive */
-/* a TARGET sequence whose second divided difference exceeds the machine's FW_ACCEL_LIM is a fault
+/* a TARGET sequence whose second divided difference exceeds the machine's FW_ACCEL_LIM_OF is a fault
  * (targets held at the measured pose, drives never released) */
-#define FW_ACCEL_LIM_RAD (FW_ACCEL_LIM * 3.14159265358979323846 / 180.0) /* crank rad/s^2 */
+#define FW_ACCEL_LIM_RAD(i) (FW_ACCEL_LIM_OF(i) * 3.14159265358979323846 / 180.0) /* crank rad/s^2, per drive */
 #define FW_PLAY_REBASE 1.0      /* an arrival - tag this far above the held offset is a new host clock (its session began later, tags from 0), not latency: the offset takes it (the leaky minimum would keep the old epoch for hours) */
 #define FW_PLAY_AGE FW_USB_QUIET /* a frame that arrives this much later than the least latency after the host made it is a backlog, not what the host says now (fw_admit.c): dropped (#1116) */
 #define FW_PLAY_DT 0.25e-3       /* the least spacing of two playout frames an extrapolation divides by (the host's is 1.25 ms) */
