@@ -315,8 +315,7 @@ include_external_packages = true
 # except two that check direct imports only: the real machine's modules may not import plant, mujoco or coal, and ident may not
 # import evals. An ignore_imports entry names one measured back-edge that exists today, with its issue in the contract's comment; a
 # back-edge not listed there fails the gate. tools/ is a root package (no __init__.py: a namespace package of entry-point scripts) with no source contract,
-# because nothing sits above it and its one upward edge (tools.colliderproof -> tests.coal_oracle) names tests/, which grimp does not
-# see (#1749).
+# because nothing sits above it.
 root_packages = [
     "core",
     "kin",

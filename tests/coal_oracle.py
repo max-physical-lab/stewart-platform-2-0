@@ -1,5 +1,5 @@
 """coal's answers to the collider's mesh questions, as space/collide.py asked them before 2026-12-07 (OBBRSS BVHs of every part, one request and
-result a thread): the oracle the compiled queries (space/nbmesh.py) are proved against (tests/test_nbmesh.py, tools/colliderproof.py).
+result a thread): the oracle the compiled queries (space/nbmesh.py) are proved against (tests/test_nbmesh.py).
 `CoalMeshes(C).install()` makes a collider answer from coal: its within / distance / contacts, and what is built on them (pair, check, probe),
 are then the old runtime's. coal is no runtime dependency: only this oracle and the clearance tables' build (space/clearance.py) load it."""
 

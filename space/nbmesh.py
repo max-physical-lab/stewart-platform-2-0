@@ -9,8 +9,8 @@ Meshes are trees of spheres over single triangles (nbtree.build: median splits, 
 asked with k carried into i's frame (R, t). Two nodes whose spheres are more than `best` apart hold no closer pair: the walk is a branch
 and bound that takes the nearer child first, so `best` falls fast. Two triangles' distance is exact (Ericson 5.1.9: the nine edge pairs and
 six corners against the other face; where they cross, 0: a crossing leaves no corner or edge close, so the planes are tried first). What
-it replaces, coal's OBBRSS distance and collide, had the same answers (tests/test_nbmesh.py compares them; tools/colliderproof.py on
-a hundred thousand poses): coal held the GIL, built its own BVH of every part (~278 MB of C++ heap a process, not mappable) beside these trees
+it replaces, coal's OBBRSS distance and collide, had the same answers (tests/test_nbmesh.py compares them, and they
+agreed on a hundred thousand poses): coal held the GIL, built its own BVH of every part (~278 MB of C++ heap a process, not mappable) beside these trees
 (mapped read-only from one copy per machine: source/arrays.py), and was the reason walks took a process each.
 """
 

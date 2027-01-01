@@ -1,6 +1,5 @@
 """A run's reads, aged: how old each drive's newest read was at each tick (`RunLog.read_ages`), how far the command moved while it aged and how far
-the read stood from the command when it was taken (`RunLog.read_cranks`), and the `read` field of the score and the spikes tools/score_tapes.py names
-from them. The runs are made by hand: a drive read every 20 ticks (100 ms), its angle the command's at the tick it was read (or off it)."""
+the read stood from the command when it was taken (`RunLog.read_cranks`), and the `read` field of the score. The runs are made by hand: a drive read every 20 ticks (100 ms), its angle the command's at the tick it was read (or off it)."""
 
 from __future__ import annotations
 
@@ -11,7 +10,6 @@ import pytest
 
 from host.base import tracking
 from tests.test_tape_export import served_run
-from tools import score_tapes
 
 N, DT, EVERY = 400, 0.005, 20
 
@@ -94,44 +92,3 @@ def test_one_stale_sample_in_a_long_window_is_not_rounded_away():
         tracking.score(np.arange(n) / 200, still, still, age=np.full(n, 0.01), fresh_s=0.1)["read"]["stale_share"]
         == 0.0
     )
-
-
-def test_a_spike_is_a_late_read_when_the_command_moved_more_than_the_read_stood_off():
-    run = run_of()
-    t = (run.tick_t - run.tick_t[0]).tolist()
-    pose = np.zeros((N, 6))
-    pose[EVERY - 1, 0] = 9.0  # one sample 9 mm off, the tick before a read: its read is (EVERY - 1) ticks old
-    doc = {
-        "t": t,
-        "base": [{"pose": p.tolist()} for p in pose],
-        "extra": {"setpoint": np.zeros((N, 6)).tolist()},
-        "meta": {},
-    }
-    (late,) = score_tapes.spikes(doc, run, n=1)
-    assert (late["cause"], late["leg"], late["mm"]) == ("late read", 1, 9.0) and late["follow_deg"] == pytest.approx(
-        0.0, abs=0.1
-    )
-    off = run_of(follow_rad=0.5)  # the same tick, but the drives stood 0.5 rad off their commands: not followed
-    (lost,) = score_tapes.spikes(doc, off, n=1)
-    assert lost["cause"] == "not followed"
-
-
-def test_a_tape_that_cannot_be_read_is_a_row_that_says_so(tmp_path, monkeypatch):
-    """A legs-run's tick line has no theta/sent/stamp: reading it as a script's raises KeyError (it did, outside the try, and stopped the scan)."""
-    import gzip
-    import json
-
-    from host.served import tape_export
-
-    path = tmp_path / "legs.tape.jsonl.gz"
-    lines = [
-        {"kind": "header", "name": "legs", "machine": "real", "run_kind": "legs-run"},
-        {"kind": "tick", "t": 0.0},
-        {"kind": "end"},
-    ]
-    path.write_bytes(gzip.compress("\n".join(json.dumps(x) for x in lines).encode()))
-    doc = tmp_path / "doc.json"
-    doc.write_text("{}")
-    monkeypatch.setattr(tape_export, "export", lambda *a, **k: {"path": str(doc), "samples": 1, "tracking": {}})
-    row = score_tapes.score_tape(path, tmp_path)
-    assert row["score"] is None and row["error"].startswith("KeyError") and row["name"] == "legs"
