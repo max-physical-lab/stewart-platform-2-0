@@ -5,8 +5,6 @@
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::thread;
-use std::time::Duration;
 
 use rtrb::{Consumer, Producer};
 
@@ -16,7 +14,6 @@ use sp2_core::engine::{
     Abandon, ControlEngine, ControlMode, EngineCmd, ImuFeed, MachineState, StatusSnapshot,
     TickInput, TickOutput, TrajectoryStore,
 };
-use sp2_core::tag_grid::LATE_REBASE_FRACTION;
 
 use crate::link_clock::{LinkTime, monotonic_s};
 use crate::link_stats::LinkStats;
@@ -30,7 +27,7 @@ mod pace;
 mod recovery;
 
 use frames::{Stamps, tape_sample, telemetry};
-use pace::{JitterStats, clock_resumed, sleep_until, tick_times};
+use pace::{JitterStats, TickTimes, clock_resumed, sleep_until, tick_times};
 use recovery::{RecoveryPlan, expire_recovery, recovery_command, running_trajectory};
 
 const TELEM_STRIDE: u64 = 16; // 800 Hz / 16 = 50 Hz telemetry frames

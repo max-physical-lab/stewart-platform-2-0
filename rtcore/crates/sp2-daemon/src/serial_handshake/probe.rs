@@ -6,7 +6,8 @@ use sp2_core::engine::StatusSnapshot;
 use sp2_core::wire::*;
 
 use crate::os_rt::elapsed_s;
-use crate::serial_io::{SerialChannels, SerialConfig, drain_offline, to_snapshot};
+use crate::serial_io::local::drain_offline;
+use crate::serial_io::{SerialChannels, SerialConfig, to_snapshot};
 use crate::serial_port::PortFd;
 
 use super::{MPWR_QUERY, REPLY_TIMEOUT_S};

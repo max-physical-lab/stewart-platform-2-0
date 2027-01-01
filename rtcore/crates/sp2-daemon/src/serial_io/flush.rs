@@ -8,13 +8,12 @@ use sp2_core::wire::*;
 use crate::link_clock::LinkTime;
 use crate::os_rt::elapsed_s;
 use crate::protocol::IpcEvent;
-use crate::serial_handshake::{
-    ConnState, ReplyTo, adopt_reported, enable_refusal, read_diag_log, stop_written,
-};
+use crate::serial_handshake::{adopt_reported, enable_refusal, read_diag_log};
 use crate::serial_port::PortFd;
 use crate::stop_owed::{self, StopEnd, StopOwed, StopSignal};
 
 use super::REPLY_TIMEOUT_S;
+use super::session::{ConnState, ReplyTo, stop_written};
 use super::status_clock::stale_why;
 use super::{
     IpcToSerial, RtToSerial, SerialChannels, SerialConfig, drain_offline, refuse_rpc, take_local,
