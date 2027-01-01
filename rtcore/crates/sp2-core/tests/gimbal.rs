@@ -1,5 +1,5 @@
-//! The gimbal's player: two axes on the wire, the identity kinematics with its travel, and a planned path, a live follow and stops that stay
-//! inside each axis' own budget.
+//! The gimbal's player: two endless axes, one turn each on the wire, and a planned path, a live follow and stops that keep each axis' own
+//! budget at any tick spacing.
 #![cfg(machine = "gimbal")]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
@@ -7,7 +7,7 @@ use sp2_core::AXES;
 use sp2_core::engine::{
     ControlEngine, EngineCmd, ModeKind, StatusSnapshot, TickInput, TickOutput, spline_curvature,
 };
-use sp2_core::machine::{Kinematics, TRAVEL_DEG, brake_durations};
+use sp2_core::machine::{Kinematics, Unwrap, wire_rad};
 use sp2_core::safety::check_jump;
 use sp2_core::safety::turnjump::v_max_rad_s;
 use sp2_core::tag_grid::A_AXIS;
@@ -15,47 +15,28 @@ use sp2_core::wire::*;
 
 const HZ: f64 = 800.0;
 const DT: f64 = 1.0 / HZ;
-const EVEN: &[f64] = &[DT];
-/// The loop's floor (half a period) beside two periods, the latest a tick may be at drive speed.
-const UNEVEN: &[f64] = &[
-    0.5 * DT,
-    2.0 * DT,
-    0.5 * DT,
-    DT,
-    2.0 * DT,
-    2.0 * DT,
-    0.5 * DT,
-];
-const LO: [f64; AXES] = [-200.0, -45.0];
-const HI: [f64; AXES] = [200.0, 90.0];
 
-fn ik() -> Kinematics {
-    Kinematics::new(LO, HI).unwrap()
-}
-
-/// The engine on a board that reads exactly what it was last sent.
+/// The engine on a board that holds exactly what it was last sent and reports it as the wire does (one turn, as f32), received as the daemon does.
 struct Run {
     eng: ControlEngine,
+    turned: Unwrap,
     t: f64,
-    ticks: u64,
+    seq: u16,
     /// Tick spacings, taken in turn.
     spacing: &'static [f64],
-    reads: [f64; AXES],
+    at: [f64; AXES],
     sent: Vec<(f64, [f64; AXES])>,
 }
 
 impl Run {
-    fn on() -> Self {
-        Self::on_at(EVEN)
-    }
-
-    fn on_at(spacing: &'static [f64]) -> Self {
+    fn on(spacing: &'static [f64]) -> Self {
         let mut run = Self {
+            eng: ControlEngine::new(Kinematics, HZ, 8192),
+            turned: Unwrap::default(),
             t: 0.0,
+            seq: 0,
             spacing,
-            eng: ControlEngine::new(ik(), HZ, 8192),
-            ticks: 0,
-            reads: [0.0; AXES],
+            at: [0.0; AXES],
             sent: Vec::new(),
         };
         for _ in 0..8 {
@@ -69,10 +50,9 @@ impl Run {
     }
 
     fn tick(&mut self, board: BoardState) -> TickOutput {
-        self.t += self.spacing[self.ticks as usize % self.spacing.len()];
-        self.ticks += 1;
-        let t = self.t;
-        let seq = self.ticks as u16;
+        self.t += self.spacing[usize::from(self.seq) % self.spacing.len()];
+        self.seq = self.seq.wrapping_add(1);
+        let (t, seq) = (self.t, self.seq);
         let drive = if board == BoardState::On {
             DriveState::On
         } else {
@@ -82,7 +62,7 @@ impl Run {
             t,
             link_t: t,
             link_up: true,
-            status: Some(StatusSnapshot {
+            status: Some(self.turned.status(StatusSnapshot {
                 seq,
                 board_state: board,
                 drives: [drive; AXES],
@@ -90,19 +70,19 @@ impl Run {
                 now_s: t,
                 off_s: 0.0,
                 t_s: [t; AXES],
-                q_rad: self.reads,
+                q_rad: self.at.map(|q| f64::from(wire_rad(q) as f32)),
                 qok: QOK_ALL,
                 tgt: seq,
                 ack: 0,
                 cfg: 1,
                 fw: 1,
                 back_mask: None,
-            }),
+            })),
             emergency_stop: false,
         });
-        assert_eq!(out.tripped, None, "tick {}", self.ticks);
+        assert_eq!(out.tripped, None, "tick {seq}");
         if let Some(q) = out.send_q {
-            self.reads = q;
+            self.at = q;
             self.sent.push((t, q));
         }
         out
@@ -119,8 +99,25 @@ impl Run {
         }
     }
 
+    fn stop_and_rest(&mut self) {
+        assert!(self.eng.apply_cmd(EngineCmd::Stop));
+        let mut out = self.tick(BoardState::On);
+        for _ in 0..8000 {
+            out = self.tick(BoardState::On);
+        }
+        assert!(
+            matches!(out.mode_kind, ModeKind::Hold),
+            "{:?}",
+            out.mode_kind
+        );
+        assert_eq!(
+            self.sent[self.sent.len() - 1].1,
+            self.sent[self.sent.len() - 100].1
+        );
+    }
+
     fn at_deg(&self) -> [f64; AXES] {
-        self.reads.map(f64::to_degrees)
+        self.at.map(f64::to_degrees)
     }
 
     /// No target sent asks an axis for more than its budget or its drive speed, as the board reads them: the second divided difference over
@@ -159,7 +156,7 @@ impl Run {
         }
     }
 
-    /// A minimum-jerk path from where the command stands (zero) to `end` over `secs`.
+    /// A minimum-jerk path from zero to `end` over `secs`.
     fn load(&mut self, id: u64, end: [f64; AXES], secs: f64) {
         let dt = 0.01;
         let n = (secs / dt).round() as usize;
@@ -182,6 +179,18 @@ impl Run {
         );
     }
 }
+
+const EVEN: &[f64] = &[DT];
+/// The loop's floor (half a period) beside two periods, the latest a tick may be at drive speed.
+const UNEVEN: &[f64] = &[
+    0.5 * DT,
+    2.0 * DT,
+    0.5 * DT,
+    DT,
+    2.0 * DT,
+    2.0 * DT,
+    0.5 * DT,
+];
 
 #[test]
 fn the_wire_carries_two_axes() {
@@ -219,110 +228,68 @@ fn the_wire_carries_two_axes() {
 }
 
 #[test]
-fn travel_is_kept_and_an_axis_outside_it_may_only_come_back() {
-    assert!(Kinematics::new([-TRAVEL_DEG[0] - 1.0, LO[1]], HI).is_err());
-    assert!(Kinematics::new(LO, [HI[0], TRAVEL_DEG[1] + 1.0]).is_err());
-    assert!(Kinematics::new([1.0, LO[1]], HI).is_err());
-    let ik = ik();
-    assert!(ik.reachable(&[200.0, -45.0]));
-    assert!(!ik.reachable(&[200.1, 0.0]));
-    assert!(!ik.reachable(&[0.0, -45.1]));
-    let outside = [0.0, -60.0f64.to_radians()];
-    assert!(ik.solve(&[0.0, -50.0], Some(&outside), None).is_ok());
-    assert!(ik.solve(&[0.0, -61.0], Some(&outside), None).is_err());
-    assert_eq!(Kinematics::gap(7.0), 7.0);
+fn a_target_on_the_wire_is_one_turn_of_the_angle() {
+    let pi = std::f64::consts::PI;
+    assert_eq!(wire_rad(pi), pi);
+    assert_eq!(wire_rad(-pi), pi);
+    let raw = encode(&WireMsg::Target(Target {
+        tag_s: 1.5,
+        q: [10.0, -4.0],
+    }))
+    .unwrap();
+    let read = Decoder::new().feed(&raw);
+    let want = [10.0 - 4.0 * pi, -4.0 + 2.0 * pi].map(|v| f64::from(v as f32));
+    assert!(
+        matches!(read.as_slice(), [WireMsg::Target(t)] if t.q == want),
+        "{read:?}"
+    );
 }
 
 #[test]
-fn a_planned_path_arrives_inside_each_axis_limits() {
-    let mut run = Run::on();
-    run.load(1, [90.0, 40.0], 3.0);
-    for _ in 0..2800 {
+fn a_planned_path_turns_both_axes_several_times_and_arrives() {
+    let mut run = Run::on(EVEN);
+    run.load(1, [900.0, -1100.0], 6.0);
+    for _ in 0..5600 {
         run.tick(BoardState::On);
     }
     run.assert_inside_limits();
-    run.assert_rests_at([90.0, 40.0], 1e-6);
+    run.assert_rests_at([900.0, -1100.0], 1e-3);
 }
 
 #[test]
-fn a_live_follow_takes_a_new_target_midway_inside_each_axis_limits() {
-    let mut run = Run::on();
-    run.follow([180.0, 80.0], 480);
-    assert!(run.at_deg()[0] > 10.0 && run.at_deg()[0] < 170.0, "midway");
-    run.follow([-90.0, -30.0], 8000);
+fn a_live_follow_takes_a_new_target_midway_across_turns() {
+    let mut run = Run::on(UNEVEN);
+    run.follow([800.0, 500.0], 400);
+    assert!(run.at_deg()[0] > 10.0 && run.at_deg()[0] < 790.0, "midway");
+    run.follow([-500.0, -400.0], 12000);
     run.assert_inside_limits();
-    run.assert_rests_at([-90.0, -30.0], 0.05);
+    run.assert_rests_at([-500.0, -400.0], 0.05);
 }
 
 #[test]
-fn a_target_past_the_travel_stops_at_its_edge_and_holds_back_no_other_axis() {
-    let mut run = Run::on();
-    run.follow([90.0, 120.0], 8000);
-    run.assert_inside_limits();
-    run.assert_rests_at([90.0, HI[1]], 0.05);
-}
-
-#[test]
-fn a_stop_from_a_stream_at_speed_brakes_inside_each_axis_limits() {
-    let mut run = Run::on_at(UNEVEN);
-    run.follow([190.0, 85.0], 480);
-    assert!(run.eng.apply_cmd(EngineCmd::Stop));
+fn a_stop_from_a_stream_at_speed_reads_within_the_budget_at_uneven_ticks() {
+    let mut run = Run::on(UNEVEN);
+    run.follow([1000.0, 800.0], 500);
     let from = run.at_deg();
-    let mut last = run.tick(BoardState::On);
-    for _ in 0..4000 {
-        last = run.tick(BoardState::On);
-    }
-    assert_eq!(last.mode_kind, ModeKind::Hold);
+    run.stop_and_rest();
     assert!(run.at_deg()[0] > from[0], "it did not stop dead");
     run.assert_inside_limits();
 }
 
 #[test]
-fn a_stop_from_a_planned_path_at_speed_brakes_each_axis_under_its_own_cap() {
-    let mut run = Run::on_at(UNEVEN);
-    run.load(1, [90.0, 90.0], 2.0);
-    for _ in 0..800 {
+fn a_stop_from_a_planned_path_at_speed_reads_within_the_budget_at_uneven_ticks() {
+    let mut run = Run::on(UNEVEN);
+    run.load(1, [900.0, 900.0], 4.0);
+    for _ in 0..1400 {
         run.tick(BoardState::On);
     }
-    assert!(run.eng.apply_cmd(EngineCmd::Stop));
-    for _ in 0..4000 {
-        run.tick(BoardState::On);
-    }
+    let from = run.at_deg();
+    run.stop_and_rest();
+    assert!(
+        run.at_deg()[0] > from[0] && run.at_deg()[0] < 900.0,
+        "{from:?}"
+    );
     run.assert_inside_limits();
-    let n = run.sent.len();
-    assert_eq!(run.sent[n - 1].1, run.sent[n - 100].1, "at rest");
-    assert!(run.at_deg()[0] < 90.0 && run.at_deg()[0] > 45.0);
-}
-
-/// Every state of a move that ends inside the travel at rest and never asks an axis for more than its budget: a Stop there ends inside too.
-#[test]
-fn a_stop_from_any_state_of_a_legal_move_ends_inside_the_travel() {
-    let ik = ik();
-    let (lo, hi) = ik.travel();
-    let grid = 24;
-    for i in 0..AXES {
-        let a = A_AXIS[i];
-        for edge in [lo[i], hi[i]] {
-            for vk in 1..=grid {
-                let v = v_max_rad_s(i).to_degrees() * f64::from(vk) / f64::from(grid);
-                let shortest = v * v / (2.0 * a);
-                for rk in 0..=grid {
-                    let room = shortest
-                        + (edge.abs() * 2.0 - shortest).max(0.0) * f64::from(rk) / f64::from(grid);
-                    let mut v0 = [0.0; AXES];
-                    let mut q0 = [0.0; AXES];
-                    v0[i] = (v * edge.signum()).to_radians();
-                    q0[i] = (edge - room * edge.signum()).to_radians();
-                    let dur = brake_durations(&ik, &q0, &v0, 40.0);
-                    let stop = v * dur[i] / 2.0;
-                    assert!(
-                        stop <= room + 1e-9,
-                        "axis {i}: {v} deg/s, {room} deg left, stops over {stop}"
-                    );
-                }
-            }
-        }
-    }
 }
 
 /// One frame may move each axis by two late periods of its own drive speed, and no more.

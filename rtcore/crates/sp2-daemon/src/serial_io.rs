@@ -19,6 +19,7 @@ use sp2_core::AXES;
 use sp2_core::clock::ClockModel;
 use sp2_core::engine::StatusSnapshot;
 use sp2_core::fw_cfg::RISE;
+use sp2_core::machine::Unwrap;
 use sp2_core::wire::*;
 
 use crate::health_ring::DropOldestRing;
@@ -155,8 +156,9 @@ pub struct SerialToRt {
     pub held: bool,
 }
 
-pub(crate) fn to_snapshot(m: &StatusMsg) -> StatusSnapshot {
-    StatusSnapshot {
+/// A STATUS as the engine and the telemetry take it: `turned` makes each read of an endless axis its total angle, here, where it is received.
+pub(crate) fn to_snapshot(m: &StatusMsg, turned: &mut Unwrap) -> StatusSnapshot {
+    turned.status(StatusSnapshot {
         seq: m.seq,
         board_state: m.status.state,
         drives: m.status.drives,
@@ -171,10 +173,12 @@ pub(crate) fn to_snapshot(m: &StatusMsg) -> StatusSnapshot {
         cfg: m.cfg,
         fw: m.fw,
         back_mask: m.status.back_mask,
-    }
+    })
 }
 
 pub struct SerialChannels {
+    /// It outlives every connection: the totals go on across a reconnect.
+    pub turned: Unwrap,
     pub rt_rx: Consumer<RtToSerial>,
     pub ipc_rx: Consumer<IpcToSerial>,
     pub rt_tx: EventTx<SerialToRt>,
@@ -710,6 +714,7 @@ pub(crate) mod offline_tests {
         let (beat, _stream) = reader_history::channel(Arc::new(AtomicU64::new(0)));
         let (target, _target_stream) = reader_history::channel(Arc::new(AtomicU64::new(0)));
         let ch = SerialChannels {
+            turned: Default::default(),
             rt_rx,
             ipc_rx,
             rt_tx: EventTx::new(to_rt_tx, Arc::new(std::sync::atomic::AtomicU64::new(0))),

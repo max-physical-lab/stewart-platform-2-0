@@ -12,7 +12,7 @@ use crate::machine::stewart::{
     ImuFeed,
     kin::{CrankIK, LashIK},
 };
-use crate::machine::{Kinematics, Plant, admit_pose};
+use crate::machine::{Kinematics, Plant};
 use crate::safety::turnjump::{Relabel, TurnJudge, v_max_rad_s};
 use crate::safety::{AccelGuard, GuardTrip, SourceLabel, SourceSwitch, check_jump};
 use crate::tag_grid::{A_AXIS, filter_spacing_window};
@@ -253,7 +253,7 @@ impl ControlEngine {
                 self.trim.frozen = false;
                 self.take_stream();
                 self.mode = ControlMode::PoseStream {
-                    target: admit_pose(&self.ik, pose),
+                    target: pose,
                     expires_at,
                 };
                 true
