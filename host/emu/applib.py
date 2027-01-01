@@ -18,6 +18,7 @@ from host.base.linkvocab import N
 from host.base.rate import FIRMWARE_HZ
 
 from . import lib
+from .lib import machine as machine_facts
 
 L = lib.L
 vp, dp, u8p = C.c_void_p, C.POINTER(C.c_double), C.c_char_p
@@ -386,7 +387,7 @@ class AppC:
         lib: another build of the core (a mutant), bound with `bind`; drives_switched: the drives are fed through the motor supply's switch, the
         board's (#512): the core starts with it off, so a fresh machine says `motor power off` until the host's MPWR ON (default False: fed past it, as the
         in-process tests have it; the emulator's build starts dark, host/emu/board.py build). machine: whose build of the core and facts."""
-        core, self.machine = codec(fwcfg.machine(machine)), lib.machine(machine)
+        core, self.machine = codec(fwcfg.machine(machine)), machine_facts(machine)
         self.L, self.fifo = lib or core, fifo
         rpm = self.machine.rpm if rpm is None else rpm
         self.cfg = (
