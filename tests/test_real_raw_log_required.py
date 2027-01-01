@@ -47,7 +47,7 @@ def _open(log: EventLog | None):
 def test_a_real_open_without_a_raw_log_base_is_refused_naming_the_fix_and_builds_no_machine(monkeypatch):
     built: list[str] = []
     monkeypatch.setattr(machsel, "RtMachine", _recorder(built))
-    no_path = EventLog(clock=Clock(), raw=True, raw_by_daemon=True)  # an event log with no file: no raw base
+    no_path = EventLog(clock=Clock(), raw_by_daemon=True)  # an event log with no file: no raw base
     for log in (None, no_path):
         with pytest.raises(machsel.MachineRefused) as refused:
             _open(log)
@@ -59,7 +59,7 @@ def test_a_real_open_without_a_raw_log_base_is_refused_naming_the_fix_and_builds
 def test_a_real_open_with_a_raw_log_base_goes_on_to_the_daemons_machine(tmp_path, monkeypatch):
     built: list[str] = []
     monkeypatch.setattr(machsel, "RtMachine", _recorder(built))
-    log = EventLog(tmp_path / "events.jsonl", Clock(), raw=True, raw_by_daemon=True)
+    log = EventLog(tmp_path / "events.jsonl", Clock(), raw_by_daemon=True)
     try:
         assert log.raw_base is not None
         with pytest.raises(_Reached):

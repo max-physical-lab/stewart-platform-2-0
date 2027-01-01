@@ -1,5 +1,5 @@
 //! The raw link log: every byte that crosses the serial link, stamped with the link time it crossed at, written as the
-//! segment files `host/base/eventlog.py` reads back (`read_raw`, `segments`, `sweep`).
+//! segment files `host/base/eventlog.py` reads back (`read_raw`, `segments`).
 //!
 //! The serial thread pushes whole records into a byte ring of [`QUEUE_BYTES`] and never waits on the disk: a record that
 //! does not fit is dropped and counted, so the ring holds at most that many bytes (#1352). A push allocates nothing
@@ -8,7 +8,7 @@
 //! stalled disk holds the ring, plus outside it one chunk, one flush batch and two records. At rotation the finished
 //! segment goes to the sealer thread, which compresses it to `<base>.<n>.gz` (gzip level 1), reads that back and compares
 //! it, keeps the mtime, renames it into place and removes the `.part`. A failed write stops the log: every later record is
-//! counted as dropped, as in `host/base/eventlog.py`.
+//! counted as dropped.
 
 use std::collections::VecDeque;
 use std::fs::{self, File, OpenOptions};
@@ -36,10 +36,10 @@ pub const HEADER_LEN: usize = 13;
 pub const DOWN: u8 = 0;
 /// Board to host (`host/base/eventlog.py` UP).
 pub const UP: u8 = 1;
-/// Rotation size (`host/base/eventlog.py` SEGMENT).
+/// Rotation size.
 pub const SEGMENT_BYTES: u64 = 32 << 20;
-/// Bytes the ring holds before a record is dropped: the most a stalled writer can keep in the daemon (#1352). Replaces the
-/// record count of `host/base/eventlog.py` QUEUE, which bounded nothing when records are large.
+/// Bytes the ring holds before a record is dropped: the most a stalled writer can keep in the daemon (#1352). In bytes: a
+/// record count bounds nothing when records are large.
 pub const QUEUE_BYTES: usize = 8 << 20;
 /// Silence after which a log with the link up counts as quiet (see [`QuietWatch`]).
 pub const QUIET_LIMIT_S: f64 = 60.0;
@@ -52,7 +52,7 @@ const READ_CHUNK: usize = FLUSH_BYTES;
 const MAX_PAYLOAD: usize = 1 << 20;
 /// Sleep of the writer when the ring is empty.
 const IDLE: Duration = Duration::from_millis(5);
-/// gzip level of sealed segments (`host/base/eventlog.py` seal default).
+/// gzip level of sealed segments.
 const GZIP_LEVEL: u32 = 1;
 
 /// Appends one record, byte for byte `host/base/eventlog.py`'s `HEAD.pack(t, direction, len(payload)) + payload`.
@@ -109,7 +109,7 @@ impl RawStats {
 
 /// The anchor of one segment, taken when it opens: the link time `t` it opened at, with the wall clock `wall` (epoch seconds),
 /// the monotonic clock `mono` and the `scale` link seconds run at per monotonic second, all at the same instant. The host
-/// writes the same pair as its `clock` line (`host/base/eventlog.py` `_anchor`, #1067).
+/// writes the same pair as its `clock` line (`host/rtclient/machine.py` `_on_raw_segment`, #1067).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RawAnchor {
     pub segment: u64,
@@ -192,9 +192,9 @@ impl RawTap {
         self.push_at(t, DOWN, data);
     }
 
-    /// A record with link time `t`. Empty data is one empty record, as in `host/base/eventlog.py`; longer data than
-    /// `MAX_PAYLOAD` becomes several records with the same `t`. A NaN `t` (the link clock unreadable) is written as NaN,
-    /// as the Python writer writes whatever its clock returns: the bytes are kept, and their time is unknown.
+    /// A record with link time `t`. Empty data is one empty record; longer data than
+    /// `MAX_PAYLOAD` becomes several records with the same `t`. A NaN `t` (the link clock unreadable) is written as NaN:
+    /// the bytes are kept, and their time is unknown.
     pub fn push_at(&mut self, t: f64, direction: u8, data: &[u8]) {
         if data.is_empty() {
             self.enqueue(t, direction, &[]);
@@ -618,7 +618,7 @@ fn seal_locked(src: &File, part: &Path) -> io::Result<()> {
     fs::remove_file(part)
 }
 
-/// Seals the segments a dead writer left open in `dir` (`host/base/eventlog.py` `sweep`): each `<base>.raw.<n>.part` that no one
+/// Seals the segments a dead writer left open in `dir`: each `<base>.raw.<n>.part` that no one
 /// holds the lock of and that has bytes. An empty one stays, since its writer may not have locked it yet.
 pub(crate) fn sweep(dir: &Path) {
     let Ok(entries) = fs::read_dir(dir) else {

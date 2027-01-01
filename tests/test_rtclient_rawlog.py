@@ -1,6 +1,6 @@
 """host/rtclient: the daemon's raw link log (#1319). The daemon writes the link's bytes under `--raw-base`; each segment's anchor
 (`raw_segment`) becomes the `clock` line `wall_time` maps that segment's link times by; a silent raw log is logged; and an EventLog
-whose raw log the daemon writes starts no Python writer beside it."""
+whose raw log the daemon writes names its base."""
 
 import time
 from pathlib import Path
@@ -117,23 +117,12 @@ def test_a_raw_event_this_host_does_not_know_is_logged_not_dropped():
     assert log.events("rt_event_unknown"), "an unknown raw_ event vanished"
 
 
-def test_a_raw_log_the_daemon_writes_has_no_python_writer(tmp_path: Path):
+def test_a_raw_log_the_daemon_writes_is_named_and_not_written_here(tmp_path: Path):
     path = tmp_path / "link.jsonl"
-    log = EventLog(path, Clock(1.0), raw=True, raw_by_daemon=True)
+    log = EventLog(path, Clock(1.0), raw_by_daemon=True)
     try:
-        assert log.raw is None
         assert log.raw_base == f"{path}.raw"
         assert not Path(f"{path}.raw.0.part").exists()
-    finally:
-        log.close()
-
-
-def test_without_the_daemon_the_python_writer_keeps_the_raw_log(tmp_path: Path):
-    path = tmp_path / "link.jsonl"
-    log = EventLog(path, Clock(1.0), raw=True)
-    try:
-        assert log.raw is not None
-        assert log.raw_base is None
     finally:
         log.close()
 
@@ -166,7 +155,7 @@ def test_open_hands_the_daemon_the_raw_base_of_its_log(tmp_path: Path, monkeypat
     binary = tmp_path / "sp2-daemon"
     binary.write_bytes(b"")
     path = tmp_path / "link.jsonl"
-    log = EventLog(path, Clock(1.0), raw=True, raw_by_daemon=True)
+    log = EventLog(path, Clock(1.0), raw_by_daemon=True)
     cmd = _open_and_capture_command(monkeypatch, binary, log)
     assert cmd[cmd.index("--raw-base") + 1] == f"{path}.raw"
 
