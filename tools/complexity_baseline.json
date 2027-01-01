@@ -23,10 +23,6 @@
   "cc": 21,
   "stmts": 0
  },
- "host/cal/geomsolve.py::solve": {
-  "cc": 29,
-  "stmts": 82
- },
  "host/calrun/boardcal.py::main": {
   "cc": 19,
   "stmts": 65

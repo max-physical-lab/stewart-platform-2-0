@@ -191,12 +191,12 @@ Balance's sensitivity sweep (`cam_mm`): a camera 2 mm off leaves 2 of 400 trials
 | map (3 per corner, mm) | `host/sense/board.py` | a new print of the board |
 | place (x, y mm, yaw deg) | `host/sense/board.py` | the board is put down again (a few stills) |
 | target (squares, square, marker, surface, dictionary, plate) | `vision/target.py`; the board in use is the calibration plate's `PLATE_TARGET` (`vision/plate.py`, docs/hardware/camera.md) | config, not fitted |
-| zero (1 per leg) | `host/cal/geomsolve.py` block `zero`, stored in `mech.legs`' z | a drive is remounted or re-zeroed |
+| zero (1 per leg) | `mech.legs`' z | a drive is remounted or re-zeroed |
 | backlash β (1 per leg) | `kin/lash.py`, `mech.lash` | a gearbox is rebuilt |
 | legs' geometry (66: pivot, axis tilt, crank, rod, plate joint) | `kin/mech.py` | held at CAD (the block stays for a rebuilt mechanism) |
 | imu: level (2), mount (3 each), bias (3 each) | retired in phase 3 (#958; code at the tag `archive/calib-pre-rewrite`) | the IMUs were fitted (no hardware yet: sim-tested) |
 
-Core: `host/cal/geomsolve.py` (robust sparse bundle adjustment: still poses and the free blocks; pixel factors, the crank factor IK(pose) − q at 0.05°, a prior per entry; soft_l1). The identified IK reads encoder angles: `kin/mech.py` `identified` (the one builder) turns each crank's basis by its zero and wraps the legs in `kin/lash.py` `LashIK` (encoder = crank − β/2·tanh(load/2)). Identifiability in sim (the retired tests, tag archive/calib-pre-rewrite) and the REAL pilot's pixel error: [`geometric-identification.md`](geometric-identification.md) §1, §5.
+The fit (a robust sparse bundle adjustment) is gone with the rest of it. The identified IK reads encoder angles: `kin/mech.py` `identified` (the one builder) turns each crank's basis by its zero and wraps the legs in `kin/lash.py` `LashIK` (encoder = crank − β/2·tanh(load/2)). Identifiability in sim (the retired tests, tag archive/calib-pre-rewrite) and the REAL pilot's pixel error: [`geometric-identification.md`](geometric-identification.md) §1, §5.
 
 **Record, fit, scorecard, accept**: retired. Geometry is frozen at rev 2009 and nothing fits it now; the fit, its scorecard and its anchor are in the archive tag `archive/calib-pre-rewrite`, and [geometric-identification](geometric-identification.md) keeps the method and its numbers. The sections already written to a store are read as before (below).
 

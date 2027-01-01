@@ -1,6 +1,6 @@
 """The geometric identification as the calibration store holds it, read side only: the section keys, the legs' 66 values, each
 drive's backlash and whether the store accepted the fit. The machine layer reads these (the simulated machine's geometry,
-host/emu/geomsim.py); the writers and the section builders are host/cal/geomstore.py's."""
+host/emu/geomsim.py); the rest of the store's readers are host/cal/geomstore.py's."""
 
 from __future__ import annotations
 

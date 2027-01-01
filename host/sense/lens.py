@@ -3,7 +3,7 @@
 The board pipeline works in the model camera's ideal pixels (plant/camera.Camera: pinhole, its own f and center); the lens maps
 between those and the raw pixels the sensor gives. `to_model` is vision/intrinsics.py's, `to_raw` its inverse, both through the
 corrected K and distortion. The correction (9 numbers: fx, fy relative; cx, cy px; k1 k2 p1 p2 k3) is what the identification
-fits with the camera in place, the board carried through the workspace by the platform (12-01: the stored lens was off by 1.45 %
+fitted with the camera in place, the board carried through the workspace by the platform (12-01: the stored lens was off by 1.45 %
 in f and 14 px in cx; the held-out pixel error fell 0.84 -> 0.64 px; the rational 8-term model added nothing).
 """
 
@@ -17,9 +17,6 @@ import numpy as np
 from vision.intrinsics import Intrinsics
 
 NAMES = ("fx", "fy", "cx", "cy", "k1", "k2", "p1", "p2", "k3")
-SD = np.array(
-    [0.03, 0.03, 20.0, 20.0, 0.2, 0.2, 0.02, 0.02, 0.2]
-)  # the prior on the correction: a hand-held calibration's spread
 ITER = (
     cv2.TERM_CRITERIA_COUNT | cv2.TERM_CRITERIA_EPS,
     50,
