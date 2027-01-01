@@ -10,6 +10,7 @@ is abandoned and the calls behind it go to a new thread (host/safety/planner.py 
 
 from __future__ import annotations
 
+from hwc.serve.refused import Refused
 import atexit
 import threading
 from collections.abc import Iterator
@@ -18,7 +19,7 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from host.base.refused import START_UNDER_WAY
-from hwc.serve.refused import Refused
+from hwc.serve.control.work import Work
 from host.base.worker import CallFuture
 from host.safety.planner import Planner
 
@@ -50,52 +51,6 @@ class Call(Protocol):
 def at(stage: str, fraction: float) -> tuple[str, int]:
     """A walk's progress as the frames say it: (stage, percent)."""
     return stage, round(100 * min(max(fraction, 0.0), 1.0))
-
-
-STOP_CAME = "a Stop came after it was asked for"
-
-
-class Stops(Protocol):
-    """The Stop count (host/served/stopadmission.py)."""
-
-    epoch: int
-
-
-class Work:
-    """One piece of work on the machine, from its admission on: a command, a recalibration, an idle park. `epoch`: the Stop count it was admitted at
-    (None: the one now); `page` and `hold`: whose it is, and the bench hold it was asked for under (None: the hub's own; none); `start`: a `mode idle` or
-    a Release that comes after it ends it. Only `end` ends one, and `over` is the one answer to whether it may go on (`check`)."""
-
-    def __init__(
-        self,
-        stops: Stops,
-        epoch: int | None = None,
-        page: int | None = None,
-        hold: str | None = None,
-        start: bool = True,
-    ) -> None:
-        self.stops, self.epoch = stops, stops.epoch if epoch is None else epoch
-        self.page, self.hold, self.start = page, hold, start
-        self.watch: Watch | None = None  # the certification it waits for
-        self._ended: tuple[str, str | None] | None = None
-        self._lock = threading.Lock()
-
-    @property
-    def over(self) -> tuple[str, str | None] | None:
-        """Why it may not go on, and the refusal's code (host/base/refused.py): a Stop since its admission, else what ended it first; None: it may."""
-        return (STOP_CAME, None) if self.stops.epoch != self.epoch else self._ended
-
-    def end(self, why: str, code: str | None = None) -> None:
-        """`why` ends it, unless something has already. The worker call it waits for is cancelled, and nothing it was for is installed."""
-        with self._lock:
-            self._ended = self._ended or (why, code)
-        if (watch := self.watch) is not None:
-            watch.drop()
-
-    def check(self, what: str = "") -> None:
-        """Refused once it is over. `what`: the prefix of the words."""
-        if (over := self.over) is not None:
-            raise Refused(f"{what}not run: {over[0]}", code=over[1])
 
 
 @dataclass

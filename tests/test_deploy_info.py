@@ -1,5 +1,6 @@
 """GET /api/deploy (host/tools/deployinfo.py, sp2.deploy/1): which service, commit, machine and state dir answer; guarded like every route."""
 
+from host.session.holding import HOLDS as holding
 import asyncio
 import subprocess
 import time
@@ -11,7 +12,7 @@ from aiohttp.test_utils import TestClient, TestServer
 
 from host.tools import deployinfo
 from source import provenance
-from host.session import holding, machsel
+from host.session import machsel
 from host.server import make_app
 
 

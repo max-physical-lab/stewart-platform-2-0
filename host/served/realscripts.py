@@ -16,6 +16,7 @@ is. What a run is held to, at its start (`start`), in this order, so nothing mov
 
 from __future__ import annotations
 
+from hwc.serve.control.work import STOP_CAME
 from dataclasses import replace
 
 import numpy as np
@@ -159,7 +160,7 @@ def stop(live) -> None:
     cancel is the stop. The words and this docstring say the same thing (pinned by test_certify_watch)."""
     watch = live.planning
     if watch is not None:
-        watch.work.end(certify.STOP_CAME)
+        watch.work.end(STOP_CAME)
     # The mode is read under the runner's lock, which drive holds from its epoch check through its install (round 11 #135): a Stop that lands
     # in that window waits for the install, so it sees the installed mode and holds it. A Hold read here means the drive has not installed yet,
     # and its check (the Stop's epoch bump came first) refuses it.

@@ -4,6 +4,7 @@ production ones."""
 
 from __future__ import annotations
 
+from host.session.policy import new_lease
 import dataclasses
 import json
 from types import SimpleNamespace
@@ -15,7 +16,7 @@ from hwc.serve.refused import Refused
 from host.cal import imucal
 from host.calrun import tiltwatch
 from host.sense import imumount as IM
-from hwc.serve.lease import Lease
+
 from host.served import realcmd, realsense
 from host.session.basicmodes import Hold
 from kin.crank import CrankIK
@@ -167,7 +168,7 @@ def _esp_live(esp):
     """The live `realcmd.esp` reads (tests/livestub.py's factories): its session's machine; and its answers."""
     machine = resting_machine(link=esp, esp=esp.esp)
     out: list[dict] = []
-    live = real_live(session_stub(machine=machine), out.append, Lease())
+    live = real_live(session_stub(machine=machine), out.append, new_lease())
     return live, out
 
 

@@ -3,6 +3,12 @@ job's own flow on a simulated machine (World); the last test runs it through the
 
 from __future__ import annotations
 
+from hwc.serve.control.work import Work
+from host.session.holding import HOLDS as holding
+from hwc.serve.control import holdrecord
+from hwc.serve.control import lease as leases
+from hwc.serve.control import bench as benchctl
+from host.session.holding import HOLDS
 import asyncio
 import json
 import threading
@@ -22,9 +28,8 @@ from hwc.serve.refused import Reason, Refused, refused_for
 from host.contract.verbtable import VERBS as verbs
 from host.rtclient.conn import RtRpcRefused
 from host.rules import zeros
-from host.safety import certify
 from host.served import jobs, realmove, recalibrate, realrecord, realscripts
-from host.session import holding, leasing
+
 from space.scene import home_pose
 from tests.livestub import LeaseStub, host_stub, live_stub, resting_machine, session_stub
 from tests.realws import claimed_ws, emu_server, fresh, frame_where, next_msg, pumping, run, until
@@ -114,10 +119,10 @@ class World:
         self.taken: list[int] = []
         idle = SimpleNamespace(taken=self.taken.append, moved=None)
         self.live = live_stub(session=self.session, stops=stops, idle=idle, lease=LeaseStub(holder=PAGE))
-        self.work = leasing.begin(self.live, certify.Work(stops, page=PAGE, hold="h1"))  # the command's (leasing.stamp)
+        self.work = leases.begin(self.live, Work(stops, page=PAGE, hold="h1"))  # the command's (admission.stamp)
         self.live.hold = self._hold
         self.live.vision = Camera(self, looks)
-        monkeypatch.setattr(recalibrate.leasing, "holder", lambda live: None)
+        monkeypatch.setattr(recalibrate.benchctl, "holder", lambda live: None)
         monkeypatch.setattr(recalibrate.powerverb, "energize_locked", self._energize)
         monkeypatch.setattr(recalibrate.realmove, "start", self._start)
         monkeypatch.setattr(self.live.jobs, "record", self._record)
@@ -625,10 +630,10 @@ def test_what_ends_it_ends_it_where_the_machine_stands(monkeypatch, how, why, wh
             w.job.cancel("job stop")
         elif how == "hold":
             holding.take(holding.record_path(), "h1", "me", "a window", now=holding.clock() - 100)
-            leasing.watch_hold(w.live)
+            benchctl.watch_hold(w.live)
         else:
             holding.take(holding.record_path(), "h1", "me", "a window")
-            leasing.admit_claim(w.live, {"type": "claim", "action": "take"}, PAGE + 1)
+            benchctl.admit_claim(w.live, {"type": "claim", "action": "take"}, PAGE + 1)
 
     def certified(live, page, msg):
         ends()
@@ -646,7 +651,7 @@ def test_what_ends_it_ends_it_where_the_machine_stands(monkeypatch, how, why, wh
         w.start()
     got = w.end()
     assert got["code"] == "stopped" and why in got["why"], got
-    assert pinned == ([(leasing.RAN_OUT, False)] if how == "hold" else [])
+    assert pinned == ([(HOLDS.words.ran_out, False)] if how == "hold" else [])
     assert w.session.host.mode is None and w.live.vision.calls == 1  # held; nothing after it
 
 
@@ -723,7 +728,7 @@ def test_somebody_elses_control_ends_it(monkeypatch):
         raise ValueError("move: page #9 has control")
 
     monkeypatch.setattr(recalibrate.realmove, "start", refuse)
-    monkeypatch.setattr(recalibrate.leasing, "holder", lambda live: "page #9 has control")
+    monkeypatch.setattr(recalibrate.benchctl, "holder", lambda live: "page #9 has control")
     w.live.lease.holder = 9
     assert w.run()["code"] == "taken"
 
@@ -906,7 +911,7 @@ def test_through_the_hub_a_silent_imu_ends_ok_with_the_level_unmeasured(monkeypa
 @pytest.mark.parametrize("hung", [False, True])
 def test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted(tmp_path, monkeypatch, hung):
     """`hung`: from the fault of an Enable whose leg 4 did not follow the check stroke (#341, #2030)."""
-    monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
+    monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holdrecord.FILE)
 
     async def go():
         async with emu_server(booted=True) as (c, hub, live):

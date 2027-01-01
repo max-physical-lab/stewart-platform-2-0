@@ -7,6 +7,7 @@ runner's lock, waits for that tick first (`settle`). Measured before: 11 of 56 e
 that hold: the hold a routine's end or a stop leaves goes on moving it a while, and the start's install refused a setpoint that moved while it
 was certified as a machine that moved."""
 
+from hwc.serve.control.work import Work
 import threading
 from collections import deque
 from types import MethodType, SimpleNamespace
@@ -137,7 +138,7 @@ CREEP = 1e-4  # mm a frame: the pose filter closing on a routine's end, as measu
 
 
 def start_watch() -> certify.Watch:
-    return certify.Watch(certify.Work(cast(Any, SimpleNamespace(epoch=0))), {"kind": "move", "name": "move"})
+    return certify.Watch(Work(cast(Any, SimpleNamespace(epoch=0))), {"kind": "move", "name": "move"})
 
 
 def holding(
@@ -374,7 +375,7 @@ def test_every_start_certified_from_the_setpoint_waits_for_it_to_stand(monkeypat
 
 @pytest.mark.parametrize("verb", ["move", "script", "balance", "stream"])
 def test_a_start_that_waits_for_the_setpoint_is_said_and_ends_when_it_is_cancelled(monkeypatch, verb):
-    """A `mode idle` or a Release ends its work as it is queued (host/session/leasing.py stamp), a stop-script as it is admitted."""
+    """A `mode idle` or a Release ends its work as it is queued (hwc.serve.control stamp), a stop-script as it is admitted."""
     s, now = holding(moves_until=None)
     live, start = start_over(monkeypatch, verb, s)
     sleep, said = s.clock.sleep, []

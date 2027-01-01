@@ -9,6 +9,7 @@ counters), `host.tick` (the host's own tick lateness: host/served/rtrun.py jitte
 
 from __future__ import annotations
 
+from hwc.serve.control import lease as leases
 from host.base.rigdata import PLATFORM
 import time
 
@@ -20,7 +21,7 @@ from host.calrun import zerocheck
 from host.safety import boardstate
 from host.emu import emutime, emuworld
 from host.link import stopnote
-from host.session import leasing
+
 from host.contract import modereg
 from host.rules import robotjson
 from host.session import modegate
@@ -187,8 +188,8 @@ def frame(live) -> dict:
         mode=mode,
         **time_,
         rt=emuworld.rt(live, time_["k"]),
-        driver=leasing.driver(live),
-        lease=leasing.lease_frame(live),
+        driver=leases.driver(live),
+        lease=leases.lease_frame(live),
         power_can=can,
         machine=machine(spec, lost, absent=is_absent),
         motor_supply=motor,

@@ -1,13 +1,15 @@
-"""The hold on the bench through the hub (host/session/leasing.py, holding.py), on the emulated machine: while one connection holds it others
+"""The hold on the bench through the hub (hwc.serve.control, host/session/holding.py), on the emulated machine: while one connection holds it others
 are refused what the lease governs but may always Stop; a hold let go, or left to run out, leaves the drives holding where they stand (none releases them)."""
 
+from host.session.holding import HOLDS as holding
+from hwc.serve.control import holdrecord
 import asyncio
 import json
 import sys
 
 
 from host.served import idlepark
-from host.session import holding
+
 
 from tests.realws import emu_server, enable_on, next_msg, pumping, run, until
 
@@ -17,7 +19,7 @@ async def say(ws, **msg):
 
 
 def test_only_the_holder_drives_and_an_ended_hold_leaves_the_drives_holding(tmp_path, monkeypatch):
-    monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
+    monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holdrecord.FILE)
 
     async def go():
         async with emu_server(booted=True) as (c, hub, _):
@@ -50,7 +52,7 @@ def test_only_the_holder_drives_and_an_ended_hold_leaves_the_drives_holding(tmp_
             await say(a, type="hold", action="release", id="cli-3")
             assert (await next_msg(a, "hold", action="release"))["data"] is None
             await asyncio.sleep(1.0)  # (the watchdog's passes: WATCH_HZ)
-            assert not (tmp_path / holding.FILE).exists()
+            assert not (tmp_path / holdrecord.FILE).exists()
             assert (
                 live.session.status().state == "on"
             )  # the end of work holds; the idle park counts (host/served/idlepark.py)
@@ -61,7 +63,7 @@ def test_only_the_holder_drives_and_an_ended_hold_leaves_the_drives_holding(tmp_
             await say(a, type="claim")
             await enable_on(a, live)
             await next_msg(a, "error", 60, has="ran out")  # nobody renews it: it runs out
-            assert holding.read(tmp_path / holding.FILE) is None
+            assert holding.read(tmp_path / holdrecord.FILE) is None
             assert live.session.status().state == "on"  # not a release: the drives stay enabled where they stand (#953)
             assert "ran out" in live.idle.view(live.session)["why_not"]  # nor will it park by itself
             await a.close()
@@ -71,8 +73,8 @@ def test_only_the_holder_drives_and_an_ended_hold_leaves_the_drives_holding(tmp_
 
 
 def test_the_keeper_holds_while_its_command_runs_and_lets_go_after(tmp_path, monkeypatch):
-    monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
-    monkeypatch.delenv(holding.ENV, raising=False)
+    monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holdrecord.FILE)
+    monkeypatch.delenv(holding.env, raising=False)
 
     async def go():
         async with emu_server(booted=True) as (c, _, _live):
@@ -89,21 +91,21 @@ def test_the_keeper_holds_while_its_command_runs_and_lets_go_after(tmp_path, mon
                 "--",
                 sys.executable,
                 "-c",
-                f"import os, time; assert os.environ['{holding.ENV}'] == 'h9'; time.sleep(8)",
+                f"import os, time; assert os.environ['{holding.env}'] == 'h9'; time.sleep(8)",
             )
-            await until(lambda: (tmp_path / holding.FILE).exists(), 90)
+            await until(lambda: (tmp_path / holdrecord.FILE).exists(), 90)
             assert (await (await c.get("/api/deploy")).json())["hold"]["why"].startswith(
                 sys.executable
             )  # no --why: the command says it
             assert await asyncio.wait_for(holder.wait(), 90) == 0
-            assert not (tmp_path / holding.FILE).exists()
+            assert not (tmp_path / holdrecord.FILE).exists()
 
     run(go(), 240)
 
 
 def test_a_hold_that_ends_while_the_machine_is_faulted_leaves_the_drives_holding(tmp_path, monkeypatch):
     """#998: a fault holds power where it stands when the hold on the bench ends; only an explicit release lets it go."""
-    monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
+    monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holdrecord.FILE)
     from host.session import powerverb
 
     released = []
@@ -125,7 +127,7 @@ def test_a_hold_that_ends_while_the_machine_is_faulted_leaves_the_drives_holding
             released.clear()  # (the enable above)
             await say(a, type="hold", action="release", id="cli-2")
             await next_msg(a, "hold", action="release")
-            assert not (tmp_path / holding.FILE).exists()
+            assert not (tmp_path / holdrecord.FILE).exists()
             await asyncio.sleep(3.0)  # (the watchdog's pass: WATCH_HZ)
             assert released == [], released  # no F3: the end of the hold released nothing
             assert live.session.status().fault, live.session.status()
@@ -135,7 +137,7 @@ def test_a_hold_that_ends_while_the_machine_is_faulted_leaves_the_drives_holding
 
 
 def test_a_motion_scope_hold_refuses_what_powers_down_and_the_refusal_is_a_result(tmp_path, monkeypatch):
-    monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
+    monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holdrecord.FILE)
 
     async def go():
         async with emu_server(booted=True) as (c, hub, _):

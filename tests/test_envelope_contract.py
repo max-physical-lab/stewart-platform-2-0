@@ -7,12 +7,13 @@ fail that way, and no test said so until a cold agent did). One owner of the lis
 
 from __future__ import annotations
 
+from host.session.policy import new_lease
 import os
 import re
 import time
 
 import pytest
-from hwc.serve.lease import Lease
+
 
 from host.client import cli
 from host.contract.verbtable import VERBS as verbs
@@ -55,7 +56,7 @@ def hub(tmp_path_factory):
     """(live, the page's list of messages): an emulated hub with its camera, its state under a temporary directory (a save or a delete is no one's)."""
     os.environ["SP2_STATE_DIR"] = str(tmp_path_factory.mktemp("state"))
     out: list = []
-    lease = Lease(REAL_POLICY)
+    lease = new_lease(REAL_POLICY)
     built.fresh_delivery()
     live = reallive.build(machsel.parse("emu"), Opening(SCALE, camera="emu", powered=True), out.append, lease)
     live.start()

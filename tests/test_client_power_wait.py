@@ -4,11 +4,12 @@ fault of the same text is a new fault, said as a refusal, and a slow Enable that
 
 from __future__ import annotations
 
+from host.session.policy import new_lease
 import time
 from typing import cast
 
 import pytest
-from hwc.serve.lease import Lease
+
 
 from host.base.fwcfg import const
 from hwc.serve.refused import Refused
@@ -108,7 +109,7 @@ def test_an_enable_on_the_emulator_after_an_injected_fault_is_reported_as_done()
     """The live emulated session (frames as the hub tells them): inject, then the client's Enable says nothing but ok, the machine is on again, and the hub's count rose."""
     built.fresh_delivery()
     out: list = []
-    lease = Lease(REAL_POLICY)
+    lease = new_lease(REAL_POLICY)
     live = reallive.build(
         machsel.parse("emu"),
         Opening(SCALE, camera="emu", powered=True),

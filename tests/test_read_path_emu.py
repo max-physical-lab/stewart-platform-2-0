@@ -7,7 +7,8 @@ from types import SimpleNamespace
 from typing import Any
 
 from host.client.api import Client
-from host.served import realcmd, realreads
+from host.served import realcmd
+from hwc.serve.control import reads
 from tests.realws import emu_server, run
 
 STATUS = {"type": "cal", "action": "status"}
@@ -52,16 +53,16 @@ def test_a_pages_read_waits_behind_its_own_unfinished_command():
     policy = SimpleNamespace(key=lambda m: (m["type"], m.get("action")), urgent=frozenset({("power", "stop")}))
     live = type("Live", (), {"policy": policy, "run_command": lambda self, page, msg: ran_now.append(page)})()
     write, stop, mine = {"type": "cal", "action": "apply"}, {"type": "power", "action": "stop"}, dict(STATUS)
-    assert not realreads.offload(live, write, 1)
-    assert not realreads.offload(
+    assert not reads.offload(live, write, 1)
+    assert not reads.offload(
         live, stop, 1
     )  # (urgent: it runs ahead of the write, and its end must not free page 1's reads)
-    realreads.ran(live, 1, stop)
-    assert not realreads.offload(live, mine, 1), "page 1's read would answer ahead of its own write"
-    assert realreads.offload(live, dict(STATUS), 2), "another page's read waits for nobody"
-    realreads.ran(live, 1, write)
-    assert not realreads.offload(live, dict(STATUS), 1), "page 1 still has a command queued"
+    reads.ran(live, 1, stop)
+    assert not reads.offload(live, mine, 1), "page 1's read would answer ahead of its own write"
+    assert reads.offload(live, dict(STATUS), 2), "another page's read waits for nobody"
+    reads.ran(live, 1, write)
+    assert not reads.offload(live, dict(STATUS), 1), "page 1 still has a command queued"
     last = dict(STATUS)
-    assert not realreads.offload(live, last, 1)
-    realreads.ran(live, 1, last)
-    assert realreads.offload(live, dict(STATUS), 1)
+    assert not reads.offload(live, last, 1)
+    reads.ran(live, 1, last)
+    assert reads.offload(live, dict(STATUS), 1)

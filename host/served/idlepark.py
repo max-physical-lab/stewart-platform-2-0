@@ -2,8 +2,8 @@
 the certified way to PARK_POSE, every leg's theta 79.8 deg, then the drives released). A run's end, a page's leaving and a bench hold let go all end in the hold;
 none of them releases. This is the one owner of that end; a measurement or a current change that needs the drives off releases for itself.
 
-The wait is PARK_AFTER s, or what `park --after S` said, for as long as the machine stays with who had it then (host/session/leasing.py turn: nobody new
-takes it, no Stop comes) and until it is parked or its drives are off. It is counted while the drives are on, the host holds with nothing under way and nobody has the machine (no hold on the bench, none whose end is still to be judged, no live lease: host/session/leasing.py holder, watch_hold); any motion or holder
+The wait is PARK_AFTER s, or what `park --after S` said, for as long as the machine stays with who had it then (hwc.serve.control turn: nobody new
+takes it, no Stop comes) and until it is parked or its drives are off. It is counted while the drives are on, the host holds with nothing under way and nobody has the machine (no hold on the bench, none whose end is still to be judged, no live lease: hwc.serve.control holder, watch_hold); any motion or holder
 starts it anew, and the idle park's own move stops where it is when someone takes the machine (`park --after` takes no
 lease: the verb table's `unled`).
 
@@ -19,6 +19,9 @@ machine is not `on` then, nothing is counted, and `park.why_not` says the fault 
 
 from __future__ import annotations
 
+from hwc.serve.control.work import Work
+from hwc.serve.control import lease as leases
+from hwc.serve.control import bench as benchctl
 import json
 import threading
 import time
@@ -28,8 +31,8 @@ from pathlib import Path
 from hwc.ops import durable
 from host.base.refused import PASSING
 from hwc.serve.refused import Refused
-from host.safety.certify import Work
-from host.session import leasing
+
+
 from host.session.host import Hold
 from . import realmove, realpark, realsession
 from .realscripts import CertifyTimeout
@@ -59,7 +62,7 @@ class IdlePark:
             None  # how the last certified move ended (host/served/realmove.py ended): the frames' `moved`
         )
         self.hold_id: str | None = (
-            None  # the bench hold last seen live (leasing.watch_hold): one that ends unsaid is a fault, across a restart too
+            None  # the bench hold last seen live (benchctl.watch_hold): one that ends unsaid is a fault, across a restart too
         )
         self.waits_for: str | None = None  # who has the machine, as of the last pass
         self.unfit: str | None = (
@@ -99,14 +102,14 @@ class IdlePark:
 
     def say(self, after: float) -> None:
         """`park --after S`: S s from now, or from the end of what runs. It says the wait only: a pinned hold stays pinned."""
-        self._said = after, leasing.turn(self.live)
+        self._said = after, leases.turn(self.live)
         if self.since is not None:
             self.since = time.monotonic()
 
     @property
     def after(self) -> float | None:
         """What `park --after` said, while the machine is still with who had it then."""
-        return self._said[0] if self._said is not None and self._said[1] == leasing.turn(self.live) else None
+        return self._said[0] if self._said is not None and self._said[1] == leases.turn(self.live) else None
 
     def pin(self, why: str) -> None:
         self.pinned = why
@@ -204,7 +207,7 @@ class IdlePark:
             # (ended under the lock it was judged under: a move let in after it would be accepted, then cut)
             end = live.hold_locked(why, False, session=s, spec=sp) if ends else None
             # (admitted where `_due` decided: a Stop since voids the park, even one before its thread runs)
-            work = leasing.begin(live, Work(live.stops, self._stops)) if act and not working else None
+            work = leases.begin(live, Work(live.stops, self._stops)) if act and not working else None
         if ends:
             live.hold_after(end, why, session=s)
         if work is None:
@@ -223,7 +226,7 @@ class IdlePark:
         self.pinned = self.waits_for = None
         if not (live.started_by is None and isinstance(host.mode, realmove.Go) and host.mode.park):
             return False
-        self.waits_for = leasing.holder(live)
+        self.waits_for = benchctl.holder(live)
         return self.waits_for is not None
 
     def _due(self, s) -> bool:
@@ -233,7 +236,7 @@ class IdlePark:
             self._stops = self.live.stops.epoch
             self.pinned = STOPPED
         # (watch_hold, later in this pass or in the next, says whether that end is a fault, and cancels the start it finds under way)
-        self.waits_for = leasing.holder(self.live) or (ENDING if self.hold_id is not None else None)
+        self.waits_for = benchctl.holder(self.live) or (ENDING if self.hold_id is not None else None)
         if self.waits_for is not None:
             self.since = None
             return False
@@ -253,7 +256,7 @@ class IdlePark:
         except Exception as e:  # noqa: BLE001 refused (unchecked zeros, no certified way, a Stop meanwhile): the machine stays held, and says why
             if self.live.stops.epoch != work.epoch:  # (`_working` may have taken this Stop for one before its work)
                 self.pin(STOPPED)
-            elif leasing.holder(self.live) is not None:  # (somebody took it meanwhile: it waits for them, unpinned)
+            elif benchctl.holder(self.live) is not None:  # (somebody took it meanwhile: it waits for them, unpinned)
                 return
             elif not _passes(e):
                 self.pin(f"park refused: {e}")

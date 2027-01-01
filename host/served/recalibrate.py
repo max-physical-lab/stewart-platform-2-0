@@ -14,6 +14,9 @@ zeros it had to turn back by themselves (host/calrun/slipguard.py slid; empty un
 
 from __future__ import annotations
 
+from hwc.serve.control.work import Work
+from hwc.serve.control import lease as leases
+from hwc.serve.control import bench as benchctl
 import logging
 import threading
 import time
@@ -33,9 +36,9 @@ from host.calrun import consistency, slipguard
 from host.contract.verbtable import VERBS as verbs
 from host.link import stopnote
 from host.rules import zeros
-from host.safety.certify import Work
+
 from host.served import realmove, realturn
-from host.session import leasing, powerverb
+from host.session import powerverb
 from host.session.basicmodes import cut
 from host.session.ready import NotReady
 
@@ -162,7 +165,7 @@ class Recalibrate:
             if live.session is None:
                 raise ValueError("calrun.recalibrate: no machine is connected")
             self.running, self.result, self.step = True, None, "look"
-            self._by = leasing.by(live, page)
+            self._by = leases.by(live, page)
             self._held_back = ""
             self._level_note, self._level_deg = "", None
             self._found = np.array(live.session.calib.zero, float)
@@ -362,7 +365,7 @@ class Recalibrate:
                 "params": loaded.params,
                 **loaded.meta,
                 "machine": str(spec),
-                **leasing.owner_meta(live, page),
+                **leases.owner_meta(live, page),
             }
             rec = realrecord.ServedRecording(
                 routinerun.run_name(loaded.name, taken=taken),
@@ -611,7 +614,7 @@ class Recalibrate:
         lease = self.live.lease
         if lease is not None and lease.holder == self._page:
             return None
-        return leasing.holder(self.live)
+        return benchctl.holder(self.live)
 
     def _check(self) -> None:
         live = self.live

@@ -16,6 +16,7 @@ stopped (#1873)."""
 
 from __future__ import annotations
 
+from hwc.serve.control.stops import PENDING_WHY
 import contextlib
 import itertools
 import math
@@ -40,7 +41,6 @@ from host.session.basicmodes import Ends, Hold
 from host.session.brake import stop_mode
 from host.session.scriptrun import POSE_TTL_S, ScriptRun
 
-from .stopadmission import PENDING_WHY
 
 if TYPE_CHECKING:
     from .rtrun import RtRunner

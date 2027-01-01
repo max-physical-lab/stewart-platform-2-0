@@ -1,7 +1,7 @@
 """The Move jobs' journal: every Go host/served/realmove.py installs is a job with an id, and its rows are kept in <state>/jobs.jsonl (the hub's
 state directory, core/paths.py), so a Move one client started can be looked up by another, across a hub restart (the `job` verb: read only).
 
-A job's id is `<boot>-<n>`: `boot` names this hub process, a new one at each start (the kernel's boot id, host/session/holding.boot_id, outlives
+A job's id is `<boot>-<n>`: `boot` names this hub process, a new one at each start (the kernel's boot id, hwc.serve.control.holdrecord.boot_id, outlives
 a hub restart, so it cannot tell the restarts apart); `n` counts the jobs this process gave. Rows, one JSON object a line (host/cal/calhist.py
 append_log: an append and an fsync, a torn last line repaired): {job, boot, git (the commit this hub runs), kind: "move", t (wall s), by (page,
 role, who), target (the pose), digest (sha256 of the asked parameters), event, park (a park's only)}, where event is

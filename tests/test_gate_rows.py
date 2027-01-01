@@ -201,11 +201,11 @@ def test_the_host_checks_the_lease_before_the_pause(monkeypatch):
     # the order gate.js mirrors (link, lease, pause, state): realcmd.admit runs admit_common (verb, bounds, device, lease) and only then
     # emuadmit (the pause). A command another page's lease refuses is said so and never reaches the pause
     from host.served import emuadmit
-    from host.session import leasing
+    from hwc.serve.control import admission
 
     said, paused_asked = [], []
-    monkeypatch.setattr(leasing, "gui_refusal", lambda *_a: None)
-    monkeypatch.setattr(leasing, "leads", lambda *_a, **_k: False)  # another page holds the lease
+    monkeypatch.setattr(admission, "gui_refusal", lambda *_a: None)
+    monkeypatch.setattr(admission, "leads", lambda *_a, **_k: False)  # another page holds the lease
     monkeypatch.setattr(emuadmit, "admit", lambda *_a: paused_asked.append(1) or True)
     live = live_stub(
         session=SimpleNamespace(machine=None),

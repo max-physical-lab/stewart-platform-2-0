@@ -3,6 +3,7 @@ refusal's one shape (hwc/serve/verbtable.py refusal: code, widget, the message w
 (verbs.check, the CLI's and the page's), and the real machine's order (lease re-checked before any handler; a device check before the lease).
 The hello rows the playground builds its messages from are pinned to tests/verb_rows.json (the JS fixture)."""
 
+from hwc.serve.control import admission
 import json
 from pathlib import Path
 
@@ -12,7 +13,7 @@ from host.calrun import calreads
 from host.contract.verbtable import VERBS as verbs
 from host.machine.absent import AbsentMachine
 from host.served import realcmd
-from host.session.policy import REAL_POLICY, admit_common
+from host.session.policy import REAL_POLICY
 from tests.livestub import LeaseStub, admitted, double_live, session_stub
 
 # the page's rows the JS tests build their messages from: tests/verb_rows.json is their pinned copy (regenerate: sh tools/regen.sh)
@@ -29,7 +30,7 @@ def page_rows() -> dict:
 
 
 class Live:
-    """The smallest RealLive the admission reads: snapshot() (the (session, spec) pair), an _out sink, no lease (leasing.leads: a session
+    """The smallest RealLive the admission reads: snapshot() (the (session, spec) pair), an _out sink, no lease (admission.leads: a session
     without a hub: every page leads). `machine` is the session's: an AbsentMachine while no G474 is plugged in (host/served/realsession.py)."""
 
     def __init__(self, machine=None):
@@ -117,10 +118,11 @@ def test_one_refusal_shape_with_code_widget_and_no_own_prefix():
 def test_admission_refuses_out_of_bounds_and_not_on_kind_in_one_shape():
     live = Live()
     bad = {"type": "calrun", "action": "current", "ma": 3001}
-    assert admit_common(live, bad, 1, "real", REAL_POLICY) is False
+    assert admission.admit_common(verbs, live, bad, 1, "real", REAL_POLICY) is False
     assert live.out[-1]["re"] == "calrun" and live.out[-1]["message"].startswith("ma 100..3000, not 3001")
     assert (
-        admit_common(
+        admission.admit_common(
+            verbs,
             Live(AbsentMachine("no_board")),
             {"type": "mode", "mode": "idle"},
             1,
@@ -131,7 +133,10 @@ def test_admission_refuses_out_of_bounds_and_not_on_kind_in_one_shape():
         is False
     )
     gone = Live()
-    assert admit_common(gone, {"type": "sim", "action": "pause", "on": True}, 1, "real", REAL_POLICY) is False
+    assert (
+        admission.admit_common(verbs, gone, {"type": "sim", "action": "pause", "on": True}, 1, "real", REAL_POLICY)
+        is False
+    )
     assert gone.out[-1]["code"] == "not_on_kind"
 
 

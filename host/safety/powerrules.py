@@ -12,7 +12,7 @@ Who may Stop and Release, and when each is refused (the one statement: CLAUDE.md
 - Stop is every page's, in any state: the hub refuses it only with no G474 connected (`no_device`, host/served/realcmd.py: nothing to
   brake). With the drives off the firmware has nothing to brake either, and the call is a success.
 - Release is safe at any pose, and the lease holder's: refused like any driving verb while another page leads or another holds the bench,
-  and by a hold of scope `motion` (host/session/leasing.py, verbtable.BENCH_ONLY). Then by `verdict`: only in STATES["release"], and outside
+  and by a hold of scope `motion` (hwc.serve.control, verbtable.BENCH_ONLY). Then by `verdict`: only in STATES["release"], and outside
   a fault not while a crank moves (`moving`, asked again for a moment first: Session.drive_power). With the drives or their supply off
   already it is a success that sends nothing (`check`).
 """

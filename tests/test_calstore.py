@@ -1,5 +1,7 @@
 """The calibration store (host/cal/calstore.py, host/cal/calhist.py): one writer, read-modify-write, a rev and a snapshot for every change."""
 
+from hwc.ops.filelock import LockBusy
+from hwc.ops.filelock import flock
 import errno
 import gzip
 import json
@@ -188,10 +190,10 @@ def test_a_lock_with_no_room_for_its_tag_keeps_a_second_writer_out(tmp_path, mon
 
     monkeypatch.setattr(calhist.os, call, no_room)
     lock = tmp_path / "c.lock"
-    with calhist.flock(lock, 0.0, "first"):
-        with pytest.raises(calhist.LockBusy), calhist.flock(lock, 0.0, "second"):
+    with flock(lock, 0.0, "first"):
+        with pytest.raises(LockBusy), flock(lock, 0.0, "second"):
             pass
-    with calhist.flock(lock, 0.0, "third"):
+    with flock(lock, 0.0, "third"):
         pass
 
 

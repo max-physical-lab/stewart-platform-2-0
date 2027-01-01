@@ -5,6 +5,8 @@ A Release holds first as well: neither the rules nor the G474 let the drives go 
 
 from __future__ import annotations
 
+from hwc.serve.control.work import Work
+from hwc.serve.control import lease as leases
 import threading
 import time
 from concurrent.futures import Future, TimeoutError as FutureTimeout
@@ -16,8 +18,8 @@ from hwc.ops import jsonlog
 from host.link import stopnote, wire
 from host.machine import light as lightmod
 from host.machine import motorsupply
-from host.safety.certify import Work
-from host.session import leasing
+
+
 from host.session.basicmodes import at_rest, cut
 
 
@@ -251,7 +253,7 @@ def power(live, msg: dict, page=None) -> dict | None:
     if action == "stop":
         _platform_stop(live, leg)
         return
-    by = leasing.by(live, page)  # (host/session/leasing.py: who asked, as the journal rows it)
+    by = leases.by(live, page)  # (hwc.serve.control: who asked, as the journal rows it)
     try:
         if action in ENERGIZING:
             energize_locked(live, action, leg, live.work, by=by)

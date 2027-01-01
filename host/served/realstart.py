@@ -9,13 +9,13 @@ once (a page's and the idle park's): one that fails ends nothing of the other.""
 
 from __future__ import annotations
 
+from hwc.serve.control.work import Work
 from collections.abc import Callable
 from typing import Any
 
 from hwc.serve.refused import refused_for
 from host.cal import zerogate
 from host.rules import zeros
-from host.safety import certify
 from host.session.scriptrun import ScriptRun
 
 from . import realhold, realmodes, realmove, realrecord, realsessionrec
@@ -27,7 +27,7 @@ def start(
     mode: Any,
     recording: realrecord.ServedRecording | None,
     since,
-    work: certify.Work,
+    work: Work,
     action: str,
     rate_deg_s: float | None,
     trial: Callable[[], None] | None,

@@ -1,4 +1,4 @@
-"""The Stops of the served machine (host/served/realstops.py StopQueue, host/served/reallive.py `command`): each kind runs at once on a
+"""The Stops of the served machine (hwc.serve.control.stops StopQueue, host/served/reallive.py `command`): each kind runs at once on a
 thread of its own; a Stop of a kind already waiting or running joins that call and gets its outcome; a Stop of another kind is never
 dropped behind it (the E-stop beside a script's Stop). Every page that sent a Stop is answered exactly once. The realcmd run is a recorder
 (or a silent link, which waits REPLY_TIMEOUT per power action), so the batching and the admission are the real ones."""
@@ -16,7 +16,7 @@ from tests.waiting import Budget
 from host.base.linkvocab import REPLY_TIMEOUT
 from host.served import reallive
 from host.session import powerverb
-from host.served.realstops import StopQueue
+from hwc.serve.control.stops import StopQueue
 from tests.livestub import LeaseStub
 
 HANG_GUARD_S = (

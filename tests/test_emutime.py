@@ -14,7 +14,7 @@ from host.session import machsel
 from host.contract.verbtable import VERBS as verbs
 from host.served import emuadmit
 from host.base.clock import MAX_K, Clock
-from host.session.policy import ACTED
+from hwc.serve.control.admission import ACTED
 from host.served.realsession import Session
 from tests.emufix import powered
 from tests.livestub import live_stub

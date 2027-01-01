@@ -14,6 +14,8 @@ machine a person took over is theirs: it is neither let go nor wound down here."
 
 from __future__ import annotations
 
+from host.session.holding import HOLDS as holding
+from hwc.serve.control import holdrecord
 import argparse
 import contextlib
 import getpass
@@ -29,9 +31,9 @@ import psutil
 from core import paths
 from host.client import api
 from hwc.serve.verbs import SCOPES
-from host.session import holding
 
-RENEW_S = holding.TTL_S / 3
+
+RENEW_S = holdrecord.TTL_S / 3
 RETRY_S = 10.0  # s between asks while somebody else has the bench (outside the queue: the queue itself gives one holder at a time)
 ANSWER_S = 10.0  # s the wind-down waits for the hub's word: the next task of the bench waits for this process to end
 END_S = 30.0  # s a command that lost the bench has to clean up (tools/safeexit.sh asks the hub for up to 10 s) before it is killed
@@ -42,7 +44,7 @@ def say(text: str) -> None:
 
 
 class Keeper:
-    def __init__(self, url: str, why: str, who: str, scope: str = holding.FULL):
+    def __init__(self, url: str, why: str, who: str, scope: str = holdrecord.FULL):
         self.url = url
         self.why = why
         self.who = who
@@ -67,7 +69,7 @@ class Keeper:
             try:
                 return self.ask(why=self.why, who=self.who, scope=self.scope)
             except api.Refused as e:
-                if e.code == holding.TAKEN_OVER or time.monotonic() >= end:
+                if e.code == holdrecord.TAKEN_OVER or time.monotonic() >= end:
                     raise
                 say(f"waiting: {e}")
                 time.sleep(RETRY_S)
@@ -77,7 +79,7 @@ class Keeper:
         try:
             self.ask(action="renew")
         except api.Refused as e:
-            if e.code == holding.TAKEN_OVER:
+            if e.code == holdrecord.TAKEN_OVER:
                 raise
             say(f"the hold is gone: {e}")
             return False
@@ -90,10 +92,10 @@ class Keeper:
         try:
             self.ask(action="release")
         except Exception as e:  # noqa: BLE001 it runs out by itself in TTL_S
-            if isinstance(e, api.Refused) and e.code == holding.TAKEN_OVER:
+            if isinstance(e, api.Refused) and e.code == holdrecord.TAKEN_OVER:
                 say(str(e))
                 return False
-            say(f"not released ({type(e).__name__}: {e}); it runs out in {holding.TTL_S:.0f} s")
+            say(f"not released ({type(e).__name__}: {e}); it runs out in {holdrecord.TTL_S:.0f} s")
         finally:
             self.close()
         return True
@@ -172,7 +174,7 @@ def _keep(keeper: Keeper, child: subprocess.Popen | None, end: float) -> int:
             time.sleep(RENEW_S)
         if not keeper.renew():
             if child is None:
-                return holding.REFUSED
+                return holdrecord.REFUSED
             keeper.take(0)  # the command is still running: the bench again, unless another has it (refused)
 
 
@@ -184,17 +186,17 @@ def _under_hold(keeper: Keeper, command: list[str], hold_id: str, minutes: float
         if command:
             child = subprocess.Popen(command)
         else:
-            print(f"export {holding.ENV}={hold_id}", flush=True)
+            print(f"export {holding.env}={hold_id}", flush=True)
         return _keep(keeper, child, time.monotonic() + minutes * 60)
     except api.Refused as e:
         signal.signal(
             signal.SIGTERM, signal.SIG_IGN
         )  # the command is being ended, within END_S: a TERM has nothing to add and would lift that limit
-        lost = e.code == holding.TAKEN_OVER
+        lost = e.code == holdrecord.TAKEN_OVER
         say(f"{e}{'' if child is None else '; the command is ended'}")
         if child is not None:
             _end_all(child)
-        return holding.REFUSED
+        return holdrecord.REFUSED
     finally:
         if child is not None and child.poll() is None:
             child.terminate()
@@ -218,7 +220,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument(
         "--scope",
         choices=SCOPES,
-        default=holding.FULL,
+        default=holdrecord.FULL,
         help="which verbs what runs under the hold may send: motion = the motion, observe and routine verbs (a refused verb is a result)",
     )
     ap.add_argument("--who", default=os.environ.get("SP2_WHO") or getpass.getuser())
@@ -227,8 +229,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--wait", type=float, default=10.0, help="minutes to wait for a bench somebody else has")
     ap.add_argument("command", nargs="*", help="run it as the holder (after --)")
     args = ap.parse_args(argv)
-    hold_id = args.id or os.environ.get(holding.ENV) or uuid.uuid4().hex[:12]
-    os.environ[holding.ENV] = hold_id  # (the client's URL names it, and so do the command's)
+    hold_id = args.id or os.environ.get(holding.env) or uuid.uuid4().hex[:12]
+    os.environ[holding.env] = hold_id  # (the client's URL names it, and so do the command's)
 
     def stop(signum, _frame):
         # once: a TERM to the task's whole tree (jobdesk kill, felix-run's cancel) reaches this process twice, since `uv run` passes its own
@@ -243,7 +245,7 @@ def main(argv: list[str] | None = None) -> int:
         keeper.take(args.wait * 60)
     except api.Refused as e:
         say(str(e))
-        return holding.REFUSED
+        return holdrecord.REFUSED
     return _under_hold(keeper, args.command, hold_id, args.minutes)
 
 

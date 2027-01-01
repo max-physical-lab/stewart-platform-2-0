@@ -5,6 +5,8 @@ is tests/test_real_move.py's business): its calls run on a thread, after the Wat
 
 from __future__ import annotations
 
+from hwc.serve.control.work import STOP_CAME
+from hwc.serve.control.work import Work
 import threading
 from types import SimpleNamespace
 from typing import Any, cast
@@ -30,7 +32,7 @@ def _rec():
 
 
 def _watch(about: dict, worker: Any = None) -> certify.Watch:
-    return certify.Watch(certify.Work(cast(Any, SimpleNamespace(epoch=0))), about, worker)
+    return certify.Watch(Work(cast(Any, SimpleNamespace(epoch=0))), about, worker)
 
 
 def _under_way(watch: certify.Watch) -> Any:
@@ -85,7 +87,7 @@ def test_a_stop_during_an_attached_call_cancels_that_call():
     w.attach(cast(Any, f))
     assert fw.cancelled == [], "nothing is cancelled before a Stop"
     with _under_way(w):
-        w.work.end(certify.STOP_CAME)
+        w.work.end(STOP_CAME)
     assert fw.cancelled == [3], "the in-flight call is cancelled by the Stop"
 
 
@@ -96,7 +98,7 @@ def test_a_stop_before_the_call_attaches_cancels_it_on_attach():
     f = Call()
     f.id = 5
     with _under_way(w):
-        w.work.end(certify.STOP_CAME)
+        w.work.end(STOP_CAME)
         assert fw.cancelled == []
         w.attach(cast(Any, f))
     assert fw.cancelled == [5], "a call that attaches after a Stop is cancelled at once"
@@ -105,7 +107,7 @@ def test_a_stop_before_the_call_attaches_cancels_it_on_attach():
 def test_work_is_refused_for_what_ended_it_first_and_for_a_stop_whenever_one_came():
     """#1981: a start that its bench hold's end had voided was refused as superseded by the next holder's `mode idle`, and pinned the idle park."""
     stops: Any = SimpleNamespace(epoch=4)
-    work = certify.Work(stops)
+    work = Work(stops)
     work.check()
     work.end("the hold on the bench was let go", HOLD_ENDED)
     work.end("superseded by mode idle")
@@ -196,7 +198,7 @@ def test_a_call_cancelled_before_it_starts_is_said_as_a_stop(err):
     f.set_exception(err)
     walks = SimpleNamespace(call=lambda name, *a, progress=None: f, cancel=lambda f: None)
     watch = _watch({"kind": "script", "name": "excite"}, walks)
-    watch.work.end(certify.STOP_CAME)
+    watch.work.end(STOP_CAME)
     with pytest.raises(ValueError, match="a Stop came"):
         realscripts.ask(walks, "plan_home", 1, 2, 3, {}, watch=watch)
 
@@ -324,11 +326,11 @@ def test_a_stop_restarts_a_cancelled_call_that_still_runs_after_grace(monkeypatc
         watch.begin()
         with _under_way(watch):
             if stop_first:  # (a Stop before the call is attached: the attach cancels it)
-                watch.work.end(certify.STOP_CAME)
+                watch.work.end(STOP_CAME)
                 watch.attach(f)
             else:
                 watch.attach(f)
-                watch.work.end(certify.STOP_CAME)
+                watch.work.end(STOP_CAME)
         assert w.cancelled == [7] and w.restarted.wait(2), stop_first
 
     w = Running()
@@ -338,7 +340,7 @@ def test_a_stop_restarts_a_cancelled_call_that_still_runs_after_grace(monkeypatc
     watch.begin()
     watch.attach(f)
     with _under_way(watch):
-        watch.work.end(certify.STOP_CAME)
+        watch.work.end(STOP_CAME)
     f.set_result({})  # (stopped at its next sample)
     assert not w.restarted.wait(0.3)
 

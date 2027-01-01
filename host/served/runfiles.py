@@ -15,7 +15,7 @@ from typing import TYPE_CHECKING
 
 from core import paths
 from host.base.worker import Worker
-from host.cal.calhist import LockBusy, flock
+from hwc.ops.filelock import LockBusy, flock
 from hwc.ops.jsonlog import event
 from host.served.realrecord import make
 

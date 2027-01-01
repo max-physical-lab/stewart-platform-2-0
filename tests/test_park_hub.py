@@ -1,6 +1,8 @@
 """The idle park (host/served/idlepark.py) through the hub on the emulated machine: its own move is refused at install while somebody holds the bench, and a
 hub stopped in the middle of a park leaves the drives holding."""
 
+from host.session.holding import HOLDS as holding
+from hwc.serve.control import holdrecord
 import asyncio
 import json
 import os
@@ -15,7 +17,7 @@ from host.base.eventlog import EventLog
 from host.rtclient.env import Binary
 from host.rtclient.machine import RtMachine
 from host.served import realpark
-from host.session import holding
+
 from host.session.host import Hold
 
 from tests.realws import emu_server, enable_on, next_msg, pumping, run, until
@@ -37,7 +39,7 @@ async def _on(c, hub):
 
 
 def test_the_idle_parks_move_is_refused_at_install_while_the_bench_is_held(tmp_path, monkeypatch):
-    monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
+    monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holdrecord.FILE)
 
     async def go():
         async with emu_server(booted=True) as (c, hub, _):

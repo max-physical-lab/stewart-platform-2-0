@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import Any, cast
 
 
-from host.served.realstops import StopQueue
+from hwc.serve.control.stops import StopQueue
 from host.served.stopadmission import StopAdmission
 
 

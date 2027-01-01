@@ -1,6 +1,8 @@
 """A flash survives its caller (#954): tools/fw-flash.sh and firmware/g474/flash.sh against stand-ins for uv, launchctl, pgrep, dfu-util and the flasher. A caller whose process group is killed, a closed
 pipe and a SIGTERM leave the write to finish and the hub to start; a worker that was itself cut leaves the image's name, and the next run (no argument) writes it again and starts the hub."""
 
+from host.session.holding import HOLDS as holding
+from hwc.serve.control import holdrecord
 import hashlib
 import os
 import signal
@@ -13,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from host.client import keeper
-from host.session import holding
+
 
 from tests.allowance import allowed
 from tests.test_hold_takeover import REFUSED, Hub, keep  # noqa: F401 (the fixture)
@@ -418,20 +420,20 @@ def test_a_job_that_lost_the_bench_to_a_person_flashes_nothing(tmp_path, monkeyp
         f'case "$*" in *host.session.holding*) exec {sys.executable} -m host.session.holding check ;; esac\n'
         'echo \'{"motor": "on", "fault": null, "state": {"power": "off"}}\'\n',
     )
-    record = pend.parents[1] / holding.FILE
+    record = pend.parents[1] / holdrecord.FILE
     holding.take(record, "job", "agent", "a flash")
     holding.take_over(record, "playground")
-    env[holding.ENV] = "job"
+    env[holding.env] = "job"
     img = _firmware_image(tmp_path / "fw.bin")
     if cut:
         pend.parent.mkdir(parents=True)
         pend.write_text(f"{img}\n")
     cmd = ["sh", str(ROOT / "tools/fw-flash.sh"), *([] if cut else [str(img)])]
     lost = subprocess.run(cmd, env=env, cwd=ROOT, capture_output=True, text=True, timeout=60, check=False)
-    assert lost.returncode == holding.REFUSED and "a person (playground)" in lost.stdout, (lost.stdout, lost.stderr)
+    assert lost.returncode == holdrecord.REFUSED and "a person (playground)" in lost.stdout, (lost.stdout, lost.stderr)
     assert not [c for c in _calls(log) if c.startswith(("flash", "launchctl boot"))] and pend.exists() == cut
 
-    env.pop(holding.ENV)  # anyone else flashes, and finishes the job's
+    env.pop(holding.env)  # anyone else flashes, and finishes the job's
     p = subprocess.run(cmd, env=env, cwd=ROOT, capture_output=True, text=True, timeout=60, check=False)
     assert p.returncode == 0 and not pend.exists(), (p.stdout, p.stderr)
     assert [c for c in _calls(log) if c.startswith("flash")]

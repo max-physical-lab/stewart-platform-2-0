@@ -2,6 +2,8 @@
 real processes: the keeper (`python -m host.client.keeper`), its command and the client that command drives with are three processes, and the keeper's
 connection and the client's are two, both naming the hold. The person is a GUI connection that renews its lease as the playground does."""
 
+from host.session.holding import HOLDS as holding
+from hwc.serve.control import holdrecord
 import asyncio
 import json
 import os
@@ -13,12 +15,12 @@ import time
 import psutil
 import pytest
 
-from hwc.serve.lease import LEASE
+from hwc.serve.control.lease import LEASE
 
 from host.client import api
 from host.client import keeper as keeper_mod
 from host.served import realmove
-from host.session import holding, powerverb
+from host.session import powerverb
 
 from tests.realws import emu_server, enable_on, next_msg, pumping, run, until
 
@@ -46,8 +48,8 @@ while True:
 @pytest.fixture(autouse=True)
 def _own_state(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))  # (the hold record and the park record are files of it)
-    monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
-    monkeypatch.delenv(holding.ENV, raising=False)
+    monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holdrecord.FILE)
+    monkeypatch.delenv(holding.env, raising=False)
 
 
 def state(pid: int) -> str:
@@ -201,7 +203,7 @@ async def job_that_overslept(c, tmp_path, while_asleep):
     k = await job(c, tmp_path, 'echo $$ > "$W1870_PID"; while [ ! -e "$W1870_END" ]; do sleep 0.2; done; exit 7')
     await until(lambda: (tmp_path / "pid").exists(), 90)
     k.send_signal(signal.SIGSTOP)
-    await until(lambda: held() is None, holding.TTL_S + 15)
+    await until(lambda: held() is None, holdrecord.TTL_S + 15)
     await while_asleep()
     k.send_signal(signal.SIGCONT)
     return k
@@ -282,7 +284,7 @@ class Hub:
 @pytest.fixture
 def keep(monkeypatch):
     """`keep(hub, *argv)`: the keeper's main against a Hub -> its exit code; the process's SIGTERM handler and SP2_HOLD are put back."""
-    monkeypatch.setenv(holding.ENV, "outer")
+    monkeypatch.setenv(holding.env, "outer")
     before = signal.getsignal(signal.SIGTERM)
 
     def start(hub, *argv):

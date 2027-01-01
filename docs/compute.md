@@ -52,7 +52,7 @@ felix（M3 Air 常駐機，8 核 16 GB，`chenliangyu@100.118.39.104`）跑自�
 
 ## 實機（REAL）：`jobdesk real`
 
-實機是佇列裡的一個資源（`.jobdesk.toml` `[task.real]`：`exclusive = "bench"`，在 felix）。**拿到排程權杖＝拿到控制權**：任務跑 `host/client/keeper.py`，它向 REAL hub 取持有（`host/session/holding.py`），hub 只放行持有者（環境帶 `SP2_HOLD=<id>` 的行程）的命令，其他人的命令被拒並告知持有者與排隊方式；讀取與 Stop 誰都能下（`host/session/leasing.py` `held_refusal`）。同一時間只有一個持有者，排隊、先後、等待原因都在 `jobdesk board`。
+實機是佇列裡的一個資源（`.jobdesk.toml` `[task.real]`：`exclusive = "bench"`，在 felix）。**拿到排程權杖＝拿到控制權**：任務跑 `host/client/keeper.py`，它向 REAL hub 取持有（`host/session/holding.py`），hub 只放行持有者（環境帶 `SP2_HOLD=<id>` 的行程）的命令，其他人的命令被拒並告知持有者與排隊方式；讀取與 Stop 誰都能下（`hwc.serve.control` `held_refusal`）。同一時間只有一個持有者，排隊、先後、等待原因都在 `jobdesk board`。
 
 - **批次（sbatch 式）**：`jobdesk real --why "…" -- sh <腳本>`：輪到時取持有、以 `SP2_HOLD` 執行腳本（它啟動的一切都是持有者）、腳本結束即放手；退出碼是腳本的（沒取得或失去持有：3）。
 - **互動（salloc 式）**：`jobdesk real --id NAME [--for MIN]`：**取得持有的那一刻就回來**，印出 `export SP2_HOLD=NAME`；之後帶這個變數的命令（`SP2_HOLD=NAME uv run python -m host.client --hub real …`，任何一台都行）就是持有者。任務在背景繼續持有，直到 `--for`（預設 45 分）到期、持有者 10 分鐘沒下命令（`holding.IDLE_S`）、或 `jobdesk kill <任務 id>`；用完就 kill，別讓別人等到逾時。還沒輪到時它印等待原因；在輪到前被中斷（Ctrl-C）會取消排隊。

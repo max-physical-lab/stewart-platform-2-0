@@ -8,6 +8,9 @@ the two hubs' `sha` side by side. Imports no simulator (tests/test_real_no_sim_i
 
 from __future__ import annotations
 
+from host.session.holding import HOLDS as holding
+from hwc.serve.control import bench as benchctl
+from host.session.holding import HOLDS
 import asyncio
 import contextlib
 import hashlib
@@ -29,7 +32,7 @@ from host.base.rigdata import PLATFORM
 from host.rtclient import env as rtenv
 from host.cal import zerogate
 from host.rules import robotjson
-from host.session import holding, leasing
+
 
 __all__ = [
     "DRIVING",
@@ -195,7 +198,7 @@ def handler(
             1
         ],  # (fixed: hwc builds them once, so what changes while the hub runs is added per request below)
         live_status=lambda: power_info(live()),
-        claim_status=lambda: leasing.claim_info(live()),
+        claim_status=lambda: benchctl.claim_info(HOLDS, live()),
     )
 
     beats: list[asyncio.Task] = []

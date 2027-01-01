@@ -1,13 +1,15 @@
 """The end of work (host/served/idlepark.py) through the hub on the emulated machine: a hold waits, parks at the park pose and
 is released, and a fault during the wait holds. The rules one by one: tests/test_idlepark.py."""
 
+from host.session.holding import HOLDS as holding
+from hwc.serve.control import holdrecord
 import asyncio
 import json
 
 import pytest
 
 from host.served import realpark
-from host.session import holding
+
 
 from tests.realws import emu_server, enable_on, next_msg, pumping, run, until
 
@@ -20,7 +22,7 @@ def _own_state(tmp_path, monkeypatch):
 
 
 def test_through_the_hub_a_hold_parks_and_releases_and_a_fault_holds(tmp_path, monkeypatch):
-    monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
+    monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holdrecord.FILE)
 
     async def go():
         async with emu_server(booted=True) as (c, hub, _):

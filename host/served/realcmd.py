@@ -1,16 +1,20 @@
 """The real machine's commands (host/served/reallive.py): what a page may send, who may, and what each does.
 
-Everyone watches; the lease (hwc.serve.lease; the rules both sessions apply: host/session/leasing.py) says who commands. Stop and a script's
+Everyone watches; the lease (hwc.serve.control) says who commands. Stop and a script's
 Stop are every page's. Anything else is taken from the page that holds the lease, or from any page while nobody holds it (that page
 then does); a `claim` takes or renews it (a client driving the machine sends one each leaseRenewS). A page refused is told who has
 control and the way out.
 
 `admit` is host/session/policy.py's admit_common with the device check (an absent G474). `run` executes on a command thread (the machine answers
-a power action within REPLY_TIMEOUT: never on the server loop): the lease is looked at again first (leasing.check_run), then the verb's handler from
+a power action within REPLY_TIMEOUT: never on the server loop): the lease is looked at again first (admission.check_run), then the verb's handler from
 REAL_HANDLERS (one per verb row; a type's serves its rows), whose actions are host/served/realsession.Session's own, nothing new."""
 
 from __future__ import annotations
 
+from hwc.serve.control.work import STOP_CAME
+from hwc.serve.control import reads
+from hwc.serve.control import lease as leases
+from hwc.serve.control import admission
 import base64
 import binascii
 
@@ -19,21 +23,20 @@ from host.base.poseio import as_pose
 from hwc.serve.refused import Refused
 from host.calrun import calhandlers, camdctl
 from host.emu import emureset, emutime, emuworld
-from host.session import leasing, powerverb, settle, streamverb
+from host.session import powerverb, settle, streamverb
 from host.contract.verbtable import VERBS as verbs
 from host.link import stopnote
 from . import emuadmit, idlepark
 from host.machine import espaux, fan as fanmod, light as lightmod
 from host.machine.absent import AbsentMachine
 from host.machine.machine import DiagRefused
-from host.safety.certify import STOP_CAME
+
 from host.served import (
     jobs,
     realball,
     realsense,
     realmodes,
     realmove,
-    realreads,
     realrecord,
     realroutines,
     realruns,
@@ -45,23 +48,22 @@ from host.served import (
 from host.session import modegate
 from host.session.basicmodes import cut
 from host.contract.modereg import TRIAL_MODES, RUNS
-from host.session.policy import admit_common
 from host.world.actions import BALL_ACTIONS, DISTURB_ACTIONS
 
 
 def admit(live, msg, page) -> bool | str:
     """True: queue it; False: refused here (said to its page); "claimed" / "acted": acted on at once (a claim; an emulator's pause; a read)."""
     verdict = _admit(live, msg, page)
-    return "acted" if verdict is True and realreads.offload(live, msg, page) else verdict
+    return "acted" if verdict is True and reads.offload(live, msg, page) else verdict
 
 
 def _admit(live, msg, page) -> bool | str:
     _, spec = live.snapshot()
-    verdict = admit_common(live, msg, page, spec.kind, live.policy, device=_device)
+    verdict = admission.admit_common(verbs, live, msg, page, spec.kind, live.policy, device=_device)
     if (
         isinstance(msg, dict) and msg.get("type") == "power" and msg.get("action") == "stop"
     ):  # (a malformed command is admit_common's refusal above) who presses it, for the record of what stopped the machine (#777)
-        msg[stopnote.BY] = stopnote.client(leasing.role(live, page), msg.get("who") or leasing.who(live, page))
+        msg[stopnote.BY] = stopnote.client(leases.role(live, page), msg.get("who") or leases.who(live, page))
     if verdict is None and (why := live.recal.refusal(msg, live.policy, is_stop(msg))) is not None:
         live._out(refused(msg, why, page))
         return False
@@ -279,7 +281,7 @@ def record(live, page, msg: dict) -> None:
         "params": loaded.params,
         **loaded.meta,
         "machine": str(spec),
-        **leasing.owner_meta(live, page),
+        **leases.owner_meta(live, page),
     }  # (the rate: ServedRecording.attach)
     taken = live.recs.names()
     rec = realrecord.ServedRecording(
@@ -365,12 +367,12 @@ REAL_HANDLERS = {
 
 def run(live, page, msg: dict) -> None:
     """One admitted command, on a command thread; ValueError / LinkError: refused, nothing changed. Whether it may still run is looked at again here:
-    the page that sent it may have left, or been taken over, while it waited behind a slow one (leasing.check_run says what runs even so).
+    the page that sent it may have left, or been taken over, while it waited behind a slow one (admission.check_run says what runs even so).
     That refusal is in the session's log too: a page that left hears no answer."""
     kind = msg["type"]
     try:
         try:
-            leasing.check_run(live, msg, page, live.policy)
+            admission.check_run(live, msg, page, live.policy)
         except Refused as e:
             live.session.log.add("command_not_run", re=kind, action=msg.get("action"), page=page, why=str(e))
             raise
@@ -381,4 +383,4 @@ def run(live, page, msg: dict) -> None:
             realball.free_camera(live.session)
         handler(live, page, msg)
     finally:
-        realreads.ran(live, page, msg)
+        reads.ran(live, page, msg)

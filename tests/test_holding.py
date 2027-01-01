@@ -1,17 +1,21 @@
 """The one hold record of a bench (host/session/holding.py): one holder, gone when it stops renewing or using it, the same after a restart."""
 
+from host.session.holding import HOLDS as holding
+from hwc.serve.control import holdrecord
+from hwc.serve.control import bench as benchctl
+from host.session.holding import HOLDS
 import json
 import time
 
 import pytest
 
-from host.session import holding, leasing
+
 from host.tools import deploygate
 
 
 @pytest.fixture
 def path(tmp_path):
-    return tmp_path / "state" / holding.FILE
+    return tmp_path / "state" / holdrecord.FILE
 
 
 def holder(path, now=None):
@@ -21,7 +25,7 @@ def holder(path, now=None):
 
 def test_one_holder_and_the_refusal_says_how_to_get_it(path):
     holding.take(path, "a", "session-a", "current sweep", now=100.0)
-    with pytest.raises(holding.Held, match=r"held by session-a \(current sweep\).*jobdesk real --"):
+    with pytest.raises(holdrecord.Held, match=r"held by session-a \(current sweep\).*jobdesk real --"):
         holding.take(path, "b", "session-b", "balance", now=101.0)
     assert holding.take(path, "a", "session-a", "current sweep", now=105.0).since == 100.0  # its own again: renewed
     assert holder(path, now=106.0) == "a"  # (read from the file: what a restarted hub and the flash tools see)
@@ -34,7 +38,7 @@ def test_it_ends_when_the_holder_stops_renewing_or_stops_using_it(path):
     for t in range(30, 620, 10):  # renewed all along with no command since 20: the idle limit ends it
         holding.renew(path, "a", now=float(t))
     assert holding.read(path, now=621.0) is None
-    with pytest.raises(holding.Held, match="ran out or was let go"):
+    with pytest.raises(holdrecord.Held, match="ran out or was let go"):
         holding.renew(path, "a", now=622.0)
 
 
@@ -43,7 +47,7 @@ def test_a_command_of_the_holder_keeps_it_and_a_planned_stop_of_the_hub_is_cover
     holding.renew(path, "a", used=10.0, now=10.0)
     holding.renew(path, "a", ttl_s=600.0, now=12.0)  # before the hub is stopped to flash: nobody renews for a while
     assert holder(path, now=500.0) == "a"
-    assert holding.read(path, now=10.0 + holding.IDLE_S + 1) is None
+    assert holding.read(path, now=10.0 + holdrecord.IDLE_S + 1) is None
 
 
 def test_let_go_by_the_holder_or_taken_from_it_by_a_person(path):
@@ -63,25 +67,25 @@ def test_an_unreadable_record_is_not_a_free_bench(path):
 
 def test_check_lets_the_holder_and_nobody_else(monkeypatch, tmp_path, capsys):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
-    assert holding.main(["check"]) == 0  # no hold: nothing is enforced
+    assert holding.main("holding", ["check"]) == 0  # no hold: nothing is enforced
     holding.take(holding.record_path(), "a", "session-a", "flashing")
-    monkeypatch.delenv(holding.ENV, raising=False)
-    assert holding.main(["check"]) == holding.REFUSED
+    monkeypatch.delenv(holding.env, raising=False)
+    assert holding.main("holding", ["check"]) == holdrecord.REFUSED
     assert "held by session-a (flashing)" in capsys.readouterr().err
-    monkeypatch.setenv(holding.ENV, "a")
-    assert holding.main(["check"]) == 0
-    assert holding.main(["show"]) == 0 and '"id"' not in capsys.readouterr().out
+    monkeypatch.setenv(holding.env, "a")
+    assert holding.main("holding", ["check"]) == 0
+    assert holding.main("holding", ["show"]) == 0 and '"id"' not in capsys.readouterr().out
 
 
 def test_a_live_hold_is_the_claim_that_refuses_a_real_restart(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     holding.take(holding.record_path(), "h1", "ana", "current sweep")
-    claim = leasing.claim_info(None)  # no machine open, nothing driven yet: the hold alone says it
-    assert claim and claim["who"] == "ana" and 0 == claim["idle_s"] < claim["ttl_s"] <= holding.TTL_S
+    claim = benchctl.claim_info(HOLDS, None)  # no machine open, nothing driven yet: the hold alone says it
+    assert claim and claim["who"] == "ana" and 0 == claim["idle_s"] < claim["ttl_s"] <= holdrecord.TTL_S
     ok, code, _ = deploygate.verdict({"energized": False, "claim": claim}, "real", None, None)
     assert (ok, code) == (False, "claimed")
     holding.release(holding.record_path())
-    assert leasing.claim_info(None) is None
+    assert benchctl.claim_info(HOLDS, None) is None
 
 
 def test_a_wall_clock_step_neither_lapses_a_live_hold_nor_revives_a_dead_one(path, monkeypatch):
@@ -121,24 +125,24 @@ def test_check_refuses_a_caller_whose_hold_a_person_took_over(monkeypatch, tmp_p
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     path = holding.record_path()
     holding.take(path, "a", "session-a", "flashing")
-    monkeypatch.setenv(holding.ENV, "a")
+    monkeypatch.setenv(holding.env, "a")
     holding.take_over(path, "playground")
-    assert holding.main(["check"]) == holding.REFUSED
+    assert holding.main("holding", ["check"]) == holdrecord.REFUSED
     assert "taken_over: a person (playground)" in capsys.readouterr().err
-    monkeypatch.setenv(holding.ENV, "b")
-    assert holding.main(["check"]) == 0
+    monkeypatch.setenv(holding.env, "b")
+    assert holding.main("holding", ["check"]) == 0
 
 
 def test_the_holds_taken_over_are_kept_newest_and_a_spoilt_list_does_not_stop_a_takeover(path):
     holding.take_over(path, "playground")  # no hold: none is over
     assert holding.taken_over(path, "h0") is None and holding.taken_over(path, None) is None
-    for i in range(holding.TAKEN_KEEP + 1):
+    for i in range(holdrecord.TAKEN_KEEP + 1):
         holding.take(path, f"h{i}", "a", "w")
         holding.take_over(path, "playground")
     assert holding.taken_over(path, "h0") is None and holding.taken_over(path, "h1")
-    path.with_name(holding.TAKEN_FILE).write_text("{")
+    path.with_name(holdrecord.TAKEN_FILE).write_text("{")
     holding.take(path, "x", "a", "w")
-    with pytest.raises(ValueError, match=holding.TAKEN_FILE):  # said, once it is done
+    with pytest.raises(ValueError, match=holdrecord.TAKEN_FILE):  # said, once it is done
         holding.take_over(path, "playground")
     assert holding.taken_over(path, "x") and holding.read(path) is None
 

@@ -45,7 +45,7 @@ OLD_KINDS = {
 TAKE = (
     "claim",
     "take",
-)  # a person's takeover, every connection may send it (gui_only decides, host/session/leasing.py)
+)  # a person's takeover, every connection may send it (gui_only decides, hwc.serve.control)
 READY = ("readiness", "get")  # every page's, paused too
 VISION, VISION_LIVE, VISION_MEASURE = (
     ("cal", "vision"),
