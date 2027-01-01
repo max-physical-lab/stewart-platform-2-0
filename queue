@@ -1,3 +1,11 @@
+gs-1 cmd gimbal-sim-ship gs-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work gimbal-sim-ship --again /tmp/again
+gs-2 cmd gimbal-sim-ship gs-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work gimbal-sim-ship --again /tmp/again
+gs-3 cmd gimbal-sim-ship gs-3 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work gimbal-sim-ship --again /tmp/again
+gs-4 cmd gimbal-sim-ship gs-4 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work gimbal-sim-ship --again /tmp/again
+gs-5 cmd gimbal-sim-ship gs-5 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work gimbal-sim-ship --again /tmp/again
+gs-6 cmd gimbal-sim-ship gs-6 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work gimbal-sim-ship --again /tmp/again
+gs-7 cmd gimbal-sim-ship gs-7 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work gimbal-sim-ship --again /tmp/again
+gs-8 cmd gimbal-sim-ship gs-8 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work gimbal-sim-ship --again /tmp/again
 ccn-1 cmd control-client ccn-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work control-client --again /tmp/again
 ccn-2 cmd control-client ccn-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work control-client --again /tmp/again
 ccn-3 cmd control-client ccn-3 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work control-client --again /tmp/again
