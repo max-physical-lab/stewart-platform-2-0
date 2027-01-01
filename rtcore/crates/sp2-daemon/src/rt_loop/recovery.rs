@@ -3,9 +3,39 @@
 //! stays live. The reply codes that name a command's outcome live here too, judged
 //! from the engine the command was refused by.
 
-use sp2_core::engine::{ControlEngine, ControlMode, EngineCmd};
+use sp2_core::engine::{Abandon, ControlEngine, ControlMode, EngineCmd};
 
 use super::{LinkFlags, StepTimes};
+
+#[derive(Debug, Clone, Copy)]
+pub(super) struct RecoveryPlan {
+    pub(super) id: u64,
+    pub(super) expires_at: Option<f64>,
+    pub(super) completed: bool,
+}
+
+impl LinkFlags {
+    pub(super) fn cancel_recovery(&mut self) {
+        if let Some(plan) = &mut self.recovery {
+            plan.expires_at = Some(0.0); // spent; only a new upload can arm it again
+            plan.completed = false;
+        }
+    }
+}
+
+pub(super) fn expire_recovery(engine: &mut ControlEngine, flags: &LinkFlags, mono: f64) -> bool {
+    let Some(plan) = flags.recovery else {
+        return false;
+    };
+    if let Some(deadline) = plan.expires_at
+        && (!mono.is_finite() || mono >= deadline)
+        && running_trajectory(engine, plan.id)
+    {
+        engine.invalidate_motion(Abandon::RecoveryEvidenceExpired);
+        return true;
+    }
+    false
+}
 
 pub(super) const MAX_RECOVERY_LEASE_S: f64 = 0.30;
 

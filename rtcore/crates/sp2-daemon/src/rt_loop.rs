@@ -26,12 +26,13 @@ use crate::serial_io::{RtToSerial, SerialToRt};
 use crate::stop_owed::{StopCause, StopSignal};
 
 mod frames;
+mod pace;
 mod recovery;
 
 use frames::{Stamps, tape_sample, telemetry};
-use recovery::{recovery_command, running_trajectory};
+use pace::{JitterStats, clock_resumed, sleep_until, tick_times};
+use recovery::{RecoveryPlan, expire_recovery, recovery_command, running_trajectory};
 
-const JITTER_RING: usize = 512;
 const TELEM_STRIDE: u64 = 16; // 800 Hz / 16 = 50 Hz telemetry frames
 
 /// Staged trajectory sent from `ipc-bridge` to `rt-tick` before `StartTrajectory`.
@@ -104,45 +105,6 @@ pub struct RtChannels {
     pub event_tx: EventTx<RtEvent>,
 }
 
-struct JitterStats {
-    ring: [f32; JITTER_RING],
-    scratch: [f32; JITTER_RING],
-    count: usize,
-    overruns: u64,
-}
-
-impl JitterStats {
-    fn new() -> Self {
-        Self {
-            ring: [0.0; JITTER_RING],
-            scratch: [0.0; JITTER_RING],
-            count: 0,
-            overruns: 0,
-        }
-    }
-
-    fn record(&mut self, late_ms: f32, overrun: bool) {
-        self.ring[self.count % JITTER_RING] = late_ms;
-        self.count += 1;
-        if overrun {
-            self.overruns += 1;
-        }
-    }
-
-    fn summary(&mut self) -> (f32, f32, f32) {
-        let n = self.count.min(JITTER_RING);
-        if n == 0 {
-            return (0.0, 0.0, 0.0);
-        }
-        self.scratch[..n].copy_from_slice(&self.ring[..n]);
-        self.scratch[..n].sort_unstable_by(f32::total_cmp);
-        let p50 = self.scratch[n / 2];
-        let p99 = self.scratch[(n * 99) / 100];
-        let max = self.scratch[n - 1];
-        (p50, p99, max)
-    }
-}
-
 /// The link as the loop last heard it: up, and whether the board reports its host-silence hold (SC3, #1199).
 #[derive(Debug, Clone, Copy, Default)]
 struct LinkFlags {
@@ -151,41 +113,11 @@ struct LinkFlags {
     recovery: Option<RecoveryPlan>,
 }
 
-#[derive(Debug, Clone, Copy)]
-struct RecoveryPlan {
-    id: u64,
-    expires_at: Option<f64>,
-    completed: bool,
-}
-
-impl LinkFlags {
-    fn cancel_recovery(&mut self) {
-        if let Some(plan) = &mut self.recovery {
-            plan.expires_at = Some(0.0); // spent; only a new upload can arm it again
-            plan.completed = false;
-        }
-    }
-}
-
 #[derive(Clone, Copy)]
 struct StepTimes {
     tag: f64,
     link: f64,
     mono: f64,
-}
-
-fn expire_recovery(engine: &mut ControlEngine, flags: &LinkFlags, mono: f64) -> bool {
-    let Some(plan) = flags.recovery else {
-        return false;
-    };
-    if let Some(deadline) = plan.expires_at
-        && (!mono.is_finite() || mono >= deadline)
-        && running_trajectory(engine, plan.id)
-    {
-        engine.invalidate_motion(Abandon::RecoveryEvidenceExpired);
-        return true;
-    }
-    false
 }
 
 /// Steps 1–3 of one tick: fold in the serial status (every STATUS frame judged, the freshest kept), stage uploaded
@@ -525,70 +457,12 @@ pub fn run_rt_thread(
     }
 }
 
-/// The times of one tick, from the link time the loop woke at (`link_s`) and the link time it was due.
-struct TickTimes {
-    /// The time the tick's pose is computed at, stamped on the TARGET: the link time on the tag's whole-us grid.
-    now: f64,
-    /// How late the tick woke (never negative).
-    late_s: f64,
-    /// Whether the loop missed a whole period: the overrun the telemetry counts.
-    behind: bool,
-    /// When the next tick is due: the old grid's, or `wall + period` once the tick was `period / 2` late (so no two tags are closer than
-    /// half a period: a few us apart, the board reads the f32 rounding of q as acceleration, max-physical-lab/stewart-platform-2-0#1463).
-    next_t: f64,
-}
-
-/// Whether the loop's clock resumed between two ticks, `(time, read from the file)` each: the time is not after the last tick's (the file
-/// read again behind a time carried through a read error), or it is the file's after a time that was carried (the daemon's wall clock before
-/// the first good read, which the file's link time can be far ahead of or behind: max-physical-lab/stewart-platform-2-0#1485). The
-/// time moved by the clock, not by the loop: the tick has no lateness (no overrun, no jitter), and the next is due a period on from it.
-fn clock_resumed(last: (f64, bool), now: (f64, bool)) -> bool {
-    now.0 <= last.0 || now.0.is_nan() || (now.1 && !last.1)
-}
-
-fn tick_times(link_s: f64, next_t: f64, period_s: f64, resumed: bool) -> TickTimes {
-    let now = sp2_core::wire::tag_time(link_s);
-    if resumed {
-        return TickTimes {
-            now,
-            late_s: 0.0,
-            behind: false,
-            next_t: link_s + period_s,
-        };
-    }
-    let late_s = (link_s - next_t).max(0.0);
-    let behind = late_s >= period_s;
-    TickTimes {
-        now,
-        late_s,
-        behind,
-        next_t: if late_s >= period_s * LATE_REBASE_FRACTION {
-            link_s + period_s
-        } else {
-            next_t + period_s
-        },
-    }
-}
-
-/// Sleep until link time `target_s`: wall sleeps of what is left over the scale the link clock runs at, in slices, and re-read each time (a
-/// link time the emulator holds keeps the loop waiting, as the Python runner's clock does).
-fn sleep_until(link: &mut LinkTime, target_s: f64, shutdown: &AtomicBool) {
-    loop {
-        if shutdown.load(Ordering::Relaxed) {
-            return;
-        }
-        let rem = target_s - link.tick_s();
-        if rem <= 0.0 {
-            return;
-        }
-        let slice = (rem / link.scale_hint()).min(0.05);
-        thread::sleep(Duration::from_secs_f64(slice));
-    }
-}
-
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+
+    use std::thread;
+    use std::time::Duration;
 
     use rtrb::RingBuffer;
     use sp2_core::engine::ModeKind;
