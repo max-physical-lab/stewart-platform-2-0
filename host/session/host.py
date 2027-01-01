@@ -34,7 +34,7 @@ from typing import Any, Protocol
 
 import numpy as np
 
-from kin.crank import ZERO, CrankIK, forward_unique, pose_rotation
+from kin.crank import ZERO, CrankIK, pose_rotation
 from kin.lash import crank_ik
 
 from host.clock.latency import LatencyMeter
@@ -47,21 +47,13 @@ from host.session.switch import SourceSwitch, tick as switch_tick
 from host.base.linkvocab import Status
 from host.safety.powerrules import STATES
 from host.base.rate import HOST_HZ
-from host.base.rigdata import FK_SEEDS
-from host.sense.campose import CameraPose
+from host.session.posefind import PoseFinder
 
 ENABLE_FROM = STATES[
     "enable"
 ]  # the machine states an Enable starts from (host/safety/powerrules.py): the host's own request stands in them
 AGE_MAX = 0.1  # s: a read is carried this far at its rate, no farther (Reading.at; the G474's FW_READ_FRESH)
 LAG = 0.004  # s: the platform follows its setpoint this far behind (the drives' following lag); the plate pose belief reads it that late
-NO_POSE = "the crank angles have no platform pose"  # the reason a pose is lost, the same words every frame (host.lost; modegate reads it)
-FAR_SEEDS = tuple(
-    np.array(s) for s in FK_SEEDS
-)  # poses FK also starts from when pose 0 and the last pose fail (host/base/rigdata.py)
-FAR_S = 0.25  # host s between those while no pose is found (each failed Newton costs; by time, not ticks: a resting tick is slow)
-NEAR_STEP = 0.01  # rad: nearest_pose's angle grid
-NEAR_BACKOFF = 0.97  # how far inside the closing fraction it draws
 
 
 @dataclass(frozen=True)
@@ -121,7 +113,7 @@ class Mode(Protocol):
 
 
 class Host:
-    ik: CrankIK  # declared: use_ik assigns an untyped legs IK, and the FK code reads its folded() as (pose, legs)
+    ik: CrankIK  # declared: use_ik assigns an untyped legs IK
 
     def __init__(self, rig: dict, rate: float = HOST_HZ):
         if not rate > 0:
@@ -131,6 +123,9 @@ class Host:
         )  # `cad`: the CAD legs, kept when `use_ik` takes identified ones: the IMU fit and its watches are on them (#941)
         self.rate = rate
         self.center = self.ik.center
+        self.finder = PoseFinder(
+            self.ik
+        )  # the encoders' pose, and the camera's as it seeds it (host/session/posefind.py)
         self.q = self.ik.solve(ZERO, np.zeros(self.ik.n))
         self._solved: tuple[bytes, np.ndarray, np.ndarray] | None = (
             None  # (pose, its crank angles, ok): the last IK with every leg closed
@@ -151,10 +146,8 @@ class Host:
         self.unposed_s: float | None = (
             None  # how far the nearest tick was from the last of them; None: there was none, it was not read
         )
-        self._fk = ZERO.copy()  # the last FK pose: the next one's guess
         self.power = "on"  # the machine's state at the last tick
         self.lost: str | None = None  # why the encoders' crank angles have no pose (FK); None: they have one
-        self.folded: list[int] | None = None  # the legs on their other branch: a pose, but not one to drive from
         self.resynced = 0
         self.path = "mode"  # the last tick's command source: "mode" (the mode's pose) or "truth: …" (held at the reads, and why) (#384)
         self.cancelled: str | None = (
@@ -169,11 +162,6 @@ class Host:
         # out of the states an Enable starts from (ENABLE_FROM); past it, still in one, the machine took no Enable (or failed it: a fault)
         self.enable_until: float | None = None
         self.energizing = False  # the last tick's word: the drives energize, by the machine's word (enabling) or the host's own request (`enable_until`, #1500)
-        self._near: tuple[bytes, np.ndarray | None] | None = None  # nearest_pose's last answer
-        self.unsolved, self.far_t = (
-            0,
-            -math.inf,
-        )  # solves in a row that found no pose; the host time of the last far seeding
         self.clocks = Clocks(
             const("RISE"), const("PLAY_REBASE")
         )  # the devices' clocks → the host's; "g474": its reads' stamps
@@ -193,11 +181,6 @@ class Host:
         self.lash = None  # the drives' backlash (kin/lash.py LashIK, `use_ik`): its offset at the setpoint joins the trim's target
         self._lash: tuple[bytes, np.ndarray] | None = None  # (setpoint, the backlash's offset there): the last one told
         self._target: np.ndarray | None = None  # the trim's target as last computed (`trim_target`)
-        self.camera = (
-            CameraPose()
-        )  # the plate's pose the camera saw last (host/sense/campose.py): an FK seed while fresh, the lost report
-        # _solve_seen's record of the last lost solve: the camera's pose (mm, deg), its crank angles (deg, None: not closed), its age (s)
-        self._seen: dict | None = None
         # (the angles checked, the setpoint) the last `_keep` FK check closed on: the same bits again need no check
         self._kept: tuple[bytes, bytes] | None = None
 
@@ -215,7 +198,8 @@ class Host:
         ik = crank_ik(ik)
         self.ik, self.center = ik, ik.center
         self.q = ik.solve(ZERO, np.zeros(ik.n))
-        self._solved, self._near, self._fk = None, None, ZERO.copy()
+        self._solved = None
+        self.finder.use_ik(ik)
 
     tick = switch_tick  # the tick's angles, continuous across the source switches (host/session/switch.py)
 
@@ -275,8 +259,8 @@ class Host:
             held = self._enabling.copy()
         else:
             self._enabling = None
-        self._seen = None
-        pose, why = self.solve_fk(held)
+        self.finder.seen = None
+        pose, why = self.finder.solve(held, self.t)
         if why:  # no pose to drive from: the cranks held where they were when it was lost (the reads while not driven: #361; booting: none known)
             if self.lost is None or was != "on" or self.power != "on" or not np.isfinite(self.q).all():
                 self.q = held
@@ -348,7 +332,7 @@ class Host:
         the angles read close on; sending the held pose's angles (in the trimmed frame) untrimmed instead moves every crank by its whole
         trim (2026-11-27: at Enable, 9° on each leg at once, the rods torn apart)."""
         self.q = raw.copy()
-        pose, why = self.solve_fk(raw)
+        pose, why = self.finder.solve(raw, self.t)
         if why is None:
             self.setpoint = pose
             if isinstance(self.mode, Hold):
@@ -408,126 +392,9 @@ class Host:
                 self._lash = (key, np.zeros(self.ik.n) if self._lash is None else self._lash[1])
         return cal + self._lash[1]
 
-    # Forward kinematics: the pose the encoders' crank angles say (`fk`, `measured`), and what to draw when they close on none (`nearest_pose`).
-    def nearest_pose(self, q: np.ndarray) -> np.ndarray | None:
-        """The pose to draw for crank angles that close on none (past the toggle: every crank straight up). Drawing only: nothing is driven
-        from it, so it is a function of the angles to 0.6° alone (encoder noise must not move the picture: at the toggle the pose
-        changes without bound for a tiny angle) and of no earlier call: the angles are rounded, pulled toward pose 0 to just inside the
-        fraction that closes (bisected, 3% in: off the edge, where the pose still has a derivative), each solve a Newton from fixed seeds."""
-        q = np.round(np.asarray(q, float) / NEAR_STEP) * NEAR_STEP
-        key = q.tobytes()
-        if self._near is not None and self._near[0] == key:
-            return self._near[1]
-        pose = self._fk_fixed(q)
-        if pose is None:
-            lo, hi = 0.0, 1.0
-            for _ in range(20):
-                mid = (lo + hi) / 2
-                if self._fk_fixed(q * mid) is None:
-                    hi = mid
-                else:
-                    lo = mid
-            pose = self._fk_fixed(q * lo * NEAR_BACKOFF)
-        self._near = (key, pose)
-        return pose
-
-    def _fk_fixed(self, q: np.ndarray) -> np.ndarray | None:
-        """FK from pose 0 and the far seeds, Newton alone (the answer a function of q only); none: no pose closes, or two do (kin/crank.py forward_unique)."""
-        try:
-            return forward_unique(self.ik, q, (ZERO, *FAR_SEEDS))
-        except ValueError:
-            return None
-
-    def solve_fk(self, q) -> tuple[np.ndarray, str | None]:
-        """(pose of crank angles q, None), from the last pose, else from pose 0;
-        a platform with legs folded through the line of their rod (released at a
-        large yaw, it falls so: 38.75° no, 45° leg 4, 54° legs 0, 2, 4) has a pose,
-        but with those legs on their other branch, where the host's IK does not
-        drive: (that pose, why; `folded` names them); angles with no pose on any
-        branches (encoders gone wrong): (the last pose there was, why). Only the
-        tick decides `lost`."""
-        if not np.isfinite(q).all():  # a drive the machine has not read yet
-            legs = [int(i) for i in np.flatnonzero(~np.isfinite(q))]
-            return (
-                self._fk.copy(),
-                f"no encoder reads yet from legs {legs}: the machine has no origin for them (booting, a silent leg or bus, or unpowered drives: power.fault says which)",
-            )
-        if self.folded is not None and (got := self.ik.folded(q, (self._fk,))) is not None:  # most likely still
-            return self._fold(*got)
-        far = ()  # (a machine found far from pose 0, e.g. the cranks up at z 138: Newton from pose 0 does not reach it)
-        if self.unsolved == 0 or self.t - self.far_t >= FAR_S:
-            far, self.far_t = FAR_SEEDS, self.t
-        if (
-            seen := self.camera.fresh(self.t)
-        ) is not None:  # the camera's pose first: the solution nearest it wins (assembly modes)
-            return self._solve_seen(q, seen, far)
-        why = None
-        for guess in (self._fk, ZERO, *far):
-            try:
-                self._fk = self.ik.forward(q, guess)
-                self.folded, self.unsolved = None, 0
-                return self._fk.copy(), None
-            except ValueError:
-                why = NO_POSE  # (the exception's numbers change every frame)
-        self.unsolved += 1
-        if (got := self.ik.folded(q, (self._fk, ZERO))) is not None:
-            return self._fold(*got)
-        self.folded = None
-        return self._fk.copy(), why
-
-    def _solve_seen(self, q: np.ndarray, seen: np.ndarray, far: tuple) -> tuple[np.ndarray, str | None]:
-        """solve_fk with a fresh camera pose `seen`: Newton from it, the last pose, pose 0 and `far`; of the distinct solutions that close,
-        the one nearest `seen` (mm + deg: near a type-2 singularity several poses fit the same crank angles). Lost: the reason names the
-        camera's pose and the crank angles IK gives for it (approximate, the way out's start), nothing is driven from it."""
-        sols: list[np.ndarray] = []
-        why = None
-        for guess in (seen, self._fk, ZERO, *far):
-            try:
-                x = self.ik.forward(q, guess)
-            except ValueError:
-                why = NO_POSE  # (the exception's numbers change every frame)
-                continue
-            if not any(np.abs(x - y).max() < 1e-6 for y in sols):
-                sols.append(x)
-        if sols:
-
-            def dist(x: np.ndarray) -> float:  # mm + deg: the FK's own units (kin/crank.py)
-                return float(np.linalg.norm(x[:3] - seen[:3]) + np.linalg.norm(x[3:] - seen[3:]))
-
-            self._fk = min(sols, key=dist)
-            self.folded, self.unsolved = None, 0
-            return self._fk.copy(), None
-        self.unsolved += 1
-        if (got := self.ik.folded(q, (self._fk, ZERO))) is not None:
-            return self._fold(*got)
-        self.folded = None
-        q_seen, ok = self.ik.reach(seen, self._fk)
-        age = self.camera.age(self.t) or 0.0
-        self._seen = {
-            "pose": [round(float(v), 3) for v in seen],  # (mm, deg)
-            "q_deg": [round(math.degrees(a), 3) if k else None for a, k in zip(q_seen, ok, strict=True)],
-            "age": round(age, 3),
-        }
-        angles = (
-            f"approximately {', '.join(f'{a:.2f}' for a in self._seen['q_deg'])} deg"
-            if ok.all()
-            else "not reachable by every leg"
-        )
-        why = f"{why}; the camera saw the plate at {', '.join(f'{v:.2f}' for v in seen[:3])} mm, {', '.join(f'{v:.2f}' for v in seen[3:])} deg ({age:.2f} s ago), whose crank angles are {angles}"
-        return self._fk.copy(), why
-
-    def _fold(self, pose, legs: list[int]) -> tuple[np.ndarray, str]:
-        self._fk, self.folded = pose, legs
-        which = f"legs {', '.join(map(str, legs))} are" if len(legs) > 1 else f"leg {legs[0]} is"
-        return pose.copy(), (
-            f"{which} folded through the line of the rod (the crank past its toggle: the other IK "
-            "branch); the host drives each leg on its pose-0 branch, not from there: lift the "
-            "platform back by hand (simulation: Reset)"
-        )
-
     def fk(self, q) -> np.ndarray:
         """Pose of crank angles q (None: pose 0; no pose: the last there was)."""
-        return ZERO.copy() if q is None else self.solve_fk(q)[0]
+        return ZERO.copy() if q is None else self.finder.solve(q, self.t)[0]
 
     def frame(self, f) -> None:
         """A camera frame reached the host (plant/sensor.py Frame): the mode's, if it takes frames (Mode.frame)."""
@@ -554,24 +421,14 @@ class Host:
 
     def reads(self, t: float, base) -> tuple[np.ndarray, np.ndarray] | None:
         """The latest encoder reads at host time t: (their pose off `base` (mm, deg), each drive's age (s)), or None
-        (a drive not read yet, or no pose). Unlike `measured`, the reads as they are, not carried to t. Read-only: the host's FK state (`_fk`, `folded`) is the tick's alone."""
+        (a drive not read yet, or no pose). Unlike `measured`, the reads as they are, not carried to t. Read-only: the FK state (`finder.last`, `finder.folded`) is the tick's alone."""
         if self.enc is None or not np.isfinite(self.enc.q).all():
             return None
         try:
-            pose = self.ik.forward(self.enc.q, self._fk)
+            pose = self.ik.forward(self.enc.q, self.finder.last)
         except ValueError:
             return None
         return pose - np.asarray(base, float), self.sync.local(t) - self.enc.t
-
-    @property
-    def last_fk(self) -> np.ndarray:
-        """Copy of the last FK pose used as the next solve's initial guess."""
-        return self._fk.copy()
-
-    @property
-    def last_seen(self) -> dict | None:
-        """The camera's structured lost-pose report from the last lost solve, or None."""
-        return self._seen
 
     def read_age_ms(self) -> float | None:
         """How old the oldest drive's newest read was at the last tick (ms: the G474's clock at that tick less the read's stamp); None until every

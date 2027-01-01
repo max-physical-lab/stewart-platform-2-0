@@ -122,7 +122,7 @@ def plate_poses(run: RunLog, host, t: np.ndarray) -> list:
     cols = [np.interp(t, rt[m], q[m]) for (rt, q), m in zip(reads, ok, strict=True)]
     out: list = []
     for q in np.stack(cols, axis=1):
-        pose, why = host.solve_fk(q)
+        pose, why = host.finder.solve(q, host.t)
         out.append(None if why else np.asarray(pose, float).copy())
     return out
 

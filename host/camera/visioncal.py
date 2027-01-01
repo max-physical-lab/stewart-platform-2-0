@@ -117,7 +117,7 @@ class VisionCal:
     def full_rate(self) -> bool:
         """Whether camd's full rate is needed now (else it detects once a second, #491): Live keeps the rows or a recording taps them; or, on the
         bench, the drives may hold power (the slip guard judges a machine that moves, #374) or the camera's pose is asked for (a session waiting for
-        its legs, or one that has lost the pose: realturn, solve_fk, at most campose.MAX_AGE old, which the idle rate does not give)."""
+        its legs, or one that has lost the pose: realturn, host/session/posefind.py, at most campose.MAX_AGE old, which the idle rate does not give)."""
         if self.on or (self.stream is not None and self.stream.tap is not None):
             return True
         s = self.live.session
@@ -220,7 +220,7 @@ class VisionCal:
         exposure: the FK seed while it is fresh. Nothing without a session (an absent machine has no host to seed)."""
         if self.coverage.stale_pose(source, t_mono):
             return
-        source.host.camera.set(pose, float(source.clock.at_monotonic(t_mono)))
+        source.host.finder.camera.set(pose, float(source.clock.at_monotonic(t_mono)))
 
     def _end_stream(self) -> bool:
         """The stream stopped (and forgotten); False: it still runs, and it stays (its stop is said again by the next call)."""

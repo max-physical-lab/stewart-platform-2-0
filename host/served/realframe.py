@@ -172,7 +172,7 @@ def frame(live) -> dict:
     if (
         blk["lost"] and blk["q"] is not None
     ):  # no pose: draw the nearest one the encoders' angles close on, not the stale pose
-        near = h.nearest_pose(np.asarray(blk["q"], float))
+        near = h.finder.nearest(np.asarray(blk["q"], float))
         drawn = near.tolist() if near is not None else drawn
     j = d.target(drawn)
     if j is not None:
