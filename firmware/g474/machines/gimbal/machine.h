@@ -1,5 +1,6 @@
 /* The pan-tilt gimbal's facts: two SERVO42D on one bus (pan, CAN ID 1, leg 0; tilt, CAN ID 2, leg 1), a
- * CANable2 as the controller, no supply switch, fan, lamp or ESP link. "Crank" in the core is the output
+ * CANable2 as the controller, no fan, lamp or ESP link. The drives' supply is switched by the host computer, which copies the
+ * motor supply state this board reports (MPWRST, HEALTH) onto its relay pin: the core rules it as a switched supply. "Crank" in the core is the output
  * axis here. Where a number says "not measured", nothing on this machine has confirmed it. */
 #ifndef MACHINE_H
 #define MACHINE_H
@@ -9,16 +10,13 @@
 #define FW_PER_BUS 2
 #define FW_DIAG_TEXT_N 2816 /* LOG!'s text: two legs, then the console history in what is left */
 
-#define FW_SUPPLY_SWITCH 0 /* the motor supply is switched by the host computer, not by this board */
 #define FW_FAN 0
 #define FW_LIGHT 0
 #define FW_ESP 0
 
-/* No supply switch: the core cannot know when a drive got its supply, so the boot waits FW_MPWR_UP_S (3.0 s) from each drive's first
- * answer before it writes. Measured on the gimbal 2027-01-02: silent until 0.90 s after its supply, 0x3A first 1 at 1.07 s, the
- * power-up ends at 2.75-2.76 s, so 1.86 s are needed from the first answer (margin 1.1 s). A drive unanswered for FW_BOOT_UP_S from
- * the boot's start is asked by its boot, whose misses fault: longer than the adapter's transceiver takes to come up (3-4 s) */
-#define FW_BOOT_UP_S 5.0
+/* the off-dwell before the supply may go on again: the Stewart's figure for the same drive; the gimbal's rail (a relay of the host's) is not
+ * measured */
+#define FW_MPWR_DWELL_S 3.0
 
 /* gear: pan 6:1 (physically confirmed), tilt a 15:60 pair (measured); pan-tilt-gimbal 4f7028d motion/axis_calibration.py */
 #define FW_RATIO_OF(i) ((i) ? 4.0 : 6.0)

@@ -4,7 +4,7 @@
  * the answer (MPWRST) carries the state, the ms since it changed and the dwell left. */
 #include "fw_cfg.h"
 #include "ut.h"
-#if FW_SUPPLY_SWITCH
+#if FW_N == 6
 #include <math.h>
 #include <string.h>
 
@@ -266,5 +266,5 @@ void ut_mpwr(void) {
     a_switched_supply_starts_the_core_dark_and_says_so();
 }
 #else
-UT_NOT_RUN(ut_mpwr, "a supply switch")
+UT_NOT_RUN(ut_mpwr, "six legs (the Stewart's numbers)")
 #endif

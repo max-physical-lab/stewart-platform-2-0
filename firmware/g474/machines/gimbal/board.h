@@ -54,7 +54,7 @@
 #define BOARD_LED_CLK_ENABLE() __HAL_RCC_GPIOA_CLK_ENABLE()
 #define BOARD_LED_ON GPIO_PIN_SET /* versions differ (PA15 may be active low, PA0 may be a LED, PC13 may go nowhere): nothing relies on it */
 
-#define BOARD_DRIVES_SWITCHED 0 /* the drives' supply is the host computer's to switch */
+#define BOARD_DRIVES_SWITCHED 1 /* by the host computer, following this board's motor supply state: no BOARD_MPWR_PIN here */
 
 /* ---- supervision (the DRG ST-10's values; not measured with the code in flash) ---- */
 #define BOARD_IWDG_MS 50U

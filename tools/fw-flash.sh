@@ -27,7 +27,7 @@ hub=${SP2_HUB:-real}
 label=gui/$(id -u)/com.stewart2.real
 plist=$HOME/Library/LaunchAgents/com.stewart2.real.plist
 # The pin (host.cal.fwpin) reads its state dir from the environment alone: unset, it lands in the deploy's design/out (#1566). The hub's plist is the record of it.
-export SP2_MACHINE=stewart # the only board this script is for (firmware/g474/flash.sh matches image and board to it)
+export SP2_BUILD_MACHINE=stewart # the only board this script is for (firmware/g474/flash.sh matches image and board to it)
 if [ -z "${SP2_STATE_DIR:-}" ]; then
     SP2_STATE_DIR=$(plutil -extract EnvironmentVariables.SP2_STATE_DIR raw -o - "$plist" 2>/dev/null) || SP2_STATE_DIR=
     [ -n "$SP2_STATE_DIR" ] || {

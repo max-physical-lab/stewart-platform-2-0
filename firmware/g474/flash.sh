@@ -1,7 +1,7 @@
 #!/bin/sh
 # Flash a controller over USB: the running firmware is told `DFU!` (into the ROM's DFU), then dfu-util writes the image and
 # leaves into it. A board already in DFU (BOOT pin, or a dead image) is flashed as is. The image must be the board's
-# (target.py): by the serial port's product string, or in DFU by SP2_MACHINE=<stewart|gimbal> and the flash size.
+# (target.py): by the serial port's product string, or in DFU by SP2_BUILD_MACHINE=<stewart|gimbal> and the flash size.
 #   sh firmware/g474/flash.sh <firmware.bin>     (build: pio run -d firmware/g474 -e drg_st10 | canable2)
 #   sh firmware/g474/flash.sh --read-only <dir>  (a board in DFU: id, option bytes, the whole old firmware; writes nothing)
 set -eu
@@ -23,7 +23,7 @@ if [ "$verb" = read-only ]; then
     target read-only "$dfu" "$bin"
     exit
 fi
-named=${SP2_MACHINE:-}
+named=${SP2_BUILD_MACHINE:-}
 machine=$(target image "$bin" "$named")
 identified=0
 if ! in_dfu; then
@@ -47,7 +47,7 @@ if ! in_dfu; then
         sleep 0.2
     done
 fi
-[ "$identified" = 1 ] || [ -n "$named" ] || { echo "a board in DFU does not say which it is: SP2_MACHINE=$machine sh $0 $bin, if it is the $machine's" >&2; exit 1; }
+[ "$identified" = 1 ] || [ -n "$named" ] || { echo "a board in DFU does not say which it is: SP2_BUILD_MACHINE=$machine sh $0 $bin, if it is the $machine's" >&2; exit 1; }
 target fits "$bin" "$machine" "$dfu"
 # the write is not the caller's to cut (#954: a killed caller or a closed pipe stopped dfu-util half way, the board stayed in DFU): the signals a caller's end brings are ignored (dfu-util inherits that),
 # and its words go to a file, not into a pipe that may close; a flash that is cut anyway (SIGKILL, power) leaves a board in DFU, which this script writes again as it is

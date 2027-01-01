@@ -36,7 +36,7 @@ def _build(machine: str) -> Path:
     with open(FW / sub / ".lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         done = subprocess.run(
-            ["make", "-C", str(FW), "-s", f"MACHINE={machine}", f"B={sub}", f"{sub}/libg474sim.{EXT}"],
+            ["make", "-C", str(FW), "-s", f"SP2_BUILD_MACHINE={machine}", f"B={sub}", f"{sub}/libg474sim.{EXT}"],
             capture_output=True,
             text=True,
         )

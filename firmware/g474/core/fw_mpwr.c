@@ -1,7 +1,6 @@
 #include "fw_cfg.h"
 #include "fw_mpwr.h"
 
-#if FW_SUPPLY_SWITCH /* a machine without it (machine.h) has none of this in its image */
 
 #include <stdio.h>
 
@@ -52,4 +51,3 @@ fw_mpwr_state fw_mpwr_get(const fw_mpwr *m, double now) {
     s.on = m->on ? 1 : 0;
     return s;
 }
-#endif

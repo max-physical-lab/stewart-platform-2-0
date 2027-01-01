@@ -38,11 +38,7 @@ static void boot_asks_every_address(void) {
 static void a_silent_bus_faults_the_machine_in_the_words_the_python_uses(void) {
     uw_init(&w);
     uw_identity_cal(&w);
-    #if FW_SUPPLY_SWITCH
     uw_run(&w, 1.0);
-#else
-    uw_run(&w, FW_BOOT_UP_S + 1.0); /* (with no switch the boot waits before it counts a miss) */
-#endif
     CHECK(w.f.state == FW_FAULT && w.f.has_fault);
     CHECK(strstr(w.f.fault, "legs [" LEGS "]: no reply 3\xc3\x97 150 ms (\xc2\xa7" "6)") != NULL); /* one cause names all six, each on its own schedule (#679) */
     CHECK(!fw_power(&w.f, w.now, FW_POWER_ENABLE) && strstr(w.f.err, "have no origin (the boot failed)") != NULL); /* a fault is resumed by Enable (#953), but not one with no origins */
@@ -55,11 +51,7 @@ static void commands_out_of_turn_are_refused_with_the_reason(void) {
     CHECK(!fw_power(&w.f, 0.0, FW_POWER_ENABLE) && strcmp(w.f.err, "enable: not while booting") == 0);
     CHECK(!fw_power(&w.f, 0.0, FW_POWER_CLEAR) && strcmp(w.f.err, "clear: not while booting") == 0);
     CHECK(!fw_power(&w.f, 0.0, FW_POWER_RELEASE) && strcmp(w.f.err, "release: not while booting") == 0);
-#if FW_SUPPLY_SWITCH
     CHECK(!fw_power(&w.f, 0.0, FW_POWER_STOP) && strcmp(w.f.err, "stop: not while booting") == 0);
-#else
-    CHECK(fw_power(&w.f, 0.0, FW_POWER_STOP)); /* a drive may be holding before the boot knows it */
-#endif
 }
 
 void ut_core(void) {

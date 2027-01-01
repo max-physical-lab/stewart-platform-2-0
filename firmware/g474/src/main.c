@@ -31,7 +31,7 @@ static void led_init(void) {
 }
 
 int main(void) {
-#if FW_SUPPLY_SWITCH
+#ifdef BOARD_MPWR_PIN
     hal_mpwr_init(); /* the motor supply's gate, OFF, before anything else: the MCU's own hold on top of the board's pull-down (hal_mpwr.c) */
 #endif
     SCB->VTOR = FLASH_BASE; /* the ROM's DFU "leave" jumps here with the system memory still mapped at 0 */
@@ -67,7 +67,7 @@ int main(void) {
 #if FW_FAN
     io.fan_pwm = hal_fan_pwm;
 #endif
-#if FW_SUPPLY_SWITCH
+#ifdef BOARD_MPWR_PIN
     io.mpwr_set = hal_mpwr_set;
 #endif
 #if FW_LIGHT
