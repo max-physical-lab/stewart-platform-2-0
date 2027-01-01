@@ -314,6 +314,7 @@ void fw_boot_finished(fw_t *f);
 void fw_send_ctl(fw_t *f, int leg, int code, bool on); /* F3 on/off or a one-byte command (0x92 0xF7 0x3D): queued if its bus cannot take it now, never dropped (fw_ctl.c) */
 void fw_ctl_flush(fw_t *f);                            /* the queued control frames that can go now */
 void fw_ctl_cancel_enables(fw_t *f);                   /* a fault: an F3 1 not yet sent is dropped (nothing enables itself after a fault) */
+void fw_ctl_drop_f5(fw_t *f, int leg);                 /* the leg's count is not the drive's any more: an F5 still queued for it would turn the drive */
 void fw_ctl_push(fw_t *f, int leg, const fw_frame *fr); /* out now if its bus can take it, else queued (in order per bus) */
 bool fw_reply_hazard(const fw_t *f, int leg);          /* a frame queued to that drive now would start together with its reply (fw_send.c) */
 bool fw_ctl_leg_waiting(const fw_t *f, int leg);       /* a control frame for that drive is still waiting (its F5 must not overtake it) */

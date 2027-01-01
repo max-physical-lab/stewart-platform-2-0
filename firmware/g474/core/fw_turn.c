@@ -74,7 +74,9 @@ bool fw_restart_seen(fw_t *f, int i, double q, double t) {
     if (!jump && !drift) return false;
     char m[144];
     fw_q_forget(f, 1u << i);
-    l->target = l->t_read = NAN; /* the last read was in the count the drive lost: the fault's hold must take no target from it */
+    l->target = l->t_read = NAN; /* the last read was in the count the drive lost: the fault's hold must take no target from it, */
+    l->hold_wait = false;        /* a waiting diagnosis hold must not put one back, */
+    fw_ctl_drop_f5(f, i);        /* and no F5 already queued may reach the drive */
     snprintf(m, sizeof m, "leg %d: its drive restarted (a %.2f deg jump in %.0f ms: a supply cut): crank angle lost (qok 0)", i, d * (180.0 / M_PI), el * 1e3);
     fw_fail(f, m, false);
     return true;

@@ -86,6 +86,13 @@ void fw_ctl_cancel_enables(fw_t *f) {
     }
 }
 
+void fw_ctl_drop_f5(fw_t *f, int leg) {
+    for (int k = 0; k < f->nctl;) {
+        if (f->ctl_leg[k] == leg && f->ctl[k].d[0] == 0xF5) remove_at(f, k);
+        else k++;
+    }
+}
+
 bool fw_ctl_leg_waiting(const fw_t *f, int leg) {
     for (int k = 0; k < f->nctl; k++)
         if (f->ctl_leg[k] == leg) return true;
