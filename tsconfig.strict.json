@@ -8,6 +8,10 @@
     "web/control/frameq.js",
     "web/control/main.js",
     "web/control/plan.js",
+    "web/control/poseaxes.js",
+    "web/control/script/main.js",
+    "web/control/timing.js",
+    "web/control/tools.js",
     "web/shared/numfmt.js",
     "web/shared/kin/placement.js",
     "web/shared/theme-key.js"

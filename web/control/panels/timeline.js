@@ -27,7 +27,7 @@ const chart = () => {
 export function timelinePanel(desk, feed) {
   let home = [0, 0, 0, 0, 0, 0], view = 'pose';
   let sense = null, rest = null; // hello's crankSense(limits) and restDeg; the cranks are shown as θ = rest − own (0° out, 90° up), unknown until both arrive
-  /** @type {{ range: number[] | { sym: number }, ticks: number[] | undefined, bands: number[][] }} */
+  /** @type {{ range: import('hwc/control/chart/timeaxis.js').Range, ticks: number[] | undefined, bands: number[][] }} */
   const cs = { range: { sym: 30 }, ticks: undefined, bands: [] }; // the crank chart's axis, from the limits
   const rel = (p, k) => (p ? p[k] - home[k] : null);
   const own = (q, i) => (sense ? crankDeg(q, i, sense, rest) : null);

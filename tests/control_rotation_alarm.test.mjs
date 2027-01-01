@@ -1,19 +1,14 @@
-// A hold that refuses every motion, on the page (#1830): the Machine window says it, the word is never "ready" and the commands that move the
-// plate wait with its reason. The rotation alarm has an × that dismisses it; no other hold has. A stopped machine whose motors still hold the
-// plate says so, and never reads as off.
+// A hold that refuses every motion, on the page (#1830): the Machine window says it in this machine's board words, and the word is never
+// "ready". The rotation alarm has an × that dismisses it; no other hold has. A stopped machine whose motors still hold the plate says so,
+// and never reads as off. The gate's lock for a hold is tested in hw-console.
 import { ON, P, byLabel, card, liveFrame } from './control_power_card.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-const { createGate, reasonOf } = await import('hwc/control/gate/gate.js');
-const { heldWords, setWords } = await import('hwc/control/hostwords.js');
-const { errorWords, plainRefusal } = await import('hwc/control/plain.js');
 const { makeView } = await import('hwc/control/power/view.js');
 const { NO_MACHINE, rowOf: boardRowOf } = await import('../web/control/gate/boardstate.js');
 const { powerView } = makeView(boardRowOf, NO_MACHINE); // this machine's board words (gate/boardstate.js)
-const { holdOf } = await import('../web/control/power/recovery.js');
 const { status } = await import('../web/control/status.js');
-const { rowOf } = await import('hwc/control/verbmsg.js');
 
 const TURNED = 'rotation_alarm: the plate IMU\'s rotation disagrees by 5.02 deg: a crank slipped';
 const DOUBT = 'turn_doubt: guard trip (leg 3): calibrate';
@@ -87,26 +82,4 @@ test('an enabled machine with a hold is holding, not ready, in every mode', () =
     const f = held(TURNED, 'on');
     assert.equal(status({ ...f, host: { ...f.host, pose: [0, 0, 0, 0, 0, 0] } }, { mode, target: [0, 0], settle: 3 }).text, 'holding', mode);
   }
-});
-
-const facts = (over = {}) => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, playback: null, calibrating: false, held: null, heldModes: ['balance'], row: rowOf, ...over });
-test('the hold locks what moves the plate, with its own words, and leaves the ways out open', () => {
-  setWords({ powerWords: { rotation_alarm: 'Clear the warning first' } });
-  const words = heldWords(holdOf(held(TURNED)));
-  assert.equal(words, 'Clear the warning first');
-  const f = facts({ held: words });
-  for (const type of ['stream', 'move', 'park', 'script'])
-    assert.equal(reasonOf(f, rowOf(type, null)), words, type);
-  assert.equal(createGate(() => f).why('mode:balance'), words);
-  for (const [type, action] of [['mode', null], ['calrun', 'dismiss'], ['calrun', 'recalibrate'], ['power', 'release'], ['power', 'enable'], ['power', 'stop']])
-    assert.equal(reasonOf(f, rowOf(type, action)), null, `${type}.${action}`);
-  assert.equal(reasonOf(facts(), rowOf('move', null)), null);
-  assert.equal(heldWords(holdOf(held(null))), null);
-});
-
-test('a motion the host ended says the machine stopped and holds, not that something went wrong', () => {
-  assert.equal(errorWords({ hold: true }), 'Stopped, motors on');
-  assert.equal(errorWords({ hold: false }), 'Stopped', 'the machine lost its power: the motors hold nothing');
-  assert.equal(errorWords({}), 'Something went wrong');
-  assert.equal(plainRefusal({ re: 'calrun', action: 'dismiss', message: 'a leg\'s position was lost' }).message, 'Calibrate instead');
 });

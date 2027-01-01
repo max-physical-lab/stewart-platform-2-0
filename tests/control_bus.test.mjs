@@ -1,87 +1,17 @@
-// The page's bus (web/control/bus.js, refactor C finding #5): stages run in order, a stage in registration order; the frame's stages are the
-// page's order (the gate before the refusals and the adoption); hello and frame keep their own lists. The shared helpers: ui.js put, arming
-// (ARM_MS) and verbmsg.js has.
+// This machine's bus registrations (web/control/plan.js BUS, page.js) and the verb lookup (status.js has). The bus itself:
+// hw-console tests/control_bus.test.mjs.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
-const { makeBus, busFrom, FRAME, HELLO } = await import('hwc/control/bus.js');
+const { busFrom } = await import('hwc/control/bus.js');
 const { BUS } = await import('../web/control/plan.js');
-const { ARM_MS, arming, put } = await import('hwc/control/ui.js');
 const { has } = await import('../web/control/status.js');
 const { setVerbs } = await import('hwc/control/verbmsg.js');
-const { policy } = await import('hwc/control/policy.js');
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', 'web', 'control');
-
-test('a frame runs its stages in order, and a stage in registration order', () => {
-  const bus = makeBus(), log = [];
-  bus.add('late-pose', { frame: [FRAME.pose, () => log.push('late-pose')] });
-  bus.add('power', { frame: [FRAME.power, () => log.push('power')] });
-  bus.add('pose-b', { frame: [FRAME.pose, () => log.push('pose-b')] });
-  bus.add('ball', { frame: [FRAME.props, () => log.push('ball')] });
-  bus.frame({});
-  assert.deepEqual(log, ['power', 'late-pose', 'pose-b', 'ball']);
-});
-
-test('hello and frame are two lists: a hello step never runs on a frame, and the other way round', () => {
-  const bus = makeBus(), log = [];
-  bus.add('h', { hello: [HELLO.page, (m) => log.push(['hello', m.k])] });
-  bus.add('f', { frame: [FRAME.lease, (f) => log.push(['frame', f.k])] });
-  bus.hello({ k: 1 });
-  bus.frame({ k: 2 });
-  assert.deepEqual(log, [['hello', 1], ['frame', 2]]);
-});
-
-test('the frame stages are the page order: power, lease, mode, pause, gate, refusals, world, sim, pose, ball, instruments', () => {
-  const order = ['power', 'lease', 'mode', 'pause', 'gate', 'refusals', 'world', 'sim', 'pose', 'ball', 'instruments'];
-  const stages = order.map((k) => FRAME[k]);
-  assert.deepEqual(stages, [...stages].sort((a, b) => a - b));
-  assert.equal(new Set(stages).size, stages.length);
-  assert.ok(HELLO.page < HELLO.gate);
-});
-
-test('the gate runs before the refusals and the adoption, which read what it set', () => {
-  assert.ok(FRAME.gate < FRAME.refusals && FRAME.gate < FRAME.pose);
-});
-
-test('arming: the first press arms; a second of the same thing within ARM_MS completes it; a later one arms again', () => {
-  let t = 0;
-  const a = arming(() => t);
-  assert.equal(a.press('release'), false);
-  assert.equal(a.live('release'), true);
-  t = ARM_MS - 1;
-  assert.equal(a.press('release'), true);
-  assert.equal(a.live('release'), false);
-  assert.equal(a.press('release'), false); // disarmed: this one arms
-  t += ARM_MS + 1;
-  assert.equal(a.press('release'), false); // late: arms again
-  a.disarm();
-  assert.equal(a.live('release'), false);
-});
-
-test('policy.notice.arm is the kit\'s ARM_MS (the two-press window), so a press arms for the same time on the page and in the kit', () => {
-  assert.equal(policy.notice.arm, ARM_MS);
-});
-
-test('arming is per thing: a press of another thing arms that one instead', () => {
-  let t = 0;
-  const a = arming(() => t);
-  a.press('release');
-  assert.equal(a.press('force'), false);
-  assert.equal(a.live('release'), false);
-});
-
-test('put writes a node text only when it changes', () => {
-  let sets = 0;
-  const node = { _t: '', set textContent(v) { sets += 1; this._t = v; }, get textContent() { return this._t; } };
-  put(node, 'a');
-  put(node, 'a');
-  put(node, 'b');
-  assert.equal(sets, 2);
-});
 
 test('has is the verb lookup the page uses everywhere', () => {
   const hello = { verbs: [{ type: 'power', action: 'reboot' }, { type: 'sim', action: null }, { type: 'cal', action: 'vision' }] };
@@ -106,7 +36,7 @@ const OLD_BUS = [
   ['lease', 'page', 'lease'], ['power', 'page', 'power'], ['inflight', null, 'inflight'], ['pitcher', 'page', null], ['tabs', 'page', null],
   ['forget', 'page', null], ['stage', 'page', null], ['sim-windows', 'page', null], ['gate', 'gate', null], ['mode', null, 'mode'],
   ['pause', null, 'pause'], ['gate', null, 'gate'], ['refusals', null, 'refusals'], ['world', null, 'world'], ['sim-frames', null, 'sim'],
-  ['kin', null, 'pose'], ['adopt', null, 'pose'], ['ball', null, 'ball'], ['readouts', null, 'instruments'], ['instruments', null, 'instruments'],
+  ['kin', null, 'pose'], ['adopt', null, 'pose'], ['ball', null, 'props'], ['readouts', null, 'instruments'], ['instruments', null, 'instruments'],
 ];
 
 test('the registry declares the 24 bus registrations in the page\'s old order and stages', () => {
@@ -130,16 +60,6 @@ test('busFrom runs the hellos and frames in the old order (the stage, then the r
     'hello:pitcher', 'hello:tabs', 'hello:forget', 'hello:stage', 'hello:sim-windows', 'hello:gate']);
   assert.deepEqual(log, ['frame:power', 'frame:lease', 'frame:inflight', 'frame:mode', 'frame:pause', 'frame:gate', 'frame:refusals',
     'frame:world', 'frame:sim-frames', 'frame:kin', 'frame:adopt', 'frame:ball', 'frame:readouts', 'frame:instruments']);
-});
-
-test('busFrom throws on a missing step, an undeclared step, an unknown stage, no stage, or a duplicate', () => {
-  const noop = () => {};
-  assert.throws(() => busFrom([{ name: 'a', hello: 'page' }], {}), /a has no hello step/);
-  assert.throws(() => busFrom([{ name: 'a', hello: 'page' }], { a: { hello: noop, frame: noop } }), /a\.frame is not declared/);
-  assert.throws(() => busFrom([{ name: 'a', hello: 'nope' }], { a: { hello: noop } }), /at no stage nope/);
-  assert.throws(() => busFrom([{ name: 'a' }], { a: {} }), /declares no stage/);
-  assert.throws(() => busFrom([{ name: 'a', hello: 'page' }], { a: { hello: noop }, b: {} }), /steps\.b is empty/, 'an empty steps entry is an error');
-  assert.throws(() => busFrom([{ name: 'a', hello: 'page' }, { name: 'a', hello: 'page' }], { a: { hello: noop } }), /declared twice/);
 });
 
 test('a recording plays through the same steps: its frames go to the view steps only, and the live frames skip them meanwhile', () => {
