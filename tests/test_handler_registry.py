@@ -30,11 +30,10 @@ def page_rows() -> dict:
 
 
 class Live:
-    """The smallest RealLive the admission reads: snapshot() (the (session, spec) pair), an _out sink, no lease (admission.leads: a session
-    without a hub: every page leads). `machine` is the session's: an AbsentMachine while no G474 is plugged in (host/served/realsession.py)."""
+    """The smallest RealLive the admission reads: snapshot() (the (session, spec) pair), an _out sink, a lease nobody holds. `machine` is the session's: an AbsentMachine while no G474 is plugged in (host/served/realsession.py)."""
 
     def __init__(self, machine=None):
-        self.out, self.lease = [], None
+        self.out, self.lease, self.policy = [], LeaseStub(holder=None), REAL_POLICY
         self.spec = type("S", (), {"kind": "real"})()
         self.session = session_stub(machine=machine if machine is not None else object())
 
@@ -118,23 +117,20 @@ def test_one_refusal_shape_with_code_widget_and_no_own_prefix():
 def test_admission_refuses_out_of_bounds_and_not_on_kind_in_one_shape():
     live = Live()
     bad = {"type": "calrun", "action": "current", "ma": 3001}
-    assert admission.admit_common(verbs, live, bad, 1, "real", REAL_POLICY) is False
+    assert admission.admit_common(live, bad, 1, "real") is False
     assert live.out[-1]["re"] == "calrun" and live.out[-1]["message"].startswith("ma 100..3000, not 3001")
     assert (
-        admission.admit_common(
-            verbs,
-            Live(AbsentMachine("no_board")),
+        admission.admit_common(Live(AbsentMachine("no_board")),
             {"type": "mode", "mode": "idle"},
             1,
             "real",
-            REAL_POLICY,
             device=realcmd._device,
         )
         is False
     )
     gone = Live()
     assert (
-        admission.admit_common(verbs, gone, {"type": "sim", "action": "pause", "on": True}, 1, "real", REAL_POLICY)
+        admission.admit_common(gone, {"type": "sim", "action": "pause", "on": True}, 1, "real")
         is False
     )
     assert gone.out[-1]["code"] == "not_on_kind"

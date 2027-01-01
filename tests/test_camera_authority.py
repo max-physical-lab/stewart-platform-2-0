@@ -25,7 +25,7 @@ from tests.livestub import double_live, host_stub, live_stub, resting_machine, s
 )
 def test_retired_raw_commands_are_rejected_before_any_writer(action, source):
     live = double_live(lambda msg: None)
-    live.lease, live.policy = None, verbs.policy_for("real")
+    live.policy = verbs.policy_for("real")
     live.session = session_stub(host=host_stub(cal=np.zeros(6)))
     msg = {
         "type": "calrun",

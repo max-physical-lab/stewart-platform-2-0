@@ -14,7 +14,6 @@ from host.session import machsel
 from host.contract.verbtable import VERBS as verbs
 from host.served import emuadmit
 from host.base.clock import MAX_K, Clock
-from hwc.serve.control.admission import ACTED
 from host.served.realsession import Session
 from tests.emufix import powered
 from tests.livestub import live_stub
@@ -27,7 +26,7 @@ def _live(k=1.0):
 def test_a_pause_is_acted_on_at_admission_and_a_paused_machine_takes_only_what_a_paused_sim_does():
     live = _live()
     c = live.session.clock
-    assert emuadmit.admit(live, {"type": "sim", "action": "pause", "on": True}) == ACTED and c.scale == 0
+    assert emuadmit.admit(live, {"type": "sim", "action": "pause", "on": True}) == "acted" and c.scale == 0
     with pytest.raises(ValueError, match="paused: Resume first"):
         emuadmit.admit(live, {"type": "move", "target": [0, 0, 0, 0, 0, 0]})
     assert emuadmit.admit(live, {"type": "sim", "action": "timescale", "k": 2.0}) is True  # (paused_ok: queued)

@@ -622,7 +622,9 @@ def test_what_ends_it_ends_it_where_the_machine_stands(monkeypatch, how, why, wh
     pinned: list = []
 
     def ends():
-        idle, idle.hold_id, idle.saw_hold = w.live.idle, "h1", lambda hold_id: None
+        idle, seen = w.live.idle, w.live.lease.seen
+        seen.see("h1")
+        seen.see = lambda hold_id: None
         idle.pin = lambda why: pinned.append((why, w.job.busy))
         if how == "stop":
             w.live.stops.epoch += 1

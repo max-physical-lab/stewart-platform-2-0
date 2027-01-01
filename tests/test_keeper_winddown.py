@@ -87,7 +87,7 @@ def as_it_stands(live) -> dict:
     return {
         "park": idle.view(s),
         "pinned": idle.pinned,
-        "hold": idle.hold_id,
+        "hold": live.lease.seen.id,
         "stops": live.stops.epoch,
         "mode": type(s.host.mode).__name__,
         "status": s.status(),

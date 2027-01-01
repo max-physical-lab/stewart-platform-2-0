@@ -4,7 +4,6 @@ fake sessions: no plant, no server."""
 from host.session.policy import new_lease
 from host.session.holding import HOLDS as holding
 from hwc.ops import durable
-from hwc.serve.control import admission
 from hwc.serve.control import holdrecord
 from hwc.serve.control import lease as leases
 from hwc.serve.control import bench as benchctl
@@ -88,17 +87,12 @@ def test_first_command_takes_a_free_lease_and_another_page_is_refused(kind):
 
 
 @pytest.mark.parametrize("kind", ["emu", "real"])
-def test_lapsed_lease_is_taken_by_a_claim_only(kind, monkeypatch):
+def test_lapsed_lease_is_taken_by_a_claim_only(kind):
     live, out = _live(kind)
     admit, mode = _admit(kind), {"type": "mode", "mode": "idle"}
     live.lease.take(7, mode)
     live.lease.clock.t += LEASE + 0.1
-    assert leases.STRICT_TAKEOVER is True  # only a claim takes a lapsed lease
     assert admit(live, mode, 8) is False and admit(live, {"type": "claim"}, 8) == "claimed"
-    monkeypatch.setattr(
-        admission, "STRICT_TAKEOVER", False
-    )  # before the strict rule, a lapsed lease was any page's next command
-    assert admit(live, mode, 9) is True
 
 
 def test_gui_role_needs_its_own_origin_or_a_sibling_hubs():
@@ -151,14 +145,10 @@ def test_the_claim_fact_outlives_the_connection_that_made_it(kind):
 
 
 class _IdlePark:
-    """What watch_hold tells the idle park (host/served/idlepark.py): the hold it saw, and a pin."""
+    """What the watchdog tells the idle park (host/served/idlepark.py): a pin."""
 
     def __init__(self) -> None:
-        self.hold_id: str | None = None
         self.pinned: str | None = None
-
-    def saw_hold(self, hold_id: str | None) -> None:
-        self.hold_id = hold_id
 
     def pin(self, why: str) -> None:
         self.pinned = why
@@ -196,7 +186,7 @@ def test_a_watchdog_pass_inside_a_deliberate_release_never_reads_it_as_a_hold_th
     leases.on_page(live.lease)(page, SimpleNamespace(headers={}, host="h:8710", query={"hold": "h1"}, app=APP))
     holding.take(holding.record_path(), "h1", "keeper", "a REAL task")
     benchctl.watch_hold(live)
-    assert live.idle.hold_id == "h1"
+    assert live.lease.seen.id == "h1"
     real_release = holding.release
 
     def release_with_a_watchdog_pass_inside(path, hold_id=None):
@@ -227,7 +217,7 @@ def test_a_watchdog_pass_inside_a_takeover_never_reads_it_as_a_hold_that_ran_out
     live.idle, live.hold = _IdlePark(), lambda why=None, ends=None: held.append(why)
     holding.take(holding.record_path(), "h1", "keeper", "a REAL task")
     benchctl.watch_hold(live)
-    assert live.idle.hold_id == "h1"
+    assert live.lease.seen.id == "h1"
     real_take_over = holding.take_over
 
     def take_over_with_a_watchdog_pass_inside(path, by):
@@ -244,27 +234,29 @@ def test_a_watchdog_pass_inside_a_takeover_never_reads_it_as_a_hold_that_ran_out
     benchctl.watch_hold(live)  # the watchdog's next pass
     assert live.idle.pinned != HOLDS.words.ran_out, "a takeover read as a hold that ran out (#953 pin)"
     assert held == [], f"a takeover is no hold that ended unsaid: {held}"
-    assert holding.read(holding.record_path()) is None and live.idle.hold_id is None
+    assert holding.read(holding.record_path()) is None and live.lease.seen.id is None
 
 
 def test_a_takeover_during_a_watchdog_pass_that_saw_the_hold_is_not_undone_by_it(monkeypatch, tmp_path):
     """A pass that read the hold as live and told the idle park of it after the takeover put the ended hold back: the page read "an agent" over the
     person's own lease, and the next pass took it for a hold that ran out and stopped the person's motion. Here the takeover comes, on its own
-    thread, as the pass tells the idle park."""
+    thread, as the pass records what it saw."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))  # (the hold record is a file of the hub's state directory)
     live, _ = _live("real")
     held: list = []
     take = {"type": "claim", "action": "take"}
     person = threading.Thread(target=benchctl.admit_claim, args=(live, take, 8), name="command")
 
-    class Overtaken(_IdlePark):
-        def saw_hold(self, hold_id: str | None) -> None:
-            if hold_id == "h1":
-                person.start()
-                person.join(0.5)  # (it ends here when nothing keeps it out of the pass)
-            super().saw_hold(hold_id)
+    see = live.lease.seen.see
 
-    live.idle, live.hold = Overtaken(), lambda why=None, ends=None: held.append(why)
+    def overtaken(hold_id: str | None) -> None:
+        if hold_id == "h1":
+            person.start()
+            person.join(0.5)  # (it ends here when nothing keeps it out of the pass)
+        see(hold_id)
+
+    monkeypatch.setattr(live.lease.seen, "see", overtaken)
+    live.idle, live.hold = _IdlePark(), lambda why=None, ends=None: held.append(why)
     holding.take(holding.record_path(), "h1", "keeper", "a REAL task")
     benchctl.watch_hold(live)
     person.join(5)
@@ -512,7 +504,7 @@ def test_a_disk_that_takes_no_write_does_not_keep_a_person_from_the_machine(monk
     assert say(PERSON, TAKE) == "ok" and live.lease.holder == PERSON
     [told] = [m for m in out if m["type"] == "error"]
     assert told["to"] == PERSON and "No space left" in told["message"], told
-    assert holding.read(holding.record_path()) is None and live.idle.hold_id is None
+    assert holding.read(holding.record_path()) is None and live.lease.seen.id is None
     assert say(JOB, MODE) == "another page leads" and say(JOB, HOLD) != "ok" and say(PERSON, MODE) == "ok"
 
 

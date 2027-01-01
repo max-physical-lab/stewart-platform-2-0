@@ -176,7 +176,7 @@ def test_a_stop_command_runs_on_its_own_thread_and_voids_the_drives_certified_be
     from host.served import reallive
     from host.contract.verbtable import VERBS as verbs
 
-    assert verbs.stop_now_keys() == {("power", "stop"), ("stopScript", None)}
+    assert verbs.policy_for("real").stop_now == {("power", "stop"), ("stopScript", None)}
     live: Any = double_live(lambda msg: None)  # (a stub: the attributes command reads, the constructor's own)
     started: list = []
     live.policy, live.stops.epoch = verbs.policy_for("real"), 0

@@ -57,7 +57,7 @@ CAL_ROWS: tuple[Verb, ...] = (
         "wiring",
         lease="free",
         cli="cal wiring",
-        summary="the wiring check, no motion: link, firmware, CONFIG, each drive (ID, leg, bus), each bus's TEC/REC, encoders still (host/calrun/wiring.py)",
+        summary="the wiring check, no motion: link, firmware, CONFIG, each drive (ID, leg, bus), each bus's TEC/REC, encoders still (host/calrun/wiring.py)", drives=False, scope="motion",
     ),
     # vision calibration (host/camera/visioncal.py): reading the camera drives no motor, so free; the machines' (a camera, camd)
     Verb(
@@ -67,7 +67,7 @@ CAL_ROWS: tuple[Verb, ...] = (
         paused_ok=True,
         args=args("since?:num"),
         cli="cal vision [--since T]",
-        summary="the vision calibration: Live or not, and its rows after `since` (per leg true − read deg, rms, rms_px, corners, why)",
+        summary="the vision calibration: Live or not, and its rows after `since` (per leg true − read deg, rms, rms_px, corners, why)", drives=False, scope="motion",
     ),
     Verb(
         "cal",
@@ -75,14 +75,14 @@ CAL_ROWS: tuple[Verb, ...] = (
         lease="free",
         args=args("on:bool"),
         cli="cal vision-live --on|--no-on",
-        summary="vision calibration Live (measure back to back, a timeline) or Off",
+        summary="vision calibration Live (measure back to back, a timeline) or Off", drives=False, scope="bench",
     ),
     Verb(
         "cal",
         "vision.measure",
         lease="free",
         cli="cal vision-measure",
-        summary="one vision measurement now (its row comes in cal.vision)",
+        summary="one vision measurement now (its row comes in cal.vision)", drives=False, scope="bench",
     ),
     Verb(
         "cal",
@@ -90,7 +90,7 @@ CAL_ROWS: tuple[Verb, ...] = (
         lease="free",
         args=args("frames?:int"),
         cli="cal vision-still [--frames N]",
-        summary="one still now, not judged: the encoders (rad) and camd's raw corners (ids, px) over N frames at rest (8..48; host/analysis/imurec.py's holds), or why there is none",
+        summary="one still now, not judged: the encoders (rad) and camd's raw corners (ids, px) over N frames at rest (8..48; host/analysis/imurec.py's holds), or why there is none", drives=False, scope="bench",
     ),
     Verb(
         "calrun",
@@ -102,7 +102,7 @@ CAL_ROWS: tuple[Verb, ...] = (
         summary="write the pending zeros from a camera still at rest (off or stopped; refused while on, nothing is stopped for it), without enabling "
         "or moving. Near home the write is trusted by the same commit; away from home it writes/proves the whole turns only (nothing written when "
         "they already match) and the fraction waits for a still near home. No pending zeros means no still. Poll cal "
-        "vision until busy is false, then read check. No page control sends it",
+        "vision until busy is false, then read check. No page control sends it", scope="bench",
     ),
     Verb(
         "calrun",
@@ -113,7 +113,7 @@ CAL_ROWS: tuple[Verb, ...] = (
         cli="cal vision-apply",
         summary="calibrate from two agreeing camera stills with the machine off or stopped (refused while on). Nothing moves, nothing is stopped "
         "for it. Near home every leg takes the camera's whole turn and fraction, trusted by the same write; away from home whole turns only (the "
-        "fraction pending near home: zeros stay doubted). For a single still at rest use cal vision-check. Progress in cal vision. No page control sends it: `recalibrate` does all of it",
+        "fraction pending near home: zeros stay doubted). For a single still at rest use cal vision-check. Progress in cal vision. No page control sends it: `recalibrate` does all of it", scope="bench",
     ),
     Verb(
         "calrun",
@@ -124,7 +124,7 @@ CAL_ROWS: tuple[Verb, ...] = (
         cli="cal recalibrate",
         summary="recover the zeros from any pose, on or off: look with the camera, move home slowly, look again there, write the camera's zeros, "
         "then hold at home on trusted zeros. Turns the drives on and moves. Waits for the end and says it (`code`, `why`); any Stop ends it where "
-        "it stands. Other driving verbs are refused while it runs; Release and Motor off end it",
+        "it stands. Other driving verbs are refused while it runs; Release and Motor off end it", scope="bench",
     ),
     Verb(
         "calrun",
@@ -135,7 +135,7 @@ CAL_ROWS: tuple[Verb, ...] = (
         cli="cal dismiss",
         summary="dismiss the rotation alarm (`held` rotation_alarm: the plate IMU turned and the cranks did not) when the machine itself was turned: "
         "motion is allowed again, with no calibration; nothing moves, no zero is written and the drives stay as they are (stopped: `power enable` "
-        "next). Refused for any other hold, and when a leg's position was lost since: `cal recalibrate`",
+        "next). Refused for any other hold, and when a leg's position was lost since: `cal recalibrate`", scope="bench",
     ),
     Verb(
         "calrun",
@@ -146,7 +146,7 @@ CAL_ROWS: tuple[Verb, ...] = (
         stop=True,
         widget="cal-job-stop",
         cli="cal job-stop",
-        summary="stop the calibration job, or the lens record under way (camd's /stop: its frames so far kept); the job's state says stopped. Through emuadmit it also ends a paused emulator's pause (clock.pause(False)): a stop drives. The Machine window's Stop while a recalibration runs",
+        summary="stop the calibration job, or the lens record under way (camd's /stop: its frames so far kept); the job's state says stopped. Through emuadmit it also ends a paused emulator's pause (clock.pause(False)): a stop drives. The Machine window's Stop while a recalibration runs", scope="motion",
     ),
     Verb(
         "calrun",
@@ -154,7 +154,7 @@ CAL_ROWS: tuple[Verb, ...] = (
         drives=True,
         args=args("step:enum(host.calrun.caljobs:FIT_STEPS)@ recs:str@"),
         cli="cal fit STEP RECS",
-        summary="a fit of recorded boards (host.calrun.boardcal lens|selfcal, skipwatch baseline), as a job. No page control sends it",
+        summary="a fit of recorded boards (host.calrun.boardcal lens|selfcal, skipwatch baseline), as a job. No page control sends it", scope="bench",
     ),
     Verb(
         "calrun",
@@ -162,7 +162,7 @@ CAL_ROWS: tuple[Verb, ...] = (
         drives=True,
         args=args(f"name:slug@ seconds?:int[{LENS_SECONDS[0]},{LENS_SECONDS[1]}]={LENS_SECONDS_DEFAULT}"),
         cli="cal lens-record NAME [--seconds S]",
-        summary="camd records a lens run for the hand-held board (no machine moves). No page control sends it",
+        summary="camd records a lens run for the hand-held board (no machine moves). No page control sends it", scope="bench",
     ),
     Verb(
         "calrun",
@@ -171,7 +171,7 @@ CAL_ROWS: tuple[Verb, ...] = (
         power="off",
         args=args("rev:int@ expect_rev:int"),
         cli="cal restore REV --expect-rev N",
-        summary="the file as it was at a rev, as a new rev (off only). No page control sends it",
+        summary="the file as it was at a rev, as a new rev (off only). No page control sends it", scope="bench",
     ),
     Verb(
         "calrun",
@@ -180,7 +180,7 @@ CAL_ROWS: tuple[Verb, ...] = (
         power="off",
         args=args(f"ma:ma6[{CURRENT_MIN},{CURRENT_MAX}]={CURRENT_PAGE_DEFAULT}@ trial?:bool end?:bool"),
         cli="cal current MA [--trial|--no-trial] [--end|--no-end]",
-        summary="the drives' working current (off only; host/calrun/calcurrent.py). No page control sends it",
+        summary="the drives' working current (off only; host/calrun/calcurrent.py). No page control sends it", scope="bench",
     ),
     Verb(
         "calrun",
@@ -188,7 +188,7 @@ CAL_ROWS: tuple[Verb, ...] = (
         drives=True,  # (type-level: every calrun row)
         args=args("kind:enum(host.calrun.caladopt:KINDS)@ name:slug@"),
         cli="cal adopt KIND NAME",
-        summary="store a measurement the system made, if it passed its gate (the hub holds the calibration, so it is the writer; host/calrun/caladopt.py). No page control sends it: `imurec level`, `imurec calibrate` and `ident.camlatency lamp --save` do",
+        summary="store a measurement the system made, if it passed its gate (the hub holds the calibration, so it is the writer; host/calrun/caladopt.py). No page control sends it: `imurec level`, `imurec calibrate` and `ident.camlatency lamp --save` do", scope="bench",
     ),
     Verb(
         "calrun",
@@ -197,6 +197,6 @@ CAL_ROWS: tuple[Verb, ...] = (
         lease="lease",
         args=args("on:bool"),
         cli="cal tilt-watch --on|--no-on",
-        summary="the IMU tilt watch (host/rules/zeroswatch.py), armed from the hub's start: at rest the plate IMU's tilt is held against the encoders' FK; CONFIRM_HOLDS looks in a row over the threshold doubt the zeros (Enable refused; the motor holds where it is while powered), told in status and on the page (logged whole to tiltwatch.jsonl). --no-on disarms until the next start. No page control sends it (the CLI: cal tilt-watch)",
+        summary="the IMU tilt watch (host/rules/zeroswatch.py), armed from the hub's start: at rest the plate IMU's tilt is held against the encoders' FK; CONFIRM_HOLDS looks in a row over the threshold doubt the zeros (Enable refused; the motor holds where it is while powered), told in status and on the page (logged whole to tiltwatch.jsonl). --no-on disarms until the next start. No page control sends it (the CLI: cal tilt-watch)", scope="bench",
     ),
 )

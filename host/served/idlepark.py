@@ -61,9 +61,6 @@ class IdlePark:
         self.moved: dict | None = (
             None  # how the last certified move ended (host/served/realmove.py ended): the frames' `moved`
         )
-        self.hold_id: str | None = (
-            None  # the bench hold last seen live (benchctl.watch_hold): one that ends unsaid is a fault, across a restart too
-        )
         self.waits_for: str | None = None  # who has the machine, as of the last pass
         self.unfit: str | None = (
             None  # why the drives are not to be wound down: a fault, or a Stop that left them on (as of the last pass)
@@ -73,12 +70,12 @@ class IdlePark:
         self._path = Path(realsession.own_file(FILE, live.spec.kind == "emu"))
         self.worker: threading.Thread | None = None
         self._load()
-        self._written = (self.pinned, self.hold_id)
+        self._written = self.pinned
 
     def _load(self) -> None:
         try:
             doc = json.loads(self._path.read_text())
-            self.pinned, self.hold_id = doc["pinned"], doc["hold"]
+            self.pinned = doc["pinned"]
         except FileNotFoundError:
             return
         except (
@@ -91,12 +88,12 @@ class IdlePark:
 
     def save(self) -> None:
         """The record written when it changed. Never under the runner's lock: the tick waits on that."""
-        now = (self.pinned, self.hold_id)
+        now = self.pinned
         if now == self._written:
             return
         self._written = now  # (a write that fails is told once, not on every pass; raised, it would have the watchdog hold each time)
         try:
-            durable.replace_file(self._path, json.dumps({"pinned": now[0], "hold": now[1]}).encode())
+            durable.replace_file(self._path, json.dumps({"pinned": now}).encode())
         except OSError as e:
             self.live.snapshot()[0].log.add("park_record_unwritten", why=str(e))
 
@@ -120,10 +117,6 @@ class IdlePark:
         if self.pinned == why:
             self.pinned = None
             self.save()
-
-    def saw_hold(self, hold_id: str | None) -> None:
-        self.hold_id = hold_id
-        self.save()
 
     def taken(self, epoch: int) -> None:
         """`power enable`, admitted at Stop count `epoch`: the machine is taken again by hand, and nothing before it pins the hold. Said by the verb: the
@@ -236,7 +229,7 @@ class IdlePark:
             self._stops = self.live.stops.epoch
             self.pinned = STOPPED
         # (watch_hold, later in this pass or in the next, says whether that end is a fault, and cancels the start it finds under way)
-        self.waits_for = benchctl.holder(self.live) or (ENDING if self.hold_id is not None else None)
+        self.waits_for = benchctl.holder(self.live) or (ENDING if self.live.lease.seen.id is not None else None)
         if self.waits_for is not None:
             self.since = None
             return False

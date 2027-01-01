@@ -59,7 +59,7 @@ def admit(live, msg, page) -> bool | str:
 
 def _admit(live, msg, page) -> bool | str:
     _, spec = live.snapshot()
-    verdict = admission.admit_common(verbs, live, msg, page, spec.kind, live.policy, device=_device)
+    verdict = admission.admit_common(live, msg, page, spec.kind, device=_device)
     if (
         isinstance(msg, dict) and msg.get("type") == "power" and msg.get("action") == "stop"
     ):  # (a malformed command is admit_common's refusal above) who presses it, for the record of what stopped the machine (#777)
@@ -372,7 +372,7 @@ def run(live, page, msg: dict) -> None:
     kind = msg["type"]
     try:
         try:
-            admission.check_run(live, msg, page, live.policy)
+            admission.check_run(live, msg, page)
         except Refused as e:
             live.session.log.add("command_not_run", re=kind, action=msg.get("action"), page=page, why=str(e))
             raise

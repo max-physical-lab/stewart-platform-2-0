@@ -443,7 +443,7 @@ def test_a_park_json_an_older_hub_wrote_is_never_read(monkeypatch, tmp_path):
     (tmp_path / "park.json").write_text(old)
     for kind in ("real", "emu"):
         f = Fake(monkeypatch, kind)
-        assert (f.idle.pinned, f.idle.hold_id) == (None, None)
+        assert (f.idle.pinned, f.live.lease.seen.id) == (None, None)
     assert len(f.after(idlepark.PARK_AFTER)) == 1 and (tmp_path / "park.json").read_text() == old
 
 
