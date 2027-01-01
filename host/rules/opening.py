@@ -1,4 +1,4 @@
-"""How a hub's session is opened: Session.open's arguments past the machine's spec, kept by the hub's live session (RealLive.opening; opened by Session.opened) so
+"""How a hub's session is opened: open_session's arguments past the machine's spec, kept by the hub's live session (RealLive.opening; opened by opened_session) so
 every session it opens again is opened as the first was: a device that comes back (host/served/relink.py), and on the emulated machine a
 power-cycle or a new ball (host/emu/emureset.py: sim.reset, sim.kind, a new emulator).
 

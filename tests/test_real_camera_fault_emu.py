@@ -6,10 +6,10 @@ again (nothing opens the emulator's camera a second time; camd's opens again: te
 import numpy as np
 import pytest
 
+from host.served import sessionopen
 from host.session import machsel
 from host.served import realmodes
 from host.session.host import Hold
-from host.served.realsession import Session
 from tests.waiting import holds_within
 from tests.realws import on_again
 from tests.emufix import SCALE, powered
@@ -20,7 +20,9 @@ SETTLE = 0.5  # link s of frames before the fault is injected
 
 @pytest.fixture(scope="module")
 def cam():
-    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), camera="emu")
+    s = sessionopen.open_session(
+        machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), camera="emu"
+    )
     yield s
     s.close()
 

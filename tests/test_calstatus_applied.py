@@ -6,6 +6,7 @@ tests drive the real `cal.status` handler on an emulator session opened on a fla
 import json
 
 
+from host.served import sessionopen
 from host.calrun import calhandlers
 from host.calrun.calreads import APPLY_EMU, applied_view
 from host.cal.calstore import CalStore
@@ -38,7 +39,7 @@ def write(path) -> None:
 
 
 def open_session(path) -> Session:
-    return Session.open(
+    return sessionopen.open_session(
         machsel.parse("emu"),
         scale=SCALE,
         calib_path=str(path),

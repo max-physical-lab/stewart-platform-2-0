@@ -55,7 +55,7 @@
   "cc": 21,
   "stmts": 0
  },
- "host/served/realsession.py::Session.open": {
+ "host/served/sessionopen.py::open_session": {
   "cc": 19,
   "stmts": 58
  },

@@ -1,6 +1,6 @@
 """The emulator sessions the tests open: a crude-plant cold machine (the calibration tests) and a booted one (the stall and link tests).
 
-One owner for the `Session.open` arguments, so a test module keeps only the fixture scope it needs (`SCALE` is the emulator's time scale)."""
+One owner for the `open_session` arguments, so a test module keeps only the fixture scope it needs (`SCALE` is the emulator's time scale)."""
 
 import contextlib
 import math
@@ -10,10 +10,10 @@ from collections.abc import Iterator
 import numpy as np
 import pytest
 
+from host.served import sessionopen
 from host.rtclient.protocol import BOARD_STATES
 from host.safety.accel import guard_readings
 from host.safety.lastpose import Keeper
-from host.served import realsession
 from host.served.realsession import Session
 from host.session import machsel
 
@@ -35,24 +35,26 @@ DARK_READY_S = 2.0  # link s
 @contextlib.contextmanager
 def dark_start() -> Iterator[None]:
     """For a machine opened with its motor supply off: no drive can read, so the open waits all of its READY_TIMEOUT (15 link s,
-    host/served/realsession.py) before the session stands connected and `waiting`. Here it waits DARK_READY_S, enough for the link and its
+    host/served/sessionopen.py) before the session stands connected and `waiting`. Here it waits DARK_READY_S, enough for the link and its
     clock. Not for a fed machine: its drives' first reads take longer."""
-    wait = realsession.await_ready
+    wait = sessionopen.await_ready
     with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(realsession, "await_ready", lambda s, timeout: wait(s, min(timeout, DARK_READY_S)))
+        mp.setattr(sessionopen, "await_ready", lambda s, timeout: wait(s, min(timeout, DARK_READY_S)))
         yield
 
 
 def crude_session() -> Session:
     """A cold emulator with the crude plant at SCALE, powered, not prepared: the caller closes it."""
-    return Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"plant": "crude", "seed": 3}), prepare=False)
+    return sessionopen.open_session(
+        machsel.parse("emu"), scale=SCALE, emu=powered({"plant": "crude", "seed": 3}), prepare=False
+    )
 
 
 def cold_fixture(name: str):
     """`cold = cold_fixture("cold")`: a module-scoped fixture, a cold emulator (off, unbooted, powered, not prepared, at SCALE) closed after the module."""
 
     def body():
-        s = Session.open(machsel.parse("emu"), scale=SCALE, prepare=False, emu=powered({}))
+        s = sessionopen.open_session(machsel.parse("emu"), scale=SCALE, prepare=False, emu=powered({}))
         yield s
         s.close()
 
@@ -77,7 +79,7 @@ def wait_booted(session: Session, timeout: float = 15.0) -> None:
 
 def booted_session(scale: float = SCALE) -> Session:
     """An emulator already booted and powered (seed 3): the caller closes it."""
-    return Session.open(machsel.parse("emu"), scale=scale, emu=powered({"booted": True, "seed": 3}))
+    return sessionopen.open_session(machsel.parse("emu"), scale=scale, emu=powered({"booted": True, "seed": 3}))
 
 
 class _SentTicks(list):

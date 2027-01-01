@@ -1,4 +1,4 @@
-"""When a session is ready to be driven (Session.open's wait): every leg's encoder read valid (STATUS: q and t finite; a leg the G474
+"""When a session is ready to be driven (open_session's wait): every leg's encoder read valid (STATUS: q and t finite; a leg the G474
 does not know is NaN, host/rtclient/machine.py), the host's clock mapped (the first status ingested: Host.enc exists; host/clock/model.py) and the cranks at rest (powerrules.REST: what
 an enable asks for). The one place this is decided:
 the bring-up console, the server's build and the scripts all wait here, not on a sleep.

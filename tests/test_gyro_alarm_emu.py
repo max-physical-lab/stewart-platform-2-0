@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from host.served import sessionopen
 from host.base.rigdata import FK_STARTS
 from host.machine import espaux
 from host.sense import imumount as IM
@@ -57,7 +58,9 @@ def test_a_driven_hold_and_a_driven_move_with_a_turn_do_not_trip_the_gyro_alarm(
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
     sp2_daemon_binary()
-    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), prepare=False)
+    s = sessionopen.open_session(
+        machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), prepare=False
+    )
     try:
         s.clock.sleep(3.0)
         s.drive_power("enable")  # (the alarm is armed only while driven)
@@ -84,7 +87,9 @@ def test_the_daemon_keeps_the_stream_on_with_nobody_asking(tmp_path: Path, monke
     """rtcore imu_range.rs: on at the connect, and on again within RETRY_S (2 s) of its silence: anyone's `imu 0` leaves the ESP as a power cut
     does whose `boot` line was lost."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
-    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), prepare=False)
+    s = sessionopen.open_session(
+        machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), prepare=False
+    )
     try:
         s.clock.sleep(3.0)
         assert espaux.flowing(s.machine) and espaux.stream_ranges(s.machine) == IM.RANGE

@@ -170,7 +170,7 @@ class RtMachine:
         # (Telemetry.relabels), so the keeper (host/safety/lastpose.py), which samples the reads and then the count, never follows a
         # relabelled read its count has not reached. `_jumps_last`: the most it has read (under `_jumps_lock`: never back), for a call with no
         # frame. A daemon counts from 0, so this machine opens one daemon only (`_opened`): a relink builds a new machine and a new keeper, which
-        # judges the reference file (host/served/relink.py -> Session.opened)
+        # judges the reference file (host/served/relink.py -> opened_session)
         self._jumps_last, self._jumps_lock, self._opened = 0, threading.Lock(), False
         # the last motion in hand the daemon abandoned and the watchdog has not taken yet (`motion_abandoned` events, #1525: take_abandon)
         self._abandoned: Abandon | None = None

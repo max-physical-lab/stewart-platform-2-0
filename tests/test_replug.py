@@ -13,6 +13,7 @@ from typing import Any, cast
 
 import pytest
 
+from host.served import sessionopen
 from core import owner, paths
 from host.session import machsel
 from host.link import calmodel
@@ -20,7 +21,6 @@ from host.cal.calstore import CalStore
 from host.served import realframe
 from host.served import relink as relink_mod
 from host.served.reallive import RealLive
-from host.served.realsession import Session
 from tests.calfixtures import seed_cal
 from tests.livestub import session_stub
 from tests.machinestub import MachineStub
@@ -106,7 +106,7 @@ def test_a_pulled_cable_goes_no_device_and_the_replugged_device_is_adopted_and_h
         lambda spec, ports=None: machsel.MachineSpec("real", "/dev/cu.usbmodem9", "D6B0C1"),
     )
     fresh = session_stub(host=None, machine=FakeMachine(), close=lambda stop=True: None)
-    monkeypatch.setattr(Session, "open", classmethod(lambda cls, spec, scale=1.0, **kw: fresh))
+    monkeypatch.setattr(sessionopen, "open_session", lambda spec, scale=1.0, **kw: fresh)
     monkeypatch.setattr(relink_mod.owner, "claim", lambda device, label, *a: None)
     relinks[0].run()
     assert live.session is fresh and live.spec.device == "/dev/cu.usbmodem9"
@@ -169,11 +169,11 @@ def test_a_stop_during_the_open_closes_the_session_and_lets_the_port_go(tmp_path
     relink = relink_mod.Relink(live, live.spec, first=0.0)
     fresh = session_stub(host=None, machine=FakeMachine(), close=lambda stop=True: closed.append(("fresh", stop)))
 
-    def open_then_stop(cls, spec, *a, **kw):
+    def open_then_stop(spec, *a, **kw):
         relink.halt.set()  # stop() arrives during the open
         return fresh
 
-    monkeypatch.setattr(Session, "open", classmethod(open_then_stop))
+    monkeypatch.setattr(sessionopen, "open_session", open_then_stop)
     monkeypatch.setattr(
         relink_mod.machsel,
         "resolve",

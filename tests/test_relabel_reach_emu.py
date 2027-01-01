@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from host.served import sessionopen
 from host.calrun import rezero
-from host.served.realsession import Session
 from host.session import machsel
 from tests.calfixtures import verify_zeros
 from tests.emufix import SCALE, powered
@@ -26,7 +26,7 @@ def test_one_relabelled_status_under_drive_reaches_the_detector_and_stops_the_dr
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
     sp2_daemon_binary()
-    s = Session.open(
+    s = sessionopen.open_session(
         machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), prepare=False, continuity=True
     )
     try:
@@ -63,7 +63,7 @@ def test_a_leg_back_a_turn_off_after_its_silence_is_told_at_the_returning_read(
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
     sp2_daemon_binary()
-    s = Session.open(
+    s = sessionopen.open_session(
         machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), prepare=False, continuity=True
     )
     try:

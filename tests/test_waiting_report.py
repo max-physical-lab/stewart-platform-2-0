@@ -7,6 +7,7 @@ from typing import Any, cast
 
 import numpy as np
 
+from host.served import sessionopen
 from host.client import digest
 from host.served import realturn
 from host.served.realreprobe import Waiting
@@ -94,14 +95,13 @@ def test_the_agents_status_carries_the_waiting_block_and_its_commands():
 def test_an_emulated_session_with_no_motor_power_says_it_waits_in_its_report_and_its_frame(tmp_path, monkeypatch):
     """The served path end to end on the emulated G474 (dark: every drive silent): the report and the frame carry `waiting`, and the agent's digest shows it."""
     from host.served import realframe, reallive
-    from host.served.realsession import Session
     from host.served.realtwin import Twin
     from host.session import machsel
     from tests.emufix import SCALE
 
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     twin = Twin("golf")
-    s = Session.open(
+    s = sessionopen.open_session(
         machsel.parse("emu"),
         scale=SCALE,
         emu={"plant": "crude", "seed": 3, "unpowered": True},

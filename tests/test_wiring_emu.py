@@ -10,10 +10,10 @@ import time
 import pytest
 
 
+from host.served import sessionopen
 from host.calrun import wiring as W
 from host.rtclient.machine import RtMachine
 from host.session import machsel
-from host.served.realsession import Session
 from tests.emufix import SCALE, powered
 from tests.rtstub import sp2_daemon_binary
 
@@ -30,7 +30,7 @@ def runner():
 
 
 def _open(runner, emu):
-    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered(emu))
+    s = sessionopen.open_session(machsel.parse("emu"), scale=SCALE, emu=powered(emu))
     if isinstance(s.machine, RtMachine) != (
         runner == "daemon"
     ):  # (a silent fall to the other runner would test it twice)

@@ -1,5 +1,5 @@
 """#346: the SIM hub's Enable goes through the same whole-turn gate as the REAL hub's (host/safety/lastpose.py Keeper, built by
-Session.opened for every hub). Opened the way the hub opens its machine (host/served/realbuild.py -> Session.opened), a one-turn relabel
+opened_session for every hub). Opened the way the hub opens its machine (host/served/realbuild.py -> opened_session), a one-turn relabel
 of a leg is refused at Enable with the verdict REAL gives, and so is a set hold_enable."""
 
 import math
@@ -7,10 +7,10 @@ import math
 import numpy as np
 import pytest
 
+from host.served import sessionopen
 from host.calrun import rezero
 from host.rules.opening import Opening
 from host.served import realcmd
-from host.served.realsession import Session
 from host.session import machsel
 from tests.calfixtures import verify_zeros
 from tests.livestub import real_live
@@ -23,7 +23,7 @@ SEED_TRUTH_LEG3 = math.radians(1.4)
 def sim_hub(request, tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
-    s = Session.opened(machsel.parse("emu"), Opening(scale=SCALE, powered=True))
+    s = sessionopen.opened_session(machsel.parse("emu"), Opening(scale=SCALE, powered=True))
     try:
         yield s
     finally:

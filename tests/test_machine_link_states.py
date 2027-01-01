@@ -9,6 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from host.served import sessionopen
 from host.session import hostframe, machsel
 from host.served import realcmd, realframe
 from host.served import relink as relink_mod
@@ -88,7 +89,7 @@ def test_retries_until_the_device_is_there_and_takes_it_over(monkeypatch):
         close=lambda stop=True: None,
     )
     monkeypatch.setattr(machsel, "resolve", resolve)
-    monkeypatch.setattr(Session, "open", classmethod(lambda cls, spec, scale=1.0, **kw: fresh))
+    monkeypatch.setattr(sessionopen, "open_session", lambda spec, scale=1.0, **kw: fresh)
     monkeypatch.setattr(relink_mod.owner, "claim", lambda device, label, *a: None)
     monkeypatch.setattr(RealLive, "hold", lambda self, why=None, label="idle": None)  # (the fake session has no runner)
     r = relink_mod.Relink(live, live.spec)

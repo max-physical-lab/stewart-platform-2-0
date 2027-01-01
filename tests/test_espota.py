@@ -14,13 +14,13 @@ from typing import Any, cast
 
 import pytest
 
+from host.served import sessionopen
 from host.emu import emulator, espwire
 from host.link import wire
 from host.machine.machine import AuxLink
 from host.machine import espota, espaux
 from host.rtclient.machine import RtMachine
 from host.served import realcmd
-from host.served.realsession import Session
 from host.session import machsel
 from tests.emufix import SCALE, powered
 from tests.livestub import double_live, session_stub
@@ -291,7 +291,9 @@ def test_an_update_goes_through_while_the_daemon_asks_for_the_imu_stream(tmp_pat
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     popen, theirs, mine = subprocess.Popen, "host.emu.emulator", "tests.test_espota"  # (run as the emulator: _emulator)
     monkeypatch.setattr(subprocess, "Popen", lambda cmd, **kw: popen([mine if x == theirs else x for x in cmd], **kw))
-    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), prepare=False)
+    s = sessionopen.open_session(
+        machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), prepare=False
+    )
     try:
         link, img = s.machine.link, _image(60_000)
         got = espota.flash(link, img)

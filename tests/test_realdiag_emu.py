@@ -6,9 +6,9 @@ import threading
 
 import pytest
 
+from host.served import sessionopen
 from host.session import machsel
 from host.machine.machine import DiagRefused
-from host.served.realsession import Session
 from tests.realws import on_again
 from tests.emufix import SCALE, cold_fixture, powered
 
@@ -18,7 +18,7 @@ cold = cold_fixture("cold")
 
 @pytest.fixture(scope="module")
 def booted():
-    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}))
+    s = sessionopen.open_session(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}))
     try:
         on_again(s)  # (braked at connect: on again)
         yield s

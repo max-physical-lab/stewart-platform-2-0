@@ -1,5 +1,5 @@
 """12-07: a G474 present with no motor power recovers by itself when the power comes, over the emulated G474 (host/emu/emulator.py's default start, dark; `--powered` is the other: every
-drive gives no read until `fault <leg> mute off`). The session opens connected and waits (Session.open unpowered_ok), the Powerup companion looks
+drive gives no read until `fault <leg> mute off`). The session opens connected and waits (open_session unpowered_ok), the Powerup companion looks
 again each PERIOD (host/served/realpowerup.py), and the look that finds every leg reading finishes the open: drivable with no reopen. Measured here:
 the session object, its link and its twin are the same across the whole wait (no reopen, no reconnect, nothing built again), what the wait costs in
 CPU and memory over many looks does not grow, and the power-on to drivable latency stays inside the pace's bound (PERIOD plus a look)."""
@@ -14,6 +14,7 @@ from typing import Any, cast
 import psutil
 import pytest
 
+from host.served import sessionopen
 from host.emu.process import EmuProcess
 from host.served import realpowerup
 from host.served.realpowerup import Powerup
@@ -33,7 +34,7 @@ LATENCY_BOUND = 4.5  # link s from `power motor on` to a drivable session: the d
 def waiting_session(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     twin = Twin("golf")
-    s = Session.open(
+    s = sessionopen.open_session(
         machsel.parse("emu"),
         scale=SCALE,
         emu={"plant": "crude", "seed": 3, "unpowered": True},
@@ -42,7 +43,7 @@ def waiting_session(tmp_path, monkeypatch):
         unpowered_ok=True,
         ready_timeout=2.0,
         continuity=True,
-        boot_truth=True,  # (as Session.opened opens an emulator: its reads at the first full qok are the keeper's reference)
+        boot_truth=True,  # (as opened_session opens an emulator: its reads at the first full qok are the keeper's reference)
     )
     assert s.supply is not None
     s.supply.ask("off")  # (the wait is the subject: a machine never asked is fed by the hub itself)

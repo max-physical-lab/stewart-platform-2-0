@@ -5,10 +5,10 @@ import math
 
 import pytest
 
+from host.served import sessionopen
 from host.calrun import rezero
 from host.emu.board import Board
 from host.machine.machine import check_enable
-from host.served.realsession import Session
 from host.session import machsel
 from tests.emufix import SCALE, powered, wait_booted
 
@@ -23,7 +23,7 @@ def emu(request, tmp_path, monkeypatch):
     monkeypatch.setattr(Board, "reboot", lambda self, cause: reboot(self, cause, switched=True))
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
-    s = Session.open(
+    s = sessionopen.open_session(
         machsel.parse("emu"), scale=SCALE, emu=powered({"plant": "crude", "seed": 3}), prepare=False, continuity=True
     )
     try:

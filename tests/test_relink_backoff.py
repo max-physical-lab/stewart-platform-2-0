@@ -9,6 +9,7 @@ from __future__ import annotations
 import threading
 from types import SimpleNamespace
 
+from host.served import sessionopen
 from host.base.linkvocab import LinkError, PortOpenError
 from host.machine.absent import CAUSES, AbsentMachine
 from host.served import relink as relink_mod
@@ -75,7 +76,7 @@ def _loop(monkeypatch, fails, machine, n: int = 9, spend: float = 0.0):
         clock[0] += spend
         raise fails()
 
-    monkeypatch.setattr(relink_mod.Session, "opened", opened)
+    monkeypatch.setattr(sessionopen, "opened_session", opened)
     r = Relink(live, SPEC)
     halt = Halt(n, clock)
     r.halt = halt  # type: ignore[assignment]  # (a recorder in the Event's place: the waits are what is under test)
@@ -158,7 +159,7 @@ def test_a_try_stopped_while_it_opened_leaves_the_hubs_session_alone(monkeypatch
         stopped.append(1)  # stop() came during this open (the hub demoted: its session is another relink's now)
         raise LinkError("the G474 sent nothing")
 
-    monkeypatch.setattr(relink_mod.Session, "opened", opened)
+    monkeypatch.setattr(sessionopen, "opened_session", opened)
     r.halt = halt  # type: ignore[assignment]  # (a recorder in the Event's place)
     r.run()
     assert (
@@ -188,7 +189,7 @@ def test_an_adoption_that_fails_before_it_installs_the_session_is_tried_again(mo
     monkeypatch.setattr(relink_mod.time, "monotonic", lambda: clock[0])
     monkeypatch.setattr(relink_mod.machsel, "resolve", lambda spec, ports=None: spec)
     monkeypatch.setattr(
-        relink_mod.Session, "opened", lambda spec, opening, twin=None: SimpleNamespace(close=lambda: closed.append(1))
+        sessionopen, "opened_session", lambda spec, opening, twin=None: SimpleNamespace(close=lambda: closed.append(1))
     )
     r = Relink(live, SPEC)
     r.halt = Halt(9, clock)  # type: ignore[assignment]  # (a recorder in the Event's place)

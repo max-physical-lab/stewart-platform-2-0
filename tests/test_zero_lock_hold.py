@@ -16,11 +16,11 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from host.served import sessionopen
 from host.calrun import calwrites, rezero
 from host.calrun.slipguard import SlipGuard
 from host.cal.calstore import CalStore
 from host.camera import visionzero
-from host.served.realsession import Session
 from host.session import machsel
 from host.served.stopadmission import StopAdmission, TrimFreeze
 from space.scene import home_pose
@@ -117,7 +117,7 @@ def make_live(s) -> SimpleNamespace:
 def emu(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     write_cal_file(tmp_path, monkeypatch)
-    s = Session.open(
+    s = sessionopen.open_session(
         machsel.parse("emu"), scale=SCALE, emu=powered({"plant": "crude", "seed": 3}), prepare=False, continuity=True
     )
     try:

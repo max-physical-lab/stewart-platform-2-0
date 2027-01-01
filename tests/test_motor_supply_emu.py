@@ -14,6 +14,7 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
+from host.served import sessionopen
 from host.base.fwcfg import const
 from host.emu import world as emu_world
 from host.emu.cmachine import CMachine
@@ -304,7 +305,7 @@ def fresh_session(tmp_path, monkeypatch):
     """An emulated machine as the SIM hub finds it after a deploy: its switch off, nothing asked of it yet."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     twin = Twin("golf")
-    s = Session.open(
+    s = sessionopen.open_session(
         machsel.parse("emu"),
         scale=SCALE,
         emu={

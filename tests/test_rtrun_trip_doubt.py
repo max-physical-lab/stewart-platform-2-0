@@ -6,12 +6,12 @@ from typing import Any, cast
 
 import numpy as np
 
+from host.served import sessionopen
 from host.link.calmodel import Calib
 from host.base.linkvocab import Status
 from host.rtclient.protocol import FLAG_LINK_UP, FLAG_ROTATION, FLAG_TRIPPED, Telemetry
 from host.safety import continuity as c
 from host.safety.lastpose import Keeper
-from host.served import realsession
 from host.served.rtrun import RtRunner
 from tests.livestub import host_stub, session_stub
 from tests.machinestub import MachineStub
@@ -123,14 +123,14 @@ def test_a_trip_doubts_every_leg_and_marks_the_file(tmp_path):
 
 def test_a_trip_under_rtcore_leaves_the_pose_doubted_through_the_real_wiring(tmp_path, monkeypatch):
     """The chain as the session builds it: keep_state wires the runner's `doubt` to the keeper's trip_driven; the daemon's trip doubts the pose."""
-    monkeypatch.setattr(realsession, "own_file", lambda stem, boot_truth: str(tmp_path / f"{stem}.json"))
+    monkeypatch.setattr(sessionopen, "own_file", lambda stem, boot_truth: str(tmp_path / f"{stem}.json"))
     clock = ManualClock()
     runner = _runner(clock)
     m = _Crank()
     m.clock = clock
     m.calib = Calib(legmap=(0, 1, 2, 3, 4, 5), sign=(1,) * 6, turns=(0,) * 6, zero=(0.0,) * 6)
     sess = session_stub(runner=runner, machine=m)
-    sess.keep_state(True, False)
+    sessionopen.keep_state(sess, True, False)
     assert runner.doubt == sess.keeper.trip_driven  # the wiring is the keeper's own seam
     runner.on_telemetry(_snap(tripped=True, trips=1))
     assert sess.keeper.held is not None and sess.keeper.doubted == tuple(range(6))

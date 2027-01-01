@@ -5,9 +5,9 @@ must fault it, and hold -> release -> Enable must work after it (the hang_hunt/r
 import numpy as np
 import pytest
 
+from host.served import sessionopen
 from host.session import machsel
 from host.session.host import Follow
-from host.served.realsession import Session
 from host.rules.excite import FULL, excite
 from tests.poses import HOME
 from tests.realws import enable_at_rest
@@ -20,7 +20,7 @@ LEG = 4
 
 @pytest.mark.parametrize("seed", [5, 7])
 def test_a_frozen_drive_is_faulted_by_the_firmware_and_the_flow_recovers(seed):
-    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": seed}))
+    s = sessionopen.open_session(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": seed}))
     emu = s.emulator
     assert emu is not None
     try:

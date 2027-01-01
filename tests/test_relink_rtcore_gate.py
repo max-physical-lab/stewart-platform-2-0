@@ -1,6 +1,6 @@
 """A REAL relink on a runner other than rtcore is refused, and no machine is built (#1429).
 
-The relink walks Session.opened into machsel._open_link. The daemon was there when the hub started and is gone when the relink tries, so
+The relink walks opened_session into machsel._open_link. The daemon was there when the hub started and is gone when the relink tries, so
 real_refusal is set: the try must refuse with that text before constructing RtMachine.
 The twin is stubbed, and the calibration and port claim are exercised (tests/relink_box.py)."""
 

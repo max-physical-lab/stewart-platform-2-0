@@ -12,6 +12,7 @@ import threading
 import psutil
 import pytest
 
+from host.served import sessionopen
 from host.base.linkvocab import LinkError
 from host.rtclient.conn import RtError
 from host.rtclient.machine import RtMachine
@@ -29,7 +30,9 @@ def _driving(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Sessio
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
     sp2_daemon_binary()
-    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), prepare=False)
+    s = sessionopen.open_session(
+        machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), prepare=False
+    )
     try:
         assert isinstance(s.machine, RtMachine) and isinstance(s.runner, RtRunner)
         s.clock.sleep(3.0)

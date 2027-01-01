@@ -17,13 +17,13 @@ import re
 import numpy as np
 import pytest
 
+from host.served import sessionopen
 from core.profile import along
 from host.base.fwcfg import const
 from host.emu.cmachine import CMachine
 from host.link.calmodel import TURN
 from host.safety import continuity as cont
 from host.safety.lastpose import Keeper
-from host.served.realsession import Session
 from host.session import machsel
 from host.session.host import Follow, Host
 from host.session.runner import Runner
@@ -86,7 +86,7 @@ def _cmachine_move(rig) -> tuple[tuple, np.ndarray]:
 
 def _emulator_move() -> tuple[tuple, np.ndarray]:
     """The same scenario served: a cold emulator behind the daemon, enabled, moved, held."""
-    s = Session.open(machsel.parse("emu"), scale=SCALE, prepare=False, emu=powered({"seed": SEED}))
+    s = sessionopen.open_session(machsel.parse("emu"), scale=SCALE, prepare=False, emu=powered({"seed": SEED}))
     try:
         assert s.wait("off", 60.0), s.machine.status()
         enable_at_rest(s)
@@ -177,7 +177,7 @@ def test_a_one_turn_relabel_is_a_motion_only_hold_on_both_stacks(tmp_path, monke
     from host.calrun import rezero
     from host.rules.opening import Opening
 
-    s = Session.opened(machsel.parse("emu"), Opening(scale=SCALE, powered=True))
+    s = sessionopen.opened_session(machsel.parse("emu"), Opening(scale=SCALE, powered=True))
     try:
         s.clock.sleep(5.0)
         assert s.keeper is not None and s.keeper.held is None
