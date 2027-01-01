@@ -11,7 +11,7 @@ import pytest
 from host import client as hc
 from host.base import ballscore
 from host.client import cli
-from host.client.envelope import Fail
+from hwc.client.envelope import Fail
 from host.client.trials import run_trial
 from host.served import realrecord, runbundle
 from host.tapes import tape

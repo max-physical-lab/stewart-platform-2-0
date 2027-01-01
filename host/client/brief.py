@@ -1,11 +1,11 @@
-"""The short form of a command's document: what the next decision needs. It only leaves keys out and rounds numbers (nothing is renamed or moved,
-so whatever reads a field of the whole document reads it here), and it goes by the shape of the data (a state, a tracking score, a routine, a
-recording, a plan, a readiness), never by the verb's name. `--full` on any command prints all of it (host/client/envelope.py applies this
-where the document is printed)."""
+"""The platform's shapes of a command's document in its short form (hwc.client.brief): a state, a tracking score, a routine, a recording, a plan, a
+readiness."""
 
 from __future__ import annotations
 
 from typing import Any
+
+from hwc.client.brief import DIGITS, Brief
 
 SCORE_KEEPS = (  # of a motion's score (host/base/tracking.py) or the ball's (host/base/ballscore.py)
     "measured",
@@ -50,40 +50,6 @@ BULK = (
     "created",
 )  # of a routine: the machine's, not the reader's
 RECORDING = ("name", "ended", "at", "duration_s", "trip", "routine", "tracking", "ball")  # of a recorded run in a list
-DIGITS = 4  # decimals of a number
-
-
-def short(doc: dict) -> dict:
-    out = dict(doc)
-    if isinstance(state := out.get("state"), dict):
-        out["state"] = {
-            k: _shaped(v)
-            for k, v in state.items()
-            if k not in STATE_DROPS and not (k in STATE_QUIET and v == STATE_QUIET[k])
-        }
-    if "result" in out:
-        result = out["result"]
-        if isinstance(result, dict) and "to" in result:  # a message addressed to a page: its envelope is not the answer
-            result = {k: v for k, v in result.items() if k not in ("type", "to", "rev")}
-        out["result"] = _shaped(result)
-    return out
-
-
-def _shaped(v: Any, listed: bool = False) -> Any:
-    if isinstance(v, float):
-        return round(v, DIGITS)
-    if isinstance(v, list):
-        return [_shaped(x, listed=True) for x in v]
-    if not isinstance(v, dict):
-        return v
-    if "secs" in v and (isinstance(v.get("track_mm"), dict) or isinstance(v.get("ball_mm"), dict)):
-        return _score(v)
-    for rule in (_bundle, _routine, _compiled, _made_move, _recorded, _readiness):
-        v = rule(v, listed)
-    out = {k: _shaped(x, listed) for k, x in v.items()}
-    if isinstance(counts := out.get("counts"), str) and counts.startswith("yes"):
-        out["counts"] = "yes"
-    return _once(out)
 
 
 def _bundle(v: dict, listed: bool) -> dict:
@@ -185,3 +151,24 @@ def _rounded(x: Any) -> Any:
     if isinstance(x, dict):
         return {k: _rounded(y) for k, y in x.items()}
     return [_rounded(y) for y in x] if isinstance(x, list) else x
+
+
+def _scored(v: dict, listed: bool) -> dict | None:
+    if "secs" in v and (isinstance(v.get("track_mm"), dict) or isinstance(v.get("ball_mm"), dict)):
+        return _score(v)
+    return None
+
+
+def _counted(out: dict) -> dict:
+    if isinstance(counts := out.get("counts"), str) and counts.startswith("yes"):
+        out["counts"] = "yes"
+    return _once(out)
+
+
+BRIEF = Brief(
+    state_drops=STATE_DROPS,
+    state_quiet=STATE_QUIET,
+    whole=_scored,
+    rules=(_bundle, _routine, _compiled, _made_move, _recorded, _readiness),
+    last=_counted,
+)

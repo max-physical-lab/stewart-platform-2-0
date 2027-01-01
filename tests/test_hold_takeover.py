@@ -19,6 +19,7 @@ from hwc.serve.control.lease import LEASE
 
 from host.client import api
 from host.client import keeper as keeper_mod
+from hwc.client import keeper as hwc_keeper
 from host.served import realmove
 from host.session import powerverb
 
@@ -311,7 +312,7 @@ def test_a_keeper_told_to_stop_after_a_takeover_leaves_the_machine_alone(keep):
 
 
 def test_a_window_with_no_command_ends_refused(keep, monkeypatch, capsys):
-    monkeypatch.setattr(keeper_mod, "RENEW_S", 0.05)
+    monkeypatch.setattr(hwc_keeper, "RENEW_S", 0.05)
     hub = Hub()
     assert keep(hub) == REFUSED and hub.heard == ["hold", "renew"]
     assert "took the machine over" in capsys.readouterr().err
@@ -319,8 +320,8 @@ def test_a_window_with_no_command_ends_refused(keep, monkeypatch, capsys):
 
 def test_a_command_that_ignores_its_end_is_killed_however_deep_it_runs(keep, monkeypatch, tmp_path):
     """A job is a shell, `uv` and python: the program is two processes below the command."""
-    monkeypatch.setattr(keeper_mod, "RENEW_S", 1.0)
-    monkeypatch.setattr(keeper_mod, "END_S", 0.5)
+    monkeypatch.setattr(hwc_keeper, "RENEW_S", 1.0)
+    monkeypatch.setattr(hwc_keeper, "END_S", 0.5)
     pid = tmp_path / "pid"
     hub = Hub(lost=pid.exists)
     inner = f"trap '' TERM; echo $$ > {pid}; while :; do sleep 0.1; done"
@@ -330,7 +331,7 @@ def test_a_command_that_ignores_its_end_is_killed_however_deep_it_runs(keep, mon
 
 
 def test_a_command_that_lost_the_bench_has_the_time_to_clean_up(keep, monkeypatch, tmp_path):
-    monkeypatch.setattr(keeper_mod, "RENEW_S", 0.2)
+    monkeypatch.setattr(hwc_keeper, "RENEW_S", 0.2)
     ready, clean = tmp_path / "ready", tmp_path / "clean"
     job_ = f"trap 'sleep 1; : > {clean}; exit' TERM; : > {ready}; while :; do sleep 0.1; done"
     assert keep(Hub(lost=ready.exists), "--", "sh", "-c", job_) == REFUSED
@@ -339,8 +340,8 @@ def test_a_command_that_lost_the_bench_has_the_time_to_clean_up(keep, monkeypatc
 
 def test_a_term_while_the_command_is_ended_does_not_lift_the_limit(keep, monkeypatch, tmp_path):
     """The command answers its end with a TERM to the keeper (a cancelled task's lands there too) and goes on."""
-    monkeypatch.setattr(keeper_mod, "RENEW_S", 0.2)
-    monkeypatch.setattr(keeper_mod, "END_S", 1.5)
+    monkeypatch.setattr(hwc_keeper, "RENEW_S", 0.2)
+    monkeypatch.setattr(hwc_keeper, "END_S", 1.5)
     pid = tmp_path / "pid"
     job_ = f"trap 'kill -TERM $PPID' TERM; echo $$ > {pid}; i=0; while [ $i -lt 150 ]; do sleep 0.1; i=$((i+1)); done"
     t0 = time.monotonic()
@@ -351,7 +352,7 @@ def test_a_term_while_the_command_is_ended_does_not_lift_the_limit(keep, monkeyp
 
 def test_a_job_whose_bench_went_to_another_is_ended_and_lets_go_as_any_end_does(keep, monkeypatch, tmp_path, capsys):
     """Its hold ran out and another job has the bench. No person is at the machine: whether it is let go and wound down is the hub's to say."""
-    monkeypatch.setattr(keeper_mod, "RENEW_S", 0.2)
+    monkeypatch.setattr(hwc_keeper, "RENEW_S", 0.2)
     pid = tmp_path / "pid"
     hub = Hub(why=api.Refused("hold: the bench is held by other (the next job)", re="hold"), lost=pid.exists)
     client = f"echo $$ > {pid}; while :; do sleep 0.1; done"
@@ -365,7 +366,7 @@ def test_a_job_whose_bench_went_to_another_is_ended_and_lets_go_as_any_end_does(
 
 @pytest.mark.parametrize("why", [TAKEN, api.Refused("hold: the bench is held by other (a job)", re="hold")])
 def test_a_bench_that_is_not_granted_ends_the_keeper_refused_in_one_line(keep, monkeypatch, tmp_path, capsys, why):
-    monkeypatch.setattr(keeper_mod, "RETRY_S", 0.0)
+    monkeypatch.setattr(hwc_keeper, "RETRY_S", 0.0)
     ran = tmp_path / "ran"
     hub = Hub(first=why)
     assert keep(hub, "--wait", "0", "--", "touch", str(ran)) == REFUSED and not ran.exists()
@@ -373,7 +374,7 @@ def test_a_bench_that_is_not_granted_ends_the_keeper_refused_in_one_line(keep, m
 
 
 def test_an_id_a_person_took_over_from_is_not_waited_for(keep, monkeypatch):
-    monkeypatch.setattr(keeper_mod, "RETRY_S", 0.0)
+    monkeypatch.setattr(hwc_keeper, "RETRY_S", 0.0)
     hub = Hub(first=TAKEN, why=TAKEN)
     assert keep(hub, "--wait", "0.02", "--", "true") == REFUSED
     assert hub.heard == ["hold"]

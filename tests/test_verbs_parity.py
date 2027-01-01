@@ -5,6 +5,7 @@ from pathlib import Path
 
 
 from host.contract.verbtable import VERBS as verbs
+from hwc.client.usage import command_words
 
 SELECTED_BY = ("host/*.py",)  # a verb row or a route can come from any module of the host
 
@@ -32,12 +33,11 @@ SAMPLE = {
 
 def example(row) -> tuple[list[str], dict]:
     """A row's `cli` string read as a usage line, every placeholder given a sample of its argument's type: (argv, the arguments)."""
-    from host.client import cli
 
     toks = [t.strip("[]") for t in row.cli.split() if t.strip("[]") not in ("…", "")]
     by, pos = {a.name: a for a in row.args}, [a for a in row.args if a.pos]
     own = {o.name.replace("-", "_"): o.kind for o in getattr(row, "client_opts", ())}
-    argv, want, i = list(cli.command_words(row.cli)), {}, len(cli.command_words(row.cli))
+    argv, want, i = list(command_words(row.cli)), {}, len(command_words(row.cli))
 
     def sample(a):
         if a.type == "enum":

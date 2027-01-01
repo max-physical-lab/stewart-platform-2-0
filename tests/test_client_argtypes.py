@@ -6,7 +6,7 @@ import pytest
 
 from hwc.serve.verbs import Arg
 from host.client import argtypes, cli
-from host.client.help import unsplit
+from hwc.client.usage import unsplit
 from host.routines import generators
 
 

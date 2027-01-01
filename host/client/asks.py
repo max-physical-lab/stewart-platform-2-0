@@ -11,9 +11,11 @@ from typing import Any, cast
 from hwc.serve.refused import Refused
 
 from host.base.rigdata import rig_of_hello
+from hwc.client.cli import Unsaid
+from hwc.client.envelope import Fail
+
 from .api import Client
 from .digest import ball_motion, busy, way_out
-from .envelope import Fail
 from .prediction import of_compile
 from .reasons import counts_line, saved_as, stale_reads
 
@@ -87,10 +89,6 @@ def _longer(script: dict | None, t: float | None, t0: float | None, timeout: flo
         if pace > 0
         else f"{said}: `--timeout S` waits longer"
     )
-
-
-class Unsaid(float):
-    """`--timeout`'s default, told apart from the same number said on the command line (`wait idle`)."""
 
 
 def _elapsed(c: Client) -> float | None:

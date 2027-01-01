@@ -1,12 +1,12 @@
 """Who holds the lease, as a cold agent is told it (#840): in `status` and every command's state (host/client/digest.py `way_out`) and in the refusal
-of the verb it typed (host/client/trials.py `claim_for`)."""
+of the verb it typed (hwc.client.api `claim_for`, with the platform client's `busy` and `way_out`)."""
 
 from typing import cast
 
 import pytest
 
+from hwc.client.api import claim_for
 from hwc.serve.refused import Refused
-from host.client import trials
 from host.client.api import Client
 from host.client.digest import digest
 
@@ -74,6 +74,7 @@ def test_a_refused_claim_is_the_refusal_of_the_verb_that_was_typed_and_says_the_
         you = 21
         who = None
         doing = ""
+        busy, way_out = Client.busy, Client.way_out
 
         def claim(self, timeout=5.0):
             raise Refused("another page (#18) has control", re="claim")
@@ -86,7 +87,7 @@ def test_a_refused_claim_is_the_refusal_of_the_verb_that_was_typed_and_says_the_
 
     held = Held()
     with pytest.raises(Refused) as e:
-        trials.claim_for(cast(Client, held), "move", 5.0, "move")
+        claim_for(cast(Client, held), "move", 5.0, "move")
     assert e.value.re == "move" and held.doing == "move"
     assert str(e.value).startswith(
         "another page (#18) has control; another page (#18, `run long-sweep`) holds the lease"
@@ -95,6 +96,8 @@ def test_a_refused_claim_is_the_refusal_of_the_verb_that_was_typed_and_says_the_
 
 class _Holder:
     """A client whose first claim another page's lease refuses; `lapses`: that page renews no more."""
+
+    busy, way_out = Client.busy, Client.way_out
 
     def __init__(self, lapses: bool, script: dict | None = None):
         self.you, self.who, self.doing, self.claims, self.waited, self.lapses = 21, None, "", 0, [], lapses
@@ -120,13 +123,13 @@ class _Holder:
 def test_a_command_waits_out_the_lease_of_a_holder_that_drives_nothing_and_stopped_renewing():
     """agentbench recover-busy: a `run` that had let go kept `move` refused until its lease lapsed, and the agent slept 15 s."""
     lapsing = _Holder(lapses=True)
-    trials.claim_for(cast(Client, lapsing), "move", 5.0, "move")
+    claim_for(cast(Client, lapsing), "move", 5.0, "move")
     assert lapsing.claims == 2 and lapsing.waited == [pytest.approx(1.9)]
     renewing = _Holder(lapses=False)
     with pytest.raises(Refused) as e:
-        trials.claim_for(cast(Client, renewing), "move", 5.0, "move")
+        claim_for(cast(Client, renewing), "move", 5.0, "move")
     assert renewing.claims == 1 and e.value.re == "move"
     driving = _Holder(lapses=True, script={"name": "routine", "routine": "long-sweep"})
     with pytest.raises(Refused, match="stop-script"):
-        trials.claim_for(cast(Client, driving), "move", 5.0, "move")
+        claim_for(cast(Client, driving), "move", 5.0, "move")
     assert driving.claims == 1 and driving.waited == []  # (a script runs: refused at once)

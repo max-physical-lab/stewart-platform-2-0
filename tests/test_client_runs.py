@@ -9,7 +9,7 @@ import pytest
 
 from host.client import cli, trials
 from host.client.api import Client
-from host.client.envelope import Fail
+from hwc.client.envelope import Fail
 from tests.client_box import Runner, ended_with, install
 
 

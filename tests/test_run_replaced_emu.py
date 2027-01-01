@@ -9,7 +9,7 @@ from typing import cast
 import pytest
 
 from host import client as hc
-from host.client.envelope import Fail
+from hwc.client.envelope import Fail
 from host.client.trials import run_trial
 from host.machine.absent import AbsentMachine
 from host.served import realrecord, runbundle
