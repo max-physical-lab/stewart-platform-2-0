@@ -121,6 +121,7 @@ void hal_can_init(void) {
 #undef X
     /* the kernel clock and sample point are the board's (hal_clock.c selects the source) */
     if (!fw_bittime_choose(BOARD_CAN_CLK_HZ, (uint32_t)FW_CAN_RATE, BOARD_CAN_SAMPLE, &bt)) fail();
+    bt.sjw = bt.seg2 < BOARD_CAN_SJW_MAX ? bt.seg2 : BOARD_CAN_SJW_MAX;
     __HAL_RCC_FDCAN_CLK_ENABLE();
     for (int k = 0; k < CAN_N; k++) init_bus(k, &bt);
 }

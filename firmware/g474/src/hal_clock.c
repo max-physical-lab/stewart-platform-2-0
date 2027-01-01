@@ -32,7 +32,10 @@ void hal_clock_init(void) {
     clk.AHBCLKDivider = RCC_SYSCLK_DIV1;
     clk.APB1CLKDivider = RCC_HCLK_DIV1;
     clk.APB2CLKDivider = RCC_HCLK_DIV1;
-    if (HAL_RCC_ClockConfig(&clk, FLASH_LATENCY_8) != HAL_OK) fail();
+    if (HAL_RCC_ClockConfig(&clk, BOARD_FLASH_LATENCY) != HAL_OK) fail();
+#if BOARD_FLASH_PREFETCH
+    __HAL_FLASH_PREFETCH_BUFFER_ENABLE();
+#endif
     RCC_PeriphCLKInitTypeDef per = {0};
     per.PeriphClockSelection = RCC_PERIPHCLK_FDCAN | RCC_PERIPHCLK_USB;
 #if BOARD_HSE

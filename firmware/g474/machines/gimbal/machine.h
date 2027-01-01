@@ -67,4 +67,5 @@
 #define FW_HOLD_CUR 4          /* 0x9B, the holding current's step (4 = 50 %); read on the real gimbal 2027-01-02: 4 on both */
 #define FW_CURRENT_MA_DEFAULT 1600 /* the gimbal's working current (the migration brief); not measured as a torque need */
 
+#define FW_CANBITS_CONST 1 /* the frame-length tables (fw_canbits.c): in flash, so that 4.6 KB of the 32 KB RAM stay free */
 #endif

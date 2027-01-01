@@ -7,6 +7,7 @@ import hashlib
 import os
 import signal
 import stat
+import struct
 import subprocess
 import sys
 import time
@@ -16,6 +17,8 @@ import pytest
 
 from host.client import keeper
 
+
+from firmware.g474 import target
 
 from tests.allowance import allowed
 from tests.test_hold_takeover import REFUSED, Hub, keep  # noqa: F401 (the fixture)
@@ -35,6 +38,12 @@ def _stub(d: Path, name: str, body: str) -> None:
     p = d / name
     p.write_text("#!/bin/sh\n" + body)
     p.chmod(p.stat().st_mode | stat.S_IEXEC)
+
+
+STEWART = struct.pack("<I", 0x20020000) + b"G474 controller\0"  # what firmware/g474/target.py knows an image by
+GIMBAL = struct.pack("<I", 0x20008000) + b"Gimbal controller\0"
+# a stand-in dfu-util's answer to target.py's size read: 512 KB, as the DRG ST-10's chip
+SIZE = 'case "$*" in *-U*) for f in "$@"; do :; done; printf "\\000\\002" > "$f"; exit 0 ;; esac\n'
 
 
 def _until(cond, timeout: float = 40.0) -> bool:
@@ -270,11 +279,11 @@ def test_the_dfu_write_survives_a_sigterm_to_its_group_and_a_closed_pipe(tmp_pat
     _stub(
         bindir,
         "dfu-util",
-        f'case "$1" in -l) echo "Found DFU: [0483:df11]" ;; *) echo start >> {log}; sleep 2; echo done >> {log}; echo "Download done." ;; esac\n',
+        SIZE + f'case "$1" in -l) echo "Found DFU: [0483:df11]" ;; *) echo start >> {log}; sleep 2; echo done >> {log}; echo "Download done." ;; esac\n',
     )
     img = tmp_path / "img.bin"
-    img.write_text("x")
-    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}"}
+    img.write_bytes(STEWART)
+    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "SP2_MACHINE": "stewart"}
     p = subprocess.Popen(
         ["sh", str(ROOT / "firmware/g474/flash.sh"), "--no-port-wait", str(img)],
         env=env,
@@ -311,11 +320,11 @@ def test_the_write_is_judged_by_dfu_utils_status_or_its_success_line(tmp_path, l
     _stub(
         bindir,
         "dfu-util",
-        f'case "$1" in -l) echo "Found DFU: [0483:df11]" ;; *) printf \'%s\\n\' {said}; exit {rc} ;; esac\n',
+        SIZE + f'case "$1" in -l) echo "Found DFU: [0483:df11]" ;; *) printf \'%s\\n\' {said}; exit {rc} ;; esac\n',
     )
     img = tmp_path / "img.bin"
-    img.write_text("x")
-    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}"}
+    img.write_bytes(STEWART)
+    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "SP2_MACHINE": "stewart"}
     p = subprocess.run(
         ["sh", str(ROOT / "firmware/g474/flash.sh"), "--no-port-wait", str(img)],
         env=env,
@@ -330,6 +339,56 @@ def test_the_write_is_judged_by_dfu_utils_status_or_its_success_line(tmp_path, l
     ), (p.stdout, p.stderr)
 
 
+@pytest.mark.parametrize(
+    ("image", "named", "kb", "says"),
+    [
+        (b"x", "stewart", 512, "not a controller image"),
+        (GIMBAL, "stewart", 512, "is the gimbal's"),
+        (STEWART, "", 512, "does not say which it is"),
+        (STEWART, "stewart", 128, "not a stewart board"),
+        (GIMBAL + bytes(65536), "gimbal", 64, "the chip has 64 KB"),
+    ],
+    ids=["no-image", "other-machine", "unnamed-in-dfu", "other-chip", "too-big"],
+)
+def test_nothing_is_written_to_a_board_the_image_is_not_for(tmp_path, image, named, kb, says):
+    bindir, log = tmp_path / "bin", tmp_path / "dfu.log"
+    bindir.mkdir()
+    size = f'printf "\\{kb & 0xFF:03o}\\{kb >> 8:03o}"'  # two bytes, little-endian
+    _stub(
+        bindir,
+        "dfu-util",
+        f'case "$*" in -l) echo "Found DFU: [0483:df11]" ;; *-U*) for f in "$@"; do :; done; {size} > "$f" ;; *) echo written >> {log} ;; esac\n',
+    )
+    img = tmp_path / "img.bin"
+    img.write_bytes(image)
+    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "SP2_MACHINE": named}
+    p = subprocess.run(
+        ["sh", str(ROOT / "firmware/g474/flash.sh"), "--no-port-wait", str(img)],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert p.returncode != 0 and says in p.stderr and not _calls(log), (p.stdout, p.stderr, _calls(log))
+
+
+def test_locking_the_boot_pin_changes_two_bits_and_their_complements():
+    old = struct.pack("<II", 0xFFEFF8AA, 0x00100755) + bytes(range(40))
+    new = target.boot_from_flash(old)
+    value, complement = struct.unpack_from("<II", new)
+    assert value == (0xFFEFF8AA & ~(1 << 26)) | (1 << 27) and complement == value ^ 0xFFFFFFFF and new[8:] == old[8:]
+    with pytest.raises(target.Refused):
+        target.boot_from_flash(struct.pack("<II", 0xFFEFF8AA, 0) + bytes(40))
+
+
+def test_the_port_is_picked_by_the_boards_product_string_never_by_its_place():
+    ports = [("/dev/cu.usbmodem1", "canable gs_usb"), ("/dev/cu.usbmodem2", "G474 controller")]
+    assert target.pick_port("stewart", ports) == "/dev/cu.usbmodem2" and target.pick_port("gimbal", []) == ""
+    with pytest.raises(target.Refused):
+        target.pick_port("gimbal", ports)
+
+
 def _drill(tmp_path: Path, good: bool = True):
     """bootdrill.sh on the real flash.sh, a board in DFU: the drill image's write fails, any other succeeds. -> (the run, what dfu-util was told to write)."""
     bindir, log = tmp_path / "bin", tmp_path / "dfu.log"
@@ -337,13 +396,13 @@ def _drill(tmp_path: Path, good: bool = True):
     _stub(
         bindir,
         "dfu-util",
-        f'case "$1" in -l) echo "Found DFU: [0483:df11]" ;; *) for f in "$@"; do :; done; echo "$f" >> {log}; '
+        SIZE + f'case "$1" in -l) echo "Found DFU: [0483:df11]" ;; *) for f in "$@"; do :; done; echo "$f" >> {log}; '
         f'case "$f" in *drill.bin) echo "{IDLE}"; exit 74 ;; *) echo "File downloaded successfully" ;; esac ;; esac\n',
     )
     drill, image = tmp_path / "drill.bin", tmp_path / "good.bin"
-    drill.write_text("drill")
+    drill.write_bytes(STEWART + b"drill")
     if good:
-        image.write_text("good")
+        image.write_bytes(STEWART)
     env = {
         **os.environ,
         "PATH": f"{bindir}:{os.environ['PATH']}",

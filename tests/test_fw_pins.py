@@ -249,7 +249,8 @@ _DFU_ITEMS = (  # (head, sha256 of its comment-free, white-space-collapsed text)
         "void dfu_if_asked(fw_reset cause) {",
         "bddbf66334326e7dd6d5e22651d88dd9153887efb8a7a8ac8672e5d3e1cfe16d",
     ),  # 12-13: also counts watchdog resets (5ec69bf3c, boot-loop breaker); the DFU_MAGIC branch is the old path
-    ("static void watch_dfu(uint8_t c) {", "e23b22d8639fd9c99b6e83ce89c2fa2c5288b9d77e9e8e46f8fa153e7d4f250a"),
+    ("void dfu_enter(void) {", "25170943ed2d28496a1632e3e55bd67d313990f498b7788a6830ff11e57f064d"),  # the magic and the reset: DFU! and the gimbal's no-USB fallback
+    ("static void watch_dfu(uint8_t c) {", "80f81a25b540669eccacf6a0c64eaad040662b3038a467683625d5fd6828c44b"),
     (
         "static void dfu_watch(const uint8_t *p, size_t n) {",
         "a4d2664c982cc55e48e76e997dd735f55b84e026738fba9310162e800427d571",
