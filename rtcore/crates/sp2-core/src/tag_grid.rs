@@ -4,13 +4,13 @@
 //! The board (`accel_check`, `firmware/g474/core/fw_admit.c`) takes `v = dq / dt` over each TARGET's tag spacing and reads
 //! `|v2 - v1| / ((dt + dt_prev) / 2)` against `FW_ACCEL_LIM`. Of angles that are samples of one path that reading is a mean of the path's own
 //! acceleration over the two spacings (the second divided difference; the weights are positive and sum to one), so it is never over the most
-//! the path was planned at, whatever the spacings are. The pose filter sends such samples (`engine/modes.rs` `shed`, `propose`). (A producer that steps its
+//! the path was planned at, whatever the spacings are. The pose filter sends such samples (`engine/pose_filter.rs` `shed`, `propose`). (A producer that steps its
 //! velocity instead, `v += a dt; x += v dt`, is read at `a * 2 rho / (1 + rho)`, `rho = dt / dt_prev`: twice `a` when a spacing grows without bound.)
 //!
 //! `A_G` is that budget, the single owner of the number: `firmware/g474/test/ut_accel_spacing.c` derives it the same way on the firmware side
 //! and asserts the board does not fault at it with every term at its worst (`budget_a_g`); `a_g_is_the_firmwares_derivation` below pins the two
 //! to one value. The filter must be the LAST stage on the crank angles with the ramps after it: a filter in pose space adds the inverse
-//! kinematics' own curvature (`Jdot qdot`) as a fourth term. `PoseFilter` shares `A_G` among the pose axes by Jacobian gains (`engine/modes.rs`), which
+//! kinematics' own curvature (`Jdot qdot`) as a fourth term. `PoseFilter` shares `A_G` among the pose axes by Jacobian gains (`engine/pose_filter.rs`), which
 //! are an estimate, not a bound (#1515); `engine/crank_check.rs` takes the board's own reading of the cranks before each step.
 
 use crate::AXES;

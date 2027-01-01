@@ -150,7 +150,7 @@ impl CrankMap for InRegion<'_> {
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
-    use super::super::modes::PoseFilter;
+    use super::super::pose_filter::PoseFilter;
     use super::super::tube::{AIM_MM, ball_dist};
     use super::*;
     use crate::kin::{CrankIK, LegGeom};

@@ -14,12 +14,14 @@ use crate::wire::{BoardState, QOK_ALL};
 
 use super::cmd::EngineCmd;
 use super::gyro::{GyroAlarm, ImuFeed};
-use super::modes::{ControlMode, ModeKind, PoseFilter, TrajectoryStore};
+use super::modes::{ControlMode, ModeKind};
+use super::pose_filter::PoseFilter;
 use super::state::{
     Abandon, Abandoned, EncoderReading, FW_USB_QUIET_S, MachineState, StatusSnapshot,
     solve_fk_seeded,
 };
 pub use super::state::{TickInput, TickOutput};
+use super::trajectory::TrajectoryStore;
 use super::trim::TrimState;
 use super::tube::{Tube, TubeExit};
 

@@ -122,7 +122,7 @@ def test_in_a_hole_the_setpoint_goes_after_what_was_asked_and_meets_the_tick_at_
 
 
 def test_the_filter_is_the_daemons():
-    source = Path(__file__).parents[1] / "rtcore/crates/sp2-core/src/engine/modes.rs"
+    source = Path(__file__).parents[1] / "rtcore/crates/sp2-core/src/engine/pose_filter.rs"
     omega = re.search(r"^const STREAM_OMEGA: f64 = ([0-9.]+);", source.read_text(), re.M)
     assert omega is not None and float(omega[1]) == heard.STREAM_OMEGA
 

@@ -135,7 +135,7 @@ def test_a_routine_is_compiled_saved_run_recorded_and_filed_under_one_id(tmp_pat
     _ticks_are_the_compile_walks(tmp_path, seen["home"])
 
 
-STREAM_OMEGA = 135.0  # rad/s: the daemon's pose filter (rtcore/crates/sp2-core/src/engine/modes.rs)
+STREAM_OMEGA = 135.0  # rad/s: the daemon's pose filter (rtcore/crates/sp2-core/src/engine/pose_filter.rs)
 CLOCK_S = 0.05  # s: the tape's tick times against the run's clock (RtMachine.host_time); up to 20 ms early with three emulated runs at once on 4 cores
 
 
