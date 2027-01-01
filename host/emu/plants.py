@@ -9,6 +9,7 @@ MjcfPlant    a machine described by an MJCF the caller names (the gimbal's lives
 
 from __future__ import annotations
 
+import tomllib
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Protocol
@@ -17,6 +18,7 @@ import numpy as np
 
 from hw.ball import BENCH
 from hw.drive import Drive
+from hw.params import HOLD_SOLIMP, HOLD_SOLREF
 from hw.servo import MACHINE_VDC, load, with_vdc
 from host.base.linkvocab import RATIO
 
@@ -145,10 +147,11 @@ class MujocoPlant:
 
 class MjcfPlant:
     """The MJCF at `path`, leg i being the hinge of its actuator i. The actuators are off (the drive models are the servo); a
-    drive's torque is ratio x rotor inertia x its acceleration command, on the joint. Gravity, link inertia, the rotors
-    (armature), friction, damping and joint ranges are the model's own."""
+    drive's torque is ratio x rotor inertia x its acceleration command, on the joint. Gravity, link inertia and the rotors
+    (armature) are the model's own. The machine's axes turn endlessly: joint ranges are switched off. `joints`: the toml of
+    what the model lacks (friction_nm, damping_nms by leg; they replace the model's)."""
 
-    def __init__(self, path: str | Path, abs0, clocks, log: Record, ratio: tuple[float, ...]):
+    def __init__(self, path: str | Path, abs0, clocks, log: Record, ratio: tuple[float, ...], joints: Path):
         import mujoco  # lazy: only a machine with a model of its own loads it
 
         servo_p, fixed = servo_params()
@@ -159,8 +162,16 @@ class MjcfPlant:
         self.m.opt.disableflags |= int(mujoco.mjtDisableBit.mjDSBL_ACTUATION)
         self.d, self.n, self.s = mujoco.MjData(self.m), self.m.nu, 0
         self.ratio, self.j0 = np.array(ratio), fixed["j0"]
-        joints = self.m.actuator_trnid[:, 0]
-        self.adr, self.dof = self.m.jnt_qposadr[joints], self.m.jnt_dofadr[joints]
+        jnt = self.m.actuator_trnid[:, 0]
+        self.adr, self.dof = self.m.jnt_qposadr[jnt], self.m.jnt_dofadr[jnt]
+        self.m.jnt_limited[jnt] = 0
+        added = tomllib.loads(joints.read_text())
+        self.m.dof_frictionloss[self.dof] = added["friction_nm"]
+        self.m.dof_damping[self.dof] = added["damping_nms"]
+        self.m.dof_solref[self.dof], self.m.dof_solimp[self.dof] = (
+            HOLD_SOLREF,
+            HOLD_SOLIMP,
+        )  # (stiff: friction holds, no creep)
         self.drives = _links(servo_p, abs0, clocks, log)
         self._mj_step = mujoco.mj_step
 

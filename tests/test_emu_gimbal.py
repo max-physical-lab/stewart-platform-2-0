@@ -1,5 +1,6 @@
 """The emulator as the pan-tilt gimbal (`--machine gimbal`): its own firmware build, two drive models on one bus, and the plant of an MJCF the
-caller names. The model here is a made-up two-hinge one (the gimbal's own lives in its repo). The frames are packed here because host/link/wire.py
+caller names. The model here is a made-up two-hinge one (the gimbal's own lives in its repo), without friction and with
+ranges the moves pass: the emulator's joint settings (host/emu/gimbal.toml) and its endless axes are what let it enable and get there. The frames are packed here because host/link/wire.py
 is the six-leg Stewart's: the layouts are its, with two entries."""
 
 import math
@@ -20,9 +21,9 @@ from host.link.wireframe import cobs_decode, frame
 
 RATE = 800.0
 MJCF = """<mujoco><compiler angle="radian"/><option integrator="implicitfast"/>
-<worldbody><body name="pan"><joint name="pan" type="hinge" axis="0 0 1" armature="4.608e-4" damping="0.02" frictionloss="0.01"/>
+<worldbody><body name="pan"><joint name="pan" type="hinge" axis="0 0 1" range="-0.3 0.3" armature="4.608e-4"/>
 <inertial pos="0 0 0.05" mass="1.5" diaginertia="0.015 0.015 0.012"/>
-<body name="tilt" pos="0 0 0.14"><joint name="tilt" type="hinge" axis="1 0 0" armature="2.048e-4" damping="0.02" frictionloss="0.01"/>
+<body name="tilt" pos="0 0 0.14"><joint name="tilt" type="hinge" axis="1 0 0" range="-0.2 0.2" armature="2.048e-4"/>
 <inertial pos="0 0.004 -0.04" mass="0.3" diaginertia="1e-3 1e-3 1e-3"/></body></body></worldbody>
 <actuator><position name="pan" joint="pan"/><position name="tilt" joint="tilt"/></actuator></mujoco>"""
 
@@ -67,15 +68,18 @@ class Rig:
         return STATES[st["state"]], st["fault"] if st["has_fault"] else ""
 
     def enable(self) -> np.ndarray:
-        """Configured and on, holding where it stood; that angle, in the firmware's frame."""
+        """Configured and on, holding where it stands; that angle, in the firmware's frame: the one it reports once on, which the first
+        TARGET's acceleration is judged from (0.009 deg off it at 800 Hz is over the pan's limit)."""
         self.send(config(self.b.calib))
         self.run(6.0)
         assert self.state() == ("off", "")
         q = self.app.status(self.w.p.t)["q"]
         self.send(frame(wire.T_POWER, struct.pack("<HB", 2, ACTIONS.index("enable") + 1)))
-        for _ in range(100):
-            self.stream(0.1, q)
+        for _ in range(1000):
+            self.run(0.01)
             if self.state()[0] == "on":
+                q = self.app.status(self.w.p.t)["q"]
+                self.stream(0.1, q)
                 return q
         raise AssertionError(self.state())
 
