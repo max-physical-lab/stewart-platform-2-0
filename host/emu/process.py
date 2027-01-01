@@ -155,7 +155,7 @@ def _close_pipes(proc: subprocess.Popen, stdout: bool = True) -> None:
 
 
 def _child_args(
-    ball, seed, booted, timescale, plant, camera_fd, camera_truth, camera_marks, clock, addr, unpowered
+    ball, seed, booted, timescale, plant, camera_fd, camera_truth, camera_marks, clock, addr, unpowered, machine, mjcf
 ) -> list[str]:
     """The emulator child's command line (`launch`'s arguments, as its own flags)."""
     cmd = [
@@ -171,6 +171,7 @@ def _child_args(
         "--plant",
         plant,
     ]
+    cmd += ["--machine", machine] + ([] if mjcf is None else ["--mjcf", str(mjcf)])
     cmd += ["--clock", clock] if clock else []
     cmd += ["--booted"] if booted else []
     cmd += [] if unpowered else ["--powered"]  # (the bench starts dark: the emulator's default, #511)
@@ -196,6 +197,8 @@ def launch(
     clock: str | None = None,
     addr: list | None = None,
     unpowered: bool = True,
+    machine: str = "stewart",
+    mjcf: str | Path | None = None,
 ) -> EmuProcess:
     """The emulator as a child process (its own plant), once it has printed its device and calibration; RuntimeError if it does not come up.
     camera_fd: a pipe's write end the child inherits (the same number there) for its camera's frames (host/emu/camwire.py). clock: the
@@ -205,7 +208,19 @@ def launch(
     )  # no host clock: this process makes the child's, so the caller's time is the emulator's
     clock = clock if owned is None else owned.path
     cmd = _child_args(
-        ball, seed, booted, timescale, plant, camera_fd, camera_truth, camera_marks, clock, addr, unpowered
+        ball,
+        seed,
+        booted,
+        timescale,
+        plant,
+        camera_fd,
+        camera_truth,
+        camera_marks,
+        clock,
+        addr,
+        unpowered,
+        machine,
+        mjcf,
     )
     proc = subprocess.Popen(
         cmd,
@@ -243,5 +258,6 @@ def launch(
         tuple(d["turns"]),
         tuple(d["zero"]),
         {"note": "the emulator's wiring and landing"},
+        current_ma=tuple(d["current_ma"]),
     )
     return EmuProcess(proc, box[0].split("=", 1)[1], calib, ball, clock=owned)

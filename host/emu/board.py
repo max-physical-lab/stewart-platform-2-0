@@ -22,12 +22,13 @@ from host.link import wire
 from host.base.fwcfg import const
 from host.machine.motorsupply import DWELL_S
 from host.base.linkvocab import RATIO
-from host.link.calmodel import IDENTITY, TURN, Calib
+from host.link.calmodel import IDENTITY, Calib
 from host.machine.machine import machine_clocks
 
 from . import applib as A
 from .drivelink import abs_qz
-from .plants import CrudePlant, MujocoPlant
+from . import lib as c
+from .plants import CrudePlant, MjcfPlant, MujocoPlant
 from .record import record
 from . import world as emu_world
 
@@ -40,19 +41,24 @@ WALK_RATE = math.radians(
 STREAM = 1.25e-3  # s: the host's 800 Hz
 
 
-def zero_error(abs0: np.ndarray) -> np.ndarray:
-    """The encoders' zero error per leg, crank rad: q = crank + err, within half a turn (docs/bringup.md §2)."""
-    return (abs0 / RATIO + TURN / 2) % TURN - TURN / 2
+def zero_error(abs0: np.ndarray, ratio: float | np.ndarray = RATIO) -> np.ndarray:
+    """The encoders' zero error per leg, crank rad: q = crank + err, within half a motor turn (docs/bringup.md §2)."""
+    turn = 2 * math.pi / ratio
+    return (abs0 / ratio + turn / 2) % turn - turn / 2
 
 
-def homing_turns(abs0: np.ndarray, land: np.ndarray, err: np.ndarray | None = None) -> np.ndarray:
+def homing_turns(
+    abs0: np.ndarray, land: np.ndarray, err: np.ndarray | None = None, ratio: float | np.ndarray = RATIO
+) -> np.ndarray:
     """The homing turn counts that put each leg's q at its encoder angle `land` plus `err` (crank rad): the single-turn encoder's fraction, as the
     firmware reads it (the 14-bit count, abs_qz: the readback's own quantizer, #835). `err`: the zero error of the frame the host's calibration
     is in (q = crank + err); None: the magnets' own, within half a turn.
     A calibration's turns and zero are one measurement, so they share a frame: a machine whose magnets moved since (a hidden zero) gives `err` of the
     frame the host knows, never the magnets' own window, or a leg whose residue crossed the single-turn wrap would carry a whole turn the zero does not (#442)."""
-    frac = abs_qz((RATIO * land + abs0) % (2 * math.pi)) / RATIO
-    return np.round((land + (zero_error(abs0) if err is None else err) - frac) / TURN).astype(int)
+    frac = abs_qz((ratio * land + abs0) % (2 * math.pi)) / ratio
+    return np.round((land + (zero_error(abs0, ratio) if err is None else err) - frac) / (2 * math.pi / ratio)).astype(
+        int
+    )
 
 
 @dataclass
@@ -80,6 +86,26 @@ class Board:
         self.world.sent.clear()
 
 
+def _plant(m: c.Machine, plant: str, mjcf: str | None, abs0, clocks, log, rng, ball, mech, lash):
+    """(`build`'s plant adapter, the encoders' angles at pose 0: kin/mech.py pose0 for the identified machine, else zero)."""
+    if (mjcf is None) != (m.name == "stewart" or plant == "crude"):
+        raise ValueError(f"{m.name} on the {plant} plant: {'takes no' if mjcf else 'needs a'} --mjcf")
+    if plant == "crude":
+        if mech is not None:
+            raise ValueError("the crude plant has no links to lay out from identified legs (--plant mujoco)")
+        # the cold crude machine starts at home, within the bench's home tolerance: its reference (CONFIG q_ref = home, #517) is then
+        # inside the firmware's 5.6 deg ambiguity gate at power-on. A keyframe of up to 51 deg (the old draw) put a leg outside it (#566)
+        h, ratio = math.radians(HOME_TOL), np.array(m.ratio)
+        return CrudePlant(abs0, clocks, ratio * rng.uniform(-h, h, m.n), log, ratio=ratio), np.zeros(m.n)
+    if plant != "mujoco":
+        raise ValueError(f"plant {plant!r}: mujoco or crude")
+    if mjcf is not None:
+        return MjcfPlant(mjcf, abs0, clocks, log, m.ratio), np.zeros(m.n)
+    mp = MujocoPlant(abs0, clocks, log, ball, mech=mech, lash=lash)
+    mp.run_to(round(LANDING / mp.dt))
+    return mp, mp.plant.encoder0
+
+
 def build(
     seed: int = 0,
     plant: str = "mujoco",
@@ -93,42 +119,48 @@ def build(
     keep: int | None = None,
     addr: list | None = None,
     powered: bool = False,
+    machine: str = "stewart",
+    mjcf: str | None = None,
 ) -> Board:
     """A cold machine (or, `booted`, one left on at pose 0) on the plant adapter `plant` ('mujoco' | 'crude'), drawn from `seed`. `fifo`: the
     port's TX FIFO depth (the G474's 3; 0: unbounded); `lib`: another build of the core (None: host/emu/lib.py's); `jitter`: the drives' reply
     lateness (host/emu/world.py `_late`; None: none). `mech`: the identified legs (kin/mech.py, 66; the mujoco plant only) and `lash` their
     drives' backlash (rad, 6): the machine is that one, and the calibration the host knows is its zero (crank = q + zero: encoders at pose 0
-    less the error; the encoders read the cranks less the backlash, plant/plant.py `off`)."""
+    less the error; the encoders read the cranks less the backlash, plant/plant.py `off`).
+
+    `machine`: which of firmware/g474/machines/ is built and wired; one other than the Stewart runs on `mjcf` (its own model; plant 'mujoco')
+    or the crude plant. A machine whose board has no supply switch has its drives fed from the start (the host computer's supply: `powered`
+    means nothing to it; a late supply is `world.motor(False)`, later `world.motor(True)`)."""
+    m = c.machine(machine)
+    if machine != "stewart" and (booted or ball != BENCH or mech is not None or lash is not None):
+        raise ValueError(f"{machine}: booted, ball, mech and lash are the Stewart's")
     rng = np.random.default_rng(seed)
-    clocks, abs0, log = machine_clocks(rng)[0], rng.uniform(0, 2 * math.pi, 6), record(keep)  # keep: host/emu/record.py
-    enc0 = np.zeros(6)  # the encoders' angles at pose 0 (kin/mech.py pose0 for the identified machine; CAD's is zero)
-    if plant == "crude":
-        if mech is not None:
-            raise ValueError("the crude plant has no links to lay out from identified legs (--plant mujoco)")
-        # the cold crude machine starts at home, within the bench's home tolerance: its reference (CONFIG q_ref = home, #517) is then
-        # inside the firmware's 5.6 deg ambiguity gate at power-on. A keyframe of up to 51 deg (the old draw) put a leg outside it (#566)
-        p = CrudePlant(abs0, clocks, RATIO * rng.uniform(-(h := math.radians(HOME_TOL)), h, 6), log)
-    elif plant == "mujoco":
-        mp = MujocoPlant(abs0, clocks, log, ball, mech=mech, lash=lash)
-        mp.run_to(round(LANDING / mp.dt))
-        p, enc0 = mp, mp.plant.encoder0
-    else:
-        raise ValueError(f"plant {plant!r}: mujoco or crude")
+    clocks, abs0, log = (
+        machine_clocks(rng, m.n)[0],
+        rng.uniform(0, 2 * math.pi, m.n),
+        record(keep),
+    )  # keep: host/emu/record.py
+    p, enc0 = _plant(m, plant, mjcf, abs0, clocks, log, rng, ball, mech, lash)
+    ratio = np.array(m.ratio)
     land = p.cranks()
-    err = zero_error(abs0)
+    err = zero_error(abs0, ratio)
+    legs = IDENTITY.legmap[: m.n]
     calib = Calib(
-        IDENTITY.legmap,
-        IDENTITY.sign,
-        tuple(int(k) for k in homing_turns(abs0, land)),
+        legs,
+        IDENTITY.sign[: m.n],
+        tuple(int(k) for k in homing_turns(abs0, land, ratio=ratio)),
         tuple(float(z - e) for z, e in zip(enc0, err, strict=True)),
+        current_ma=(m.current_ma,) * m.n,
     )  # (zero: crank = q + zero)
     kw = {
         "fifo": fifo,
         "lib": lib,
-        "drives_switched": True,
-    }  # (the board's: its drives are fed through the motor supply's switch, which starts off, #511; `powered` closes it below)
+        "drives_switched": m.switched,
+        "machine": machine,
+    }  # (a switched board's drives are fed through the motor supply's switch, which starts off, #511; `powered` closes it below)
     # (no calibration: the boot waits for the host's CONFIG; `powered`: booted a dwell ago, so the switch may close now: the firmware refuses an ON inside
     # the off-dwell of its boot)
+    powered = powered and m.switched
     app = A.AppC(p.t - (DWELL_S + 0.01 if powered else 0.0), 0, fw_id=FW_ID, **kw)
     world = emu_world.World(
         abs0,
@@ -142,12 +174,14 @@ def build(
         seed=seed,
         keep=keep,
         addr=addr,
-        believed=IDENTITY.legmap,
+        believed=legs,
     )  # (the CONFIG the host sends is the identity legmap, whatever the wiring)
     board = Board(world, app, calib, err, None, kw, powered)
     # `powered`: the switch is closed at boot, as the host's `power motor on` does it (a fixture's machine that skips the host's power-up; the host's
     # `power motor off|on` then act as on the bench, #594). Else the bench's start:
-    if powered:
+    if not m.switched:
+        world.motor(True)  # the supply and the controller come up together
+    elif powered:
         switch_on(board, dwelt=True)
         configure(
             board
