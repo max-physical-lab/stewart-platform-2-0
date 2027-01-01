@@ -55,7 +55,7 @@ def _doubted() -> RtMachine:
     with no recovery move installed (zerogate.check_blocker; while one runs the refusal stands but the proof is untouched)."""
     m = _rt()
     m.zeros_unverified = DOUBT
-    m.turns_proven = True
+    m.turns_proof.proven = True
     m.status = lambda: Status(np.zeros(6), np.zeros(6), state="off")
     return m
 
@@ -127,18 +127,18 @@ def test_the_rt_machine_ends_the_state_on_power_commands_but_not_on_enable_or_a_
     """Mutants: no expiry in RtMachine.power or motor_power; an expiry on Enable too (the gate would read the state gone: told == [True] pins the
     order); one on a query. No daemon is connected: each command that ends the state ends at the link (LinkError), after its own expiry."""
     m = _rt()
-    m.turns_proven = True
+    m.turns_proof.proven = True
     with pytest.raises(LinkError):
         m.power("release")
-    assert m.turns_proven is False
-    m.turns_proven = True
+    assert m.turns_proof.proven is False
+    m.turns_proof.proven = True
     with pytest.raises(LinkError):
         m.motor_power(wire.MPWR_OFF)
-    assert m.turns_proven is False
-    m.turns_proven = True
+    assert m.turns_proof.proven is False
+    m.turns_proof.proven = True
     with pytest.raises(LinkError):
         m.motor_power(wire.MPWR_QUERY)
-    assert m.turns_proven is True
+    assert m.turns_proof.proven is True
     m.zeros_unverified = DOUBT
     # Enable is not gated by the zeros (#1559): the daemon's refusal of an Enable with no STATUS is the only one that can follow
     with contextlib.suppress(ValueError):
@@ -147,12 +147,12 @@ def test_the_rt_machine_ends_the_state_on_power_commands_but_not_on_enable_or_a_
 
 def test_doubted_zeros_are_whole_turns_only_on_a_machine_that_carries_a_camera_proof():
     """A machine with no turns-proven field (the simulated one, host/emu/cmachine.py) and an rtcore machine with no proof are both unconfirmed.
-    Mutants: trust_of without the TurnsProvenHolder check (AttributeError); without reading turns_proven."""
+    Mutants: trust_of without the TurnsProvenHolder check (AttributeError); without reading the proof."""
     bare = cast(Any, SimpleNamespace(zeros_unverified=DOUBT))
     assert zeros.trust_of(bare) is zeros.ZeroTrust.UNCONFIRMED
     rt = _doubted()
     assert zeros.trust_of(rt) is zeros.ZeroTrust.WHOLE_TURNS
-    rt.turns_proven = False
+    rt.turns_proof.proven = False
     assert zeros.trust_of(rt) is zeros.ZeroTrust.UNCONFIRMED
 
 
@@ -160,14 +160,14 @@ def test_a_motion_outside_the_allow_list_ends_the_state_and_a_move_home_is_held_
     """Mutants: no expiry on a refused motion (proven_install); no cap check on a move home (home_refusal)."""
     m = _doubted()
     assert zerogate.gate(live_stub(session=session_stub(machine=m)), installing=True) is not None
-    assert m.turns_proven is False  # refused, and the state ends
-    m.turns_proven = True
+    assert m.turns_proof.proven is False  # refused, and the state ends
+    m.turns_proof.proven = True
     cap = zeros.home_cap_deg_s()
     assert cap is not None
     live = live_stub(session=session_stub(machine=m))
     assert zerogate.gate(live, "move_home", installing=True, rate_deg_s=1.1 * cap) is not None
     assert zerogate.gate(live, "move_home", installing=True, rate_deg_s=0.5 * cap) is None
-    assert m.turns_proven is True  # an allowed motion keeps the state
+    assert m.turns_proof.proven is True  # an allowed motion keeps the state
 
 
 def test_the_install_refuses_a_motion_outside_the_allow_list_under_the_state():
@@ -175,7 +175,7 @@ def test_the_install_refuses_a_motion_outside_the_allow_list_under_the_state():
     m = _doubted()
     live = live_stub(session=session_stub(machine=m))
     assert zerogate.drive_gate(live, installing=True, action="move") is not None
-    assert m.turns_proven is False
+    assert m.turns_proof.proven is False
 
 
 def test_home_authorization_follows_the_exact_camera_proof_and_session():
@@ -210,7 +210,7 @@ def test_a_refused_motion_ends_the_state_and_the_doubt_refuses_the_next_motion_t
     live = live_stub(session=session_stub(machine=m))
     # refused under the state, which ends
     assert zerogate.drive_gate(live, installing=True, action="move") is not None
-    assert m.turns_proven is False
+    assert m.turns_proof.proven is False
     assert m.zeros_unverified == DOUBT
     # refused by the doubt
     assert zerogate.drive_gate(live, installing=True, action="move") is not None
@@ -228,17 +228,17 @@ def test_observed_power_loss_and_a_lost_link_end_the_state_with_no_command(tmp_p
     monkeypatch.setattr(m, "status", _drive("on"))
     k = _keeper(tmp_path, m)
     k.housekeep()  # the reads: on
-    assert m.turns_proven is True
+    assert m.turns_proof.proven is True
     monkeypatch.setattr(m, "status", _drive("off"))  # the supply dropped, with no command
     k.housekeep()
-    assert m.turns_proven is False
-    m.turns_proven = True
+    assert m.turns_proof.proven is False
+    m.turns_proof.proven = True
     monkeypatch.setattr(m, "status", _drive("on"))  # on again: nothing was lost
     k.housekeep()
-    assert m.turns_proven is True
+    assert m.turns_proof.proven is True
     monkeypatch.setattr(RtMachine, "lost", property(lambda self: "link down"))  # the drives cannot be seen
     k.housekeep()
-    assert m.turns_proven is False
+    assert m.turns_proof.proven is False
 
 
 class _Counted:
@@ -275,11 +275,11 @@ def test_a_paused_pass_still_sees_a_power_loss_on_a_machine_that_carries_the_sta
     monkeypatch.setattr(m, "status", _drive("on"))
     k = _keeper(tmp_path, m)
     k.housekeep()  # on: the reference is taken
-    assert m.turns_proven is True
+    assert m.turns_proof.proven is True
     k.paused = True
     monkeypatch.setattr(m, "status", _drive("off"))  # the supply dropped while the session waits
     k.housekeep()
-    assert m.turns_proven is False
+    assert m.turns_proof.proven is False
 
 
 def test_a_daemon_trip_ends_the_state_and_a_quiet_look_does_not(tmp_path: Path):
@@ -287,9 +287,9 @@ def test_a_daemon_trip_ends_the_state_and_a_quiet_look_does_not(tmp_path: Path):
     m = _doubted()
     k = _keeper(tmp_path, m)
     k.check()  # a quiet look: nothing relabelled
-    assert m.turns_proven is True
+    assert m.turns_proof.proven is True
     k.trip_driven(TRIP)  # the rtcore runner's daemon trip
-    assert m.turns_proven is False
+    assert m.turns_proof.proven is False
 
 
 def test_a_rezero_commit_ends_the_state(tmp_path: Path):
@@ -297,14 +297,14 @@ def test_a_rezero_commit_ends_the_state(tmp_path: Path):
     m = _doubted()
     k = _keeper(tmp_path, m)
     k.seed(_calib(), rev=2063)
-    assert m.turns_proven is False
+    assert m.turns_proof.proven is False
 
 
 def test_a_zero_the_session_adopts_ends_the_turns_proven_state():
     """adopt_rev ends the state on its own: its rev check is not reached (the doc's rev is not the next one). Mutant: no expiry in adopt_rev."""
     s = session_stub(machine=_doubted(), calib=_calib())
     zerocheck.adopt_rev(s, {"rev": 9})
-    assert s.machine.turns_proven is False
+    assert s.machine.turns_proof.proven is False
 
 
 # ---- the zero check and the calibration writes end the state ----
@@ -326,14 +326,14 @@ def test_origin_and_set_calib_end_the_state_even_when_their_rpc_fails():
     A lost reply can follow an applied ORIGIN, so each ends the state before its RPC and after it. No daemon is
     connected here: the RPC fails, and the state must stay ended."""
     m = _rt()
-    m.turns_proven = True
+    m.turns_proof.proven = True
     with pytest.raises(LinkError):
         m.origin({0: 1})
-    assert m.turns_proven is False
-    m.turns_proven = True
+    assert m.turns_proof.proven is False
+    m.turns_proof.proven = True
     with pytest.raises(ValueError):
         m.set_calib(_calib())  # its config RPC fails, and set_calib raises it as a ValueError
-    assert m.turns_proven is False
+    assert m.turns_proof.proven is False
 
 
 class _StillDuringRpc(DoubtRecorder):
@@ -350,9 +350,9 @@ class _StillDuringRpc(DoubtRecorder):
         return None
 
     def _call_rpc(self, cmd: str, params: dict[str, Any] | None = None) -> str:
-        self.seen.append(self.turns_proven)
-        self.begun = self.turns_epoch
-        self.prove_turns(True, self.begun)
+        self.seen.append(self.turns_proof.proven)
+        self.begun = self.turns_proof.epoch
+        self.turns_proof.prove(True, self.begun)
         if self.reply_lost:
             raise LinkError("reply lost")
         return ""
@@ -370,9 +370,9 @@ def test_a_still_that_finishes_during_origin_does_not_survive_the_turns_it_write
     written with a proof standing. The state ends before the RPC, and no proof is set in flight."""
     m = _still_during_rpc()
     m.zeros_unverified = "re-zeroed legs [4]: a camera still must verify them"
-    m.turns_proven = True
+    m.turns_proof.proven = True
     m.origin({0: 1})
-    assert m.seen == [False] and m.calib_states == [False] and m.turns_proven is False
+    assert m.seen == [False] and m.calib_states == [False] and m.turns_proof.proven is False
     assert (
         zerogate.gate(live_stub(session=session_stub(machine=m))) is not None
     )  # the void still does not lift the doubt
@@ -385,11 +385,11 @@ def test_a_still_begun_during_origin_is_void_and_one_begun_after_it_proves():
     m.zeros_unverified = "re-zeroed legs [4]: a camera still must verify them"
     live = live_stub(session=session_stub(machine=m))
     m.origin({0: 1})
-    m.prove_turns(True, m.begun)
-    assert m.turns_proven is False
+    m.turns_proof.prove(True, m.begun)
+    assert m.turns_proof.proven is False
     assert zerogate.gate(live) is not None  # the void still does not lift the doubt: motion stays refused
-    m.prove_turns(True, m.turns_epoch)
-    assert m.turns_proven is True
+    m.turns_proof.prove(True, m.turns_proof.epoch)
+    assert m.turns_proof.proven is True
     assert zerogate.gate(live, "move_home") is None  # a still begun after the write proves the turns
 
 
@@ -399,7 +399,7 @@ def test_a_still_that_finishes_during_set_calib_does_not_survive_its_write(reply
     A lost reply ends the state too: the daemon may have applied the change."""
     m = _still_during_rpc()
     m.reply_lost = reply_lost
-    m.turns_proven = True
+    m.turns_proof.proven = True
     new = Calib(legmap=(0, 1, 2, 3, 4, 5), sign=(1,) * 6, turns=(0,) * 6, zero=(0.1,) * 6)
     if reply_lost:
         with pytest.raises(ValueError):
@@ -408,7 +408,7 @@ def test_a_still_that_finishes_during_set_calib_does_not_survive_its_write(reply
     else:
         m.set_calib(new)
         assert m.calib_states == [False]
-    assert m.seen and not any(m.seen) and m.turns_proven is False
+    assert m.seen and not any(m.seen) and m.turns_proof.proven is False
 
 
 def test_a_zero_check_that_takes_no_still_ends_the_state(monkeypatch: pytest.MonkeyPatch):
@@ -421,23 +421,23 @@ def test_a_zero_check_that_takes_no_still_ends_the_state(monkeypatch: pytest.Mon
     m = _doubted()
     out = _zero_check(monkeypatch, m, no_still)
     assert out["ok"] is False and "no camera still" in out["msg"]
-    assert m.turns_proven is False
+    assert m.turns_proof.proven is False
 
 
 def test_a_proof_taken_across_an_end_is_void():
-    """Mutants: no count in end_turns_proven; no epoch check in prove_turns_unless_ended."""
+    """Mutants: no count in TurnsProof.end; no epoch check in prove_turns_unless_ended."""
     m = _doubted()
     stale = zeros.turns_epoch(m)
     zeros.end_turns_proven(m)
     zeros.prove_turns_unless_ended(m, True, stale)
-    assert m.turns_proven is False
+    assert m.turns_proof.proven is False
     zeros.prove_turns_unless_ended(m, True, zeros.turns_epoch(m))
-    assert m.turns_proven is True
+    assert m.turns_proof.proven is True
 
 
 def test_an_end_and_a_proof_wait_for_the_machines_lock():
     """Review #1030: an end and a proof's set are serialized on the machine's lock, so no end lands between a proof's epoch test and its set, and
-    two ends count twice. The test holds the lock: both calls must wait for it. Mutants: no lock in end_turns_proven; no lock in prove_turns."""
+    two ends count twice. The test holds the lock: both calls must wait for it. Mutants: no lock in TurnsProof.end; no lock in TurnsProof.prove."""
     m = _doubted()
     stale = zeros.turns_epoch(m)
     done: list[str] = []
@@ -451,7 +451,7 @@ def test_an_end_and_a_proof_wait_for_the_machines_lock():
         done.append("prove")
 
     threads = [threading.Thread(target=f, daemon=True) for f in (end, prove)]
-    with m.turns_lock:
+    with m.turns_proof.lock:
         for t in threads:
             t.start()
         for t in threads:
@@ -460,8 +460,8 @@ def test_an_end_and_a_proof_wait_for_the_machines_lock():
     for t in threads:
         t.join(5.0)
     assert sorted(done) == ["end", "prove"]
-    assert m.turns_epoch == stale + 1  # the one end counted
-    assert m.turns_proven is False  # the proof on the stale epoch is void, whichever ran first
+    assert m.turns_proof.epoch == stale + 1  # the one end counted
+    assert m.turns_proof.proven is False  # the proof on the stale epoch is void, whichever ran first
 
 
 def _live_over(m: RtMachine):
@@ -476,7 +476,7 @@ def test_a_driving_call_that_installs_nothing_is_held_to_the_allow_list_too():
     (drive_gate), not only the install. Mutant: the allow-list only in proven_install (drive_gate's installing branch)."""
     m = _doubted()
     assert zerogate.drive_gate(_live_over(m)) == zeros.proven_refusal("move")
-    assert m.turns_proven is False
+    assert m.turns_proof.proven is False
 
 
 def test_a_running_streams_next_target_under_the_state_is_refused_and_ends_it():
@@ -485,7 +485,7 @@ def test_a_running_streams_next_target_under_the_state_is_refused_and_ends_it():
     m = _doubted()
     with pytest.raises(ValueError, match="^stream: "):
         streamverb.stream(_live_over(m), None, {"target": [0.0] * 6})
-    assert m.turns_proven is False
+    assert m.turns_proof.proven is False
 
 
 def test_a_move_home_passes_the_driving_call_and_the_install_holds_it_to_the_cap(monkeypatch: pytest.MonkeyPatch):
@@ -495,11 +495,11 @@ def test_a_move_home_passes_the_driving_call_and_the_install_holds_it_to_the_cap
     m = _doubted()
     live = _live_over(m)
     assert zerogate.drive_gate(live, action="move_home") is None
-    assert m.turns_proven is True
+    assert m.turns_proof.proven is True
     monkeypatch.setattr(zerogate, "home_cap_deg_s", lambda: None)
     why = zerogate.drive_gate(live, installing=True, action="move_home", rate_deg_s=0.5)
     assert why is not None and "not measured" in why  # the cap is closed
-    assert m.turns_proven is True
+    assert m.turns_proof.proven is True
     monkeypatch.setattr(zerogate, "home_cap_deg_s", lambda: 1.0)
     assert zerogate.drive_gate(live, installing=True, action="move_home", rate_deg_s=0.5) is None
     assert zerogate.drive_gate(live, installing=True, action="move_home", rate_deg_s=2.0) is not None

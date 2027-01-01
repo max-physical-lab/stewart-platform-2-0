@@ -34,7 +34,7 @@ def _doubted():
     m = _Recording("/dev/null", cal, Binary("env", Path("sp2-daemon"), present=False), clock=ManualClock())
     m.sent = []
     m.zeros_unverified = zeros.Zeros(zeros.DOUBTED, reason="re-zeroed legs [4]", legs=(4,)).refusal()
-    m.turns_proven = False
+    m.turns_proof.proven = False
     return m
 
 
@@ -58,7 +58,7 @@ def test_a_motion_is_refused_with_the_named_fix_while_the_zeros_are_doubted():
 
 def test_a_whole_turn_doubt_lifted_at_rest_admits_motion():
     m = _doubted()
-    m.turns_proven = True  # what a camera still at rest away from home leaves (host/calrun/zerocheck.py)
+    m.turns_proof.proven = True  # what a camera still at rest away from home leaves (host/calrun/zerocheck.py)
     assert zerogate.gate(_live(m), "move_home") is None
 
 

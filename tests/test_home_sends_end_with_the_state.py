@@ -33,11 +33,11 @@ class Home:
         self.runner: RtRunner = rt_runner_stub(host=host_stub(power="on"))
         self.machine: Any = self.runner.machine
         self.machine.client = self.daemon = DaemonStub(on)
-        self.machine.turns_proven = True
+        self.machine.turns_proof.proven = True
         self.evidence: str | None = None
         self.reads, self.does = 0, dict[int, Callable[[], None]]()
         self.go = Go(plan_stub())
-        self.go.recovery_epoch, self.go.recovery_check = self.machine.turns_epoch, lambda: self.evidence
+        self.go.recovery_epoch, self.go.recovery_check = self.machine.turns_proof.epoch, lambda: self.evidence
         self.go.recovery_deadline = self._until
 
     def _until(self) -> float:
@@ -106,7 +106,7 @@ def test_what_ends_before_a_renewal_is_written_ends_the_move_and_its_proof(what:
     home.runner.orders.step()
     assert home.leases() == ["start_recovery"] and home.daemon.sent[-1] == "hold"
     assert home.go.dropped == f"recovery_ended: {PROOF if what == 'the proof' else EVIDENCE}"
-    assert isinstance(home.runner.host.mode, Hold) and home.machine.turns_proven is False
+    assert isinstance(home.runner.host.mode, Hold) and home.machine.turns_proof.proven is False
 
 
 def test_an_end_waits_for_a_lease_write_in_progress():
@@ -120,7 +120,7 @@ def test_an_end_waits_for_a_lease_write_in_progress():
             waited.append(ender.is_alive())
 
     home = Home(on=end_meanwhile)
-    ender = threading.Thread(target=home.machine.end_turns_proven)
+    ender = threading.Thread(target=home.machine.turns_proof.end)
     started(home.runner, home.go)
     ender.join(5.0)
-    assert waited == [True] and not ender.is_alive() and home.machine.turns_proven is False
+    assert waited == [True] and not ender.is_alive() and home.machine.turns_proof.proven is False

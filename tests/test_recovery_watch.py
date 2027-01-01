@@ -2,20 +2,15 @@
 
 from types import SimpleNamespace
 
+from host.rtclient.turnsproof import TurnsProof
 from host.served import realhold, realmove
 from host.session.basicmodes import Hold
 from tests.livestub import host_stub, live_stub, resting_machine, session_stub
 
 
 def test_watchdog_holds_recovery_when_camera_coverage_is_lost():
-    machine = resting_machine(turns_proven=True, turns_epoch=2)
-
-    def end_proof():
-        machine.turns_proven = False
-        machine.turns_epoch += 1
-
-    machine.end_turns_proven = end_proof
-    machine.prove_turns = lambda proven, epoch: None
+    machine = resting_machine(turns_proof=TurnsProof())
+    machine.turns_proof.proven, machine.turns_proof.epoch = True, 2
     go = realmove.Go(SimpleNamespace(T=10.0), t0=0.0)
     go.recovery_epoch = 2
     go.recovery_check = lambda: "camera coverage lost"
@@ -27,7 +22,7 @@ def test_watchdog_holds_recovery_when_camera_coverage_is_lost():
 
     realhold.watch(live)
 
-    assert not machine.turns_proven
-    assert machine.turns_epoch == 3
+    assert not machine.turns_proof.proven
+    assert machine.turns_proof.epoch == 3
     assert go.dropped == "camera coverage lost"
     assert isinstance(host.mode, Hold)

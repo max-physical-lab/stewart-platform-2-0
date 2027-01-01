@@ -1,16 +1,15 @@
 """Fixtures for the zeros-check tests (host/calrun/zerocheck.py): a served emulated session after one re-zero, and the still
 rows and machine carrier the check tests drive it with."""
 
-import threading
 import time
 from contextlib import ExitStack
-from types import MethodType, SimpleNamespace
+from types import SimpleNamespace
 
 import numpy as np
 
 from host.cal.calstore import CalStore
 from host.calrun import rezero, zerocheck
-from host.rtclient.machine import RtMachine
+from host.rtclient.turnsproof import TurnsProof
 from host.rules import zeros
 from host.link.calmodel import TURN
 from tests.calfixtures import check_vc, seed_cal
@@ -34,15 +33,9 @@ def rezero_once(tmp_path, monkeypatch):
 
 
 def carrier(s) -> None:
-    """The rtcore machine carries the turns-proven state (host/rules/zeros.py TurnsProvenHolder); the emulated one given the same fields, turns_writes
-    (no origin or set_calib in flight) included, and the rtcore machine's own end and proof (RtMachine.end_turns_proven, RtMachine.prove_turns), so these
-    tests can read what the check does to the state. Production sets none of them on the emulator (it never takes the state)."""
-    s.machine.turns_proven = False
-    s.machine.turns_epoch = 0
-    s.machine.turns_writes = 0
-    s.machine.end_turns_proven = MethodType(RtMachine.end_turns_proven, s.machine)
-    s.machine.turns_lock = threading.Lock()
-    s.machine.prove_turns = MethodType(RtMachine.prove_turns, s.machine)
+    """The rtcore machine carries the turns-proven state (host/rules/zeros.py TurnsProvenHolder); the emulated one given its own, so these
+    tests can read what the check does to the state. Production sets none on the emulator (it never takes the state)."""
+    s.machine.turns_proof = TurnsProof()
 
 
 def still_row(s, e_deg, plate, later_deg=0.0):
@@ -89,4 +82,4 @@ def session_live(s):
 
 
 def proof_intact(s, epoch) -> bool:
-    return bool(s.machine.turns_proven) and zeros.turns_epoch(s.machine) == epoch
+    return bool(s.machine.turns_proof.proven) and zeros.turns_epoch(s.machine) == epoch

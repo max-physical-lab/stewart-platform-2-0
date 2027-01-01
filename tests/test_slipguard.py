@@ -123,12 +123,12 @@ def _driven(live, mode):
 def test_camera_alarm_invalidates_existing_doubt_proof_and_holds(live):
     m = doubt_recorder()
     m.zeros_unverified = "previous doubt"
-    m.turns_proven = True
+    m.turns_proof.proven = True
     live.session.machine = m
     guard = SG.SlipGuard(live)
     for _ in range(SG.K):
         guard.consume(_row(SLIP))
-    assert not m.turns_proven
+    assert not m.turns_proof.proven
     assert "legs [2] slipped" in m.zeros_unverified
     assert len(live.held) == 1
     guard.consume(_row(SLIP))

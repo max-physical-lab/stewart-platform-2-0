@@ -23,7 +23,7 @@ class DoubtRecorder(RtMachine):
     @zeros_unverified.setter
     def zeros_unverified(self, value: str | None) -> None:
         if value is not None and self.doubts_seen is not None:
-            self.doubts_seen.append(self.turns_proven)
+            self.doubts_seen.append(self.turns_proof.proven)
         self._doubt = value
 
     @property
@@ -35,7 +35,7 @@ class DoubtRecorder(RtMachine):
     @calib.setter
     def calib(self, value: Calib) -> None:
         if self.calib_states is not None:
-            self.calib_states.append(self.turns_proven)
+            self.calib_states.append(self.turns_proof.proven)
         self._calib_value = value
 
 
@@ -44,5 +44,5 @@ def doubt_recorder() -> DoubtRecorder:
     calib = Calib(legmap=(0, 1, 2, 3, 4, 5), sign=(1,) * 6, turns=(0,) * 6, zero=(0.0,) * 6)
     m = DoubtRecorder("/dev/null", calib, Binary("env", Path("sp2-daemon"), present=False), clock=ManualClock())
     m.doubts_seen = []
-    m.turns_proven = True
+    m.turns_proof.proven = True
     return m

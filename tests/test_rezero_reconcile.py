@@ -142,7 +142,7 @@ def test_the_new_crc_with_wrong_reads_is_undone_on_the_g474(tmp_path):
 class _UndoRecorder(DoubtRecorder):
     """The rtcore machine the undo runs on, with the link as the fake's: STATUS is `stub_q`, the newest one `stub_msg`.
     Its ORIGIN does not end the turns-proven state, so a proof is still standing when the undo's ORIGIN returns. In production
-    origin ends it on entry and exit (`_turns_write`, host/rtclient/machine.py), and a still can set a proof after that exit. The
+    origin ends it on entry and exit (`TurnsProof.writing`, host/rtclient/turnsproof.py), and a still can set a proof after that exit. The
     write-back that follows (host/calrun/reconcile.py) is not under the bracket, so the end reconcile makes before it is what clears
     that proof; this fake keeps the proof standing, so the test reads that end's effect.
     `calib_states` (DoubtRecorder) is the state at each calibration written."""
@@ -172,7 +172,7 @@ def test_the_undo_ends_the_turns_proven_state_before_the_zero_write_back(tmp_pat
     path, store = _journal(tmp_path)
     m = _UndoRecorder("/dev/null", BASE, Binary("env", Path("sp2-daemon"), present=False), clock=ManualClock())
     m.calib_states = []
-    m.turns_proven = True
+    m.turns_proof.proven = True
     m.stub_msg, m.stub_q, m.origins = SimpleNamespace(cfg=NEW.config().crc, qok=wire.QOK_ALL), Q_BAD, []
     out = reconcile.reconcile(m, store, C.load(path))
     assert m.origins == [{5: 4}]
@@ -180,7 +180,7 @@ def test_the_undo_ends_the_turns_proven_state_before_the_zero_write_back(tmp_pat
         True,
         False,
     ]  # ORIGIN wrote its turns with the proof standing; the write-back saw it ended
-    assert m.turns_proven is False and out == m.calib
+    assert m.turns_proof.proven is False and out == m.calib
 
 
 def test_a_failed_undo_holds_enable_and_keeps_the_pending(tmp_path):
