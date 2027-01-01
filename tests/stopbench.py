@@ -32,7 +32,7 @@ from host.rtclient.env import Binary
 from host.rtclient.machine import RtMachine
 from host.rtclient.protocol import FLAG_CLEARABLE, FLAG_LINK_UP, FLAG_TRIM_FROZEN, TapeSample, Telemetry
 from host.safety import certify
-from host.served import realhold, realscripts, realsession, recalibrate
+from host.served import realhold, realscripts, realsession, recalwait
 from host.served.reallive import RealLive
 from host.served.rtrun import RtRunner
 from host.session.host import Hold
@@ -330,7 +330,7 @@ class Bench:
     def _patch_edges(self) -> None:
         monkeypatch = self.mp
         monkeypatch.setattr(certify, "planner", lambda signature: Walks(self))
-        monkeypatch.setattr(recalibrate, "POLL_S", 0.001)  # (it looks at the machine in real time)
+        monkeypatch.setattr(recalwait, "POLL_S", 0.001)  # (it looks at the machine in real time)
         monkeypatch.setattr(realscripts, "VERDICTS", {})
         write = durable.replace_file
 
