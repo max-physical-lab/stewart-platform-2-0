@@ -1,4 +1,4 @@
-"""The C firmware's numbers and names, read from the one place they are written (firmware/g474/core/fw_cfg.h; the wire's enums: `enum`), never copied: the host's link and
+"""The C firmware's numbers and names, read from the one place they are written (firmware/g474/core/fw_cfg.h for the drive, bus and delivery; firmware/g474/machines/stewart/machine.h for this machine's facts; the wire's enums: `enum`), never copied: the host's link and
 modes (the G474's tick, its rest speed, how long a cleared drive waits …), host/link/reads.py's read thresholds.
 
 `const("TICK")` is `#define FW_TICK <value>`'s number. The value may be a constant arithmetic expression as C reads it: numbers
@@ -17,6 +17,7 @@ from pathlib import Path
 
 CORE = Path(__file__).resolve().parents[2] / "firmware" / "g474" / "core"
 CFG = CORE / "fw_cfg.h"
+MACHINE = CORE.parent / "machines" / "stewart" / "machine.h"  # this host's machine (the Stewart); the gimbal has no host here
 OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul}
 
 
@@ -30,10 +31,15 @@ def _defines(path: Path) -> dict[str, str]:
     }
 
 
+@functools.cache
+def _merged() -> dict[str, str]:
+    """The machine header's and fw_cfg.h's defines merged (each name lives in one of them; fw_cfg.h wins a clash)."""
+    return {**_defines(MACHINE), **_defines(CFG)}
+
+
 def const(name: str, path: Path | None = None) -> float:
-    """`FW_<name>`'s value in fw_cfg.h, evaluated (KeyError: not defined, or not a constant arithmetic expression)."""
-    path = path or CFG
-    return float(_eval(name, _defines(path), ()))
+    """`FW_<name>`'s value (in machine.h or fw_cfg.h), evaluated (KeyError: not defined, or not a constant arithmetic expression)."""
+    return float(_eval(name, _defines(path) if path is not None else _merged(), ()))
 
 
 @functools.cache

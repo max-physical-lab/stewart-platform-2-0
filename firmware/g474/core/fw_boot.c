@@ -34,7 +34,7 @@ static const uint8_t ADOPT[] = {B_ENQ, B_SILENCE, B_ADOPT}; /* (index 0 is share
 typedef struct { uint8_t code; int8_t sub; uint8_t ne; uint8_t exp[4]; uint8_t nw; uint8_t wr[6]; } cfgstep;
 static const cfgstep CFG[] = {
     [B_ACK] = {0x8C, -1, 2, {0, 0}, 3, {0x8C, 0, 0}},
-    [B_MODE] = {0x82, -1, 1, {5}, 2, {0x82, 5}},
+    [B_MODE] = {0x82, -1, 1, {FW_WORKMODE}, 2, {0x82, FW_WORKMODE}},
     [B_CUR] = {0x83, -1, 2, {0, 0}, 4, {0x83, 0, 0, 0}}, /* (the current is the leg's: cfg_of) */
     [B_PID0] = {0x96, 0, 4, {FW_KP >> 8, FW_KP & 255, 0, 0}, 6, {0x96, 0, FW_KP >> 8, FW_KP & 255, 0, 0}},
     [B_PID1] = {0x96, 1, 4, {0, 0, 0, 0}, 6, {0x96, 1, 0, 0, 0, 0}},

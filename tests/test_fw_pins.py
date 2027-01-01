@@ -53,7 +53,10 @@ def test_the_firmware_refusals_quote_the_header_numbers():
         "no C compiler: install the Xcode command line tools (xcode-select --install); the refusals' text is preprocessed with it"
     )
     out = subprocess.run(
-        [cc, "-E", "-P", "-I", str(CORE), str(CORE / "fw_config.c")], capture_output=True, text=True, check=True
+        [cc, "-E", "-P", "-I", str(CORE), "-I", str(CORE.parent / "machines" / "stewart"), str(CORE / "fw_config.c")],
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout
     messages = {
         "".join(re.findall(r'"([^"]*)"', args)) for args in re.findall(r'refuse\(f, ((?:"[^"\n]*"\s*)+)\)', out)
@@ -88,7 +91,9 @@ def test_the_reply_time_is_the_firmwares_bit_for_bit(tmp_path):
     )
     exe = tmp_path / "probe"
     subprocess.run(
-        [cc, "-ffp-contract=off", "-I", str(CORE), str(src), "-o", str(exe)], check=True, capture_output=True
+        [cc, "-ffp-contract=off", "-I", str(CORE), "-I", str(CORE.parent / "machines" / "stewart"), str(src), "-o", str(exe)],
+        check=True,
+        capture_output=True,
     )
     got = float(subprocess.run([str(exe)], capture_output=True, text=True, check=True).stdout)
     assert got == drive.REPLY_PROC

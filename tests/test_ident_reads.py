@@ -98,7 +98,7 @@ def test_follow_stalls_spares_a_lagged_drive_that_follows_a_swing():
 
 def test_thresholds_are_the_firmwares():
     """The header's numbers, read independently of host/base/fwcfg.py (its own parse of each #define line), match host.link.reads."""
-    text = fwcfg.CFG.read_text()
+    text = fwcfg.MACHINE.read_text() + fwcfg.CFG.read_text()  # the follow thresholds are the machine's (machine.h); the window and freshness are the delivery's (fw_cfg.h)
     for name in ("FOLLOW_WIN", "FOLLOW_MOVE", "FOLLOW_SPAN", "READ_FRESH"):
         (value,) = re.findall(rf"^#define FW_{name} ([0-9.]+) ", text, re.M)
         assert getattr(reads, name) == float(value)

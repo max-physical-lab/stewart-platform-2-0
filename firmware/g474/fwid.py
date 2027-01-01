@@ -37,10 +37,13 @@ def normalise(text: str) -> str:
     return "\n".join(line.strip() for line in "".join(pieces).split("\n") if line.strip())
 
 
-def fw_id(project: Path, flags) -> int:
-    """crc32 of the normalised sources (`SOURCES`, sorted by path) and then of the build flags (each `repr`, sorted)."""
+def fw_id(project: Path, flags, extra=()) -> int:
+    """crc32 of the normalised sources (`SOURCES`, sorted by path; then `extra`, the build's own machine header) and then of the build flags (each `repr`, sorted)."""
     crc = 0
     for p in sorted(f for pattern in SOURCES for f in project.glob(pattern)):
+        crc = zlib.crc32(normalise(p.read_bytes().decode("utf-8", "surrogateescape")).encode("utf-8", "surrogateescape"), crc)
+    for rel in extra:
+        p = project / rel
         crc = zlib.crc32(normalise(p.read_bytes().decode("utf-8", "surrogateescape")).encode("utf-8", "surrogateescape"), crc)
     crc = zlib.crc32(" ".join(sorted(repr(d) for d in flags)).encode(), crc)
     return crc

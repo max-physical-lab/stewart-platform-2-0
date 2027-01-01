@@ -14,7 +14,9 @@ from fwid import fw_id  # the one implementation of the id (firmware/g474/fwid.p
 
 # the build flags too (drg_st10_beat, ...): two arms of one source are two firmwares, and the host must tell them apart
 flags = list(env.get("CPPDEFINES", [])) + list(env.get("BUILD_FLAGS", []))  # noqa: F821 env is injected by PlatformIO (see line 8)
-crc = fw_id(here, flags)
+_pioenv = str(env.get("PIOENV", env.subst("$PIOENV")))  # noqa: F821
+_machine = "machines/gimbal/machine.h" if "canable2" in _pioenv else "machines/stewart/machine.h"  # the build's own machine header is part of its identity
+crc = fw_id(here, flags, extra=(_machine,))
 print("FW_ID 0x%08X (%d build flags)" % (crc, len(flags)))
 
 
