@@ -20,7 +20,7 @@ from control.estimator import HISTORY
 
 Tick = tuple[float, np.ndarray]
 
-STREAM_OMEGA = 135.0  # rad/s: the filter the daemon follows what it is asked for with, critically damped (rtcore/crates/sp2-core/src/engine/modes.rs)
+STREAM_OMEGA = 135.0  # rad/s: the filter the daemon follows what it is asked for with, critically damped (rtcore/crates/sp2-core/src/engine/pose_filter.rs)
 
 
 def forget(ticks: deque[Tick], now: float) -> None:

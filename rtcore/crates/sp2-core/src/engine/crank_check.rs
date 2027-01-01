@@ -1,6 +1,6 @@
 //! The check of what the cranks will be asked: the board's own reading, taken before a step is.
 //!
-//! The pose filter (`modes.rs`) shares a crank-acceleration budget among the pose axes by first-order gains. That is an estimate: off a certified
+//! The pose filter (`pose_filter.rs`) shares a crank-acceleration budget among the pose axes by first-order gains. That is an estimate: off a certified
 //! region the gains are fixed ones, and in the motion space the host certifies a column's real gain is up to 5.35 times the assumed one; and the
 //! curvature term `J' xdot` is in neither (max-physical-lab/stewart-platform-2-0#1515). The board checks neither estimate: it reads the second
 //! difference of the cranks it is sent (`safety::accel::guard_reading`). `PoseFilter::step_with` takes a step only if that reading, over this step and
@@ -41,7 +41,7 @@ use crate::kin::CrankIK;
 use crate::safety::accel::guard_reading;
 use crate::tag_grid::{A_G, FILTER_DT_MAX_S};
 
-use super::modes::{Motion, PoseFilter, Proposal, shed};
+use super::pose_filter::{Motion, PoseFilter, Proposal, shed};
 use super::tube::AIM_MM;
 
 /// The kinematics the check asks: the crank angles (rad) of a pose. `None`: not reachable.
@@ -227,7 +227,7 @@ const BISECT: usize = 6;
 const SIGMAS: [f64; 5] = [1.0, 0.5, 0.25, 0.125, 0.0];
 
 /// How far (relative) a reading may stand over its cap and still pass: rounding. A step cut to the cap leaves the stop after it reading the
-/// cap on the next tick, at equality by design (as `BUDGET_EQUALITY` in `modes.rs`): one part in 1e9 is six orders over the arithmetic's errors.
+/// cap on the next tick, at equality by design (as `BUDGET_EQUALITY` in `pose_filter.rs`): one part in 1e9 is six orders over the arithmetic's errors.
 const READING_EQUALITY: f64 = 1e-9;
 
 /// Whether any leg's reading is over `cap` (or not a number).

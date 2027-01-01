@@ -34,7 +34,7 @@ use crate::kin::rot::{DEG, rpy_matrix};
 use crate::tag_grid::FILTER_DT_MAX_S;
 
 use super::crank_check::CrankMap;
-use super::modes::{BUDGET_EQUALITY, PoseFilter};
+use super::pose_filter::{BUDGET_EQUALITY, PoseFilter};
 use super::region::{InRegion, TiltRegion};
 
 /// The certificate's error ball (`space/error.py:36`): `e` mm of part motion, `rho` mm per radian.
