@@ -324,7 +324,7 @@ mod tests {
     /// The host matches `gyro_blind` (host/rtclient/eventrows.py `gyro_blind`): the word, the fields and the state code are the wire.
     #[test]
     fn a_gyro_blind_goes_out_with_its_state_code_and_times() {
-        use sp2_core::engine::gyro::Blind;
+        use sp2_core::engine::Blind;
         let note = BlindNote {
             cause: Blind::Range,
             since_link_s: 12.5,

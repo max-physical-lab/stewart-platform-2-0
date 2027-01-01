@@ -5,11 +5,11 @@
 use std::path::PathBuf;
 
 use serde_json::Value;
-use sp2_core::engine::gyro::{
+use sp2_core::imu::RANGE_COMMAND;
+use sp2_core::machine::stewart::gyro::{
     BIAS_RAD_S, FREEZE_SAMPLES, GYRO_FULL_SCALE_DPS, MAX_GAP_S, MOUNT, THRESHOLD_DEG, WINDOW_S,
 };
-use sp2_core::imu::RANGE_COMMAND;
-use sp2_core::kin::DEG;
+use sp2_core::machine::stewart::kin::DEG;
 
 fn result() -> Value {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))

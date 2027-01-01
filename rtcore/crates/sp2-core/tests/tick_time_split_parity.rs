@@ -7,8 +7,9 @@
 use std::f64::consts::{PI, TAU};
 
 use sp2_core::AXES;
+use sp2_core::ZERO_POSE;
 use sp2_core::engine::*;
-use sp2_core::kin::{CrankIK, LegGeom, ZERO_POSE};
+use sp2_core::machine::stewart::kin::{CrankIK, LegGeom};
 use sp2_core::wire::{BoardState, DriveState, QOK_ALL};
 
 const DT: f64 = 1.0 / 800.0;

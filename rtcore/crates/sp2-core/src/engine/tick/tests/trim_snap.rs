@@ -282,8 +282,8 @@ fn a_trim_drop_then_invalidate_leaves_the_encoder_rate_true() {
         ik.forward(
             &check,
             &ZERO_POSE,
-            crate::kin::DEFAULT_FK_TOL,
-            crate::kin::DEFAULT_FK_ITERS
+            crate::machine::stewart::kin::DEFAULT_FK_TOL,
+            crate::machine::stewart::kin::DEFAULT_FK_ITERS
         )
         .is_err(),
         "premise: sent + target must be FK-unsolvable"
@@ -320,8 +320,8 @@ fn a_trim_drop_while_braking_steps_no_crank_on_the_next_tick() {
         ik.forward(
             &check,
             &ZERO_POSE,
-            crate::kin::DEFAULT_FK_TOL,
-            crate::kin::DEFAULT_FK_ITERS
+            crate::machine::stewart::kin::DEFAULT_FK_TOL,
+            crate::machine::stewart::kin::DEFAULT_FK_ITERS
         )
         .is_err(),
         "premise: sent + target must be FK-unsolvable"
@@ -361,8 +361,8 @@ fn a_trim_drop_while_crank_holding_steps_no_crank_on_the_next_tick() {
         ik.forward(
             &check,
             &ZERO_POSE,
-            crate::kin::DEFAULT_FK_TOL,
-            crate::kin::DEFAULT_FK_ITERS
+            crate::machine::stewart::kin::DEFAULT_FK_TOL,
+            crate::machine::stewart::kin::DEFAULT_FK_ITERS
         )
         .is_err(),
         "premise: sent + target must be FK-unsolvable"

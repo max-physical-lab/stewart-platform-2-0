@@ -1,6 +1,6 @@
-#[cfg(test)]
-use super::super::limits::{GAINS_NEAR_HOME, STREAM_A_MAX};
 use super::*;
+#[cfg(test)]
+use crate::machine::{FILTER_A_MAX, FILTER_GAINS};
 use crate::tag_grid::{A_G, a_cap_at, filter_spacing_window};
 
 const DT: f64 = 1.0 / 800.0;
@@ -27,7 +27,7 @@ fn a_step_from_rest_takes_the_whole_budget_of_its_stream() {
     let halved = a_cap_at(greatest / least);
     let streams = [
         (Some(CONE), CONE, CONE.map(|g| A_G / g), A_G),
-        (None, GAINS_NEAR_HOME, STREAM_A_MAX, halved),
+        (None, FILTER_GAINS, FILTER_A_MAX, halved),
     ];
     for (said, gains, a_max, budget) in streams {
         let step = |to: [f64; AXES]| {
@@ -55,7 +55,7 @@ fn a_step_from_rest_takes_the_whole_budget_of_its_stream() {
 fn the_stop_an_axis_owes_ends_at_its_target_or_in_one_step() {
     // (a spacing at which `a * dt / dt` is exact)
     let dt_min = 1.0 / 1024.0;
-    for (said, a) in [(Some(CONE), A_G / CONE[3]), (None, STREAM_A_MAX[3])] {
+    for (said, a) in [(Some(CONE), A_G / CONE[3]), (None, FILTER_A_MAX[3])] {
         for way in [1.0, -1.0] {
             let owes = |v: f64, e: f64| {
                 let mut f = following(said);

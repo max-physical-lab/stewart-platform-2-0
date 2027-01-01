@@ -11,9 +11,10 @@ use rtrb::{Consumer, Producer};
 use crate::event_tx::EventTx;
 use sp2_core::AXES;
 use sp2_core::engine::{
-    Abandon, ControlEngine, ControlMode, EngineCmd, ImuFeed, MachineState, StatusSnapshot,
-    TickInput, TickOutput, TrajectoryStore,
+    Abandon, ControlEngine, ControlMode, EngineCmd, MachineState, StatusSnapshot, TickInput,
+    TickOutput, TrajectoryStore,
 };
+use sp2_core::machine::stewart::ImuFeed;
 
 use crate::link_clock::{LinkTime, monotonic_s};
 use crate::link_stats::LinkStats;
@@ -462,8 +463,8 @@ mod tests {
     use std::time::Duration;
 
     use rtrb::RingBuffer;
+    use sp2_core::ZERO_POSE;
     use sp2_core::engine::ModeKind;
-    use sp2_core::kin::ZERO_POSE;
     use sp2_core::safety::GuardTrip;
     use sp2_core::safety::turnjump::turn_rad;
 
@@ -680,14 +681,15 @@ mod tests {
 
     /// The counts a plate turning at `rate` (rad/s, plate frame) reads, bias included.
     fn gyro_counts(rate: [f64; 3]) -> [i16; 3] {
-        use sp2_core::engine::gyro::{BIAS_RAD_S, GYRO_FULL_SCALE_DPS, MOUNT};
+        use sp2_core::machine::stewart::gyro::{BIAS_RAD_S, GYRO_FULL_SCALE_DPS, MOUNT};
         let m = MOUNT;
         let c = |r: usize, k: usize| {
             m[(r + 1) % 3][(k + 1) % 3] * m[(r + 2) % 3][(k + 2) % 3]
                 - m[(r + 1) % 3][(k + 2) % 3] * m[(r + 2) % 3][(k + 1) % 3]
         };
         let det = m[0][0] * c(0, 0) + m[0][1] * c(0, 1) + m[0][2] * c(0, 2);
-        let per_count = f64::from(GYRO_FULL_SCALE_DPS) * sp2_core::kin::DEG / 32768.0;
+        let per_count =
+            f64::from(GYRO_FULL_SCALE_DPS) * sp2_core::machine::stewart::kin::DEG / 32768.0;
         core::array::from_fn(|i| {
             let g = (0..3).map(|k| c(k, i) / det * rate[k]).sum::<f64>() + BIAS_RAD_S[i];
             (g / per_count).round() as i16
@@ -736,7 +738,7 @@ mod tests {
 
     #[test]
     fn a_plate_that_turns_on_standing_cranks_stops_the_board_and_the_trip_is_told() {
-        use sp2_core::engine::gyro::{GYRO_FULL_SCALE_DPS, THRESHOLD_DEG, WINDOW_S};
+        use sp2_core::machine::stewart::gyro::{GYRO_FULL_SCALE_DPS, THRESHOLD_DEG, WINDOW_S};
         let ik = symmetric_ik();
         let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
         let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 4096));
@@ -752,7 +754,7 @@ mod tests {
         );
         let mut told = Told::default();
         assert!(gyro_ticks(&mut bench, &mut told, &mut t, WINDOW_S + 0.7, 0.0).is_none());
-        let turning = 2.0 * THRESHOLD_DEG * sp2_core::kin::DEG / WINDOW_S;
+        let turning = 2.0 * THRESHOLD_DEG * sp2_core::machine::stewart::kin::DEG / WINDOW_S;
         let out = gyro_ticks(&mut bench, &mut told, &mut t, WINDOW_S, turning)
             .expect("a plate turning 2 thresholds a window did not trip the loop");
         assert!(out.power_stop);

@@ -5,7 +5,7 @@ pub mod cone_bench;
 
 use sp2_core::AXES;
 use sp2_core::engine::{PoseFilter, StatusSnapshot};
-use sp2_core::kin::{CrankIK, LegGeom};
+use sp2_core::machine::stewart::kin::{CrankIK, LegGeom};
 use sp2_core::tag_grid::filter_spacing_window;
 use sp2_core::wire::{BoardState, DriveState, QOK_ALL};
 use std::f64::consts::TAU;

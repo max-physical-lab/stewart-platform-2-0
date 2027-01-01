@@ -2,7 +2,7 @@
 //! Keeps trim invariants in one owner so a Stop freeze never leaks across sessions (#145, #563).
 
 use crate::AXES;
-use crate::kin::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, LashIK};
+use crate::machine::Kinematics;
 use crate::safety::{ramp, settle};
 use crate::tag_grid::FILTER_DT_MAX_S;
 
@@ -47,8 +47,7 @@ impl TrimState {
         t: f64,
         is_on: bool,
         lost_pose: bool,
-        setpoint: &[f64; AXES],
-        lash: Option<&LashIK>,
+        lash: Option<Option<[f64; AXES]>>,
     ) -> [f64; AXES] {
         let dt = if !t.is_finite() {
             0.0
@@ -68,18 +67,16 @@ impl TrimState {
         if t.is_finite() {
             self.last_t = Some(t);
         }
+        // (`None`: the machine has no backlash model; `Some(None)`: it cannot say at this pose, and the last offset stands)
         let lash_off = match lash {
             None => {
                 self.last_lash = None;
                 None
             }
-            Some(l) => match l.offset(setpoint, None) {
-                Ok(off) => {
-                    self.last_lash = Some(off);
-                    Some(off)
-                }
-                Err(_) => self.last_lash,
-            },
+            Some(off) => {
+                self.last_lash = off.or(self.last_lash);
+                self.last_lash
+            }
         };
         let want = match (self.cal, lash_off) {
             (None, None) => None,
@@ -134,7 +131,7 @@ impl TrimState {
     /// Returns `(sent_q, dropped_now)`.
     pub fn apply(
         &mut self,
-        ik: &CrankIK,
+        ik: &Kinematics,
         q: [f64; AXES],
         setpoint: &[f64; AXES],
         is_on: bool,
@@ -149,10 +146,7 @@ impl TrimState {
         }
         let target = self.target.unwrap_or([0.0; AXES]);
         let check_q: [f64; AXES] = core::array::from_fn(|i| sent[i] + target[i]);
-        if ik
-            .forward(&check_q, setpoint, DEFAULT_FK_TOL, DEFAULT_FK_ITERS)
-            .is_err()
-        {
+        if !ik.closes(&check_q, setpoint) {
             if self.frozen {
                 return (sent, false);
             }
@@ -187,11 +181,11 @@ mod tests {
     fn the_frame_is_where_the_ramp_ends_not_where_it_has_got_to() {
         let mut trim = TrimState::new(800.0);
         trim.cal = Some([0.1; AXES]);
-        trim.update(0.0, false, false, &[0.0; AXES], None);
+        trim.update(0.0, false, false, None);
         assert_eq!(trim.cur, Some([0.1; AXES]));
         trim.cal = Some([0.3; AXES]);
         for k in 1..=10 {
-            trim.update(f64::from(k) / 800.0, true, false, &[0.0; AXES], None);
+            trim.update(f64::from(k) / 800.0, true, false, None);
         }
         let cur = trim.cur.unwrap();
         assert!(cur[0] > 0.1 && cur[0] < 0.2, "{cur:?}: not mid-ramp");
@@ -209,10 +203,10 @@ mod tests {
     fn a_freeze_holds_the_trim_where_it_is() {
         let mut trim = TrimState::new(800.0);
         trim.cal = Some([0.1; AXES]);
-        trim.update(0.0, false, false, &[0.0; AXES], None);
+        trim.update(0.0, false, false, None);
         trim.cal = Some([0.3; AXES]);
         for k in 1..=3 {
-            trim.update(f64::from(k) / 800.0, true, false, &[0.0; AXES], None);
+            trim.update(f64::from(k) / 800.0, true, false, None);
         }
         let at_freeze = trim.cur.unwrap();
         assert!(
@@ -222,11 +216,11 @@ mod tests {
         trim.freeze();
         assert!(trim.frozen);
         for k in 4..=23 {
-            trim.update(f64::from(k) / 800.0, true, false, &[0.0; AXES], None);
+            trim.update(f64::from(k) / 800.0, true, false, None);
         }
         let settled = trim.cur.unwrap();
         for k in 24..=43 {
-            trim.update(f64::from(k) / 800.0, true, false, &[0.0; AXES], None);
+            trim.update(f64::from(k) / 800.0, true, false, None);
         }
         assert_eq!(
             trim.cur,

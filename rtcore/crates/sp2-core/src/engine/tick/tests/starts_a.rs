@@ -73,7 +73,7 @@ fn a_trajectory_starting_at_the_held_crank_pose_is_accepted_without_a_seeded_pos
     let mut eng = ControlEngine::new(ik, None, 800.0, 16);
     let (mut t, mut seq, mut q_sim) = on_at(&mut eng, q_star);
     eng.mode = ControlMode::CrankHold { q: q_star };
-    eng.far_t = t;
+    eng.machine.far_t = t;
     for _ in 0..2 {
         let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
         assert!(

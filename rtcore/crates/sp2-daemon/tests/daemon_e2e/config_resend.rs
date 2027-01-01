@@ -1,5 +1,5 @@
 use sp2_core::AXES;
-use sp2_core::kin::ZERO_POSE;
+use sp2_core::ZERO_POSE;
 use sp2_core::wire::*;
 use sp2_daemon::os_rt::HubClass;
 use sp2_daemon::protocol::*;

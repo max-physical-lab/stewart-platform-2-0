@@ -44,7 +44,7 @@ impl ControlEngine {
             None => q_first,
         };
         let tol = A_G.to_radians() / (self.rate_hz * self.rate_hz);
-        (0..AXES).all(|i| wrap(first_sent[i] - sent[i]).abs() <= tol)
+        (0..AXES).all(|i| Kinematics::gap(first_sent[i] - sent[i]).abs() <= tol)
     }
 
     /// Whether the held cranks have no platform pose: in `CrankHold` the last tick's FK
@@ -145,9 +145,9 @@ impl ControlEngine {
                         self.setpoint = p;
                         // Keep the filter's velocity: re-seating x alone keeps the sent
                         // command's velocity, and the verified plan was made for the old x.
-                        self.pose_filter.x = self.tube.coords(&p);
+                        self.pose_filter.x = self.machine.coords(&p);
                         self.pose_filter.plan_tgt = None;
-                        self.tube.reset(&p);
+                        self.machine.reset_stream(&p);
                     }
                     None => self.freeze_trim_at(cur, sent),
                 }
@@ -246,8 +246,8 @@ impl ControlEngine {
     pub(super) fn brake_pose_stream(&mut self) -> [f64; AXES] {
         let dt = self.filter_dt();
         let (x, stopped) = self
-            .tube
-            .with_map(&self.ik, |map| self.pose_filter.brake_with(dt, map));
+            .machine
+            .stream_brake(&self.ik, &mut self.pose_filter, dt);
         let q = self.command_filtered(&x);
         if self.unreachable || stopped {
             self.mode = ControlMode::Hold {
@@ -255,14 +255,6 @@ impl ControlEngine {
             };
         }
         q
-    }
-
-    /// Counts the commanded pose (the setpoint: on an unreachable pose, the one still held) against the tube of certified targets
-    /// (`Tube::observe`), and keeps where an excursion began.
-    pub(super) fn observe_tube(&mut self, pose: &[f64; AXES]) {
-        if let Some(exit) = self.tube.observe(pose) {
-            self.tube_exit = Some(exit);
-        }
     }
 
     /// Forgets the raw-velocity tracker: the next finite tick re-seeds it instead of averaging a
@@ -298,7 +290,7 @@ impl ControlEngine {
     /// FK of `q` seeded from the last solvable cranks (`fk_guess`), kept beside `command_pose`:
     /// the brake's ticks judge poses through it while `step` maintains the seed.
     pub(super) fn solve_fk(&mut self, t: f64, q: &[f64; AXES]) -> Option<[f64; AXES]> {
-        solve_fk_seeded(&self.ik, t, q, &mut self.fk_guess, &mut self.far_t)
+        self.machine.solve_fk(&self.ik, t, q)
     }
 
     /// The span the pose filter steps this tick: the spacing of the tick's tag from the one before (what the board reads the filter's

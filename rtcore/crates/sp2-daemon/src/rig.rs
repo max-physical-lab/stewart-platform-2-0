@@ -1,11 +1,11 @@
-//! Load `rig.json` into `sp2_core::kin::CrankIK`.
+//! Load `rig.json` into `sp2_core::machine::stewart::kin::CrankIK`.
 
 use std::fs;
 use std::path::Path;
 
 use serde::Deserialize;
 use sp2_core::AXES;
-use sp2_core::kin::{CrankIK, LashIK, LegGeom};
+use sp2_core::machine::stewart::kin::{CrankIK, LashIK, LegGeom};
 
 use crate::serial_io::SerialConfig;
 

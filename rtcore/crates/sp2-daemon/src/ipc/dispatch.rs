@@ -1,7 +1,8 @@
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use sp2_core::engine::{EngineCmd, TiltRegion};
+use sp2_core::engine::EngineCmd;
+use sp2_core::machine::stewart::TiltRegion;
 use sp2_core::wire::PowerAction;
 
 use crate::client_out::ClientOut;

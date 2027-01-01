@@ -7,11 +7,13 @@ mod common;
 
 use common::symmetric_ik;
 use sp2_core::AXES;
-use sp2_core::engine::gyro::{
-    BIAS_RAD_S, Blind, FRAME_STEP_RAD, GYRO_FULL_SCALE_DPS, MOUNT, THRESHOLD_DEG, WINDOW_S,
-};
+use sp2_core::ZERO_POSE;
 use sp2_core::engine::*;
-use sp2_core::kin::{DEG, ZERO_POSE};
+use sp2_core::machine::stewart::ImuFeed;
+use sp2_core::machine::stewart::gyro::{
+    BIAS_RAD_S, FRAME_STEP_RAD, GYRO_FULL_SCALE_DPS, MOUNT, THRESHOLD_DEG, WINDOW_S,
+};
+use sp2_core::machine::stewart::kin::DEG;
 use sp2_core::safety::GuardTrip;
 use sp2_core::wire::{BoardState, DriveState, QOK_ALL};
 

@@ -9,8 +9,9 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use sp2_core::AXES;
+use sp2_core::ZERO_POSE;
 use sp2_core::engine::*;
-use sp2_core::kin::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, LashIK, LegGeom, ZERO_POSE};
+use sp2_core::machine::stewart::kin::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, LashIK, LegGeom};
 use sp2_core::safety::GuardTrip;
 use sp2_core::wire::{BoardState, DriveState, QOK_ALL};
 
@@ -469,7 +470,7 @@ fn stop_freezes_a_moving_trim_with_bounded_deceleration() {
     trim.cur = Some([0.0; AXES]);
     trim.cal = Some([0.3; AXES]);
     for k in 0..160 {
-        trim.update((k + 1) as f64 * dt, true, false, &ZERO_POSE, None);
+        trim.update((k + 1) as f64 * dt, true, false, None);
     }
     let mut previous_velocity = trim.vel.expect("trim must be moving");
     assert!(previous_velocity.iter().all(|v| *v > 0.04));
@@ -477,7 +478,7 @@ fn stop_freezes_a_moving_trim_with_bounded_deceleration() {
     let mut stopped = false;
     for k in 160..400 {
         let previous = trim.cur.expect("trim is present");
-        trim.update((k + 1) as f64 * dt, true, false, &ZERO_POSE, None);
+        trim.update((k + 1) as f64 * dt, true, false, None);
         let velocity = trim.vel.unwrap_or([0.0; AXES]);
         let current = trim.cur.expect("trim is present");
         for i in 0..AXES {
@@ -495,6 +496,6 @@ fn stop_freezes_a_moving_trim_with_bounded_deceleration() {
     }
     assert!(stopped, "frozen trim must come to rest");
     let held = trim.cur;
-    trim.update(0.6, true, false, &ZERO_POSE, None);
+    trim.update(0.6, true, false, None);
     assert_eq!(trim.cur, held);
 }

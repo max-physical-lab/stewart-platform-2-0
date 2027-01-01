@@ -3,10 +3,10 @@
 //! sweeps of the whole cone.
 #![allow(clippy::unwrap_used)]
 
+use sp2_core::ZERO_POSE;
 use sp2_core::engine::EngineCmd;
 use sp2_core::engine::modes::ControlMode;
-use sp2_core::engine::tube::{E_MM, Tube, ball_dist};
-use sp2_core::kin::ZERO_POSE;
+use sp2_core::machine::stewart::tube::{E_MM, Tube, ball_dist};
 use sp2_core::wire::BoardState;
 
 mod common;

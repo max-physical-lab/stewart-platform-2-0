@@ -9,9 +9,10 @@
 #![allow(clippy::unwrap_used)]
 
 use sp2_core::AXES;
-use sp2_core::engine::tube::{E_MM, Tube, ball_dist, dist_to_segment};
+use sp2_core::ZERO_POSE;
 use sp2_core::engine::{ControlEngine, EngineCmd, TickInput};
-use sp2_core::kin::{CrankIK, ZERO_POSE};
+use sp2_core::machine::stewart::kin::CrankIK;
+use sp2_core::machine::stewart::tube::{E_MM, Tube, ball_dist, dist_to_segment};
 use sp2_core::wire::BoardState;
 
 mod common;

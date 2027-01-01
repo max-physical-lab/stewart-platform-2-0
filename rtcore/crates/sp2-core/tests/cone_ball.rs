@@ -2,8 +2,8 @@
 //! and however the ticks are spaced (`PoseFilter::straight_stop`).
 #![allow(clippy::unwrap_used)]
 
-use sp2_core::engine::tube::Tube;
-use sp2_core::kin::ZERO_POSE;
+use sp2_core::ZERO_POSE;
+use sp2_core::machine::stewart::tube::Tube;
 use sp2_core::tag_grid::filter_spacing_window;
 use sp2_core::wire::BoardState;
 

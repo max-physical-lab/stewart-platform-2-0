@@ -1,0 +1,61 @@
+//! The Stewart platform: crank kinematics and backlash (`kin`), the certified stream's region and tube, the moving-gyro alarm.
+
+pub mod gyro;
+pub mod kin;
+mod plant;
+pub mod region;
+pub mod tube;
+
+pub use gyro::{GyroAlarm, GyroTrip, ImuFeed};
+pub use kin::{CrankIK as Kinematics, LegGeom};
+pub use plant::{FAR_S, FK_SEEDS, Plant, solve_fk_seeded};
+pub use region::TiltRegion;
+pub use tube::Tube;
+
+use crate::AXES;
+use crate::engine::crank_check::CrankMap;
+use crate::fw_cfg::{Q_HI, Q_LO};
+use crate::tag_grid::a_cap_at;
+use kin::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, wrap};
+
+/// The gains of a stream with no region: those near home, not a bound over the motion space.
+pub const FILTER_GAINS: [f64; AXES] = [0.50, 0.50, 0.50, 2.60, 2.60, 2.60]; // deg/mm and deg/deg
+pub const FILTER_A_MAX: [f64; AXES] = [4500.0, 4500.0, 4500.0, 900.0, 900.0, 900.0]; // mm/s² and deg/s²
+
+/// How far outside its region the filter's stop may stand (mm).
+pub const REGION_FLOOR: f64 = tube::AIM_MM;
+
+/// The crank acceleration a stream with no region is stopped within: its gains are only an estimate of those on its way, so a stop verified at one
+/// spacing can read higher at another, and is planned within what `a_cap_at` leaves for the widest change.
+pub fn filter_budget(rho_max: f64) -> f64 {
+    a_cap_at(rho_max)
+}
+
+/// The farthest from zero an axis is ever commanded (rad): the board's envelope.
+pub const fn q_max_rad(i: usize) -> f64 {
+    if -Q_LO[i] > Q_HI[i] {
+        -Q_LO[i]
+    } else {
+        Q_HI[i]
+    }
+}
+
+impl CrankMap for CrankIK {
+    fn cranks(&self, pose: &[f64; AXES]) -> Option<[f64; AXES]> {
+        let (q, ok) = self.reach(pose, None, None);
+        (ok.iter().all(|&b| b) && q.iter().all(|v| v.is_finite())).then_some(q)
+    }
+}
+
+impl CrankIK {
+    /// The way from one crank angle to another: a crank's angle is its angle whatever the turn.
+    pub fn gap(difference: f64) -> f64 {
+        wrap(difference)
+    }
+
+    /// Whether the cranks `q` have a pose, sought from `guess`.
+    pub fn closes(&self, q: &[f64; AXES], guess: &[f64; AXES]) -> bool {
+        self.forward(q, guess, DEFAULT_FK_TOL, DEFAULT_FK_ITERS)
+            .is_ok()
+    }
+}

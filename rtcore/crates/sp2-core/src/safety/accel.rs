@@ -76,8 +76,8 @@ impl fmt::Display for GuardTrip {
             Self::GyroResidual { resid_deg } => write!(
                 f,
                 "the plate IMU's rotation disagrees with the encoders' by {resid_deg:.2} deg over {} s (> {} deg): a crank slipped",
-                crate::engine::gyro::WINDOW_S,
-                crate::engine::gyro::THRESHOLD_DEG
+                crate::machine::stewart::gyro::WINDOW_S,
+                crate::machine::stewart::gyro::THRESHOLD_DEG
             ),
             Self::NonFinite { leg } => write!(f, "non-finite crank angle on leg {leg}"),
             Self::NonFiniteClock => write!(

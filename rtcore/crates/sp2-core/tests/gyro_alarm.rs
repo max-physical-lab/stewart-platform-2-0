@@ -6,13 +6,15 @@ mod common;
 
 use common::symmetric_ik;
 use sp2_core::AXES;
+use sp2_core::ZERO_POSE;
 use sp2_core::clock::ClockModel;
-use sp2_core::engine::gyro::{
-    BIAS_RAD_S, BLIND_TELL_S, Blind, FRAME_STEP_RAD, GYRO_FULL_SCALE_DPS,
-};
-use sp2_core::engine::{GyroAlarm, GyroState, ImuFeed};
+use sp2_core::engine::{Blind, GyroState};
 use sp2_core::fw_cfg::{PLAY_REBASE, RISE};
-use sp2_core::kin::{CrankIK, DEG, ZERO_POSE};
+use sp2_core::machine::stewart::gyro::{
+    BIAS_RAD_S, BLIND_TELL_S, FRAME_STEP_RAD, GYRO_FULL_SCALE_DPS,
+};
+use sp2_core::machine::stewart::kin::{CrankIK, DEG};
+use sp2_core::machine::stewart::{GyroAlarm, ImuFeed};
 
 const TICK: f64 = 1.0 / 800.0;
 const SAMPLE: f64 = 0.005;

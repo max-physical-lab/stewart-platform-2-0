@@ -8,8 +8,9 @@
 use std::f64::consts::{PI, TAU};
 
 use sp2_core::AXES;
+use sp2_core::ZERO_POSE;
 use sp2_core::engine::*;
-use sp2_core::kin::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, LegGeom, ZERO_POSE};
+use sp2_core::machine::stewart::kin::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, LegGeom};
 use sp2_core::safety::GuardTrip;
 use sp2_core::wire::{BoardState, DriveState, QOK_ALL};
 

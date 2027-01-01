@@ -1,12 +1,12 @@
 #[cfg(test)]
 use super::super::*;
 use super::common::*;
-use crate::engine::region::TiltRegion;
+use crate::machine::stewart::region::TiltRegion;
 
 /// A `CrankBrake` under a live trim, braking along the outward crank direction (the direction
 /// the FK edge lies in, so the drop premise holds on every leg).
 fn braking_engine() -> (ControlEngine, f64, u16, [f64; AXES], [f64; AXES]) {
-    use crate::kin::{DEFAULT_FK_ITERS, DEFAULT_FK_TOL};
+    use crate::machine::stewart::kin::{DEFAULT_FK_ITERS, DEFAULT_FK_TOL};
     let ik = symmetric_ik();
     let edge = z_edge(&ik);
     let q_edge = ik
@@ -179,7 +179,7 @@ fn a_trim_drop_during_crank_brake_folds_into_q0_and_keeps_the_raw_velocity() {
 /// there would be seeded from it and step by the dropped trim on its first tick.
 #[test]
 fn a_trim_drop_in_hold_past_the_fk_edge_reseats_to_crank_hold_without_a_pose() {
-    use crate::kin::{DEFAULT_FK_ITERS, DEFAULT_FK_TOL};
+    use crate::machine::stewart::kin::{DEFAULT_FK_ITERS, DEFAULT_FK_TOL};
     let ik = symmetric_ik();
     let edge = z_edge(&ik);
     let pose_edge = [0.0, 0.0, edge, 0.0, 0.0, 0.0];
@@ -311,7 +311,7 @@ fn a_trim_drop_in_hold_past_the_fk_edge_reseats_to_crank_hold_without_a_pose() {
 /// to the pre-drop filter state by the dropped trim.
 #[test]
 fn a_trim_drop_in_pose_stream_reseats_the_filter_at_the_sent_pose() {
-    use crate::kin::{DEFAULT_FK_ITERS, DEFAULT_FK_TOL};
+    use crate::machine::stewart::kin::{DEFAULT_FK_ITERS, DEFAULT_FK_TOL};
     let ik = symmetric_ik();
     let edge = z_edge(&ik);
     let q_edge = ik
@@ -469,7 +469,7 @@ fn on_a_cone() -> (ControlEngine, f64, TiltRegion) {
         pose: leans,
         expires_at: t + 1.0,
     }));
-    assert_eq!(eng.tube.region(), Some(region));
+    assert_eq!(eng.machine.tube.region(), Some(region));
     (eng, t, region)
 }
 
@@ -478,11 +478,14 @@ fn on_a_cone() -> (ControlEngine, f64, TiltRegion) {
 #[test]
 fn the_filter_is_seated_in_the_coordinates_of_its_region() {
     let off = |eng: &ControlEngine| {
-        crate::engine::tube::ball_dist(&eng.tube.pose(&eng.pose_filter.x), &eng.setpoint)
+        crate::machine::stewart::tube::ball_dist(
+            &eng.machine.tube.pose(&eng.pose_filter.x),
+            &eng.setpoint,
+        )
     };
     // (the region not in force: the chain alone counts, and it starts at the pose the plate has)
     let on_chain = |eng: &mut ControlEngine| {
-        let mut tube = eng.tube.clone();
+        let mut tube = eng.machine.tube.clone();
         tube.certify(None);
         tube.observe(&eng.setpoint).is_none()
     };
@@ -525,7 +528,7 @@ fn the_filter_s_steps_are_checked_in_the_coordinates_of_its_region() {
         } else if k == 40 {
             assert!(eng.apply_cmd(EngineCmd::Hold));
         }
-        let (mode, mut f, mut tube) = (eng.mode, eng.pose_filter, eng.tube.clone());
+        let (mode, mut f, mut tube) = (eng.mode, eng.pose_filter, eng.machine.tube.clone());
         let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
         assert!(out.tripped.is_none(), "{:?}", out.tripped);
         q_sim = out.send_q.unwrap();
@@ -557,14 +560,18 @@ fn a_region_is_not_taken_with_corners_ahead() {
     let (mut eng, _, region) = on_a_cone();
     assert!(eng.apply_cmd(EngineCmd::StreamRegion(None)));
     eng.take_stream();
-    assert_eq!(eng.tube.region(), None, "at rest with nothing ahead");
+    assert_eq!(
+        eng.machine.tube.region(),
+        None,
+        "at rest with nothing ahead"
+    );
     let mut corner = eng.setpoint;
     for i in [0, 1] {
         corner[i] += 10.0;
-        eng.tube.aim(&eng.pose_filter, DT, &corner, 0.0);
+        eng.machine.tube.aim(&eng.pose_filter, DT, &corner, 0.0);
     }
-    assert!(!eng.tube.caught_up() && !eng.pose_filter.is_moving());
+    assert!(!eng.machine.tube.caught_up() && !eng.pose_filter.is_moving());
     assert!(eng.apply_cmd(EngineCmd::StreamRegion(Some(region))));
     eng.take_stream();
-    assert!(eng.tube.region().is_none() && !eng.tube.caught_up());
+    assert!(eng.machine.tube.region().is_none() && !eng.machine.tube.caught_up());
 }

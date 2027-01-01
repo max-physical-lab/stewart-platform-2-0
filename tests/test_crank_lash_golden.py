@@ -158,7 +158,7 @@ def _regen() -> dict:
     return {
         "about": (
             "CrankIK/LashIK golden shared by kin/crank.py+kin/lash.py (tests/test_crank_lash_golden.py) and "
-            "rtcore sp2-core kin/crank.rs+kin/lash.rs (rtcore/crates/sp2-core/tests/crank_lash_golden.rs). "
+            "rtcore sp2-core machine/stewart/kin/crank.rs+machine/stewart/kin/lash.rs (rtcore/crates/sp2-core/tests/crank_lash_golden.rs). "
             "legs/center/branch: the Python CrankIK's derived geometry over the built rig; beta_rad: "
             "tests/test_crank_lash_golden.py's BETA; cases: poses (mm, deg) -> q/ok (reach), jacobian "
             "(dq/dx, rad per mm/deg), load (static_load), lash_offset/encoder (LashIK), forward/"

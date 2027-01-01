@@ -5,7 +5,7 @@
 use sp2_core::AXES;
 use sp2_core::engine::PoseFilter;
 use sp2_core::engine::crank_check::{OVERSHOOT_IK, WORK_IK};
-use sp2_core::kin::CrankIK;
+use sp2_core::machine::stewart::kin::CrankIK;
 use sp2_core::safety::accel::{AccelGuard, GuardTrip};
 use sp2_core::tag_grid::{A_G, filter_spacing_window};
 

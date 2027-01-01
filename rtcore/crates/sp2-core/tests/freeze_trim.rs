@@ -41,7 +41,7 @@ fn a_stop_freeze_suppresses_a_trim_drop() {
     let ik = symmetric_ik();
     let mut trim = TrimState::new(800.0);
     trim.cal = Some([10.0; AXES]); // FK(sent + target) cannot close at this target
-    trim.update(0.0, false, false, &[0.0; AXES], None);
+    trim.update(0.0, false, false, None);
     assert!(trim.cur.is_some(), "premise: the trim is live");
     trim.freeze();
     let (sent, dropped_now) = trim.apply(&ik, [10.0; AXES], &[0.0; AXES], true, false);
@@ -56,7 +56,7 @@ fn a_stop_freeze_suppresses_a_trim_drop() {
     );
     let mut unfrozen = TrimState::new(800.0);
     unfrozen.cal = Some([10.0; AXES]);
-    unfrozen.update(0.0, false, false, &[0.0; AXES], None);
+    unfrozen.update(0.0, false, false, None);
     unfrozen.vel = Some([0.01; AXES]); // (on its way: the next ramp starts from rest)
     let (_, dropped_now) = unfrozen.apply(&ik, [10.0; AXES], &[0.0; AXES], true, false);
     assert!(dropped_now, "premise: this cal target must drop unfrozen");

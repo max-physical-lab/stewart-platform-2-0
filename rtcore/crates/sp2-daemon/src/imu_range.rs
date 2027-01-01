@@ -4,8 +4,8 @@
 //! [`RETRY_S`] while the answer is missing or names another full scale, or no sample has come for [`RETRY_S`]. A stream that runs is never
 //! asked for: the ESP stands still for 30 ms on every `imu cfg`.
 
-use sp2_core::engine::gyro::GYRO_FULL_SCALE_DPS;
 use sp2_core::imu::{ImuLine, RANGE_COMMAND, RATE_COMMAND, parse};
+use sp2_core::machine::stewart::gyro::GYRO_FULL_SCALE_DPS;
 use sp2_core::wire::{AuxCmd, WireMsg, encode};
 
 use crate::serial_port::PortFd;

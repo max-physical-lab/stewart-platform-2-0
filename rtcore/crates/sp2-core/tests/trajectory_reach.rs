@@ -6,8 +6,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use sp2_core::AXES;
+use sp2_core::ZERO_POSE;
 use sp2_core::engine::{TrajectoryStore, spline_curvature};
-use sp2_core::kin::ZERO_POSE;
 
 mod common;
 use common::symmetric_ik;
@@ -17,7 +17,7 @@ const RATE_HZ: f64 = 800.0;
 const DT: f64 = 0.02;
 
 /// The highest z (mm, zero tilt) the rig reaches, to 0.5 mm.
-fn reach_edge_z(ik: &sp2_core::kin::CrankIK) -> f64 {
+fn reach_edge_z(ik: &sp2_core::machine::stewart::kin::CrankIK) -> f64 {
     let at = |z: f64| [0.0, 0.0, z, 0.0, 0.0, 0.0];
     let mut z = 0.0;
     while ik.first_unreachable(&[at(z + 0.5)]).is_none() {

@@ -3,11 +3,10 @@
 
 use std::fmt;
 
-use crate::AXES;
+use crate::{AXES, ZERO_POSE};
 
 use super::rot::{DEG, cross3, dot3, norm3, rpy_matrix, solve_6x6, wrap};
 
-pub const ZERO_POSE: [f64; AXES] = [0.0; AXES];
 pub const DEFAULT_FK_TOL: f64 = 1e-10;
 pub const DEFAULT_FK_ITERS: usize = 12;
 

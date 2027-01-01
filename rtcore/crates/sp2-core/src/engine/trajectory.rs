@@ -3,7 +3,7 @@
 use std::ops::Range;
 
 use crate::AXES;
-use crate::kin::CrankIK;
+use crate::machine::Kinematics;
 
 /// Maximum pre-allocated trajectory samples (60 s @ 800 Hz = 48,000 samples, ~2.3 MB).
 pub const MAX_TRAJ_SAMPLES: usize = 48_000;
@@ -127,7 +127,7 @@ impl TrajectoryStore {
     /// it. The trajectory mode sends `eval`'s poses, so the samples alone do not decide what it plays.
     pub fn first_unreachable_tick(
         &self,
-        ik: &CrankIK,
+        ik: &Kinematics,
         rate_hz: f64,
         mut ticks: Range<u64>,
     ) -> Option<(f64, usize)> {

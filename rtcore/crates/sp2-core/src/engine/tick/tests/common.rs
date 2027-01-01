@@ -2,7 +2,7 @@
 use std::f64::consts::TAU;
 
 use super::super::*;
-use crate::kin::LegGeom;
+use crate::machine::stewart::kin::LegGeom;
 use crate::wire::{BoardState, DriveState};
 
 pub(super) const DT: f64 = 1.0 / 800.0;
@@ -136,8 +136,8 @@ pub(super) fn on_at(eng: &mut ControlEngine, q0: [f64; AXES]) -> (f64, u16, [f64
     eng.last_sent = None;
     eng.accel.reset();
     eng.switch.reset();
-    eng.fk_guess = ZERO_POSE;
-    eng.far_t = f64::NEG_INFINITY;
+    eng.machine.fk_guess = ZERO_POSE;
+    eng.machine.far_t = f64::NEG_INFINITY;
     (t, seq, q_sim)
 }
 

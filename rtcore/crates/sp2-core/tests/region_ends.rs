@@ -3,8 +3,9 @@
 
 use sp2_core::AXES;
 use sp2_core::engine::modes::ControlMode;
-use sp2_core::engine::tube::ball_dist;
-use sp2_core::engine::{Abandon, EngineCmd, TiltRegion};
+use sp2_core::engine::{Abandon, EngineCmd};
+use sp2_core::machine::stewart::TiltRegion;
+use sp2_core::machine::stewart::tube::ball_dist;
 use sp2_core::wire::BoardState;
 
 mod common;
