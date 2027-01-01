@@ -15,6 +15,7 @@ import { cmd } from 'hwc/control/proto/cmd.js';
 import { inflight } from 'hwc/control/proto/inflight.js';
 import { rowOf, setVerbs } from 'hwc/control/verbmsg.js';
 import { el } from 'hwc/control/ui.js';
+import '../plan.js'; // this machine's refusal words and confirmation table
 import { makeEditor } from './editor.js';
 import { makePlan } from './compileloop.js';
 import { makeRunData } from './rundata.js';

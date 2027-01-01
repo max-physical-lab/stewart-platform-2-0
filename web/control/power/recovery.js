@@ -34,10 +34,10 @@ const alarmOf = (name, legs) => {
   const row = rowOf(name);
   return row?.alarm ? { text: withLegs(row.alarm, legs), fix: row.out === 'calibrate', dismiss: row.out === 'dismiss' } : null;
 };
-/** The code of the hold (host/safety/powerrules.py held_code: a board state's name; the text after it is the CLI's) that refuses every motion, null while none stands. */
 /** The drives whose position is lost (none while a calibration runs): the Machine window's cells.
  *  @param {any} f */
 export const lost = (f) => (calibrating(f) ? [] : f.host.zeros?.legs ?? []);
+/** The code of the hold (host/safety/powerrules.py held_code: a board state's name; the text after it is the CLI's) that refuses every motion, null while none stands. */
 export const holdOf = (f) => f.host.power?.held?.split(':', 1)[0] ?? null;
 
 // the leg angles are not to be trusted: the alarm that says so, null while they are

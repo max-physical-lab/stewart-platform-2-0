@@ -4,6 +4,8 @@
 import { makeRegistry, groupsOf as pureGroupsOf, defaultOf as pureDefaultOf } from 'hwc/control/window/registry.js';
 import { makePlan, modeNames, phoneGroups } from 'hwc/control/plan.js';
 import { ENABLING, OFF, ON, stateOf } from 'hwc/control/gate/powerstate.js';
+import { setPlainWords } from 'hwc/control/plain.js';
+import { setConfirmTable } from 'hwc/control/proto/confirm.js';
 
 const SOURCE = {
   // the Machine window: its state, what is wrong with it, the page's one E-stop: never off the desk
@@ -57,10 +59,10 @@ const BY_COMMAND = Object.freeze({
 const NEEDS = Object.freeze({ power: 'Enable first', zeros: 'Calibrate first', pose: 'Calibrate first',
   busy: 'Still moving', camera: 'Camera offline', planner: 'Starting up', tilt_cap: 'Not set up for this ball',
   delivery: 'Needs a rebuild', kind: 'Unknown machine', unreadable: 'Something went wrong', imu_level: 'Calibrate first' });
-/** plain.js's machine tables (setPlainWords in main.js, before the page starts) */
+/** plain.js's machine tables */
 export const PLAIN_WORDS = { byCommand: BY_COMMAND, needs: NEEDS };
 
-// The confirmation table (hwc/control/proto/confirm.js setConfirmTable): what confirms each command, its wait, and the keys it is
+// The confirmation table (hwc/control/proto/confirm.js): what confirms each command, its wait, and the keys it is
 // asked and confirmed under. frame(f): the frame's fields (host/session/hostframe.py): f.host.mode, f.host.certifying, f.host.script, f.paused, f.k.
 /** @typedef {{ by: string, timeout: string, shown?: (f: any, v: any, e: any, now: any) => any, stop?: boolean, rearm?: boolean }} ConfirmEntry */
 const CONFIRM_TABLE = /** @type {Record<string, ConfirmEntry>} */ (Object.freeze({
@@ -125,3 +127,7 @@ const HELP_TEXT = [
   { title: 'Disturb', items: ['Drag pushes the plate or the ball', 'Rotate twists the plate', 'Hit knocks the plate or the ball'] },
 ];
 export { HELP_TEXT };
+
+// Every page of this machine imports this module, so both tables are in place before its first command or refusal.
+setPlainWords(PLAIN_WORDS);
+setConfirmTable(CONFIRM_TABLE);
