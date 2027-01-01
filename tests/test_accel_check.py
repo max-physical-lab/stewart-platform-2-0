@@ -10,7 +10,7 @@ from host.rules.scriptmath import Script
 from host.safety import accel
 from host.safety.accel import A_LIM
 from host.base.rate import HOST_HZ
-from host.cal.calibrate import HOME
+from tests.poses import HOME
 from tests.built import fresh_rig
 
 

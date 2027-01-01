@@ -260,7 +260,7 @@ What RL may assume it does not know after §1–§4, per parameter: the **1σ le
 | 4 | The real rolling dead band (`level.FLOOR`, 0.03° assumed) | Needs the ball on the real plate: a tilt ladder of 0.05–0.2° |
 | 5 | The camera's extrinsics (eye, axes, f) into `hw/camera.py` | Applied by the user once the real residual is seen (§4.1) |
 | 6 | Real values for: back-drive, friction, belt compliance, plate mass | No hardware data; placeholders in `simulation.md` stay randomized (§7) |
-| 7 | Task workspace size and centre (±25 mm, ±15°, ±20°) | Decides which camera poses are inside it: `CAM_POSES` (`BASES` use ±30 mm, yaw ±20°) are certified in today's motion space (`host/cal/calibrate.py`; regenerate them if the space changes) |
+| 7 | Task workspace size and centre (±25 mm, ±15°, ±20°) | Decides which camera poses are inside it (`tests/poses.py` `CAM_POSES`, the tests' set: `BASES` use ±30 mm, yaw ±20°, certified in today's motion space) |
 | 8 | The camera's lens distortion and the acrylic's index/thickness | §4.1 fits the principal point and f but assumes the rig's distortion-free pinhole + slabs; a mismatch lands in the eye and the turn (the angle margin of §7) |
 
 ## 9. Hardware requirements that fell out of phase 1 (for assembly)

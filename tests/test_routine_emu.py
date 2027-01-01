@@ -11,7 +11,7 @@ import pytest
 from host import client as hc
 from core import paths
 from core.rig import rig_of
-from host.cal.calibrate import HOME
+from tests.poses import HOME
 from host.client import cli
 from host.routines import compiled, store
 from host.rules.dynamics import model_for

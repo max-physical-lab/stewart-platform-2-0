@@ -6,7 +6,7 @@ import pytest
 
 from host.routines.generators import wave
 from host.rules import scriptmath
-from host.cal.calibrate import HOME
+from tests.poses import HOME
 
 AMP = np.array([5, 5, 10, 3, 3, 4.0])
 

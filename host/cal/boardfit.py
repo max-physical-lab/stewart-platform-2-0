@@ -10,8 +10,8 @@ intrinsics were taken through it, the plate dropped for a board stuck `under` it
 
 Why several poses: at one pose the camera's pose and the board's placement trade (one frame fixes only their product: the
 user's "match once at a good pose" re-homes exactly that pose and no other). Camera fixed in the base, board riding the plate:
-moving the plate (tilt, yaw, z) separates them (hand–eye). `calibrate.CAM_POSES` (24 certified poses, ±4° tilt, ±10° yaw,
-z ± 19 mm) is the default plan; `cov` and the rms say whether it did.
+moving the plate (tilt, yaw, z) separates them (hand–eye). Poses spread over ±4° tilt, ±10° yaw
+and z ± 19 mm do it; `cov` and the rms say whether it did.
 """
 
 from __future__ import annotations

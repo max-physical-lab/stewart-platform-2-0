@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from host.cal.calibrate import HOME
+from tests.poses import HOME
 from host.rules.excite import FULL, excite
 from host.served.realsession import Session
 from host.session import machsel

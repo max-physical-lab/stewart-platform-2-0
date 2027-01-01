@@ -17,7 +17,7 @@ from tests import geomdoc
 from host.cal import boardhome as BH
 from host.cal import geomstore as GS
 from host.cal import stickerfit as SF
-from host.cal.calibrate import CAM_POSES
+from tests.poses import CAM_POSES
 from host.cal.calstore import CalStore, Conflict
 from host.sense.board import BoardObs, VisionBoard
 from host.sense.lens import Lens

@@ -16,7 +16,7 @@ import pytest
 
 from host.base.refused import CAL_LATE, Refused, refused_for
 from host.cal import zerogate
-from host.cal.calibrate import HOME
+from tests.poses import HOME
 from host.link.calmodel import COUNT, same_zeros
 from host.rtclient.conn import RtError, RtRpcRefused
 from host.rtclient.protocol import FLAG_LINK_UP, TELEMETRY_BYTES, decode_telemetry

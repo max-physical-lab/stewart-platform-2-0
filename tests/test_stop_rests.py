@@ -15,7 +15,7 @@ from typing import Any
 import numpy as np
 import pytest
 
-from host.cal.calibrate import HOME
+from tests.poses import HOME
 from host.rtclient.conn import RtError, RtRpcRefused
 from host.served.realmove import Go
 from host.served.rtrun import RtRunner

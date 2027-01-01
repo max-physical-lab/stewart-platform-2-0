@@ -27,7 +27,7 @@ by PnP against the truth):
   * a layout fitted to the plate by D-optimal point selection (the Fisher information of the six pose parameters at equal N) gains ~1.7× in
     depth and tilt, nothing in position, and puts its points at the oblique, coarsest rim; the pose error is already 10² below the print's own
     (0.23 mm in-plane on the paper board: host/sense/board.py `map`). Not worth a detector and an id scheme of its own.
-  * boardfit (host/cal/boardfit.py) at the 24 CAM_POSES, the corners the camera sees, the same 0.3 px σ: 1σ of the camera's eye 0.011 mm
+  * boardfit (host/cal/boardfit.py) at 24 certified poses, the corners the camera sees, the same 0.3 px σ: 1σ of the camera's eye 0.011 mm
     (0.014–0.016 on the old board), its turn 0.0026° (0.0037°), the board's place 0.0067 mm and 0.0029° (0.0091, 0.0039°): −27 %, ≈ 1/√(corner count).
   Unmeasured: the real lens's blur and noise (`vision.snap`); if the real frames are sharper than σ 0.8 px and quieter than 2 grey levels,
   a `SQUARE` of 12.0 (22×22 squares, 231 valid corners against 137; the same bench: 95 % yield at σ 1.2) is the next step; the print's own scale and flatness.

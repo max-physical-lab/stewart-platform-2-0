@@ -9,7 +9,7 @@ import pytest
 from core.rig import rig_of
 from host.base.rigdata import PARK_POSE
 from host.cal import zerogate
-from host.cal.calibrate import HOME
+from tests.poses import HOME
 from host.rules.dynamics import model_for
 from host.rules.plan import Path, budget, plan_path
 from host.rules.planning import Plan, plan_move
