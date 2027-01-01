@@ -3,12 +3,14 @@ reply, and host/rtclient/machine.py refuses a daemon that speaks another)."""
 
 from __future__ import annotations
 
+import functools
 import json
 import math
 import socket
 import struct
 from typing import Any, NamedTuple
 
+from host.base.fwcfg import STEWART
 from kin.tilt import TiltCone
 
 PROTOCOL = "sp2.rt/19"  # what each version added: rtcore/crates/sp2-daemon/src/protocol.rs PROTOCOL
@@ -16,9 +18,27 @@ MAX_IPC_FRAME = 8 * 1024 * 1024
 KIND_JSON_CMD, KIND_BIN_POSE = 0x01, 0x02
 KIND_BIN_TELEMETRY, KIND_BIN_TAPE, KIND_JSON_EVENT = 0x81, 0x82, 0x83
 CMD_FREEZE_TRIM = "freeze_trim"  # IpcCommand::FreezeTrim (rtcore/crates/sp2-daemon/src/protocol.rs): a Stop's trim freeze, sent by the Stop's run (host/served/orders.py freeze_trim)
-_HEADER, _FAST_TARGET = struct.Struct("<IB"), struct.Struct("<7d")
-_TELEM, _TAPE_SAMPLE = struct.Struct("<d5BHB18dd3f3QI9dQ6I8Qd7QdQdIQ"), struct.Struct("<d6f6fHBB13df")
-TELEMETRY_BYTES, TAPE_SAMPLE_BYTES = _TELEM.size, _TAPE_SAMPLE.size
+_HEADER = struct.Struct("<IB")
+
+
+class _Layout(NamedTuple):
+    """The binary layouts for a daemon built for `n` axes (rtcore protocol/{telemetry,tape}.rs: arrays of AXES)."""
+
+    target: struct.Struct
+    telemetry: struct.Struct
+    tape: struct.Struct
+
+
+@functools.cache
+def _layout(n: int) -> _Layout:
+    return _Layout(
+        struct.Struct(f"<{n + 1}d"),
+        struct.Struct(f"<d5BHB{3 * n}dd3f3QI{n + 3}dQ{n}I8Qd7QdQdIQ"),
+        struct.Struct(f"<d{n}f{n}fHBB{2 * n + 1}df"),
+    )
+
+
+TELEMETRY_BYTES, TAPE_SAMPLE_BYTES = _layout(STEWART.n).telemetry.size, _layout(STEWART.n).tape.size
 MACHINE_STATES = ("disconnected", "handshaking", "waiting_power", "off", "enabling", "on", "stopped", "fault")
 BOARD_STATES: dict[int, str] = {0: "booting", 1: "off", 2: "enabling", 3: "on", 4: "stopped", 5: "fault", 6: "clearing"}
 DRIVE_STATES = ("on", "off", "tripped", "clearing")
@@ -114,7 +134,9 @@ class Telemetry(NamedTuple):
     def unlinked(self) -> Telemetry:
         """This frame with nothing of the board in it, as the daemon sends one while its link is down (rt_loop/frames.rs `telemetry`)."""
         flags = self.flags & ~(FLAG_LINK_UP | FLAG_CLEARABLE)
-        return self._replace(flags=flags, board_state=None, qok=0, drives=("off",) * 6, back=None, cfg=0, fw=0)
+        return self._replace(
+            flags=flags, board_state=None, qok=0, drives=("off",) * len(self.drives), back=None, cfg=0, fw=0
+        )
 
     @property
     def unreachable(self) -> bool:
@@ -184,10 +206,10 @@ def resume_params(cone: TiltCone | None) -> dict[str, Any] | None:
     }
 
 
-def pack_fast_target(kind: int, values: tuple[float, ...] | list[float], ttl_s: float) -> bytes:
-    if len(values) != 6:
-        raise ValueError(f"expected 6 values, got {len(values)}")
-    return pack_frame(kind, _FAST_TARGET.pack(*values, float(ttl_s)))
+def pack_fast_target(kind: int, values: tuple[float, ...] | list[float], ttl_s: float, n: int = STEWART.n) -> bytes:
+    if len(values) != n:
+        raise ValueError(f"expected {n} values, got {len(values)}")
+    return pack_frame(kind, _layout(n).target.pack(*values, float(ttl_s)))
 
 
 def _measured(x: float) -> float | None:
@@ -195,40 +217,42 @@ def _measured(x: float) -> float | None:
     return None if math.isnan(x) else x
 
 
-def decode_telemetry(payload: bytes) -> Telemetry:
-    if len(payload) != TELEMETRY_BYTES:
+def decode_telemetry(payload: bytes, n: int = STEWART.n) -> Telemetry:
+    layout = _layout(n).telemetry
+    if len(payload) != layout.size:
         raise ValueError(
-            f"telemetry payload length {len(payload)} != {TELEMETRY_BYTES} ({PROTOCOL}): the daemon speaks another protocol version"
+            f"telemetry payload length {len(payload)} != {layout.size} ({PROTOCOL}): the daemon speaks another protocol version"
         )
-    v = _TELEM.unpack(payload)
+    v = layout.unpack(payload)
     sc = int(v[1])
     bc = int(v[2])
     mc = int(v[3])
     dp = int(v[6])
     bb = int(v[7])
-    drives = tuple(DRIVE_STATES[(dp >> (2 * i)) & 0x3] for i in range(6))
-    back = tuple(i for i in range(6) if (bb >> i) & 1) if (bb & 0x80) else None
-    p, qc, qr = (tuple(float(x) for x in v[a : a + 6]) for a in (8, 14, 20))
+    drives = tuple(DRIVE_STATES[(dp >> (2 * i)) & 0x3] for i in range(n))
+    back = tuple(i for i in range(n) if (bb >> i) & 1) if (bb & 0x80) else None
+    p, qc, qr = (tuple(float(x) for x in v[a : a + n]) for a in (8, 8 + n, 8 + 2 * n))
+    at = 8 + 3 * n  # (theta_s)
     st, mk = (
         MACHINE_STATES[sc] if sc < len(MACHINE_STATES) else "fault",
         MODE_KINDS[mc] if mc < len(MODE_KINDS) else "Hold",
     )
-    th, j50, j99, jmx = map(float, v[26:30])
+    th, j50, j99, jmx = map(float, v[at : at + 4])
     t0 = float(v[0])
     qk = int(v[4])
     fl = int(v[5])
-    tk = int(v[30])
-    ov = int(v[31])
-    tr = int(v[32])
-    cfg = int(v[33])
-    t_read, now, off, link = tuple(map(float, v[34:40])), float(v[40]), float(v[41]), float(v[42])
-    sv = int(v[43])
-    relabels = tuple(int(x) for x in v[44:50])
-    link_counts: dict[str, float] = {k: int(x) for k, x in zip(LINK_COUNTS, v[50:58], strict=True)}
-    link_counts["max_gap"] = float(v[58])
-    engine: dict[str, int] = dict(zip(ENGINE_COUNTS, (int(x) for x in v[59:66]), strict=True))
-    gyro_code = int(v[67])
-    fw = int(v[69])
+    tk, ov, tr, cfg = (int(x) for x in v[at + 4 : at + 8])
+    at += 8
+    t_read, (now, off, link) = tuple(map(float, v[at : at + n])), map(float, v[at + n : at + n + 3])
+    at += n + 3
+    sv = int(v[at])
+    relabels = tuple(int(x) for x in v[at + 1 : at + 1 + n])
+    at += 1 + n
+    link_counts: dict[str, float] = {k: int(x) for k, x in zip(LINK_COUNTS, v[at : at + 8], strict=True)}
+    link_counts["max_gap"] = float(v[at + 8])
+    engine: dict[str, int] = dict(zip(ENGINE_COUNTS, (int(x) for x in v[at + 9 : at + 16]), strict=True))
+    gyro_resid, gyro_code, aim_age, fw, trim_drops = v[at + 16 :]
+    gyro_code = int(gyro_code)
     return Telemetry(
         t0,
         st,
@@ -253,36 +277,38 @@ def decode_telemetry(payload: bytes) -> Telemetry:
         off,
         link,
         relabels,
-        fw,
+        int(fw),
         back,
         sv,
         link_counts,
         engine,
-        _measured(v[66]),
+        _measured(gyro_resid),
         GYRO_STATES[gyro_code] if gyro_code < len(GYRO_STATES) else f"unknown gyro state {gyro_code}",
-        _measured(v[68]),
-        int(v[70]),
+        _measured(aim_age),
+        int(trim_drops),
     )
 
 
-def decode_tape_batch(payload: bytes) -> list[TapeSample]:
-    if len(payload) % TAPE_SAMPLE_BYTES != 0:
+def decode_tape_batch(payload: bytes, n: int = STEWART.n) -> list[TapeSample]:
+    layout = _layout(n).tape
+    if len(payload) % layout.size != 0:
         raise ValueError(
-            f"tape batch length {len(payload)} not multiple of {TAPE_SAMPLE_BYTES} ({PROTOCOL}): the daemon speaks another protocol version"
+            f"tape batch length {len(payload)} not multiple of {layout.size} ({PROTOCOL}): the daemon speaks another protocol version"
         )
-    rows = (_TAPE_SAMPLE.unpack_from(payload, off) for off in range(0, len(payload), TAPE_SAMPLE_BYTES))
+    rows = (layout.unpack_from(payload, off) for off in range(0, len(payload), layout.size))
+    at = 2 * n + 4  # (t_read)
     return [
         TapeSample(
             float(v[0]),
-            tuple(map(float, v[1:7])),
-            tuple(map(float, v[7:13])),
-            int(v[13]),
-            int(v[14]),
-            int(v[15]),
-            tuple(map(float, v[16:22])),
-            float(v[22]),
-            tuple(map(float, v[23:29])),
-            float(v[29]),
+            tuple(map(float, v[1 : 1 + n])),
+            tuple(map(float, v[1 + n : 1 + 2 * n])),
+            int(v[2 * n + 1]),
+            int(v[2 * n + 2]),
+            int(v[2 * n + 3]),
+            tuple(map(float, v[at : at + n])),
+            float(v[at + n]),
+            tuple(map(float, v[at + n + 1 : at + 2 * n + 1])),
+            float(v[at + 2 * n + 1]),
         )
         for v in rows
     ]

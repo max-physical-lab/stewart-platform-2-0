@@ -193,9 +193,9 @@ class RtRunner:
                 # tape keeps them (#1327: every read was stamped with its STATUS's arrival, θ 0)
                 nan, theta = float("nan"), self.host.sync.theta
                 for t, s in timed:
-                    ok = [(s.qok >> i) & 1 for i in range(6)]
-                    st_t = [s.t_read[i] if ok[i] else nan for i in range(6)]
-                    q_r = [s.q_read[i] if ok[i] else nan for i in range(6)]
+                    ok = [(s.qok >> i) & 1 for i in range(len(s.q_read))]
+                    st_t = [t_i if k else nan for t_i, k in zip(s.t_read, ok, strict=True)]
+                    q_r = [q_i if k else nan for q_i, k in zip(s.q_read, ok, strict=True)]
                     rec.record_tick(t, theta, s.q_cmd, s.pose, st_t, q_r, s.aim_age_ms)
 
     def z_geom(self) -> np.ndarray:
