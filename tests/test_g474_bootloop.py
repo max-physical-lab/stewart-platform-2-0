@@ -71,8 +71,7 @@ def drill_findings(root: Path) -> list[str]:
         bad.append("main.c: the drill is not before hal_usb_init(): it must fault before the USB is up")
     elif (
         not re.search(r"if\s*\(trap\)\s*DRILL_FAULT\(\)", main)
-        or "fw_bootdrill_next(TAMP->BKP31R," not in main
-        or "hal_reset_csr" not in main
+        or not re.search(r"fw_bootdrill_next\(TAMP->BKP31R,\s*\(hal_reset_csr", main)
     ):
         bad.append(
             "main.c: the drill does not fault only while its own count (BKP31R, fw_bootdrill_next, the raw flags hal_reset_csr) says so: a failed breaker would leave a loop"
