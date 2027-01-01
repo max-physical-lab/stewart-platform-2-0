@@ -2,6 +2,7 @@
 check_run, asked by host/served/realcmd.py run). One that only ends motion, drive power or the use of the machine (the verb table's `only_ends`)
 runs with its client gone too, unless another leads by then; a Stop runs whoever leads."""
 
+from hwc.serve.inbox import CAP
 from host.session.policy import new_lease
 from host.session.holding import HOLDS as holding
 from hwc.serve.control import holdrecord
@@ -471,3 +472,14 @@ def test_the_wait_is_refused_while_another_page_leads_and_leaves_a_lapsed_lease_
 
 def test_only_the_wait_of_the_idle_park_takes_no_lease():
     assert {(v.name, v.unled) for v in VERBS.rows() if v.unled} == {("park", ("after",))}
+
+
+def test_a_command_the_full_queue_refuses_ends_nothing_that_was_asked_before_it(hub):
+    hub.send(A, dict(IDLE))
+    hub.send(A, {"type": "mode", "mode": "balance"})  # a start, queued
+    for _ in range(CAP - hub.live.inbox.qsize()):
+        hub.live.inbox.put(B, dict(WAIT))
+    hub.send(A, dict(IDLE))  # it would supersede the start: refused, so it does not
+    assert "the host is behind" in hub.refusals(A)[-1]
+    hub.turn()
+    assert [m["mode"] for _, m in hub.ran if m["type"] == "mode"] == ["idle", "balance"]

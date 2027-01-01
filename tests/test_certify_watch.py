@@ -181,7 +181,7 @@ def test_a_stop_command_runs_on_its_own_thread_and_voids_the_drives_certified_be
     started: list = []
     live.policy, live.stops.epoch = verbs.policy_for("real"), 0
     live.stops.lock = threading.Lock()
-    live.inbox = SimpleNamespace(put=lambda page, msg: [])
+    live.inbox = SimpleNamespace(put=lambda page, msg: [], full=lambda page, msg: None)
     live.stops.admitted = {}
     live.stops.queue = SimpleNamespace(submit=lambda key, page, msg: started.append(msg["type"]))
     monkeypatch.setattr(reallive.realcmd, "admit", lambda live, msg, page: True)

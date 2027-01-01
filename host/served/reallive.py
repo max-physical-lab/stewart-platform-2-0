@@ -448,6 +448,11 @@ class RealLive:
             self._out(realcmd.refused(msg, why, page))
             return False
         epoch = self.stops.take_admitted(key)
+        if (
+            not is_stop and (why := self.inbox.full(page, msg)) is not None
+        ):  # (before the stamp: a command never queued ends nothing)
+            self._out(realcmd.refused(msg, why, page))
+            return False
         if is_stop:
             self._stopped_here.add(key)  # (before it is queued: the command thread must find it marked)
         else:
