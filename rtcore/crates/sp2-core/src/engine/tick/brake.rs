@@ -102,7 +102,7 @@ impl ControlEngine {
         if !vmax_deg.is_finite() || vmax_deg <= STILL_DEG_S || !self.last_raw_t.is_finite() {
             return false;
         }
-        let dur = brake_durations(&self.ik, &self.last_raw_q, &v0, self.pose_filter.rho_max());
+        let dur = brake_durations(&v0, self.pose_filter.rho_max());
         self.mode = ControlMode::CrankBrake {
             q0: self.last_raw_q,
             v0,

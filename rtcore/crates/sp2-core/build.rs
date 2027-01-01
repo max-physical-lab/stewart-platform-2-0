@@ -46,6 +46,7 @@ const WANTED: &[(&str, &str, &str)] = &[
     ("MAX_FRAME", "FW_MAX_FRAME", "usize"),
     ("MAX_TEXT", "FW_MAX_TEXT", "usize"),
     ("AUX_TEXT", "FW_AUX_TEXT", "usize"),
+    ("ENDLESS", "FW_ENDLESS", "bool"),
 ];
 
 /// The per-axis numbers (the Rust name, the C expression of axis `i`): each a `[f64; AXES]`. An envelope that is centred on where a drive's
@@ -56,6 +57,10 @@ const PER_AXIS: &[(&str, &str)] = &[
     ("Q_LO", "FW_Q_LO_OF(i, 0.0)"),
     ("Q_HI", "FW_Q_HI_OF(i, 0.0)"),
 ];
+
+/// What only an endless machine's header says: what each axis can follow (`FW_ACCEL_LIM_OF` is then the guard's threshold, over it by
+/// the wire's rounding).
+const ENDLESS_PER_AXIS: (&str, &str) = ("ACCEL", "FW_ACCEL_OF(i)");
 
 /// A C literal's value as the probe printed it (`f`: a floating type, `i`: an integer) for a Rust constant of type `ty`: a float under an
 /// integer type stops the build naming its macro and value.
@@ -177,6 +182,12 @@ fn main() -> Result<(), String> {
     }
     let out_dir = PathBuf::from(std::env::var("OUT_DIR").map_err(|e| e.to_string())?);
 
+    let endless = machine == "gimbal";
+    let per_axis: Vec<_> = PER_AXIS
+        .iter()
+        .chain(endless.then_some(&ENDLESS_PER_AXIS))
+        .collect();
+
     let mut source = String::from("#include <stdio.h>\n");
     let mut texts = std::collections::HashMap::new();
     for file in HEADERS {
@@ -205,7 +216,7 @@ fn main() -> Result<(), String> {
     for name in &types {
         writeln!(source, "    SHOW(\"{name}\", {name});").map_err(|e| e.to_string())?;
     }
-    for (rust, c) in PER_AXIS {
+    for (rust, c) in &per_axis {
         writeln!(
             source,
             "    for (int i = 0; i < FW_N; i++) SHOW(\"{rust}\", {c});"
@@ -240,7 +251,7 @@ fn main() -> Result<(), String> {
         )
         .map_err(|e| e.to_string())?;
     }
-    for (rust, c) in PER_AXIS {
+    for (rust, c) in &per_axis {
         let each: Vec<String> = read
             .iter()
             .filter(|v| v.0 == *rust)
