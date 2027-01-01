@@ -77,7 +77,7 @@ BUILDS = {
         ("tests/realws.py", "tests/emufix.py")
         + tuple(f"host/emu/{m}.py" for m in ("process", "emulator", "board", "world", "cmachine", "lib"))
         # the simulator runs the core in its own process
-        + ("host/session/siminproc.py", "host/session/simulate.py", "host/session/simtrial.py", "ident/sim.py"),
+        + ("host/session/siminproc.py", "host/session/simulate.py", "host/session/simtrial.py"),
     ),
 }
 HEAVY = {"plant/plant.py", "host/rules/dynamics.py", "space/scene.py", "twin/mjcf.py"}  # MuJoCo models, the meshes

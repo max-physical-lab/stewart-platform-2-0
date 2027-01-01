@@ -7,8 +7,29 @@ from __future__ import annotations
 import numpy as np
 
 from host.emu.camwire import CamWire
+from host.session.host import Follow
 from host.session.siminproc import assemble
 from host.emu.worldwire import WorldWire
+from host.tapes.runlog import Recorder
+from hw.ball import BENCH
+from hw.camera import CameraSpec
+from plant.apart import Apart
+from plant.plant import Plant
+
+
+def stream(pose_of_t, seconds: float):
+    """The host alone (no wire) streaming `pose_of_t` (s from the start -> mm, deg; host/session/host.py Follow) for `seconds` on
+    the bench ball's plant: the Run (host/tapes/runlog.py) it leaves."""
+    p = Plant(BENCH)
+    sim = assemble(  # booted before the runner is made: the stream's clock starts after the boot's plant seconds (#556)
+        np.random.default_rng(0), plant=p, usb=False, eager=True
+    )
+    sim.runner.on_tick.append(Apart(p).tick)  # two parts of the machine that meet end the run (plant/apart.py)
+    t0 = p.t  # the stream's clock: its first tick is t0 (Follow's origin)
+    sim.host.mode = Follow(pose_of_t)
+    rec = Recorder().attach(sim.host, sim.machine)
+    sim.runner.advance(t0 + seconds)
+    return rec.run(latency=CameraSpec().latency)
 
 
 class World:

@@ -2,7 +2,7 @@
 (host/emu/cmachine.py wired), the host calibrated to it (the magnets' zero error) and the runner stepping them on the plant's clock
 (host/session/runner.py). Its draws come from `rng` in one order: the magnets, the clocks, then the firmware's and the USB's. The one assembly
 of the balance lag's fit and the balance trial (host/session/simtrial.py), the agent page's runs (host/session/simulate.py), the identification's simulated
-machine (ident/sim.py) and the tests that drive the machine directly."""
+machine (host/session/delivery.py) and the tests that drive the machine directly."""
 
 from __future__ import annotations
 
@@ -58,7 +58,6 @@ def assemble(
     events=(),
     usb: bool = True,
     zero=None,
-    cam_off=None,
     eager: bool = False,
 ) -> Sim:
     """`booted`: on at pose 0; else powered
@@ -68,9 +67,7 @@ def assemble(
     `events`: [(t, fn(plant))] disturbances (host/session/runner.py). `usb`: False drops the USB model: the host's tick reaches the machine at once
     (the lumped run, host/session/simtrial.py), True the link of host/link/usb.py. `sensor` is the camera the runner reads (None: none).
     The host's calibration is the machine's own (calibrate_host).
-    `zero` (crank rad, 6): the encoders' zero error the host is not told, set after that calibration so it never sees it; `cam_off`:
-    the sensor's hidden offset from the rig's (host/cal/extrinsics.py moved), applied to `sensor` likewise. Both are the truth an
-    identification run is judged against (ident/sim.py World); with neither, this is the machine as the host has it.
+    `zero` (crank rad, 6): the encoders' zero error the host is not told, set after that calibration so it never sees it.
     `eager`: a lumped machine (usb False) boots now, before the runner is made, instead of at its first call. Lazily it boots inside the
     first run's window: the boot's plant seconds (~6.3 s measured, #556) then pass before the first host tick, and a run shorter than that
     records no tick at all. The runner's clock starts at the booted machine (its first tick is the run's first)."""
@@ -98,10 +95,6 @@ def assemble(
         zero is not None
     ):  # after the host's calibration: the hidden zero error is not in it (CMachine.set_zero: before the boot)
         machine.set_zero(zero)
-    if sensor is not None and cam_off is not None:
-        from ..sense.geometry import moved
-
-        sensor.cam = moved(sensor.cam, cam_off)
     if eager and booted:  # (after the calibration and the hidden zero: a booted G474 refuses set_zero)
         machine.boot()
     return Sim(p, machine, link, host, Runner(host, machine, sensor, events, link=link))

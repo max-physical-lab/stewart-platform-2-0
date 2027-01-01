@@ -70,7 +70,7 @@
 ## 重複與撞名
 
 - **操作面**：`web/control/` 與 `host.client power` 各帶一套 enable／release／stop 安全規則。要收斂時以「一台機器一個擁有者、頁面是客戶端」為準，不是合併檔案。
-- **量不同東西的「延遲／誤差」**：`host/tapes/tapestat.py`（指令→讀回，每次 run 結束都算）、`ident/latency.py`（相機曝光→主機）。
+- **量不同東西的「延遲／誤差」**：`host/tapes/tapestat.py`（指令→讀回，每次 run 結束都算）、`ident/camlatency.py`（相機曝光→主機）。
 
 ## bench/
 

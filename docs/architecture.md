@@ -345,7 +345,7 @@ host 回應
 | `emu`（預設） | `RtMachine` 經 `sp2-daemon` 接 `host/emu/emulator.py` 的 pty；另一端是實機同一份 C 韌體（`firmware/g474/core`）加 plant 與六顆驅動器模型（`host/emu/`），說 G474 USB 協定；可注入故障 | playground（felix SIM hub）、沒有硬體時把實機路徑從頭測到尾 |
 | `real:<device>` | `RtMachine`（`host/rtclient/machine.py`）經 `sp2-daemon` 寫到真的串列／CDC（`rtcore/crates/sp2-daemon/src/serial_port.rs`，flock＋TIOCEXCL），讀 G474 的 STATUS | 實機 |
 
-- **行程內的同一台機器**：研究與批次（`host/session/simulate.py`、`host/session/simtrial.py`、`tests/simworld.py`）不開 hub，用 `host/session/siminproc.py` `assemble` 在行程內組 `CMachine`（同一份 C 韌體＋六顆驅動器與 CAN 匯流排＋plant，經 `host/link/usb.py` 的模擬 USB：延遲、遲到、掉幀、tick 抖動），用自己的時間。不經判定的：`ident/sim.py` 與 `host/session/delivery.py` 的原始階躍／掃掠（量測本身即實驗，理由寫在各檔）。Balance 的準入（`modegate`）需要真機的狀態與階梯證據，行程內沒有，不在此判定。
+- **行程內的同一台機器**：研究與批次（`host/session/simulate.py`、`host/session/simtrial.py`、`tests/simworld.py`）不開 hub，用 `host/session/siminproc.py` `assemble` 在行程內組 `CMachine`（同一份 C 韌體＋六顆驅動器與 CAN 匯流排＋plant，經 `host/link/usb.py` 的模擬 USB：延遲、遲到、掉幀、tick 抖動），用自己的時間。不經判定的：`host/session/delivery.py` 的原始階躍／掃掠（量測本身即實驗，理由寫在各檔）。Balance 的準入（`modegate`）需要真機的狀態與階梯證據，行程內沒有，不在此判定。
 
   運動請求的判定與 served 共用同一套規則（`host/safety/admission.py`）：腳本的拒絕條件與 k 減速相同（上限是主機的曲柄速度與加速度），`simulate` 依 k 把同一條路徑放慢。但結果不等於 served：`host/session/scenarios.py` 的 `SCENARIOS`（heave、tilt、sway、fast、hold、push…）只在行程內跑，served hub 從不執行它們；served 只跑已存的 Routine（`host/routines/generators` 生成，`host/served/realscripts.py` 起跑；served 不放慢，超限就拒絕）。`simtrial` 的底座移動過加速度界。
 - **線上格式只有一份**：`host/link/wire.py`（COBS 分幀 + CRC-16、小端；TARGET／POWER／CONFIG 向下，STATUS／REPLY 向上）。行程內 `CMachine` 的下行是 wire 位元組（`CMachine.send` 把 TARGET 編好交給 C 的 app，`host/link/usb.py` 只排時間），上行直接讀核心的狀態。

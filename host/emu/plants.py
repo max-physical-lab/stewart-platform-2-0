@@ -70,7 +70,7 @@ class MujocoPlant:
 
     @classmethod
     def around(cls, plant, log: Record) -> "MujocoPlant":
-        """A Plant the caller built (its ball placed, its drive refit: ident/sim.py, evals/scenarios.py), made cold (its drives
+        """A Plant the caller built (its ball placed, its drive refit: evals/scenarios.py), made cold (its drives
         off: the firmware boots them)."""
         for dv in plant.drives:
             dv.enabled = False
