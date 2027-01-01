@@ -168,10 +168,12 @@ bool ua_reply_is(int i, uint16_t seq, bool ok, const char *text) {
 /* ---- tests ---- */
 
 
+#if FW_ESP
 void ua_esp_line(double now, uint32_t seq) {
     char body[32], line[80];
     snprintf(body, sizeof body, "ESP,%lu,%lu", (unsigned long)seq, (unsigned long)(seq * 20U));
     size_t n = nmea_format(line, sizeof line, body);
     fw_app_aux_rx(&r.a, now, (const uint8_t *)line, n, 0);
 }
+#endif
 

@@ -162,9 +162,8 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
  * and the acceleration ceiling are the machine's (machine.h). The slew below is the host's own
  * certified motor ceiling at the crank, not a limit of ours: a faster step is cut to it, counted. */
 #define FW_REWRITES 3
-#define FW_SLEW (FW_RPM_MAX * 2 * 3.14159265358979323846 / 60.0 / FW_RATIO) /* crank rad/s */
 #define FW_SLEW_DT 0.01          /* the time one TARGET may be credited with (s): after a gap the step is no larger than this */
-#define FW_SLEW_OF(i) (FW_RPM_MAX * 2 * 3.14159265358979323846 / 60.0 / FW_RATIO_OF(i)) /* the same per drive: what the core uses */
+#define FW_SLEW(i) (FW_RPM_MAX * 2 * 3.14159265358979323846 / 60.0 / FW_RATIO_OF(i)) /* crank rad/s, per drive */
 /* a TARGET sequence whose second divided difference exceeds the machine's FW_ACCEL_LIM is a fault
  * (targets held at the measured pose, drives never released) */
 #define FW_ACCEL_LIM_RAD (FW_ACCEL_LIM * 3.14159265358979323846 / 180.0) /* crank rad/s^2 */

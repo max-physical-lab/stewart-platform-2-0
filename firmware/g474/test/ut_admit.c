@@ -119,7 +119,7 @@ static void a_speed_above_certified_slew_within_accel_is_cut_and_counted_not_a_f
         q[0] = pos;
         double prev = w.f.leg[0].cmd;
         send(q, k);
-        CHECK(w.f.state == FW_ON && fabs(w.f.leg[0].cmd - prev) <= FW_SLEW * dt + 1e-12);
+        CHECK(w.f.state == FW_ON && fabs(w.f.leg[0].cmd - prev) <= FW_SLEW(0) * dt + 1e-12);
     }
     CHECK(w.f.state == FW_ON && w.f.usb_slewed > slewed0);
 }
@@ -130,7 +130,7 @@ static void the_first_target_after_enable_walks_from_the_held_pose(void) {
     zeros(q);
     q[2] = -1.0; /* far from the held pose, inside the envelope */
     send(q, 0);
-    CHECK(w.f.state == FW_ON && fabs(w.f.leg[2].cmd + FW_SLEW * FW_SLEW_DT) < 1e-9); /* a bounded first step, not the jump */
+    CHECK(w.f.state == FW_ON && fabs(w.f.leg[2].cmd + FW_SLEW(2) * FW_SLEW_DT) < 1e-9); /* a bounded first step, not the jump */
     CHECK(fabs(w.f.leg[2].target - fw_motor(&w.f, 2, w.f.leg[2].cmd)) < 1e-12);
 }
 
@@ -149,7 +149,7 @@ static void the_first_target_after_a_resume_walks_from_the_measured_pose(void) {
     CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE)); /* resume where it stands */
     CHECK(w.f.state == FW_ON);
     send(q, 60);
-    CHECK(w.f.state == FW_ON && fabs(w.f.leg[2].cmd - FW_SLEW * FW_SLEW_DT) < 1e-9); /* one bounded step from the measured pose */
+    CHECK(w.f.state == FW_ON && fabs(w.f.leg[2].cmd - FW_SLEW(2) * FW_SLEW_DT) < 1e-9); /* one bounded step from the measured pose */
     send(q, 61);
     CHECK(w.f.leg[2].cmd < 0.5 && w.f.state == FW_ON); /* still walking there */
 }
@@ -266,7 +266,7 @@ static void the_playout_never_extrapolates_past_the_certified_range(void) {
         q[0] = pos;
         send(q, k);
     }
-    CHECK(v_cruise * dt < FW_SLEW * dt);
+    CHECK(v_cruise * dt < FW_SLEW(0) * dt);
     for (int j = 1; j <= cruise_n; j++, k++) {
         q[0] = j == cruise_n ? hi : pos + v_cruise * dt * j;
         send(q, k);

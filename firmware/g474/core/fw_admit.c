@@ -121,7 +121,7 @@ static bool slew_clip(const fw_t *f, const double *q, double dt, double *a) {
     double d = dt < 0.0 ? 0.0 : dt > FW_SLEW_DT ? FW_SLEW_DT : dt;
     bool cut = false;
     for (int i = 0; i < FW_N; i++) {
-        double c = f->leg[i].cmd, step = FW_SLEW_OF(i) * d;
+        double c = f->leg[i].cmd, step = FW_SLEW(i) * d;
         a[i] = q[i] > c + step ? c + step : q[i] < c - step ? c - step : q[i];
         cut = cut || a[i] != q[i];
     }
@@ -181,7 +181,7 @@ bool fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged) {
         return false;
     }
     double dt = chained ? tag - f->last_tag : !isnan(f->last_arr) ? now - f->last_arr : FW_SLEW_DT;
-    double a[FW_N], v[FW_N];
+    double a[FW_N], v[FW_N] = {0};
     if (!accel_check(f, q, dt, v)) return false;
     bool cut = slew_clip(f, q, dt, a);
     if (cut) f->usb_slewed++;

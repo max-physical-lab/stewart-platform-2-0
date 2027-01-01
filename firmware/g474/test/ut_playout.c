@@ -29,16 +29,16 @@ void ut_playout(void) {
     double t1[3] = {0, 1.25e-3, 2.5e-3}, x1[3] = {0, 0.015, 0.015 + 0.0045};
     CHECK(reversal(t1, x1) <= 1e-12);
     /* full speed, then an instant stop */
-    double t2[3] = {0, 1.25e-3, 2.5e-3}, x2[3] = {0, FW_SLEW * 1.25e-3, FW_SLEW * 1.25e-3};
+    double t2[3] = {0, 1.25e-3, 2.5e-3}, x2[3] = {0, FW_SLEW(0) * 1.25e-3, FW_SLEW(0) * 1.25e-3};
     CHECK(reversal(t2, x2) <= 1e-12);
     /* full speed at the least spacing, then a stop */
-    double t3[3] = {0, FW_PLAY_DT, 2 * FW_PLAY_DT}, x3[3] = {0, FW_SLEW * FW_PLAY_DT, FW_SLEW * FW_PLAY_DT};
+    double t3[3] = {0, FW_PLAY_DT, 2 * FW_PLAY_DT}, x3[3] = {0, FW_SLEW(0) * FW_PLAY_DT, FW_SLEW(0) * FW_PLAY_DT};
     CHECK(reversal(t3, x3) <= 1e-12);
     /* every pair of spacings the admitted speeds allow (the probe's grid) */
     static const double sp[] = {0.00025, 0.00050, 0.00125, 0.0025, 0.005, 0.01};
     for (int a = 0; a < 6; a++)
         for (int b = 0; b < 6; b++) {
-            double t[3] = {0, sp[a], sp[a] + sp[b]}, x[3] = {0, FW_SLEW * sp[a], FW_SLEW * sp[a]};
+            double t[3] = {0, sp[a], sp[a] + sp[b]}, x[3] = {0, FW_SLEW(0) * sp[a], FW_SLEW(0) * sp[a]};
             CHECK(reversal(t, x) <= 1e-12);
         }
 }

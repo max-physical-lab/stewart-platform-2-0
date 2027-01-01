@@ -168,7 +168,7 @@ static bool restart_seen_at(double d, double el, bool gave, int state) {
 
 static void the_restart_bounds_are_exact(void) {
     boot(LANDING, 0, NULL);
-    const double tol = FW_JUMP_TOL, rest = FW_REST_OF(0), ceil = FW_SLEW;
+    const double tol = FW_JUMP_TOL, rest = FW_REST_OF(0), ceil = FW_SLEW(2); /* (the leg restart_seen_at moves) */
     const double m = FW_JUMP_MARGIN * ceil;
     CHECK(!restart_seen_at(rest * 0.5 + tol - 1e-4, 0.5, true, FW_OFF)); /* drift: just under the bound, after a give-up: kept */
     CHECK(restart_seen_at(rest * 0.5 + tol + 1e-4, 0.5, true, FW_OFF));  /* just over: a restart */

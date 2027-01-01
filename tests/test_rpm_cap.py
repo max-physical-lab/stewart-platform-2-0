@@ -49,7 +49,6 @@ def test_the_stall_trip_is_derived_from_the_cap():
 
 
 def test_the_firmwares_slew_is_the_motor_cap():
-    """hw/servo.py RPM_MAX owns the cap: the header's FW_RPM_MAX and the slew FW_SLEW (the same cap at the crank)
-    are copies of it, so each is pinned here."""
+    """hw/servo.py RPM_MAX owns the cap: the header's FW_RPM_MAX is a copy of it, pinned here (the core's slew
+    FW_SLEW(i) is that cap through each drive's gear)."""
     assert const("RPM_MAX") == RPM_MAX
-    assert const("SLEW") == pytest.approx(RPM_MAX * RPM / const("RATIO"))
