@@ -123,8 +123,9 @@ def test_a_caller_whose_group_is_killed_mid_write_leaves_the_flash_and_the_hub_s
 
 def test_a_cut_flash_is_finished_by_the_next_run_with_no_image_named(tmp_path):
     env, log, pend = _rig(
-        tmp_path, 'echo "flash $*" >> LOG\n', loaded=False
+        tmp_path, 'echo "flash $*" >> LOG\necho "machine $SP2_MACHINE" >> LOG\n', loaded=False
     )  # (the hub is not in launchd: the worker that stopped it was killed)
+    env.pop("SP2_MACHINE", None)
     img = _firmware_image(tmp_path / "img.bin")
     pend.parent.mkdir(parents=True)
     pend.write_text(f"{img}\n")
@@ -139,6 +140,7 @@ def test_a_cut_flash_is_finished_by_the_next_run_with_no_image_named(tmp_path):
     )
     calls = _calls(log)
     pin, staged = _staged_pin(calls, img)
+    assert "machine stewart" in calls  # (the board in DFU is named for flash.sh)
     assert f"flash {staged}" in calls and any(c.startswith("launchctl bootstrap") for c in calls), (
         p.stdout,
         p.stderr,
@@ -373,20 +375,81 @@ def test_nothing_is_written_to_a_board_the_image_is_not_for(tmp_path, image, nam
     assert p.returncode != 0 and says in p.stderr and not _calls(log), (p.stdout, p.stderr, _calls(log))
 
 
-def test_locking_the_boot_pin_changes_two_bits_and_their_complements():
-    old = struct.pack("<II", 0xFFEFF8AA, 0x00100755) + bytes(range(40))
-    new = target.boot_from_flash(old)
-    value, complement = struct.unpack_from("<II", new)
-    assert value == (0xFFEFF8AA & ~(1 << 26)) | (1 << 27) and complement == value ^ 0xFFFFFFFF and new[8:] == old[8:]
-    with pytest.raises(target.Refused):
-        target.boot_from_flash(struct.pack("<II", 0xFFEFF8AA, 0) + bytes(40))
-
-
 def test_the_port_is_picked_by_the_boards_product_string_never_by_its_place():
     ports = [("/dev/cu.usbmodem1", "canable gs_usb"), ("/dev/cu.usbmodem2", "G474 controller")]
-    assert target.pick_port("stewart", ports) == "/dev/cu.usbmodem2" and target.pick_port("gimbal", []) == ""
-    with pytest.raises(target.Refused):
-        target.pick_port("gimbal", ports)
+    assert target.pick_port("stewart", ports) == "/dev/cu.usbmodem2" and target.pick_port("gimbal", ports) == ""
+
+
+@pytest.mark.parametrize("returns", [True, False], ids=["its-port-returns", "only-another-port-returns"])
+def test_flash_sh_tells_the_right_port_to_go_to_dfu_and_waits_for_the_right_one(tmp_path, returns):
+    bindir, ports, mine, other = (tmp_path / n for n in ("bin", "ports", "cu.usbmodem2", "cu.usbmodem1"))
+    bindir.mkdir()
+    fake = tmp_path / "py" / "serial" / "tools"
+    fake.mkdir(parents=True)
+    (fake.parent / "__init__.py").write_text("")
+    (fake / "__init__.py").write_text("")
+    (fake / "list_ports.py").write_text(
+        "import types\ndef comports():\n"
+        f"    lines = open({str(ports)!r}).read().splitlines()\n"
+        "    return [types.SimpleNamespace(device=d, product=p) for d, p in (ln.split('=') for ln in lines)]\n"
+    )
+    ports.write_text(f"{other}=canable gs_usb\n{mine}=G474 controller\n")
+    other.touch()
+    mine.touch()
+    after = "" if returns else f"echo '{other}=canable gs_usb' > {ports}"
+    _stub(
+        bindir,
+        "dfu-util",
+        SIZE + f'case "$1" in -l) [ ! -s {mine} ] || echo "Found DFU: [0483:df11]" ;; *) echo "Download done."; {after} ;; esac\n',
+    )
+    img = tmp_path / "img.bin"
+    img.write_bytes(STEWART)
+    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "PYTHONPATH": str(tmp_path / "py")}
+    p = subprocess.run(
+        ["sh", str(ROOT / "firmware/g474/flash.sh"), str(img)], env=env, capture_output=True, text=True, timeout=60, check=False
+    )
+    assert mine.read_text() == "DFU!\n" and other.read_text() == "", (p.stdout, p.stderr)
+    assert (p.returncode == 0) == returns and (f"running: {mine}" in p.stdout) == returns, (p.stdout, p.stderr)
+
+
+@pytest.mark.parametrize(
+    ("image", "named", "layout", "written"),
+    [
+        (STEWART, "stewart", "", True),
+        (GIMBAL, "gimbal", "", False),
+        (STEWART, "stewart", "256*02Kg", True),
+        (STEWART, "stewart", "64*02Kg", False),
+        (GIMBAL, "gimbal", "64*02Kg", True),
+        (GIMBAL, "gimbal", "256*02Kg", False),
+    ],
+)
+def test_a_board_whose_size_register_does_not_read_is_judged_by_its_dfu_layout(tmp_path, image, named, layout, written):
+    """With neither, the Stewart's board is still written (its recovery must not need a person); no other is."""
+    bindir, log = tmp_path / "bin", tmp_path / "dfu.log"
+    bindir.mkdir()
+    name = f', alt=0, name="@Internal Flash   /0x08000000/{layout}"' if layout else ""
+    _stub(
+        bindir,
+        "dfu-util",
+        f"case \"$*\" in -l) echo 'Found DFU: [0483:df11]{name}' ;; *-U*) exit 74 ;; *) echo written >> {log}; echo 'Download done.' ;; esac\n",
+    )
+    img = tmp_path / "img.bin"
+    img.write_bytes(image)
+    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "SP2_MACHINE": named}
+    p = subprocess.run(
+        ["sh", str(ROOT / "firmware/g474/flash.sh"), "--no-port-wait", str(img)],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert (p.returncode == 0) == written == bool(_calls(log)), (p.stdout, p.stderr)
+
+
+def test_the_option_area_is_as_long_as_the_boards_dfu_layout_says():
+    listing = 'Found DFU: [0483:df11] alt=1, name="@Option Bytes   /0x1FFF7800/01*40Be", serial="x"'
+    assert target.layout_bytes(listing, 1, target.OPTION_ADDR) == 40
 
 
 def _drill(tmp_path: Path, good: bool = True):

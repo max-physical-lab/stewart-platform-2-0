@@ -275,7 +275,7 @@ def test_the_usb_dfu_path_is_exactly_as_it_was_and_the_fan_comes_after_it():
     # needed; 12-13 boot-loop breaker, firmware/g474/core/fw_bootloop.c) and the DFU check: the ROM jump is the same code and comes before the clocks, the fan after them. A DFU jump is always after NVIC_SystemReset (usb_link.c watch_dfu), so PE4 is in the reset state
     # when it runs, and the board's pull-down holds the gate low then (docs/hardware/controller-g474.md, the motor supply).
     assert body.startswith(
-        "int main(void) { hal_mpwr_init(); SCB->VTOR = FLASH_BASE; fw_reset reset = hal_reset_cause(); dfu_if_asked(reset); __HAL_DBGMCU_FREEZE_IWDG(); hal_dog_boot(); HAL_Init();"
+        "int main(void) { #if FW_SUPPLY_SWITCH hal_mpwr_init(); #endif SCB->VTOR = FLASH_BASE; fw_reset reset = hal_reset_cause(); dfu_if_asked(reset); __HAL_DBGMCU_FREEZE_IWDG(); hal_dog_boot(); HAL_Init();"
     )  # (the inits' dog, #834: after the ROM jump, which cannot run under one)
     assert body.count("hal_reset_cause()") == 1  # one read: it clears the reset flags
     assert (
@@ -326,7 +326,7 @@ def test_the_esp_links_baud_is_the_g474s_aux_baud():
     opens with) must equal the G474's BOARD_AUX_BAUD (firmware/g474/machines/stewart/board.h): either side rebuilt at another rate silently
     loses the link, and only the HEALTH aux counters show it. The ESP's rate is changeable at run time over USB; its default is the pin."""
     (g474,) = re.findall(r"#define BOARD_AUX_BAUD\s+(\d+)[uUlL]*\b", strip_c(BOARD.read_text()))
-    esp = BOARD.parents[2] / "esp32c3-link" / "src" / "main.cpp"
+    esp = BOARD.parents[3] / "esp32c3-link" / "src" / "main.cpp"
     (link,) = re.findall(r"\bbaud\s*=\s*(\d+)[uUlL]*\s*[,;]", strip_c(esp.read_text()))
     assert int(link) == int(g474) > 0
 

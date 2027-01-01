@@ -82,7 +82,7 @@ int main(void) {
     { /* the boot-loop drill (bench: env drg_st10_bootdrill only, `sh firmware/g474/bootdrill.sh`): a fault before the USB is up on every boot, until the drill's own count
        * (BKP31R, from the raw reset flags: firmware/g474/core/fw_bootdrill.h) passes FW_BOOTDRILL_MAX; then the image boots normally, so a breaker that failed leaves a board the host can reach */
         bool trap;
-        TAMP->BKP31R = fw_bootdrill_next(TAMP->BKP31R, (hal_drill_csr & (RCC_CSR_IWDGRSTF | RCC_CSR_WWDGRSTF)) != 0U, &trap);
+        TAMP->BKP31R = fw_bootdrill_next(TAMP->BKP31R, (hal_reset_csr & (RCC_CSR_IWDGRSTF | RCC_CSR_WWDGRSTF)) != 0U, &trap);
         if (trap) DRILL_FAULT();
     }
 #endif
@@ -95,6 +95,11 @@ int main(void) {
     hal_pump();
     __enable_irq();
 
+#if BOARD_USB_DEADMAN_S
+    __HAL_RCC_SYSCFG_CLK_ENABLE();
+    const bool deadman = fw_usb_deadman((hal_reset_csr & RCC_CSR_BORRSTF) != 0U, (hal_reset_csr & RCC_CSR_SFTRSTF) != 0U,
+                                        (SYSCFG->MEMRMP & SYSCFG_MEMRMP_MEM_MODE) == SYSCFG_MEMRMP_MEM_MODE_0 /* system flash at 0: the ROM jumped here */);
+#endif
     uint32_t seen = 0, loop_t0 = HAL_GetTick(); /* (the SysTick count, 1 kHz: one aligned word. Not hal_now(): hal_ticks() is not re-entrant, and the TIM2 interrupt between its counter read and its compare adds a spurious 2^32 ticks (429 s) to the time base: #894) */
     bool boot_ok = false; /* the boot-loop count (BKP0R) is cleared once the loop has run FW_BOOTLOOP_OK_S */
     for (;;) {
@@ -105,7 +110,7 @@ int main(void) {
 #if BOARD_USB_DEADMAN_S
         static bool usb_seen;
         usb_seen = usb_seen || hal_usb_up();
-        if (!usb_seen && HAL_GetTick() - loop_t0 >= BOARD_USB_DEADMAN_S * 1000U) dfu_enter();
+        if (deadman && !usb_seen && HAL_GetTick() - loop_t0 >= BOARD_USB_DEADMAN_S * 1000U) dfu_enter();
 #endif
         if (heartbeat != seen) { /* the timer interrupt has run since (the watchdog is fed by SysTick, systick_c) */
             seen = heartbeat;

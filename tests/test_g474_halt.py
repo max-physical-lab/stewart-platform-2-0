@@ -136,8 +136,8 @@ def test_a_fault_handler_that_returns_is_caught(copy: Path) -> None:
 def test_a_spin_before_the_dog_in_main_is_caught(copy: Path, spin: str) -> None:
     mutate(
         copy / "main.c",
-        "    hal_aux_init();\n    watchdog_init();",
-        f"    hal_aux_init();\n    {spin}\n    watchdog_init();",
+        "#endif\n    watchdog_init();",
+        f"#endif\n    {spin}\n    watchdog_init();",
     )
     assert any("before watchdog_init" in f for f in findings(copy))
 

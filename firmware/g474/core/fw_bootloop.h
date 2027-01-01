@@ -20,6 +20,9 @@
 
 /* The stored word for this boot, from the last one and why the chip reset; `*dfu` is true when this is the FW_BOOTLOOP_N-th reset in a row (the word is then 0). */
 uint32_t fw_bootloop_next(uint32_t stored, fw_reset cause, bool *dfu);
+/* Whether a board with a USB deadman (board.h BOARD_USB_DEADMAN_S) arms it on this boot: not after a real power-on, where the host computer may still be starting and a
+ * board gone to DFU stays there. After a flash it is armed whatever the flags still say: the ROM's "leave" resets by software, or jumps with its own memory mapped at 0. */
+bool fw_usb_deadman(bool power_on, bool software_reset, bool from_rom);
 /* The resets in a row the stored word says (0 when it holds none). */
 unsigned fw_bootloop_count(uint32_t stored);
 #endif

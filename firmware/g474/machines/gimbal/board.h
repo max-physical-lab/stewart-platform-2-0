@@ -26,8 +26,8 @@
 #define BOARD_CAN_SJW_MAX 6
 #define BOARD_FLASH_LATENCY FLASH_LATENCY_4 /* 170 MHz in range 1 boost (RM0440 Rev 3 and later) */
 #define BOARD_FLASH_PREFETCH 1              /* the code runs from flash */
-/* PB8 is BOOT0 and CAN RX: `flash.sh --lock-boot` makes the chip ignore the pin, and then an image that runs but never
- * gets a USB host has no button to fall back on, so after this long without one it goes to the ROM's DFU by itself */
+/* PB8 is BOOT0 and CAN RX, so the BOOT button is the only other way into DFU: an image that runs but never gets a USB host goes
+ * to the ROM's DFU by itself after this long (not after a real power-on: fw_bootloop.c) */
 #define BOARD_USB_DEADMAN_S 60
 
 /* ---- the one CAN bus: PB8 RX (also BOOT0) / PB9 TX; PA0 low = transceiver out of standby, PC13 high = its IO supply ---- */
