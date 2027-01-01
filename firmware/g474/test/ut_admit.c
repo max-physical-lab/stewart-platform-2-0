@@ -446,7 +446,7 @@ static void a_held_pose_reads_zero_acceleration_whatever_the_tag_spacing(void) {
 static void one_step_at_the_third_target_trips_at_a_dt_dependent_threshold(void) {
     static const double dt_us[] = {625.0, 1250.0, 1875.0};
     for (size_t j = 0; j < sizeof dt_us / sizeof dt_us[0]; j++) {
-        double dt = dt_us[j] * 1e-6, lim = FW_ACCEL_LIM_RAD * dt * dt; /* dt3 == dt2 */
+        double dt = dt_us[j] * 1e-6, lim = FW_ACCEL_LIM_RAD(2) * dt * dt; /* dt3 == dt2 */
         for (int pass = 0; pass < 2; pass++) {
             double q[FW_N];
             on();

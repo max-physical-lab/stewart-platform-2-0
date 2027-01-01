@@ -54,13 +54,35 @@ static void the_check_stroke_has_a_fixed_direction(void) {
     CHECK(w.f.leg[0].pv_way > 0 && w.f.leg[1].pv_way > 0);
 }
 
-static void the_first_target_after_an_enable_is_held_to_the_acceleration_limit(double step, bool taken) {
+static void addresses_of_different_gears_are_not_swapped(void) {
+    uint8_t addr[FW_N] = {2, 1};
+    int8_t sign[FW_N] = {1, 1};
+    int16_t turns[FW_N] = {0, 0};
+    uint16_t current[FW_N] = {FW_CURRENT_MA_DEFAULT, FW_CURRENT_MA_DEFAULT};
+    uw_init(&w);
+    CHECK(!fw_config(&w.f, 0.0, addr, sign, turns, current));
+}
+
+static void a_target_beyond_the_f5_window_is_refused(double past, bool taken) {
+    uw_init(&w);
+    w.f.state = FW_ON;
+    w.f.qok_mask = FW_ALL_LEGS;
+    w.f.host_quiet = false;
+    for (int i = 0; i < FW_N; i++) w.f.leg[i].c = 0.0, w.f.leg[i].q = FW_Q_HI_OF(i, 0.0) - 0.001;
+    fw_admit_reset(&w.f);
+    double q[FW_N] = {w.f.leg[0].q + past, w.f.leg[1].q};
+    CHECK(fw_usb(&w.f, 0.01, q, 0.0, false) == taken);
+    CHECK((w.f.state == FW_ON) == taken);
+}
+
+static void the_first_target_after_an_enable_is_held_to_the_acceleration_limit(int leg, double step, bool taken) {
     uw_init(&w);
     w.f.state = FW_ON;
     w.f.qok_mask = FW_ALL_LEGS;
     for (int i = 0; i < FW_N; i++) w.f.leg[i].q = 0.0;
     fw_admit_reset(&w.f);
-    double q[FW_N] = {step, 0.0};
+    double q[FW_N] = {0.0, 0.0};
+    q[leg] = step;
     CHECK(fw_usb(&w.f, 0.01, q, 0.0, false) == taken);
 }
 
@@ -78,8 +100,13 @@ void ut_boards(void) {
     config_current_and_turns();
     rest_speed_is_a_motor_speed();
     the_check_stroke_has_a_fixed_direction();
-    the_first_target_after_an_enable_is_held_to_the_acceleration_limit(0.005, true);  /* 2,865 deg/s^2 */
-    the_first_target_after_an_enable_is_held_to_the_acceleration_limit(0.012, false); /* 6,875 deg/s^2 */
+    addresses_of_different_gears_are_not_swapped();
+    a_target_beyond_the_f5_window_is_refused(0.0005, true);
+    a_target_beyond_the_f5_window_is_refused(0.002, false);
+    the_first_target_after_an_enable_is_held_to_the_acceleration_limit(0, 0.0015, true);  /* pan, 860 deg/s^2 */
+    the_first_target_after_an_enable_is_held_to_the_acceleration_limit(0, 0.005, false);  /* pan, 2,865 */
+    the_first_target_after_an_enable_is_held_to_the_acceleration_limit(1, 0.005, true);   /* tilt, 2,865 */
+    the_first_target_after_an_enable_is_held_to_the_acceleration_limit(1, 0.012, false);  /* tilt, 6,875 */
 }
 #else
 UT_NOT_RUN(ut_boards, "a machine without supply switch, fan, lamp and ESP link")

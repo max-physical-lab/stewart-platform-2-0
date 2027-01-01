@@ -55,7 +55,11 @@ static void commands_out_of_turn_are_refused_with_the_reason(void) {
     CHECK(!fw_power(&w.f, 0.0, FW_POWER_ENABLE) && strcmp(w.f.err, "enable: not while booting") == 0);
     CHECK(!fw_power(&w.f, 0.0, FW_POWER_CLEAR) && strcmp(w.f.err, "clear: not while booting") == 0);
     CHECK(!fw_power(&w.f, 0.0, FW_POWER_RELEASE) && strcmp(w.f.err, "release: not while booting") == 0);
+#if FW_SUPPLY_SWITCH
     CHECK(!fw_power(&w.f, 0.0, FW_POWER_STOP) && strcmp(w.f.err, "stop: not while booting") == 0);
+#else
+    CHECK(fw_power(&w.f, 0.0, FW_POWER_STOP)); /* a drive may be holding before the boot knows it */
+#endif
 }
 
 void ut_core(void) {

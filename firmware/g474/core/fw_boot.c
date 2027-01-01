@@ -191,7 +191,6 @@ static bool up_waits(fw_t *f, int i, bool enabled) {
 
 void fw_up_given_up(fw_t *f, int i) {
     fw_ping_given_up(f, i); /* (the request is consumed; no miss, no fault: an unpowered or still starting drive is expected to be silent) */
-    if (!FW_SUPPLY_SWITCH && f->leg[i].up && isnan(f->leg[i].up_heard)) f->fresh_mask |= 1u << i;
     if (f->leg[i].up && f->now >= fw_up_end(&f->leg[i])) up_over(f, i, false); /* silent at the end: its boot's own 0x3A is asked next, and its misses are the no-reply fault */
 }
 
@@ -199,10 +198,11 @@ void fw_boot_start(fw_t *f) {
     f->boot_sent = true;
 #if !FW_SUPPLY_SWITCH
     /* nobody says when a drive got its supply, so every boot waits: nothing is written to a drive until FW_MPWR_UP_S after its first
-     * answer. A drive that misses a poll before it, or answers disabled first, is fresh (full provisioning). One that answers every
-     * poll, enabled from the first, is holding across a controller reset: adopted, never disabled. (A drive powered with the
-     * controller is silent for 0.9 s, which is how the two are told apart.) */
+     * answer. Only one that answers disabled first is fresh (full provisioning: a drive powered with the controller says so from 0.90
+     * to 1.07 s after its supply). One enabled from its first answer is holding across a controller reset, however late that answer:
+     * adopted, never disabled. The fault that ends that boot is left by commands alone: POWER release, reboot each leg, enable. */
     f->up_at = f->now;
+    f->reboot_mask = FW_ALL_LEGS; /* every boot is under way: a fault of one leg's does not stop the other's */
     for (int i = 0; i < FW_N; i++) {
         fw_leg *l = &f->leg[i];
         l->up = true;
