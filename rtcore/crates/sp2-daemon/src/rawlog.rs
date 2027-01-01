@@ -109,7 +109,7 @@ impl RawStats {
 
 /// The anchor of one segment, taken when it opens: the link time `t` it opened at, with the wall clock `wall` (epoch seconds),
 /// the monotonic clock `mono` and the `scale` link seconds run at per monotonic second, all at the same instant. The host
-/// writes the same pair as its `clock` line (`host/rtclient/machine.py` `_on_raw_segment`, #1067).
+/// writes the same pair as its `clock` line (`host/rtclient/eventrows.py` `_on_raw_segment`, #1067).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RawAnchor {
     pub segment: u64,

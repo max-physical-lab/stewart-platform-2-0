@@ -310,7 +310,7 @@ mod tests {
         assert!(serde_json::from_str::<IpcCommand>(r#"{"cmd":"clear_trip","id":1}"#).is_err());
     }
 
-    /// The host matches `tube_exit` (host/rtclient/machine.py `_on_tube_exit`): the word and the fields are the wire (#1539).
+    /// The host matches `tube_exit` (host/rtclient/eventrows.py `tube_exit`): the word and the fields are the wire (#1539).
     #[test]
     fn a_tube_exit_goes_out_with_its_pose_and_distance() {
         let pose = [1.0, 2.0, 3.0, 0.5, -0.5, 0.25];
@@ -321,7 +321,7 @@ mod tests {
         assert_eq!(v["pose"], serde_json::json!(pose));
     }
 
-    /// The host matches `gyro_blind` (host/rtclient/machine.py `_on_gyro_blind`): the word, the fields and the state code are the wire.
+    /// The host matches `gyro_blind` (host/rtclient/eventrows.py `gyro_blind`): the word, the fields and the state code are the wire.
     #[test]
     fn a_gyro_blind_goes_out_with_its_state_code_and_times() {
         use sp2_core::engine::gyro::Blind;

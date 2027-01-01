@@ -15,6 +15,7 @@ from typing import Any
 
 import pytest
 
+import host.rtclient.health as health_mod
 import host.rtclient.machine as machine_mod
 from host.base import stallctx
 from host.base.clock import Clock
@@ -343,7 +344,7 @@ def test_a_health_event_with_every_tail_reads_as_the_host_fields():
     )
     assert msg.quiet == (3, 1, 250) and msg.down == (0, 1, 0, 2) and msg.tgt == (4, 0, 1)
     assert msg.turns == (1, -2, 3, 0, 0, 0) and msg.aux == (1, 2, 3, 4, 5, 6, 7)
-    assert m.daemon_telem_dropped == 3 and m.daemon_tube_overflow == 5  # the daemon's counts, kept out of HealthMsg
+    assert m.stats["telem_dropped"] == 3 and m.stats["tube_overflow"] == 5  # the daemon's counts, kept out of HealthMsg
 
 
 def test_the_daemon_drop_counts_are_in_the_stats_and_logged_once_per_rise():
@@ -363,7 +364,7 @@ def test_the_daemon_drop_counts_are_in_the_stats_and_logged_once_per_rise():
     assert m.stats["telem_dropped"] == 3 and m.stats["tube_overflow"] == 7
     # a frame with no usable rx_s is refused, but its drop counts are still taken (#1675)
     m.handle_event(health_frame(3, rx_s=None, telem_dropped=4, tube_overflow=7))
-    assert m.daemon_telem_dropped == 4 and m.stats["telem_dropped"] == 4
+    assert m.stats["telem_dropped"] == 4
     assert [(e["total"], e["new"]) for e in log.events("rt_telem_dropped")] == [(3, 3), (4, 1)]
     assert [msg.seq for _, msg in m.health()] == [1, 2]
 
@@ -385,7 +386,7 @@ def test_the_host_silence_is_the_last_health_quiet_tail_and_not_measured_before_
 
 
 def test_health_keeps_the_last_frames_oldest_first(monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setattr(machine_mod, "HEALTH_KEEP", 3)
+    monkeypatch.setattr(health_mod, "HEALTH_KEEP", 3)
     clk, _, m = _machine()
     for seq in range(1, 6):
         clk.t = float(seq)
