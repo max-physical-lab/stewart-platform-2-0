@@ -66,6 +66,8 @@ class Fake:
             end=NS(guarded=lambda fn, name: lambda: fn()),  # (takes nothing: host/base/threadguard.py guarded)
             snapshot=lambda: (self.s, None),
             under=self.under,
+            pin_hold=lambda why: self.idle.pin(why),  # (RealLive's own)
+            unpin_hold=lambda why: self.idle.lift(why),
         )
         self.restart()
 

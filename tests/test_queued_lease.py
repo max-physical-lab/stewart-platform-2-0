@@ -479,7 +479,17 @@ def test_a_command_the_full_queue_refuses_ends_nothing_that_was_asked_before_it(
     hub.send(A, {"type": "mode", "mode": "balance"})  # a start, queued
     for _ in range(CAP - hub.live.inbox.qsize()):
         hub.live.inbox.put(B, dict(WAIT))
-    hub.send(A, dict(IDLE))  # it would supersede the start: refused, so it does not
+    hub.send(A, {"type": "mode", "mode": "balance"})  # another start: refused, so it ends nothing
     assert "the host is behind" in hub.refusals(A)[-1]
     hub.turn()
     assert [m["mode"] for _, m in hub.ran if m["type"] == "mode"] == ["idle", "balance"]
+
+
+def test_an_end_of_the_starts_that_the_full_queue_refuses_ends_them_all_the_same(hub):
+    hub.send(A, {"type": "mode", "mode": "balance"})  # a start, queued
+    for _ in range(CAP - hub.live.inbox.qsize()):
+        hub.live.inbox.put(B, dict(WAIT))
+    hub.send(A, dict(IDLE))
+    assert "the host is behind" in hub.refusals(A)[-1]
+    hub.turn()
+    assert [m for _, m in hub.ran if m["type"] == "mode"] == []
