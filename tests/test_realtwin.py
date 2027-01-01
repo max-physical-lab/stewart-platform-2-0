@@ -14,6 +14,7 @@ from host.served import realtwin
 from host.served.reallive import RealLive
 from host.served.realsession import Session
 from host.session import machsel
+from tests.livestub import LeaseStub
 
 
 class Safety:
@@ -111,7 +112,7 @@ def test_a_demote_hands_the_hubs_twin_to_the_new_absent_session_and_the_shutdown
         machsel.parse("real:sn:D6B0C1"),
         {},
         lambda m: None,
-        None,
+        LeaseStub(),
         1.0,
         twin=hub,
     )

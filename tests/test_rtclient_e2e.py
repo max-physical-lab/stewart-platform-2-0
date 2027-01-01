@@ -1063,7 +1063,7 @@ class _Host:
     t = 0.0
 
     def __init__(self, camera: np.ndarray) -> None:
-        self.camera = _Camera()
+        self.finder = SimpleNamespace(camera=_Camera())
         self.ik = _IK(camera)
 
 

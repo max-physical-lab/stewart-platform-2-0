@@ -55,10 +55,6 @@
   "cc": 21,
   "stmts": 0
  },
- "host/served/sessionopen.py::open_session": {
-  "cc": 19,
-  "stmts": 58
- },
  "host/world/dstream.py::stream": {
   "cc": 24,
   "stmts": 0

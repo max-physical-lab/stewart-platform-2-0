@@ -13,7 +13,7 @@ from host.base import stopthread
 from host.cal import calib
 from host.camera import visionwork, visionzero
 from host.served import realbuild, reallive
-from tests.livestub import host_stub, runner_stub
+from tests.livestub import LeaseStub, host_stub, runner_stub
 
 
 class _Child:
@@ -80,7 +80,7 @@ def _patch(monkeypatch, tmp_path):
 
 def _live() -> Any:
     return reallive.RealLive(
-        cast(Any, _Session()), cast(Any, SimpleNamespace(kind="real")), {}, lambda m: None, None, 1.0
+        cast(Any, _Session()), cast(Any, SimpleNamespace(kind="real")), {}, lambda m: None, LeaseStub(), 1.0
     )
 
 

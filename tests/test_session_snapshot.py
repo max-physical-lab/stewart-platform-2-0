@@ -14,7 +14,7 @@ from host.served.reallive import RealLive
 from host.served.realsession import Session
 from host.session import machsel
 from host.session.host import Hold
-from tests.livestub import host_stub, resting_machine, session_stub
+from tests.livestub import LeaseStub, host_stub, resting_machine, session_stub
 
 
 def _make_stub_session(label: str = "script", log_events: list | None = None):
@@ -33,7 +33,7 @@ def test_hold_operates_exclusively_on_snapped_session_even_if_swapped_mid_hold(m
 
     spec_old = machsel.parse("emu")
     spec_new = machsel.parse("real:sn:TEST1")
-    live = RealLive(cast(Any, old_s), spec_old, {}, lambda _m: None, None, 1.0)
+    live = RealLive(cast(Any, old_s), spec_old, {}, lambda _m: None, LeaseStub(), 1.0)
 
     real_locked = realhold.locked
     swapped = threading.Event()
@@ -66,7 +66,7 @@ def test_snapshot_always_returns_matching_session_and_spec_across_concurrent_swa
     s_b = Session.absent("b")
     spec_a = machsel.MachineSpec("real", "/dev/cu.a", "SER_A")
     spec_b = machsel.MachineSpec("real", "/dev/cu.b", "SER_B")
-    live = RealLive(cast(Any, s_a), spec_a, {}, lambda _m: None, None, 1.0)
+    live = RealLive(cast(Any, s_a), spec_a, {}, lambda _m: None, LeaseStub(), 1.0)
     errors: list[BaseException] = []
     done = threading.Event()
 
@@ -153,7 +153,7 @@ def test_hold_after_leaves_a_mode_started_after_locked_releases_runner_lock(monk
     """N12 R1: if another mode starts between hold's locked() releasing runner.lock and after(), after() must not touch it: the host's mode, and so
     the session's label, are the new one's."""
     s = _make_stub_session("script")
-    live = RealLive(cast(Any, s), machsel.parse("emu"), {}, lambda _m: None, None, 1.0)
+    live = RealLive(cast(Any, s), machsel.parse("emu"), {}, lambda _m: None, LeaseStub(), 1.0)
     real_after = realhold.after
 
     def after_with_concurrent_start(lv, end, why, session=None):

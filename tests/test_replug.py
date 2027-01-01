@@ -22,7 +22,7 @@ from host.served import realframe
 from host.served import relink as relink_mod
 from host.served.reallive import RealLive
 from tests.calfixtures import seed_cal
-from tests.livestub import session_stub
+from tests.livestub import LeaseStub, session_stub
 from tests.machinestub import MachineStub
 
 GOOD = {
@@ -60,7 +60,7 @@ def connected_live(machine: FakeMachine, closed: list):
         close=lambda stop=True: closed.append(("old", stop)),
     )
     spec = machsel.MachineSpec("real", "/dev/cu.usbmodem11301", "D6B0C1")
-    return RealLive(cast(Any, session), spec, {}, lambda m: None, None, 1.0)
+    return RealLive(cast(Any, session), spec, {}, lambda m: None, LeaseStub(), 1.0)
 
 
 def link(live) -> str:

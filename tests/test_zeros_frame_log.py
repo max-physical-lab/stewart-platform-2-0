@@ -12,6 +12,7 @@ from host.rules import zeros
 from host.served import realframe, reallive
 from tests.calfixtures import seed_cal
 from tests.emufix import crude_session
+from tests.livestub import LeaseStub
 
 
 def test_frame_host_carries_the_zeros_state(tmp_path, monkeypatch):
@@ -19,7 +20,7 @@ def test_frame_host_carries_the_zeros_state(tmp_path, monkeypatch):
     s = crude_session()
     try:
         s.clock.sleep(5.0)
-        live = reallive.RealLive(cast(Any, s), machsel.parse("emu"), {}, lambda m: None, None, 1.0)
+        live = reallive.RealLive(cast(Any, s), machsel.parse("emu"), {}, lambda m: None, LeaseStub(), 1.0)
         s.machine.zeros_unverified = "zeros rev 3 unverified: a still is needed"
         unconfirmed = {
             "unverified": True,

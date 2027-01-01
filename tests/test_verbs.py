@@ -207,7 +207,7 @@ def test_rows_unique_and_type_level_flags_are_uniform():
     rows = verbs.rows()
     assert len({v.key for v in rows}) == len(rows)
     for t in {v.type for v in rows}:
-        assert len({(v.drives, v.coalesced) for v in rows if v.type == t}) == 1, t
+        assert len({(bool(v.drives), v.coalesced) for v in rows if v.type == t}) == 1, t
     assert all(v.lease in ("free", "lease") for v in rows)
     assert all(
         t in ARG_TYPES for v in rows for a in v.args for t in a.type.split("|")

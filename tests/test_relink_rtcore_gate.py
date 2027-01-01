@@ -19,6 +19,7 @@ from host.served.realsession import Session
 from host.session import machsel
 
 from tests.relink_box import isolate, port_is_unmarked
+from tests.livestub import LeaseStub
 
 
 class _Reached(Exception):
@@ -65,7 +66,7 @@ def test_a_relink_on_real_without_the_daemon_is_refused_and_builds_no_machine(tm
         machsel.parse("real:sn:D6B0C1"),
         {},
         lambda m: None,
-        None,
+        LeaseStub(),
         1.0,
         opening=Opening(),
         twin=cast(Any, _NoTwin()),

@@ -116,15 +116,8 @@ def open_session(
             if w is not None:
                 os.close(w)  # (the emulator inherited its own copy, and the pipe's EOF is its exit)
         rev0 = calib.rev
-        if real:  # a journal a dead host left is settled from what the G474 holds, before anything else may move it
-            calib = reconcile.reconcile(machine, CalStore(calib_path, geom=geom), calib, log)
-            zerocheck.restore_flags(
-                machine, lambda: CalStore(calib_path, geom=geom)
-            )  # a re-zero whose zeros no still has checked yet (host/calrun/zerocheck.py)
-            if (
-                machine.hold_enable is None
-            ):  # (a held machine keeps its CRC accepted: no CONFIG overwrites what the journal cannot settle)
-                machine.adoptable = frozenset()
+        if real:
+            calib = _settle_journal(machine, calib, lambda: CalStore(calib_path, geom=geom), log)
         s = Session(machine, calib, clock, log, emulator, rate, ball, twin)
         s._owns_twin, s.geom = own_twin, geom
         parts.pop_all()  # the session's close owns the machine, the emulator, the clock and the twin from here
@@ -132,16 +125,7 @@ def open_session(
             _quietly, s.close
         )  # (first of own's undos: then the log, and the pipe if the sensor never took it)
         machine.hear(s.host.latency)
-        s.calib_path = calib_path
-        s.applied = Applied.load(calib_path or paths.calibration_path(), s.log)  # (logged: what the host applies)
-        if (
-            spec.kind == "emu" and (ident := geomsim.load_or_refuse(rig_of(), calib_path)) is not None
-        ):  # the simulated machine's legs: the file its emulator is built on
-            s.applied = replace(s.applied, geom=geomsim.sections(ident))
-        if (
-            ik := s.applied.legs_ik(rig_of())
-        ) is not None:  # the identified legs, from this session's start (a later fit: the next session)
-            s.host.use_ik(ik, s.applied.geom)
+        _read_calibration_side(s, spec, calib_path)
         keep_state(
             s, real if continuity is None else continuity, boot_truth, spec.kind == "emu"
         )  # (continuity: the real machine by default; emu opts in)
@@ -151,6 +135,29 @@ def open_session(
         _finish_open(s, real, ready_timeout, unpowered_ok, (calib, rev0, boot_truth))
         own.pop_all()  # opened: nothing to undo
     return s
+
+
+def _settle_journal(machine, calib, store, log: EventLog):
+    """A journal a dead host left is settled from what the G474 holds, before anything else may move it -> the calibration that stands."""
+    calib = reconcile.reconcile(machine, store(), calib, log)
+    zerocheck.restore_flags(machine, store)  # a re-zero whose zeros no still has checked yet (host/calrun/zerocheck.py)
+    if (
+        machine.hold_enable is None
+    ):  # (a held machine keeps its CRC accepted: no CONFIG overwrites what the journal cannot settle)
+        machine.adoptable = frozenset()
+    return calib
+
+
+def _read_calibration_side(s: Session, spec: machsel.MachineSpec, calib_path) -> None:
+    """The session's calibration file, and what the host applies of the identification beside it (logged), from this session's start."""
+    s.calib_path = calib_path
+    s.applied = Applied.load(calib_path or paths.calibration_path(), s.log)
+    if (
+        spec.kind == "emu" and (ident := geomsim.load_or_refuse(rig_of(), calib_path)) is not None
+    ):  # the simulated machine's legs: the file its emulator is built on
+        s.applied = replace(s.applied, geom=geomsim.sections(ident))
+    if (ik := s.applied.legs_ik(rig_of())) is not None:
+        s.host.use_ik(ik, s.applied.geom)
 
 
 def opened_session(spec: machsel.MachineSpec, o: Opening, twin: Twin | None = None) -> Session:

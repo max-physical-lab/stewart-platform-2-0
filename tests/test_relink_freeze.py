@@ -13,6 +13,7 @@ from host.served.reallive import RealLive
 from host.served.realsession import Session
 
 from tests.relink_box import REAL, Fake, isolate, make_live, port_is_unmarked
+from tests.livestub import LeaseStub
 
 
 @pytest.fixture(autouse=True)
@@ -119,7 +120,7 @@ def _demote_with_recording(monkeypatch, rec, *, log_add_raises: bool):
     out: list = []
     trace: list = []
     absent = Session.absent("no USB device with serial 'D6B0C1' is plugged in")
-    live = RealLive(cast(Any, absent), machsel.parse("real:sn:D6B0C1"), {}, out.append, None, 1.0)
+    live = RealLive(cast(Any, absent), machsel.parse("real:sn:D6B0C1"), {}, out.append, LeaseStub(), 1.0)
     fake = Fake(trace)
     fake.__dict__["log"] = SimpleNamespace(add=log_add)  # (the session's event log)
     live.session = cast(Any, fake)
@@ -171,7 +172,7 @@ def test_a_rec_start_whose_device_is_demoted_meanwhile_is_refused_and_records_no
 
     out: list = []
     absent = Session.absent("no USB device with serial 'D6B0C1' is plugged in")
-    live = RealLive(cast(Any, absent), machsel.parse("real:sn:D6B0C1"), {}, out.append, None, 1.0)
+    live = RealLive(cast(Any, absent), machsel.parse("real:sn:D6B0C1"), {}, out.append, LeaseStub(), 1.0)
     trace: list = []
     fake = Fake(trace)
     live.session = cast(Any, fake)

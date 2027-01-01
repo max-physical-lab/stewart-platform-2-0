@@ -829,7 +829,7 @@ async def _level_run(monkeypatch, section=True, silent=False, stop_midway=False,
                 return getattr(real, name)
 
         real, w = live.vision, SimpleNamespace(machine=m, pose=None)
-        cam = Seen(w, [])
+        cam: Any = Seen(w, [])
         cam.coverage = SimpleNamespace(
             epoch=real.coverage.epoch,
             evidence=lambda epoch, max_age_s: None,
@@ -925,7 +925,7 @@ def test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted(tmp_path, mo
                     return getattr(real, name)
 
             real, w = live.vision, SimpleNamespace(machine=m, pose=None)
-            cam = Seen(w, [])
+            cam: Any = Seen(w, [])
             cam.coverage = SimpleNamespace(
                 epoch=real.coverage.epoch,
                 evidence=lambda epoch, max_age_s: None,

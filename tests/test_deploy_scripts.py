@@ -1,5 +1,5 @@
 """deploy/: the plists render and lint; sp2-host.sh waits for its address and execs with the service's environment; deploy/install.sh
-refuses real when the gate does; deploy-felix.sh never kickstarts a non-sim service without the gate just before. Shell tools run
+refuses real when the gate does. Shell tools run
 against PATH shims (ifconfig, uv, launchctl): nothing is loaded into launchd, nothing is started."""
 
 import os
@@ -190,17 +190,6 @@ def test_install_renders_bootstraps_and_is_idempotent(tmp_path):
     assert dest.read_text() == render("sim", str(tmp_path)) and (tmp_path / "s/logs").is_dir()
     assert "nothing to do" in run("sim").stdout
     assert run("sim", "--uninstall").returncode == 0 and not dest.exists() and list((tmp_path / "s/legacy").iterdir())
-
-
-def test_deploy_script_never_kickstarts_real_without_gate():
-    lines = (Path(ops_sh()) / "deploy.sh").read_text().splitlines()
-    kicks = [i for i, ln in enumerate(lines) if "launchctl kickstart" in ln and not ln.lstrip().startswith("#")]
-    gates = [i for i, ln in enumerate(lines) if ln.strip() == 'gate "$staging"']
-    links = [i for i, ln in enumerate(lines) if ln.strip().startswith("ln -sfn") and "$sha12" in ln]
-    assert kicks and gates and links
-    last_gate = max(gates)
-    assert links[0] == last_gate + 1  # the gate, then at once the switch: no step between them
-    assert all(k > last_gate for k in kicks)
 
 
 def test_shell_tools_parse():

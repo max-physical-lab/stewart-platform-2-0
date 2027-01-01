@@ -14,6 +14,7 @@ from host.served.livestate import LastWrites, PortClaimState, RecordingState, Tr
 from host.served.reallive import RealLive
 from host.served.realsession import Session
 from host.session import machsel
+from tests.livestub import LeaseStub
 
 
 class _SignalLock:
@@ -103,7 +104,7 @@ def test_port_claim_state_retry_requeues_unattempted_tokens_on_error():
 def test_reallive_exposes_grouped_state_with_compatible_properties():
     """RealLive delegates port, trial, and recording state to PortClaimState, TrialState, and RecordingState."""
     absent = Session.absent("none")
-    live = RealLive(cast(Any, absent), machsel.parse("emu"), {}, lambda _m: None, None, 1.0)
+    live = RealLive(cast(Any, absent), machsel.parse("emu"), {}, lambda _m: None, LeaseStub(), 1.0)
     assert isinstance(live.port, PortClaimState)
     assert isinstance(live.trials, TrialState)
     assert isinstance(live.recs, RecordingState)
@@ -119,7 +120,7 @@ def test_reallive_exposes_grouped_state_with_compatible_properties():
 def test_the_shutdown_waits_for_the_writes_still_running_and_starts_no_thread_after():
     """A trial's evidence and a recording are not a daemon's to lose: a deploy restarts the hub."""
     absent = Session.absent("none")
-    live = RealLive(cast(Any, absent), machsel.parse("emu"), {}, lambda _m: None, None, 1.0)
+    live = RealLive(cast(Any, absent), machsel.parse("emu"), {}, lambda _m: None, LeaseStub(), 1.0)
     wrote: list = []
     for writes in (live.trials.finishes, live.recs.saves):
         writes.run(lambda which=writes: (time.sleep(0.3), wrote.append(which)))

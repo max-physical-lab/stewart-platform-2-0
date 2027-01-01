@@ -24,6 +24,7 @@ from host.safety import certify
 from host.served import idlepark, realmove, realpark
 from host.served.jobs import JobRefused
 from host.served.realscripts import CertifyTimeout
+from host.session.basicmodes import cut
 
 from host.session.host import Hold
 
@@ -61,6 +62,7 @@ class Fake:
             started_by=None,
             _out=self.answers.append,
             hold=lambda why=None, ends=None: self.held_still.append(why),  # (benchctl.watch_hold)
+            end_motion=self.end_motion,
             hold_locked=self.hold_locked,
             hold_after=lambda end, why, session=None: self.held_still.append(why),
             end=NS(guarded=lambda fn, name: lambda: fn()),  # (takes nothing: host/base/threadguard.py guarded)
@@ -73,6 +75,12 @@ class Fake:
 
     def start(self, live, page, msg) -> None:
         self.parked.append((page, msg))
+
+    def end_motion(self, why: str, keep) -> None:
+        """RealLive.end_motion, without its runner lock."""
+        if not keep(self.live.started_by):
+            cut(self.s.host, why)
+            self.held_still.append(None)
 
     @contextmanager
     def under(self, work):
@@ -251,7 +259,7 @@ def test_nothing_parks_while_somebody_new_has_it_and_the_whole_wait_starts_when_
         f.claim(3)
     else:
         f.join(3, hold="h1")
-        take = {"type": "hold", "action": "take", "who": "agent1", "why": "a job"}
+        take = {"type": "hold", "who": "agent1", "why": "a job"}
         assert benchctl.admit_hold(f.live, take, 3) is None
     benchctl.watch_hold(f.live)
     f.idle.watch()
