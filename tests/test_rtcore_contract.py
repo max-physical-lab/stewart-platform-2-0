@@ -587,11 +587,15 @@ def test_every_header_the_compiler_follows_for_the_build_script_is_a_listed_inpu
     probe = "".join(f'#include "{name}"\n' for name in re.findall(r'"([^"]+)"', headers.group(1)))
     for machine in sorted((core.parent / "machines").iterdir()):
         include = [f"-I{core}", f"-I{ROOT / 'firmware' / 'common'}", f"-I{machine}"]
-        ran = subprocess.run(["cc", "-MM", *include, "-xc", "-"], input=probe, capture_output=True, text=True, check=True)
+        ran = subprocess.run(
+            ["cc", "-MM", *include, "-xc", "-"], input=probe, capture_output=True, text=True, check=True
+        )
         read = {Path(word).resolve() for word in ran.stdout.split()[1:] if word.endswith(".h")}
         assert read, ran.stdout
         unlisted = {str(path.relative_to(ROOT)) for path in read} - set(build_inputs())
-        assert not unlisted, f"{machine.name}: the build reads {sorted(unlisted)}, which deploy/rtcore-inputs.txt does not list"
+        assert not unlisted, (
+            f"{machine.name}: the build reads {sorted(unlisted)}, which deploy/rtcore-inputs.txt does not list"
+        )
 
 
 def test_the_hubs_machine_spec_does_not_pick_the_build() -> None:

@@ -45,7 +45,9 @@ def _fake_cargo(bin_dir: Path, log: Path, fail_on: str = "") -> None:
     """A cargo that appends its arguments to log, and exits 3 when its subcommand is fail_on."""
     bin_dir.mkdir(parents=True, exist_ok=True)
     cargo = bin_dir / "cargo"
-    cargo.write_text(f'#!/bin/sh\necho "${{SP2_BUILD_MACHINE:+$SP2_BUILD_MACHINE }}$@" >> "{log}"\n[ "$1" = "{fail_on}" ] && exit 3\nexit 0\n')
+    cargo.write_text(
+        f'#!/bin/sh\necho "${{SP2_BUILD_MACHINE:+$SP2_BUILD_MACHINE }}$@" >> "{log}"\n[ "$1" = "{fail_on}" ] && exit 3\nexit 0\n'
+    )
     cargo.chmod(0o755)
 
 
