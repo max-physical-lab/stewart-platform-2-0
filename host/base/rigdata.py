@@ -12,6 +12,7 @@ definition per number. Theta is a leg's crank angle (90 = vertical up, 0 = horiz
 
 import json
 from collections.abc import Iterable
+from typing import Any
 
 from core.paths import hardware_json
 
@@ -56,6 +57,7 @@ REST_DEG = float(json.loads(hardware_json().read_text())["crank_rest_deg"])
 MAP_OFFSET = (REST_DEG, -REST_DEG, REST_DEG, -REST_DEG, REST_DEG, -REST_DEG)
 
 
-def rig_of_hello(hello: dict) -> str:
+def rig_of_hello(hello: dict[str, Any]) -> str:
     """The rig a hub's hello names (hello.machineInfo.rig, host/session/hostframe.py), else the platform."""
-    return (hello.get("machineInfo") or {}).get("rig") or hello.get("rig") or PLATFORM
+    info: dict[str, Any] = hello.get("machineInfo") or {}
+    return str(info.get("rig") or hello.get("rig") or PLATFORM)
