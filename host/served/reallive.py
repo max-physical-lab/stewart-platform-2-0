@@ -60,6 +60,7 @@ from . import (
     realcmd,
     realframe,
     realhold,
+    realwatch,
     realrecord,
     realroutines,
     realsessionrec,
@@ -649,5 +650,5 @@ class RealLive:
 
     def watchdog(self) -> None:
         while not self._stop.wait(1 / WATCH_HZ):
-            realhold.watch(self)
+            realwatch.watch(self)
             benchctl.watch_hold(self)

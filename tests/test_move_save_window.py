@@ -19,7 +19,7 @@ from hwc.serve.refused import HOLD_ENDED, Reason, Refused
 from host.cal import calhist, zerogate
 from host.rtclient.conn import RtRpcRefused
 from host.safety import certify
-from host.served import jobs, realhold, realpark
+from host.served import jobs, realhold, realpark, realwatch
 from host.served.realmove import Go
 
 from host.session.host import Hold
@@ -364,12 +364,12 @@ def test_a_journal_pass_that_fails_is_logged_and_the_watchdog_neither_holds_nor_
     broken = _raises("the journal's list is unreadable")
     with monkeypatch.context() as m:
         m.setattr(live.jobs, "placed_open", broken)
-        realhold.watch(live)
+        realwatch.watch(live)
     assert [k["error"] for what, k in rows if what == "job_end_unrecorded"] == [
         'ValueError("the journal\'s list is unreadable")'
     ]
     assert not holds and s.host.mode is go and not [m for m in told if "watchdog" in str(m.get("message"))]
     assert status_of(live.jobs, go.job) == "running"
     s.host.mode = Hold(s.host.setpoint.copy(), "idle")
-    realhold.watch(live)
+    realwatch.watch(live)
     assert status_of(live.jobs, go.job) == "ended"

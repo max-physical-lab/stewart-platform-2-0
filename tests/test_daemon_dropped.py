@@ -1,4 +1,4 @@
-"""#1525, the watchdog's side (host/served/realhold.py `daemon_dropped`): a trajectory the daemon abandoned (rtcore `invalidate_motion`,
+"""#1525, the watchdog's side (host/served/realwatch.py `daemon_dropped`): a trajectory the daemon abandoned (rtcore `invalidate_motion`,
 told to the host as the `motion_abandoned` event, RtMachine.handle_event) ends the move it was loaded for `dropped` with the daemon's reason
 (host/served/realmove.py `ended`), not run out and read `short`. The abandon names the trajectory's id; only the run the runner loaded under
 that id ends (Orders.path_of), so an abandon read late ends no later run, and a stream's ends none. Each abandon is taken once. Through the
@@ -13,8 +13,8 @@ import pytest
 
 from host.base.eventlog import EventLog
 from host.base.linkvocab import Status
-from host.served import realhold, realmove
-from host.served.realhold import daemon_dropped
+from host.served import realmove, realwatch
+from host.served.realwatch import daemon_dropped
 from host.session.basicmodes import Hold
 from tests.livestub import (
     LeaseStub,
@@ -97,7 +97,7 @@ def test_one_abandon_is_read_once():
 
 @pytest.mark.parametrize("replaced", [False, True], ids=["nothing else comes", "another move takes its place"])
 def test_the_watchdog_ends_a_move_the_daemon_dropped_once_with_its_reason(replaced):
-    """The pass itself (realhold.watch): a Go under way, not over, that the daemon dropped is held at once with the daemon's reason, and
+    """The pass itself (realwatch.watch): a Go under way, not over, that the daemon dropped is held at once with the daemon's reason, and
     the Go reads `dropped`; the next pass, with nothing new abandoned, holds nothing. A move that came in its place before the hold runs on."""
     go, later = _go(), realmove.Go(plan_stub(), t0=0.0)
     runner, machine = _runner(go), _machine("Trajectory")
@@ -115,8 +115,8 @@ def test_the_watchdog_ends_a_move_the_daemon_dropped_once_with_its_reason(replac
         lease=LeaseStub(holder=1),
         _out=said.append,
     )
-    realhold.watch(live)
-    realhold.watch(live)
+    realwatch.watch(live)
+    realwatch.watch(live)
     assert go.dropped == REASON
     if replaced:
         assert host.mode is later and said == []

@@ -890,7 +890,7 @@ class RtMachine:
     def _on_abandoned(self, ev: dict[str, Any]) -> None:
         """The daemon's engine abandoned the motion in hand (sp2-core `invalidate_motion`: a link loss or the G474's hold, a host stall, an
         unreadable link clock, #1525): logged, and kept for the watchdog, which
-        ends the move of that trajectory `dropped` with this reason (host/served/realhold.py `daemon_dropped`), not run out and read `short`."""
+        ends the move of that trajectory `dropped` with this reason (host/served/realwatch.py `daemon_dropped`), not run out and read `short`."""
         traj_id = ev.get("traj_id")
         got = Abandon(
             str(ev.get("reason") or "no reason given"),

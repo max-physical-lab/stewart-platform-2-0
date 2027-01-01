@@ -82,7 +82,7 @@ class Balance:
     level_reason: str | None = None
     put_down = False  # its ball is left to the plate at `lean` (`_end_rest`)
     rolling = False  # the plate went to rest (at END_S) with the ball still rolling on it (`_end_rest`)
-    left = False  # it ends because its page left, not because its time was up (host/served/realhold.py)
+    left = False  # it ends because its page left, not because its time was up (host/served/realwatch.py)
 
     def __init__(
         self,

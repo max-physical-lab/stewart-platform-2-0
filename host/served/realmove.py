@@ -58,7 +58,7 @@ class Go:
         self.recovery_check: Callable[[], str | None] | None = None
         self.recovery_deadline: Callable[[], float | None] | None = None
         self.dropped: str | None = (
-            None  # why the daemon did not carry it out (host/served/realhold.py daemon_dropped, #1525; realstart.py): its verdict is `dropped`
+            None  # why the daemon did not carry it out (host/served/realwatch.py daemon_dropped, #1525; realstart.py): its verdict is `dropped`
         )
         self.cut: str | None = None  # what ended it before its time was up (host/session/basicmodes.py cut)
 
@@ -98,7 +98,7 @@ def ended(s, go: Go) -> dict:
 
 
 def settle(live, session, go: Go, why: str | None = None) -> None:
-    """One pass on a move's Go that has run its length (the watchdog's, host/served/realhold.py): hold once the plate is measured within the
+    """One pass on a move's Go that has run its length (the watchdog's, host/served/realwatch.py): hold once the plate is measured within the
     tolerance of the move's end, else look again at the next pass until SETTLE_S after the move's time, then hold and let `ended` say how it
     stopped. The plan ends at rest at its end, but the plate follows it late: the machine's own tracking (the daemon's pose filter and the
     link) was 0.05-0.15 s behind the plan's end on the emulated machine (local hub, 30 moves of 37.5 mm: reach 0.13-0.22 s from the command

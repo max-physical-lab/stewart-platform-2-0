@@ -10,7 +10,7 @@ frame's t and ready are on the host's clock either way when the host takes them 
 camera is held only while a ball run needs it (`hold`, #550: its subscription keeps camd at the 120 fps ball profile): "idle" before that, "opening"
 until its first frame. Its fault is its subscription's: dead for whoever holds it, and gone with the last hold, so the next look or run opens a new
 one and none goes on with a view it did not start with (#1970). A camera that is always open (usb, video, the emulator's) keeps its first fault: nothing
-opens it again. The watchdog ends a blind Balance (realhold.py). The readiness refuses a Balance on a dead camera (host/session/modegate.py).
+opens it again. The watchdog ends a blind Balance (realwatch.py). The readiness refuses a Balance on a dead camera (host/session/modegate.py).
 """
 
 from __future__ import annotations

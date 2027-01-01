@@ -11,7 +11,7 @@ space's collider), and before any machine session is opened: what is frozen is t
 collector's. It runs at the hub's build (host/served/realbuild.py), before its first session, present or absent. It is the
 server's policy (host/server.py `enable()`): a library user (tests, scripts) keeps the collector as it is, and settle() is a no-op there.
 
-While the drives hold powered (`powered`, told by the session's watchdog: host/served/realhold.py `watch`), no full collection runs on its own: it stops
+While the drives hold powered (`powered`, told by the session's watchdog: host/served/realwatch.py `watch`), no full collection runs on its own: it stops
 every thread of the hub, the one that sends a balance its targets too, and the daemon brakes the plate after 50 ms without one. With 70 k objects
 outside the frozen heap (a hub 25 minutes old) it took 14 to 21 ms on felix, and the hub's event log alone still grows from there. Held off it costs
 nothing: such a collection freed at most 330 objects. The young generations go on; the full one runs once the drives let go."""

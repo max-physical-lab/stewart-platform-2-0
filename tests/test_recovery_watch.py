@@ -3,7 +3,7 @@
 from types import SimpleNamespace
 
 from host.rtclient.turnsproof import TurnsProof
-from host.served import realhold, realmove
+from host.served import realmove, realwatch
 from host.session.basicmodes import Hold
 from tests.livestub import host_stub, live_stub, resting_machine, session_stub
 
@@ -20,7 +20,7 @@ def test_watchdog_holds_recovery_when_camera_coverage_is_lost():
     live.started_by = 1
     live.lease.holder = 1
 
-    realhold.watch(live)
+    realwatch.watch(live)
 
     assert not machine.turns_proof.proven
     assert machine.turns_proof.epoch == 3

@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from host.base.linkvocab import Status
-from host.served import realhold, realmove, reallive
+from host.served import realmove, reallive, realwatch
 from host.session.basicmodes import cut
 from host.session.host import Hold
 from tests.livestub import LeaseStub, host_stub, real_live, runner_stub, session_stub
@@ -92,17 +92,17 @@ def _leader_left(s):
 )
 def test_the_frames_moved_keeps_what_ended_the_move_after_it_is_cleared(tmp_path, happens, why):
     """#1864: a client that was not connected read `short` with no reason once `power enable` had cleared the board's fault. Through the watchdog's
-    own pass (realhold.watch)."""
+    own pass (realwatch.watch)."""
     go, s, live = running(tmp_path)
     live.started_by = 1
     live.lease = LeaseStub(holder=None if happens is _leader_left else 1)
     s.host.t = 0.5  # (under way)
     happens(s)
-    realhold.watch(live)
+    realwatch.watch(live)
     assert isinstance(s.host.mode, Hold) and why in live.idle.moved["why"]
     assert live.idle.moved["why"] == live.jobs.record(go.job)["evidence"][-1]["why"]
     s.machine.status = lambda: Status(np.zeros(6), np.zeros(6), state="on")
-    realhold.watch(live)
+    realwatch.watch(live)
     assert why in live.idle.moved["why"]
 
 

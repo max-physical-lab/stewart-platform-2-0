@@ -245,7 +245,7 @@ pub enum IpcEvent {
         reason: String,
         mode: String,
         /// The id the host loaded the dropped trajectory under (`load_trajectory`); null for a stream. The host ends only that
-        /// trajectory's move (host/served/realhold.py `daemon_dropped`).
+        /// trajectory's move (host/served/realwatch.py `daemon_dropped`).
         traj_id: Option<u64>,
     },
     /// The commanded pose left the tube of certified stream targets (`tube_exit`, #1539): the first tick of an excursion, the pose it stood at and

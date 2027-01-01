@@ -153,7 +153,7 @@ def test_the_rows_that_only_end_something_are_the_ones_tried_here():
 
 @pytest.mark.parametrize("msg", ENDS, ids=words)
 def test_a_command_that_only_ends_something_runs_with_its_page_gone(hub, msg):
-    """What it was sent to end runs on without it: a certified move is not held because its page left (host/served/realhold.py watch)."""
+    """What it was sent to end runs on without it: a certified move is not held because its page left (host/served/realwatch.py watch)."""
     hub.send(A, dict(msg))
     hub.leave(A)
     hub.turn()

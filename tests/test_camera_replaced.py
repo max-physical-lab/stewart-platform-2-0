@@ -1,5 +1,5 @@
 """The camera of a trial that takes another's place (#1955, #1970): the served machine's own start and the end of the run before it
-(host/served/realmodes.py `start`, host/served/realhold.py `make_way`, `watch`) over a real lazy subscription to a fake camd, with the hub's tick
+(host/served/realmodes.py `start`, host/served/realhold.py `make_way`; host/served/realwatch.py `watch`) over a real lazy subscription to a fake camd, with the hub's tick
 (host/served/realsensor.py `poll_sensor`) and its watchdog running meanwhile. The subscription alone: tests/test_camera_hold.py; one that breaks:
 tests/test_camera_lost.py; what ends when a run is replaced: tests/test_run_replaced.py."""
 
@@ -12,7 +12,7 @@ from typing import Any, cast
 
 import pytest
 
-from host.served import realhold, realmodes, realsensor
+from host.served import realmodes, realsensor, realwatch
 from host.served.realmodes import Request
 from host.served.realsensor import RealSensor
 from host.session import automodes, modegate
@@ -51,7 +51,7 @@ class Hub(Served):
         while not self.done.wait(0.002):
             with runner.lock:
                 realsensor.poll_sensor(runner, self.rs)
-            realhold.watch(self.live)
+            realwatch.watch(self.live)
             self.passes += 1
 
     def close(self) -> None:

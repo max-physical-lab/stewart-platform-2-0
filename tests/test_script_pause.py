@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host.served import realhold
+from host.served import realwatch
 from host.session.scriptrun import AtHome, ScriptRun
 from tests.livestub import host_stub, live_stub, rt_runner_stub, session_stub
 from tests.manualclock import ManualClock
@@ -132,7 +132,7 @@ def test_a_run_whose_host_waited_goes_on_from_where_it_stood_and_says_so(gap, bu
     for _ in range(200):
         send(0.005)
     clock.sleep(gap)
-    realhold.watch(live)
+    realwatch.watch(live)
     assert not held
     for n in bursts:  # n slow passes followed by one send
         run.work = 0.046
@@ -141,7 +141,7 @@ def test_a_run_whose_host_waited_goes_on_from_where_it_stood_and_says_so(gap, bu
             clock.sleep(0.001)
             runner.orders.step()
             assert run.elapsed(clock.t) == before
-            realhold.watch(live)
+            realwatch.watch(live)
             if held:
                 assert i == 22 and held == [outcome] and run.outcome() == outcome
                 return
