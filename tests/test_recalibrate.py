@@ -825,14 +825,13 @@ async def _level_run(monkeypatch, section=True, silent=False, stop_midway=False,
             def __getattr__(self, name):
                 return getattr(real, name)
 
-            def recovery_evidence(self, epoch, max_age_s):
-                return None
-
-            def recovery_deadline(self, epoch, max_age_s):
-                return time.monotonic() + max_age_s
-
         real, w = live.vision, SimpleNamespace(machine=m, pose=None)
         cam = Seen(w, [])
+        cam.coverage = SimpleNamespace(
+            epoch=real.coverage.epoch,
+            evidence=lambda epoch, max_age_s: None,
+            deadline=lambda epoch, max_age_s: time.monotonic() + max_age_s,
+        )
 
         def at_pose(world, machine):
             w.pose = live.session.host.measured()
@@ -922,14 +921,13 @@ def test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted(tmp_path, mo
                 def __getattr__(self, name):
                     return getattr(real, name)
 
-                def recovery_evidence(self, epoch, max_age_s):
-                    return None
-
-                def recovery_deadline(self, epoch, max_age_s):
-                    return time.monotonic() + max_age_s
-
             real, w = live.vision, SimpleNamespace(machine=m, pose=None)
             cam = Seen(w, [])
+            cam.coverage = SimpleNamespace(
+                epoch=real.coverage.epoch,
+                evidence=lambda epoch, max_age_s: None,
+                deadline=lambda epoch, max_age_s: time.monotonic() + max_age_s,
+            )
 
             def at_pose(world, machine):
                 w.pose = live.session.host.measured()
