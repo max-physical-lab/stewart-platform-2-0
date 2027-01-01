@@ -1,9 +1,9 @@
 // ⌘K: find a control of the page by its name. The rows are the controls the page can show now, read at each open by their own words and
 // their window's; Enter or a click moves to one: its window opens, the page scrolls to it, a light closes in on it (spotlight.js) and it has the
 // focus. It never presses it: a control sends its own command.
-import { ESC, onEscape } from './pointer.js';
+import { ESC, onEscape } from 'hwc/control/pointer.js';
 import { spotlight } from './spotlight.js';
-import { button, el, textField } from './ui.js';
+import { button, el, textField } from 'hwc/control/ui.js';
 
 const CONTROL = 'button, select, input';
 /** A control's own words; one with no letter in them (an icon) and one with none of its own (a list, a slider) go by their label. */

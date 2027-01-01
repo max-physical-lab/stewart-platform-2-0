@@ -3,7 +3,7 @@
 // hand and the way between them where the shot says. happy-dom has no SVG transform: the pad's screen-to-pad map is the identity here.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import './control_rows.mjs';
 
 install();

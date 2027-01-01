@@ -5,10 +5,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fakeClock } from './control_fakes.mjs';
 
-const { createGate } = await import('../web/control/gate/gate.js');
+const { createGate } = await import('hwc/control/gate/gate.js');
 const { inflight } = await import('../web/control/proto/inflight.js');
 const { rowOf } = await import('../web/control/verbmsg.js');
-const { setWords } = await import('../web/control/hostwords.js');
+const { setWords } = await import('hwc/control/hostwords.js');
 
 test('an unverified zero says the leg it lost in the alarm line and marks that leg cell lost', () => {
   const { c } = card();
@@ -158,7 +158,7 @@ test('the keyboard stays on the calibration: the button it pressed gives its foc
 });
 
 test('with the line down the window says it once: the word is offline, no reason line repeats it, and the buttons still say why', async () => {
-  const { WHY } = await import('../web/control/gate/gate.js');
+  const { WHY } = await import('hwc/control/gate/gate.js');
   const { c } = card();
   c.frame(liveFrame(P('off')));
   c.forget();

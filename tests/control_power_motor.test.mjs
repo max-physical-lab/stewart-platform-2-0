@@ -2,7 +2,7 @@
 // frame.host.power.motor says how the switch stands. A cold G474 boots with the drives' 24 V off.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows, VERB_ROWS } from './control_rows.mjs';
 useVerbRows(); // the page's rows: its commands are built from them
 

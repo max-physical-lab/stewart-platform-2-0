@@ -1,4 +1,4 @@
-import { policy } from './policy.js';
+import { policy } from 'hwc/control/policy.js';
 // The control page's playout buffer: the host's frames drawn at the pace the
 // host sent them (FRAME apart), not the network's. Over WiFi to felix the
 // frames arrive in bursts (ping 19–245 ms: gaps up to 0.8 s, then a burst

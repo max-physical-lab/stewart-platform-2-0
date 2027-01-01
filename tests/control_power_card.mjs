@@ -1,12 +1,12 @@
 // The Machine window on its own, as its tests build it (tests/control_power.test.mjs, tests/control_recovery.test.mjs): the card, the messages it
 // sent, and the live frame it reads. Importing this installs the DOM stand-in and the page's verb rows.
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 useVerbRows(); // the page's rows: its commands are built from them
 
 install();
 export const { powerCard } = await import('../web/control/power.js');
-const { setWords } = await import('../web/control/hostwords.js');
+const { setWords } = await import('hwc/control/hostwords.js');
 const { stopCues } = await import('../web/control/stopcue.js');
 export const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
 // the wire's ask sequence (web/control/proto/cmd.js) is not part of what the playground fixture records: the messages are compared without it

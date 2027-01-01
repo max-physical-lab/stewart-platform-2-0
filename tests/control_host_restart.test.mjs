@@ -3,7 +3,7 @@
 // the new host builds, and a new session's hello sets it again from its own message.
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 import { FakeSocket, sockets } from './control_fakes.mjs';
 import { noAsk } from './wire_ask.mjs';
@@ -17,9 +17,9 @@ const { makeLink } = await import('../web/control/link.js');
 const { makeLease } = await import('../web/control/lease.js');
 const { powerCard } = await import('../web/control/power.js');
 const { powerView } = await import('../web/control/power/view.js');
-const { createGate } = await import('../web/control/gate/gate.js');
+const { createGate } = await import('hwc/control/gate/gate.js');
 const { scriptCard } = await import('../web/control/scriptcard.js');
-const { reasonSlot } = await import('../web/control/notice/index.js');
+const { reasonSlot } = await import('hwc/control/notice/index.js');
 const F = (holder, ttl = 5, who = null) => ({ lease: { holder, who, ttl } });
 const isClaim = (m) => m.type === 'claim';
 

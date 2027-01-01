@@ -1,17 +1,18 @@
-import { laneFor } from './control_lane.mjs';
+import { reasonSlot } from 'hwc/control/notice/index.js';
+const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); // was tests/control_lane.mjs
 // The page's gate (web/control/gate/gate.js: the store, the reasons), the refusals' routing to the owning window (web/control/window/defineWindow.js route, refusals.js makeRefusals),
 // and the controls the gate locks on happy-dom (power.js, move.js): one reason per control, Escape drops a pending Go,
 // a refused pause or rate says so in the top bar and never lands on the Pitcher card, the out-of-reach format.
 // (The gate's row-by-row table against the host's policy: control_gate_table.test.mjs.)
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 import { noAsk } from './wire_ask.mjs'; // the wire's ask is not what these assert (web/control/proto/cmd.js)
 useVerbRows(); // the page's rows: its commands are built from them
 
 install();
-const { createGate, LEASED, WHY } = await import('../web/control/gate/gate.js');
+const { createGate, LEASED, WHY } = await import('hwc/control/gate/gate.js');
 const { PAUSED_DRAFT, has, targetHint } = await import('../web/control/status.js');
 const { rowOf, setVerbs } = await import('../web/control/verbmsg.js');
 const { noteOf, OUT_OF_REACH } = await import('../web/control/verdict.js');

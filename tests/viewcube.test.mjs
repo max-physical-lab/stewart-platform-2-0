@@ -107,7 +107,7 @@ test('the cube matrix is a pure rotation-reflection (CSS y down): no scale, no s
 // the Home button names itself (its glyph is ⌂): aria-label, its title says what it does
 test('the Home button is labelled Home view', async () => {
   const { viewCube } = await import('hwc/operator/viewcube.js');
-  const { install } = await import('./dom.mjs');
+  const { install } = await import('hwc/test-dom.mjs');
   install();
   const parent = document.createElement('div');
   const v = { camera: { updateMatrixWorld() {}, matrixWorldInverse: { elements: new Array(16).fill(0) } } };
@@ -121,7 +121,7 @@ test('the Home button is labelled Home view', async () => {
 // dispose takes back what viewCube added: its change listener on the camera (a removed listener is no longer called) and its group
 test('dispose removes the camera listener and the mounted group', async () => {
   const { viewCube } = await import('hwc/operator/viewcube.js');
-  const { install } = await import('./dom.mjs');
+  const { install } = await import('hwc/test-dom.mjs');
   install();
   const parent = document.createElement('div');
   const listeners = new Set();

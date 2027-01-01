@@ -2,13 +2,13 @@
 // hit; the arrows move the selection. Runs on tests/dom.mjs (happy-dom).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { install, listeners } from './dom.mjs';
+import { install, listeners } from 'hwc/test-dom.mjs';
 
 install();
 globalThis.requestAnimationFrame ??= () => 0;
 globalThis.cancelAnimationFrame ??= () => {};
 const { pageControls, palette } = await import('../web/control/palette.js');
-const { policy } = await import('../web/control/policy.js');
+const { policy } = await import('hwc/control/policy.js');
 const lights = () => document.querySelectorAll('.spot').length;
 // the palette is on the page (a browser focuses only a node in the document): mounted in the body, as the console mounts it
 const mount = (o = undefined) => { const p = palette(o); document.body.append(p.root); return p; };

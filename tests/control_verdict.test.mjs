@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { makeTarget } from '../web/control/target.js';
 import { question } from '../web/control/verdict.js';
-import { policy } from '../web/control/policy.js';
+import { policy } from 'hwc/control/policy.js';
 
 const POSE = [0, 0, 30, 0, 0, 0];
 

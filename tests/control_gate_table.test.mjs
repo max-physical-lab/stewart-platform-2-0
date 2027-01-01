@@ -8,7 +8,7 @@ import test from 'node:test';
 import { useVerbRows, VERB_ROWS } from './control_rows.mjs';
 useVerbRows();
 
-const { createGate, isStop, LEASED, WHY } = await import('../web/control/gate/gate.js');
+const { createGate, isStop, LEASED, WHY } = await import('hwc/control/gate/gate.js');
 // the host's power vocabulary, read from its own contract (host/contract/verbs.py POWER_STATES): the page's accepted values follow it
 const HOST_POWER = [...readFileSync(new URL('../host/contract/verbs.py', import.meta.url), 'utf8').match(/POWER_STATES = \(([^)]*)\)/)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
 const lookup = (rows) => (type, action) => rows.find((r) => r.type === type && (r.action ?? null) === (action ?? null)) ?? null;
@@ -140,7 +140,7 @@ test('the gate reads its facts fresh at each ask; subscribers hear changed(); an
 });
 
 test('drift: gate.js reads only the row fields the host publishes (hello.verbs)', () => {
-  const src = readFileSync(new URL('../web/control/gate/gate.js', import.meta.url), 'utf8').replace(/\/\/.*$/gm, '');
+  const src = readFileSync(`${process.env.HWC_WEB}/control/gate/gate.js`, 'utf8').replace(/\/\/.*$/gm, ''); // hwc's gate (tools/node-test.sh sets HWC_WEB)
   // every name a row is read by in gate.js: row / r / need (any spelling of the row, optional chaining included), a rowFor(...) call, and a
   // spread of a row with a key ({ ...row, power: ... }); the published fields are the union of every row's keys, the platform
   const read = new Set([

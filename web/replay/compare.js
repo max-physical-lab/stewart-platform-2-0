@@ -3,7 +3,7 @@
 // the one HTTP wrapper (web/shared/fetch.js, loadVs's default reader; tests inject their own) and checked with hwc's runProblem like A;
 // a B that is not playable is reported on the facts line and A plays on. A warning says when
 // the two runs were not given the same command (their command roots differ: the same rule as legs/gap). The page keeps no copy of ?vs=: it reads the URL as it is.
-import { getJson } from '../shared/fetch.js';
+import { getJson } from 'hwc/shared/fetch.js';
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 

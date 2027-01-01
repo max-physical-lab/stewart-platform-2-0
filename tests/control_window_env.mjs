@@ -2,7 +2,7 @@
 // theme and the 3D app read; real three for the app's objects; the ghost test's six-leg rig. Imported first: the page's modules
 // read the DOM and the app when they load. Stubs that are not browsers: rAF and the timers (see below), a 2D context with no pixels.
 import * as THREE from 'three';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { HOME } from './home_pose.mjs';
 
 install();

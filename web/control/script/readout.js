@@ -1,7 +1,7 @@
 // What the host said of the form's compile: the progress words or the reason it failed (a note), the verdict (diag.js), the six axes against time
 // (plot.js) and the facts. Drawn from compileloop.js's state alone: the page keeps no copy of the routine's table.
-import { el, num, put } from '../ui.js';
-import { inlineNote } from '../notice/index.js';
+import { el, num, put } from 'hwc/control/ui.js';
+import { inlineNote } from 'hwc/control/notice/index.js';
 import { facts, verdict } from './diag.js';
 import { makePlot } from './plot.js';
 

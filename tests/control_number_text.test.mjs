@@ -3,14 +3,14 @@
 // sites that compute with it (sigText is the text of the same number).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 
 install();
-const { sigValue, sigText } = await import('../web/control/units.js');
+const { sigValue, sigText } = await import('hwc/control/units.js');
 const { catchStatus } = await import('../web/control/catch/status.js');
 const { rateText } = await import('../web/control/timescale.js');
-const { spanText } = await import('../web/control/chart/timeaxis.js');
-const { tickLabel } = await import('../web/control/chart/timechart.js');
+const { spanText } = await import('hwc/control/chart/timeaxis.js');
+const { tickLabel } = await import('hwc/control/chart/timechart.js');
 const { calibrateButton } = await import('../web/control/power/recovery.js');
 const { fmt } = await import('../web/control/catch/range.js');
 const { liveSay } = await import('../web/control/disturb/gesture.js');

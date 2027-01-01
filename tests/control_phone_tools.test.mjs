@@ -11,8 +11,9 @@ globalThis.window = win;
 globalThis.document = win.document;
 win.matchMedia = () => ({ matches: true, addEventListener() {} });
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
-const { phoneShell } = await import('../web/control/win/phone.js');
-const { seg } = await import('../web/control/ui.js');
+const { phoneShell } = await import('hwc/control/win/phone.js');
+const { PLAN, phoneGroups } = await import('../web/control/plan.js');
+const { seg } = await import('hwc/control/ui.js');
 
 // the console's bar: the ⋯ button (phone.js makes it, class more) and the tools row, as console.js lays them out
 function setup() {
@@ -25,7 +26,7 @@ function setup() {
   tools.append(s.root);
   bar.append(tools);
   document.body.append(bar);
-  phoneShell({ desk: document.createElement('div'), bar, onCover: () => {} });
+  phoneShell({ desk: document.createElement('div'), bar, onCover: () => {}, groups: phoneGroups(PLAN), key: 'test.phone' });
   const button = bar.querySelector('.more');
   return { bar, button, s, tools, more };
 }

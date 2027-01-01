@@ -17,12 +17,12 @@
 // sliders; large: spin and the numbers.
 // One card, one closure: the shot, the world and the gate are written by every control here, so the card stays whole (its pad, the
 // physical sliders and the distance words are the modules web/control/catch/pad.js and web/control/catch/range.js: neither holds a shot or the world).
-import { policy } from '../policy.js';
+import { policy } from 'hwc/control/policy.js';
 import { show } from 'hwc/ui/format.js';
-import { button, el, lockNode, put, retitle, select, tag } from '../ui.js';
-import { inlineNote, reasonLine, stateWord } from '../notice/index.js';
+import { button, el, lockNode, put, retitle, select, tag } from 'hwc/control/ui.js';
+import { inlineNote, reasonLine, stateWord } from 'hwc/control/notice/index.js';
 import { BY, command, presets, randomShot } from './throwspec.js';
-import { makeCard } from '../window/card.js';
+import { makeCard } from 'hwc/control/window/card.js';
 import { pitchPad } from './pad.js';
 import { row } from './range.js';
 import { readoutWords } from './readouts.js';

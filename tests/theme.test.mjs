@@ -5,7 +5,7 @@ import test from 'node:test';
 import { KEY, getTheme, initTheme, setTheme, setThemeKey } from 'hwc/shared/theme.js';
 import { viewMenu } from '../web/control/viewmenu.js';
 import { THEME_KEY } from '../web/shared/theme-key.js';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 
 // A page: its <html>, the system's preference, a storage (a Map-backed one, or one that throws), the listeners.
 function page({ system = false, stored = null, blocked = false } = {}) {

@@ -2,7 +2,7 @@
 // stages behind it go to the console only.
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 
 install();
 const frames = [];

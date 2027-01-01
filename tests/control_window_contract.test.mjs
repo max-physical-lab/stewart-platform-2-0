@@ -8,8 +8,12 @@ import test from 'node:test';
 import { buildPage } from './control_window_api.mjs';
 import { FIRST } from './control_window_env.mjs';
 import { VERB_ROWS } from './control_rows.mjs';
-import { defineWindow, makeBinder, ownerIndex, route, routeIn, statusSlot } from '../web/control/window/defineWindow.js';
-import { defaultOf, groupsOf, WINDOWS, WINDOW_IDS } from '../web/control/window/registry.js';
+import { makeBinder, ownerIndex, routeIn, statusSlot } from 'hwc/control/window/defineWindow.js';
+
+const binder = makeBinder(WINDOWS); // this machine's binder (hwc defineWindow.js makeBinder)
+const defineWindow = binder.defineWindow;
+const route = (re, action, widget) => routeIn(ownerIndex(WINDOWS), re, action, widget);
+import { defaultOf, groupsOf, WINDOWS, WINDOW_IDS } from '../web/control/plan.js';
 import { makeRefusals } from '../web/control/refusals.js';
 import { isLocked } from 'hwc/ui/lock.js';
 
@@ -44,7 +48,7 @@ test('a binding that misses a member, or has an extra one, does not define (the 
   // the bus steps are the registry's (BUS) and web/control/main.js's steps: a window's contract does not take them
   assert.throws(() => defineWindow('power', { gate() {}, refused() {}, hello: [999, () => {}] }), /not a contract member: hello/);
   assert.throws(() => defineWindow('power', { gate() {}, refused() {}, frame: [10, () => {}] }), /not a contract member: frame/);
-  const { defineWindow: bindFresh } = makeBinder(); // the page's binder bound power already (once per page)
+  const { defineWindow: bindFresh } = makeBinder(WINDOWS); // the page's binder bound power already (once per page)
   const seen = []; // the sink the window was handed: the conformance spy
   const sink = { set: (t, k) => seen.push(['set', t, k]), clear: () => seen.push(['clear']) };
   const w = bindFresh('power', { gate() {}, refused() {}, status: sink });
@@ -59,7 +63,7 @@ test('conformance: every registry window binds with its own status sink, and a s
   const IDS = WINDOW_IDS;
   const spies = new Map(IDS.map((id) => [id, { calls: [], set(t, k) { this.calls.push(['set', t, k]); }, clear() { this.calls.push(['clear']); } }]));
   const handlers = Object.fromEntries(IDS.map((id) => [id, { gate() {}, refused() {}, status: spies.get(id) }]));
-  const { defineWindow: fresh } = makeBinder(); // a fresh page's binder: the module's own already bound some windows
+  const { defineWindow: fresh } = makeBinder(WINDOWS); // a fresh page's binder: the module's own already bound some windows
   const bound = new Map(IDS.map((id) => [id, fresh(id, handlers[id])]));
   for (const id of IDS) {
     assert.equal(bound.get(id).status, spies.get(id), `${id}: its status is its own sink`);
@@ -69,7 +73,7 @@ test('conformance: every registry window binds with its own status sink, and a s
 });
 
 test('a window with no status sink does not define (no default slot: every window supplies its line)', () => {
-  const { defineWindow: d } = makeBinder();
+  const { defineWindow: d } = makeBinder(WINDOWS);
   assert.throws(() => d('fan', { gate() {}, refused() {} }), /its sink \(a notice line\) is required/);
 });
 
@@ -174,7 +178,7 @@ test('the cancel: the target window\'s cancel drops a pending Go (the router\'s 
 });
 
 // ---- the desk layout is the registry's (web/control/window/registry.js layout): the pinned values, and the windows the page opened at them ----
-import { layoutOf, shrinkIds, squeezeIds, stripIds } from '../web/control/window/registry.js';
+import { layoutOf, shrinkIds, squeezeIds, stripIds } from '../web/control/plan.js';
 const DESK_IDS = WINDOW_IDS.filter((id) => layoutOf(id)); // the desk's windows (a registry window with a layout)
 import { PLAN } from '../web/control/plan.js';
 
@@ -230,12 +234,9 @@ const PINNED_GROUPS = {
 };
 const PINNED_DEFAULT = ['power', 'target', 'pitcher', 'disturb', 'time'];
 
-test('the component menu is the registry\'s: library.js GROUPS and DEFAULT are derived, and equal the pinned menu', async () => {
+test('the component menu is the registry\'s: groupsOf and defaultOf are derived, and equal the pinned menu', () => {
   assert.deepEqual(groupsOf(), PINNED_GROUPS);
   assert.deepEqual([...defaultOf()].sort(), [...PINNED_DEFAULT].sort());
-  const lib = await import('../web/control/library.js');
-  assert.deepEqual(lib.GROUPS, PINNED_GROUPS);
-  assert.deepEqual([...lib.DEFAULT].sort(), [...PINNED_DEFAULT].sort());
 });
 
 test('a new registry window appears in the menu, in its group at its rank (a fake window)', () => {
@@ -253,8 +254,10 @@ test('a window in a group the menu does not have throws (it would be on no menu)
 });
 
 test('a window is bound once per page: a second bind of its id throws; handlers undefined throws a clear error', () => {
-  assert.throws(() => defineWindow('power', { gate() {}, refused() {}, status: { set() {}, clear() {} } }), /bound twice/);
-  const { defineWindow: d } = makeBinder();
+  const { defineWindow: once } = makeBinder(WINDOWS);
+  once('power', { gate() {}, refused() {}, status: { set() {}, clear() {} } });
+  assert.throws(() => once('power', { gate() {}, refused() {}, status: { set() {}, clear() {} } }), /bound twice/);
+  const { defineWindow: d } = makeBinder(WINDOWS);
   assert.throws(() => d('power', undefined), /handlers is an object of the contract's members/);
   assert.throws(() => d('power', null), /handlers is an object/);
   d('power', { gate() {}, refused() {}, status: { set() {}, clear() {} } });
@@ -302,10 +305,10 @@ test('ownerIndex: an exact key next to another window\'s prefix of it (x and x.)
 });
 
 test('the bound window is the contract: gate, refused, cancel, status (and owns); the registry keeps layout and library', () => {
-  const { defineWindow: d } = makeBinder();
+  const { defineWindow: d } = makeBinder(WINDOWS);
   const w = d('power', { gate() {}, refused() {}, status: statusSlot(() => {}) });
   assert.deepEqual(Object.keys(w).sort(), ['cancel', 'gate', 'id', 'owns', 'refused', 'status']);
-  assert.throws(() => makeBinder().defineWindow('target', { gate() {}, refused() {}, status: {} }), /status is \{set, clear\}/);
+  assert.throws(() => makeBinder(WINDOWS).defineWindow('target', { gate() {}, refused() {}, status: {} }), /status is \{set, clear\}/);
 });
 
 test('widget calrun is not matched by the prefix cal- (power owns the exact type calrun, not the widget prefix)', () => {

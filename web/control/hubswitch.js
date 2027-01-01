@@ -4,11 +4,11 @@
 // a plain press moves this tab's line there without loading again (`onSwitch`: link.js retarget) when the hub runs the page's own
 // build, else it loads that page. A hub that does not answer is not a link. The choice is this tab's, never shared: another
 // browser stays on the machine it watches; every page on one hub sees the same machine (its one host).
-import { policy } from './policy.js';
-import { el, put } from './ui.js';
-import { setVar } from './style.js';
+import { policy } from 'hwc/control/policy.js';
+import { el, put } from 'hwc/control/ui.js';
+import { setVar } from 'hwc/control/style.js';
 import { hubTarget } from './hubtarget.js';
-import { getJson } from '../shared/fetch.js';
+import { getJson } from 'hwc/shared/fetch.js';
 
 
 // a hub (/api/hubs row) -> {label, state, tone}: pure

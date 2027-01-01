@@ -8,9 +8,9 @@ import test, { mock } from 'node:test';
 import { importsOf } from './control_window_api.mjs'; // first: it installs the DOM the page's modules read at load
 import { FIRST, makeApp, RIG } from './control_window_env.mjs';
 import { FakeSocket, sockets } from './control_fakes.mjs';
-import { readinessRouter } from '../web/control/earlyready.js';
-import { adoptHello, lockModes, newer } from '../web/control/modebar.js';
-import { createGate } from '../web/control/gate/gate.js';
+import { readinessRouter } from 'hwc/control/earlyready.js';
+import { adoptHello, lockModes, newer } from 'hwc/control/modebar.js';
+import { createGate } from 'hwc/control/gate/gate.js';
 import { rowOf } from '../web/control/verbmsg.js';
 import { useVerbRows, VERB_ROWS } from './control_rows.mjs'; // the page's rows (a platform page: the mode row is on it)
 useVerbRows();

@@ -11,14 +11,14 @@
 //             room), then Components (a phone's: library.js), Ghost, View ▾ (viewmenu.js), ⌘K (palette.js)
 // (user 11-30: End loads and the status had a row each — two flat strips of equal weight; they share the rows they belong to)
 // A phone (body.phone, win/phone.js): across the top, the head, its ⋯ opens the rest under it.
-import { setVar } from './style.js';
-import { isAbsent, openGate } from './gate/gate.js';
+import { setVar } from 'hwc/control/style.js';
+import { isAbsent, openGate } from 'hwc/control/gate/gate.js';
 import { icon } from './disturb/gicons.js';
-import { el, seg, toggle } from './ui.js';
+import { el, seg, toggle } from 'hwc/control/ui.js';
 import { viewMenu } from './viewmenu.js';
 import { makeRate } from './console/rate.js';
-import { notice } from './notice/index.js';
-import { policy } from './policy.js';
+import { notice } from 'hwc/control/notice/index.js';
+import { policy } from 'hwc/control/policy.js';
 
 const READY = 'ready';
 

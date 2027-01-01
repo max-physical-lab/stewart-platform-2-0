@@ -1,6 +1,7 @@
-import { laneFor } from './control_lane.mjs';
+import { reasonSlot } from 'hwc/control/notice/index.js';
+const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); // was tests/control_lane.mjs
 // The Target window on happy-dom (tests/control_pose* share it).
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { HOME } from './home_pose.mjs';
 
 install();

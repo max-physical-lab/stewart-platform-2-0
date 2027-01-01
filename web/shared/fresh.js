@@ -4,7 +4,7 @@
 // one brought back by Back all follow a deploy by themselves: the timer runs on in each. A new build means the host restarted, which
 // ended the lease this tab may have held, so nothing it was driving is cut off. No stamp (outside git): it stays as it is.
 // Its own <script> in every page, so a page whose own code fails to start still follows.
-import { getJson } from './fetch.js';
+import { getJson } from 'hwc/shared/fetch.js';
 
 const EVERY = 2000; // ms: between two asks, and the longest wait for an answer; a host restart takes longer
 

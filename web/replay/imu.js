@@ -3,8 +3,8 @@
 // playhead; a click or drag seeks, as the ball plot does. A time bin (BINS across the run) draws its min–max as a faint bar and its mean as
 // the line, so a 200 Hz record is one column per bin, not a path of 24,000 points redrawn every frame. Not drawn: an orientation (a moving
 // plate's tilt is not the gravity's) and the die's temperature (#481: the formula is not trusted). A run with no series hides the strips.
-import { nice } from '../control/chart/timeaxis.js';
-import { DEG_PER_RAD } from '../shared/units.js';
+import { nice } from 'hwc/control/chart/timeaxis.js';
+import { DEG_PER_RAD } from 'hwc/shared/units.js';
 import { GUTTER, watchTheme } from './plotkit.js';
 
 export const BINS = 1200; // time bins across the run: more than the pixels of any canvas here

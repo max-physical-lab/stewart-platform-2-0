@@ -4,7 +4,7 @@
 // frames still follow the host (power, lease), the gate locks every control but a stop and the data verbs (state.playback: the gate's `playback` fact: the one place), and
 // this bar says so and leaves. The orbit camera is not touched: it is free.
 import { makePlayer } from 'hwc/replay/player.js';
-import { log } from '../plain.js';
+import { log } from 'hwc/control/plain.js';
 import { playbar } from './bar.js';
 import { history, loadFrames, runOf } from './frames.js';
 

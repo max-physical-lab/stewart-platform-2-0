@@ -1,9 +1,10 @@
-import { laneFor } from './control_lane.mjs';
+import { reasonSlot } from 'hwc/control/notice/index.js';
+const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); // was tests/control_lane.mjs
 // The Move card's lines (web/control/move.js) on happy-dom: Go and what it waits for, the plan, the job's row (its planning, then the
 // move: this page's and another page's), and where each line ends.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 import { inflight } from '../web/control/proto/inflight.js';
 import { cmd } from '../web/control/proto/cmd.js';

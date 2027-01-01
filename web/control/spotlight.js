@@ -1,8 +1,8 @@
 // Shows a person where a control is: the page dims but for the control, the light closes in on it and fades by itself (policy.spotlight), at once at the
 // next press or key. It follows the control while the page scrolls or a window is laid out again. A picture only: it takes no pointer and no focus.
-import { policy } from './policy.js';
-import { setVar } from './style.js';
-import { el } from './ui.js';
+import { policy } from 'hwc/control/policy.js';
+import { setVar } from 'hwc/control/style.js';
+import { el } from 'hwc/control/ui.js';
 
 const shown = { end: () => {} }; // ends the one on show
 

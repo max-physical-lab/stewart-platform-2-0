@@ -58,7 +58,7 @@ test('the page settles a kept ?hub= before its line dials (start.js)', async () 
 });
 
 test('a /api/hubs that does not answer is given up after policy.hub.settle; a page no hub served keeps its own hub', async () => {
-  const { policy } = await import('../web/control/policy.js');
+  const { policy } = await import('hwc/control/policy.js');
   const asked = [], made = [], seen = [], timeout = AbortSignal.timeout, fetch0 = globalThis.fetch;
   AbortSignal.timeout = (ms) => { // a deadline that runs out later, as the browser's does
     asked.push(ms); const c = new AbortController(); setTimeout(() => c.abort(new Error('timed out')), 0); made.push(c.signal); return c.signal;

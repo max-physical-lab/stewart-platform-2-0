@@ -2,7 +2,7 @@
 // two presses to take a live lease, one to claim a lapsed one, and the renewal: only while this page drives and is seen.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 import { inflight } from '../web/control/proto/inflight.js';
 import { noAsk } from './wire_ask.mjs'; // the wire's ask is not what these assert (web/control/proto/cmd.js)

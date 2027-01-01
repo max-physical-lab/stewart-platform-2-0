@@ -3,14 +3,14 @@
 // duty). Each row is a switch and its level. What it shows is the board's answer to the last `<type>.set` / `<type>.get` (a message of that type to this
 // page), never what was pressed: the switch is repainted from the answer, and is as it was until one comes. Each hello asks both. Neither is a safety device: their verbs need no
 // power state. Every message is built on the host's verb rows (cmd.run); this file is the DOM only. On the simulated machine both are a state only.
-import { bindLock } from '../gate/bind.js';
-import { openGate } from '../gate/gate.js';
-import { el, num, put, tag, toggle } from '../ui.js';
+import { bindLock } from 'hwc/control/gate/bind.js';
+import { openGate } from 'hwc/control/gate/gate.js';
+import { el, num, put, tag, toggle } from 'hwc/control/ui.js';
 import { slider } from 'hwc/ui/index.js';
 import { cmd } from '../proto/cmd.js';
 import { followHand } from '../proto/hand.js';
 import { inflight } from '../proto/inflight.js';
-import { inlineNote } from '../notice/index.js';
+import { inlineNote } from 'hwc/control/notice/index.js';
 
 const pct = (share) => `${num(share * 100, 0)} %`;
 const DEFAULT_LEVEL = 0.5;

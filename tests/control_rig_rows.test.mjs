@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { createGate, WHY, LEASED, isAbsent } from '../web/control/gate/gate.js';
+import { createGate, WHY, LEASED, isAbsent } from 'hwc/control/gate/gate.js';
 import { setVerbs, rowOf } from '../web/control/verbmsg.js';
 
 const load = (f) => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
@@ -70,15 +70,15 @@ test('a stop with no row on the page is still never locked; a non-stop with no r
 });
 
 test('the page shows the absent reason nowhere as a lock: the console line, the notice lines and the bound controls read isAbsent', () => {
-  const src = (rel) => readFileSync(new URL(rel, import.meta.url), 'utf8');
+  const src = (rel) => readFileSync(rel.startsWith('hwc/') ? `${process.env.HWC_WEB}/${rel.slice(4)}` : new URL(rel, import.meta.url), 'utf8'); // hwc's sheets (tools/node-test.sh sets HWC_WEB)
   assert.match(src('../web/control/console.js'), /why = isAbsent\(w\) \? null : w/, 'the status line takes no absent reason as a lock');
-  assert.match(src('../web/control/gate/bind.js'), /isAbsent\(/, 'a bound control is hidden where its row is not on the rig');
+  assert.match(src('hwc/control/gate/bind.js'), /isAbsent\(/, 'a bound control is hidden where its row is not on the rig');
   assert.match(src('../web/control/page.js'), /modes: has\('mode'\) \? modeList\(first\) : \[\]/, 'no mode pills on a rig without the mode row');
 });
 
 // a notice line bound to a row this rig lacks shows no reason: the absent reason is no lock, a present one is the line (behaviour, not source)
 test('a reason line bound to an absent row shows nothing; a present reason shows', async () => {
-  const { bindReason } = await import('../web/control/notice/reason.js');
+  const { bindReason } = await import('hwc/control/notice/reason.js');
   const shown = [];
   const line = { set: (w) => shown.push(w) };
   let why = WHY.absent;

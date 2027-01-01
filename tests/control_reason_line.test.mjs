@@ -3,7 +3,7 @@
 // change. A gate here is a fake with the page's own shape (why(key), on(fn)); the cards are built as the page builds them.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 import { inflight } from '../web/control/proto/inflight.js';
 import { beforeEach } from 'node:test';
@@ -11,7 +11,7 @@ import { beforeEach } from 'node:test';
 install();
 useVerbRows();
 beforeEach(() => inflight.clear());
-const { bindReason, reasonLine, reasonSlot } = await import('../web/control/notice/index.js');
+const { bindReason, reasonLine, reasonSlot } = await import('hwc/control/notice/index.js');
 const { movePanel } = await import('../web/control/move.js');
 const { scriptCard } = await import('../web/control/scriptcard.js');
 

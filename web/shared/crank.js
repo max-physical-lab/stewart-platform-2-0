@@ -1,7 +1,7 @@
 // The cranks as the pages show them: θ = restDeg − sign·q (0° horizontal out, 90° up; hello.restDeg, host/session/hostframe.py), each
 // leg in its own sense (crankSense: odd legs mirrored, from hello.crank's limits). One rule for every page that shows a crank angle
 // (the playground's timeline, web/control/panels/timeline.js).
-import { DEG_PER_RAD } from './units.js';
+import { DEG_PER_RAD } from 'hwc/shared/units.js';
 
 // Crank limits for one chart of all six legs: a leg whose limits are leg 0's
 // mirrored (odd legs: the mirrored motor mount) is drawn in its own sense

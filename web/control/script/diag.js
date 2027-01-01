@@ -1,6 +1,6 @@
 // What a compile's answer says about a routine, in words and numbers (host/served/realroutines.py _data: the routine's facts and its check).
 // Pure: no DOM. The check is the walk of the compile about this hub's home: the verdict a Run is held to (a routine is run as it was compiled, for this machine).
-import { num } from '../ui.js';
+import { num } from 'hwc/control/ui.js';
 import { AXIS_NAMES as AXES, AXIS_UNITS as UNITS } from '../poseaxes.js';
 
 /**

@@ -12,8 +12,8 @@ import { makePacer } from './gpacer.js';
 import { makeHand } from './ghand.js';
 import { handLevel } from './glevel.js';
 import { TARGETS, hitMsg, startMsg } from './gtarget.js';
-import { ESC, onEscape } from '../pointer.js';
-import { sigText } from '../units.js';
+import { ESC, onEscape } from 'hwc/control/pointer.js';
+import { sigText } from 'hwc/control/units.js';
 
 const WORD = { drag: 'DRAG', rotate: 'ROTATE', hit: 'HIT' }; // the words of a press by action
 // the HUD's live line while a press loads: the word, the level and the cap in the unit, the share of the cap, the direction.

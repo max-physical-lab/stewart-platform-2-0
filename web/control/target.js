@@ -42,7 +42,7 @@
 // Nothing else streams: an older input closing late never leads, a target
 // taken while another led is sent once the user's input leads again. Pure: the question, the clock and the timer are
 // injected (tests/control_target.test.mjs: invariants over random event orders).
-import { policy } from './policy.js';
+import { policy } from 'hwc/control/policy.js';
 import { SURE, same, question, noteOf } from './verdict.js';
 
 

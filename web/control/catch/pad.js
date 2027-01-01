@@ -3,9 +3,9 @@
 // no shot: the card passes the shot to draw(shot) and hears the aim (onAim(x, y), mm) and the side (onAzimuth(deg)) it asks for.
 // A pointer that outruns the pad keeps its grab (the pad captures it). Nothing here sends a command.
 import { svg } from 'hwc/ui/dom.js';
-import { DEG_PER_RAD, RAD_PER_DEG } from '../../shared/units.js';
-import { stateWord } from '../notice/index.js';
-import { tag } from '../ui.js';
+import { DEG_PER_RAD, RAD_PER_DEG } from 'hwc/shared/units.js';
+import { stateWord } from 'hwc/control/notice/index.js';
+import { tag } from 'hwc/control/ui.js';
 
 // Keep (x, y) within R: the axis being moved gives way.
 export function clampDisc(xy, R, moved) {

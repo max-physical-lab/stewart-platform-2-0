@@ -4,7 +4,7 @@
 // update.
 import { eyeView } from '../eyeview.js';
 import { liveCam } from './livecam.js';
-import { el } from '../ui.js';
+import { el } from 'hwc/control/ui.js';
 
 // kind: hello.kind (sim | emu | real); hello(kind): a line moved to another machine (hubswitch.js) shows that machine's picture. Each
 // picture is made once, on the first machine of its kind (a model view adds a render pass; the stream a slot only while shown)

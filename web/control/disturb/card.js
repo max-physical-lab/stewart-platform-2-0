@@ -1,14 +1,14 @@
 // The Disturb card on the desk: the cap (a percentage of the host's top, for the hands), what the host measured of each load (the
 // newest few, as responses) and the charts below. The action (Drag | Rotate | Hit) is the dock's (guia.js) and the cap is the view's
 // (view.js): the card shows the cap and reports it. The window's width is the dock's (guia.js).
-import { setVar } from '../style.js';
-import { timeChart } from '../chart/timechart.js';
+import { setVar } from 'hwc/control/style.js';
+import { timeChart } from 'hwc/control/chart/timechart.js';
 import { num } from 'hwc/ui/format.js';
-import { el, put, slider } from '../ui.js';
-import { inlineNote } from '../notice/index.js';
+import { el, put, slider } from 'hwc/control/ui.js';
+import { inlineNote } from 'hwc/control/notice/index.js';
 import { mark, verdict } from './model.js';
 import { dockPx } from './guia.js';
-import { makeCard } from '../window/card.js';
+import { makeCard } from 'hwc/control/window/card.js';
 
 // desk: the desk; onSet({pct}): the cap as the card moves it
 export function disturbCard(desk, { onSet = (..._a) => {} } = {}) {

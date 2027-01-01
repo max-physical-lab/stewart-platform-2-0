@@ -5,7 +5,7 @@
 /** The cue text a Stop's lapsed wait gets (stopcue.js: the Machine window's cue line). */
 export const STOP_UNANSWERED = 'no answer';
 
-import { ENABLING, OFF, ON, stateOf } from '../gate/powerstate.js';
+import { ENABLING, OFF, ON, stateOf } from 'hwc/control/gate/powerstate.js';
 
 // frame(f): the frame's fields (host/session/hostframe.py): f.host.mode, f.host.certifying, f.host.script, f.paused, f.k.
 export const CONFIRM = Object.freeze({

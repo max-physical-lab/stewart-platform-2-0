@@ -3,11 +3,11 @@ const { endedWord } = await import('../web/control/routinefacts.js');
 // a known kind's own failure said on the facts line, the script kind without metrics, and the tape-legs kind's six legs.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 
 install();
 const { kindOf, loadRun, frameRun, statLine } = await import('../web/replay/kinds.js');
-const ui = await import('../web/control/ui.js');
+const ui = await import('hwc/control/ui.js');
 
 const text = (n) => n.textContent;
 function parts(extra = {}) {

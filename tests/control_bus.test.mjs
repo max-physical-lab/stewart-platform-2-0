@@ -7,12 +7,12 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
-const { makeBus, busFrom, FRAME, HELLO } = await import('../web/control/bus.js');
-const { BUS } = await import('../web/control/window/registry.js');
-const { ARM_MS, arming, put } = await import('../web/control/ui.js');
+const { makeBus, busFrom, FRAME, HELLO } = await import('hwc/control/bus.js');
+const { BUS } = await import('../web/control/plan.js');
+const { ARM_MS, arming, put } = await import('hwc/control/ui.js');
 const { has } = await import('../web/control/status.js');
 const { setVerbs } = await import('../web/control/verbmsg.js');
-const { policy } = await import('../web/control/policy.js');
+const { policy } = await import('hwc/control/policy.js');
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', 'web', 'control');
 

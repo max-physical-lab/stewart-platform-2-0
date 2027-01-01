@@ -3,7 +3,7 @@
 // never an angle from a guessed all-+1 sense and rest 0 (#1677).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 
 install();
 globalThis.ResizeObserver = class { observe() {} disconnect() {} }; // no size: the charts never draw, the cells still update
@@ -11,8 +11,8 @@ globalThis.MutationObserver = class { observe() {} disconnect() {} }; // the tok
 globalThis.requestAnimationFrame = () => 0;
 globalThis.cancelAnimationFrame = () => {};
 const { timelinePanel } = await import('../web/control/panels/timeline.js');
-const { makeFeed } = await import('../web/control/chart/timechart.js');
-const { num } = await import('../web/control/ui.js');
+const { makeFeed } = await import('hwc/control/chart/timechart.js');
+const { num } = await import('hwc/control/ui.js');
 
 const LIM = [{ min: -30, max: 60 }, { min: -60, max: 30 }];
 const LIMITS = [...LIM, ...LIM, ...LIM]; // hello.crank's shape: odd legs mirrored (crankSense: sign −1)

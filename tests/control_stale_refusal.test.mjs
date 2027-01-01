@@ -3,7 +3,7 @@
 // a refusal with no ask ends nothing. The refusals are the host's own (tests/fixtures/refusals.json, via tests/host_refusals.mjs).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 import { hostRefusal, refuseByHost } from './host_refusals.mjs';
 import { fakeClock } from './control_fakes.mjs';
@@ -12,7 +12,7 @@ useVerbRows(); // the page's rows: its commands are built from them
 install();
 const { cmd } = await import('../web/control/proto/cmd.js');
 const { inflight } = await import('../web/control/proto/inflight.js');
-const { policy } = await import('../web/control/policy.js');
+const { policy } = await import('hwc/control/policy.js');
 
 // a clock the test moves: a wait lapses when its time passes (inflight.useClock)
 

@@ -3,7 +3,7 @@
 // line. The count is over the windows a page shows (the card, the Power window's cue area, Now, the console), via tests/control_assertive.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 import { mustSayOnce, assertiveIn } from './control_assertive.mjs';
 
@@ -11,16 +11,16 @@ useVerbRows();
 install();
 const { powerCard, ARM_MS } = await import('../web/control/power.js');
 const { scriptCard } = await import('../web/control/scriptcard.js');
-const { reasonSlot } = await import('../web/control/notice/index.js');
-const { createGate } = await import('../web/control/gate/gate.js');
+const { reasonSlot } = await import('hwc/control/notice/index.js');
+const { createGate } = await import('hwc/control/gate/gate.js');
 const { rowOf } = await import('../web/control/verbmsg.js');
 const { inflight } = await import('../web/control/proto/inflight.js');
 const { cmd } = await import('../web/control/proto/cmd.js');
 const { stopCues } = await import('../web/control/stopcue.js');
 const { makeRefusals, consoleRefusal } = await import('../web/control/refusals.js');
-const { policy } = await import('../web/control/policy.js');
-const { route } = await import('../web/control/window/defineWindow.js');
-const { plainRefusal } = await import('../web/control/plain.js');
+const { policy } = await import('hwc/control/policy.js');
+const { route } = await import('hwc/control/window/defineWindow.js');
+const { plainRefusal } = await import('hwc/control/plain.js');
 
 const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root, show() {}, body: root }; } };
 const HELLO = { powerWords: { already_on: 'the drives are on' }, verbs: [{ type: 'power', action: 'reboot' }] };

@@ -2,8 +2,8 @@
 // machine, emu or real), play and pause, jump to the start, back, forward, the end, the timeline (scrub), the time, the speed, and Exit. It holds no state of
 // the recording: the player's (index.js) is the one, and this is the DOM that shows it and says what was pressed.
 import { slider } from 'hwc/ui/index.js';
-import { button, el, put, select } from '../ui.js';
-import { policy } from '../policy.js';
+import { button, el, put, select } from 'hwc/control/ui.js';
+import { policy } from 'hwc/control/policy.js';
 import { SPEEDS, clock } from './frames.js';
 
 const STEP = 0.01; // s: the timeline's step

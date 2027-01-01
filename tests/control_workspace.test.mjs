@@ -3,20 +3,23 @@
 // moves to one. It takes no sender, so it never sends a command.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { shownDesk } from './control_fakes.mjs';
 
 install();
 const stored = new Map();
 globalThis.localStorage = { getItem: (k) => stored.get(k) ?? null, setItem: (k, v) => stored.set(k, v), removeItem: (k) => stored.delete(k) };
-const { library, GROUPS, DEFAULT } = await import('../web/control/library.js');
+const { library } = await import('hwc/control/library.js');
+const { registry } = await import('../web/control/plan.js');
+const GROUPS = registry.groupsOf(); // the menu's groups, from this machine's registry (plan.js)
+const DEFAULT = registry.defaultOf(); // a first visit's desk
 const { palette } = await import('../web/control/palette.js');
 
 // a desk stand-in: add() returns {root, show(on)} and records what the desk shows
 
 test('a window shows while it is on the desk and its panel wants it; any group mix at once; the choice is remembered', () => {
   const { desk, shown } = shownDesk();
-  const td = library(desk);
+  const td = library(desk, { registry, key: 'stewart.library' });
   td.add({ id: 'time' }); td.add({ id: 'power' }); const cam = td.add({ id: 'camera' }); td.add({ id: 'drives' });
   assert.equal(shown.get('power'), true, 'a Control window is on a first desk');
   assert.equal(shown.get('time'), true, 'and Time, a Monitor one, with it');

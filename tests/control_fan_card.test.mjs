@@ -4,14 +4,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 
 install();
 let painted = []; // what waits for the next animation frame
 globalThis.requestAnimationFrame = (fn) => painted.push(fn);
 const frame = () => { const was = painted; painted = []; for (const fn of was) fn(); };
 const { fanPanel } = await import('../web/control/panels/fan.js');
-const { createGate } = await import('../web/control/gate/gate.js');
+const { createGate } = await import('hwc/control/gate/gate.js');
 const { setVerbs, rowOf } = await import('../web/control/verbmsg.js');
 const { cmd } = await import('../web/control/proto/cmd.js');
 const { inflight } = await import('../web/control/proto/inflight.js');

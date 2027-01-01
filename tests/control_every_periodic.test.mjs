@@ -3,7 +3,7 @@
 // tests inject their own `every` fake, so they never ran the real one; this file does. A one-shot every (setTimeout) goes red here.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 
 install();
@@ -13,7 +13,7 @@ globalThis.cancelAnimationFrame ??= () => {};
 globalThis.document.addEventListener ??= () => {};
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 globalThis.PerformanceObserver ??= class { observe() {} disconnect() {} };
-const { policy } = await import('../web/control/policy.js');
+const { policy } = await import('hwc/control/policy.js');
 const { makeLease } = await import('../web/control/lease.js');
 const { hubSwitch } = await import('../web/control/hubswitch.js');
 const { attachGesture } = await import('../web/control/disturb/gesture.js');

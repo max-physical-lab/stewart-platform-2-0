@@ -1,4 +1,5 @@
-import { laneFor } from './control_lane.mjs';
+import { reasonSlot } from 'hwc/control/notice/index.js';
+const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); // was tests/control_lane.mjs
 // The refusal path of every page command (web/control/proto/cmd.js run). A refusal this page decides (a row this machine does not have, a value its
 // bounds refuse) goes to the page's sink (refusals.js: the same route as the host's own refusal) when the call gives no onRefused, so no
 // command is refused silently. A call may give its own onRefused. Table-driven over the call sites.
@@ -8,7 +9,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { parse } from 'acorn';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { VERB_ROWS } from './control_rows.mjs';
 import { cmd } from '../web/control/proto/cmd.js';
 import { route, makeRefusals } from '../web/control/refusals.js';
@@ -17,6 +18,7 @@ import { setVerbs } from '../web/control/verbmsg.js';
 install();
 const { scriptCard } = await import('../web/control/scriptcard.js');
 const CONTROL = fileURLToPath(new URL('../web/control/', import.meta.url));
+const HWC_CONTROL = `${process.env.HWC_WEB}/control`; // the page's shared modules now live in hwc (tools/node-test.sh sets HWC_WEB)
 const without = (type, action = null) => VERB_ROWS.filter((r) => !(r.type === type && (r.action ?? null) === action));
 
 test('a refusal with no onRefused goes to the page sink in the host\'s shape: nothing is sent, and the route is the card\'s', () => {
@@ -127,6 +129,9 @@ test('the guard reads an empty-function refusal as silent, and not an explicit s
 });
 
 test('no cmd.run under web/control hides a refusal with an empty function', () => {
-  const hits = modules(CONTROL).flatMap((p) => silentRuns(readFileSync(p, 'utf8')).map((l) => `${relative(CONTROL, p)}:${l}`));
+  const hits = [
+    ...modules(CONTROL).flatMap((p) => silentRuns(readFileSync(p, 'utf8')).map((l) => `${relative(CONTROL, p)}:${l}`)),
+    ...modules(HWC_CONTROL).flatMap((p) => silentRuns(readFileSync(p, 'utf8')).map((l) => `hwc/control/${relative(HWC_CONTROL, p)}:${l}`)),
+  ];
   assert.deepEqual(hits, []);
 });

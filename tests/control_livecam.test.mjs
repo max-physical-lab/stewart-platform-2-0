@@ -3,7 +3,7 @@
 // box never turns into the model's view and never sits on a last frame as if it were live.
 import assert from 'node:assert/strict';
 import test, { afterEach } from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 
 install();
 globalThis.MutationObserver ??= class { observe() {} }; // hwc's token() watches the theme
@@ -11,7 +11,7 @@ const drawn = [];
 const proto = document.createElement('canvas').constructor.prototype;
 proto.getContext = function getContext() { return new Proxy({}, { get: (_, k) => (k === 'drawImage' ? (...a) => drawn.push(a) : () => {}), set: () => true }); };
 const { liveCam } = await import('../web/control/panels/livecam.js');
-const { policy } = await import('../web/control/policy.js');
+const { policy } = await import('hwc/control/policy.js');
 
 const enc = new TextEncoder();
 const part = (payload) => { // one multipart part as camd writes it (vision/camd_http.py)

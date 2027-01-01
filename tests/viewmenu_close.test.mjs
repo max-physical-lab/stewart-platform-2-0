@@ -3,7 +3,7 @@
 // pointerdown are driven by hand: happy-dom has no event dispatch for the document.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 
 install();
 const proto = Object.getPrototypeOf(document.createElement('div'));
@@ -15,7 +15,7 @@ Object.assign(globalThis, { window: { innerWidth: 1280, addEventListener() {} },
   localStorage: { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, String(v)), removeItem: (k) => map.delete(k) },
   matchMedia: () => ({ matches: false, addEventListener() {} }) });
 const { viewMenu } = await import('../web/control/viewmenu.js');
-const { pressEscape } = await import('../web/control/pointer.js');
+const { pressEscape } = await import('hwc/control/pointer.js');
 
 function open() {
   const { button, pop } = viewMenu({ show: [], feed: { span: () => 1, setSpan() {}, onSpan() {} }, onReset() {} });

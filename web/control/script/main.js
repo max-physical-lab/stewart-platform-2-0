@@ -6,15 +6,15 @@
 // A page of the host like the Playground (host/server.py /ws), with its own small start: no 3D model and no desk, so it does not use start.js or loader.js; the
 // line, the gate, the in-flight commands and the refusal path are the Playground's own modules. This file only joins them.
 import { makeLink } from '../link.js';
-import { unbindLock } from '../gate/bind.js';
-import { createGate, openFacts } from '../gate/gate.js';
+import { unbindLock } from 'hwc/control/gate/bind.js';
+import { createGate, openFacts } from 'hwc/control/gate/gate.js';
 import { createPageState } from '../state/pageState.js';
-import { inlineNote } from '../notice/index.js';
-import { errorWords, log } from '../plain.js';
+import { inlineNote } from 'hwc/control/notice/index.js';
+import { errorWords, log } from 'hwc/control/plain.js';
 import { cmd } from '../proto/cmd.js';
 import { inflight } from '../proto/inflight.js';
 import { rowOf, setVerbs } from '../verbmsg.js';
-import { el } from '../ui.js';
+import { el } from 'hwc/control/ui.js';
 import { makeEditor } from './editor.js';
 import { makePlan } from './compileloop.js';
 import { makeRunData } from './rundata.js';

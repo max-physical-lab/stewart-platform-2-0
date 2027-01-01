@@ -1,4 +1,4 @@
-import { policy } from './policy.js';
+import { policy } from 'hwc/control/policy.js';
 import { cmd } from './proto/cmd.js';
 
 // Agreeing with the host on shared state (web/control/main.js): pure, no DOM.

@@ -1,12 +1,14 @@
 import { cmd } from './proto/cmd.js';
-import { policy } from './policy.js';
+import { policy } from 'hwc/control/policy.js';
 import { inflight } from './proto/inflight.js';
 import { confirmOf, keyOf } from './proto/confirm.js';
 const isStop = (re, action) => confirmOf(keyOf(re, action)).stop === true; // a Stop (E-stop, Script Stop): its refusal is its cue
-import { route } from './window/defineWindow.js';
-export { route };
+import { ownerIndex, routeIn } from 'hwc/control/window/defineWindow.js';
+import { WINDOWS } from './plan.js';
+const OWNERS = ownerIndex(WINDOWS);
+export const route = (re, action, widget) => routeIn(OWNERS, re, action, widget);
 // The host's refusals of this page's commands, put where the operator who sent one sees them: the window that owns the command
-// (window/registry.js: by the verb row's widget prefix first, then type.action, then type; `route`). The owner's `refused(text, action, type)`
+// (plan.js WINDOWS owns: by the verb row's widget prefix first, then type.action, then type; `route`). The owner's `refused(text, action, type)`
 // shows the words (plain ones: web/control/plain.js made them where the refusal came in); a command no window owns goes to the Machine window (`fallback`).
 // A refused mode is followed (the page takes the host's mode again). A refused stream is moot when this page is no longer in Stream
 // (another page left it: its frame says so) or a mode was just refused (the first target after it): it is judged on the next frame, or

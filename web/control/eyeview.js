@@ -5,9 +5,9 @@
 // One WebGL context: the view is rendered into the corner of the main canvas just before the main view (viewer.addPass),
 // copied out with drawImage while the drawing buffer is still valid, then the main view clears over it. The pass may be the
 // draw that refreshes the shadow map, without what it hides: fine while nothing outside the model casts a shadow (the ghost: none).
-import { setVar } from './style.js';
-import { policy } from './policy.js';
-import { el } from './ui.js';
+import { setVar } from 'hwc/control/style.js';
+import { policy } from 'hwc/control/policy.js';
+import { el } from 'hwc/control/ui.js';
 import { token } from 'hwc/shared/tokens.js';
 import { holdDraws } from './eyeproj.js'; // the pinhole and the shot throttle (pure)
 

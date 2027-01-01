@@ -1,7 +1,7 @@
 // How a routine and a recorded run are told in one line, for every window that lists them (the routines page's shelf and data
 // view, the Recorder, the Script card). The catalogue is the host's (`runs` messages: {runs, routines}, host/served/routinebook.py), a run's
 // `title` and `auto` with it (host/served/runbundle.py titled); nothing is computed here but words. File names stay in the CLI.
-import { el, num, put } from './ui.js';
+import { el, num, put } from 'hwc/control/ui.js';
 
 /** @param {number} n */
 const two = (n) => String(n).padStart(2, '0');

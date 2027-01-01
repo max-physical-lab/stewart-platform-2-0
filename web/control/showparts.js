@@ -1,7 +1,7 @@
 // The Show controls (the View menu's: viewmenu.js): one subsystem of the model alone, the others hidden or ghosted, or a part
 // picked on the model (pick.js). Whether a pose can be reached is the host's to say (target.js, Go), never this module's.
 import { GHOST } from '../shared/inspect.js';
-import { checkbox, el, select } from './ui.js';
+import { checkbox, el, select } from 'hwc/control/ui.js';
 
 /** onShow() follows a change of what is shown. */
 export function showParts({ parts, rig }, { onShow = () => {} } = {}) {

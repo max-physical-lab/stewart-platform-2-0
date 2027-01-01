@@ -4,8 +4,8 @@
 // [x, y, z mm, roll, pitch, yaw deg] about pose 0 (twin.setPose's); the
 // world is the scene's (mm, z up); yaw turns about the platform's center
 // (rig.platform.center moved by the pose's xyz: hwc/web/shared/kin/math.js poseT).
-import { policy } from './policy.js';
-import { DEG_PER_RAD } from '../shared/units.js';
+import { policy } from 'hwc/control/policy.js';
+import { DEG_PER_RAD } from 'hwc/shared/units.js';
 
 const PARALLEL = 1e-6; // |ray·normal| below this: the ray runs along the plane, no hit
 

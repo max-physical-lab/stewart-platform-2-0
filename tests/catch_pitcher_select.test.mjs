@@ -2,7 +2,7 @@
 // not list is none (null), never a throw, and the mini view shows the same. The kit's select throws on a value it does not list.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 
 install();
 const { pitcherCard } = await import('../web/control/catch/pitcher.js');

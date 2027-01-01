@@ -1,9 +1,9 @@
 // The routines the host keeps (`runs` messages carry {runs, routines}: host/served/routinebook.py) as a list; the folder is one for both hubs, so it is
 // the same list whichever hub this page reads. Whether a routine has run is per machine and is data (the Recorded runs card), not said here. Choosing one
 // shows it in detail.js (load, delete).
-import { unbindLock } from '../gate/bind.js';
+import { unbindLock } from 'hwc/control/gate/bind.js';
 import { routineSub } from '../routinefacts.js';
-import { button, el } from '../ui.js';
+import { button, el } from 'hwc/control/ui.js';
 import { makeDetail } from './detail.js';
 
 /** @param {{send: Function, gate: any, load: (doc: any) => void, say: any}} o `load(doc)`: put a routine's recipe in the editor; `say`: this card's status line, under the detail */

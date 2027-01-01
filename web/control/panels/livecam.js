@@ -9,12 +9,12 @@
 // camd 3) and its connection is let go on every way out.
 import { num } from 'hwc/ui/format.js';
 import { token } from 'hwc/shared/tokens.js';
-import { log } from '../plain.js';
-import { policy } from '../policy.js';
-import { el } from '../ui.js';
-import { stateWord } from '../notice/index.js';
+import { log } from 'hwc/control/plain.js';
+import { policy } from 'hwc/control/policy.js';
+import { el } from 'hwc/control/ui.js';
+import { stateWord } from 'hwc/control/notice/index.js';
 import { hubTarget } from '../hubtarget.js';
-import { getJsonAny } from '../../shared/fetch.js';
+import { getJsonAny } from 'hwc/shared/fetch.js';
 
 const STREAM = '/api/camera/stream', STATUS = '/api/camera/status'; // this tab's machine's (hubtarget.js origin)
 const SIZE = [640, 480]; // camd's grey frame (vision/camd_http.py), 4:3 as the sensor

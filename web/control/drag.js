@@ -12,7 +12,7 @@
 // sent). The arithmetic is dragmath.js; no geometry here but the platform's ids
 // and center (rig JSON).
 import { dragKind, dragPlane, dragPose, planeHit } from './dragmath.js';
-import { TAP } from './pointer.js';
+import { TAP } from 'hwc/control/pointer.js';
 import { pointRay, visible } from './ray.js';
 
 // router: pointer.js; active() -> a drag may start (a slider mode, powered, connected); pose() -> the target now;

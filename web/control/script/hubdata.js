@@ -4,7 +4,7 @@
 // `kind` (emu | real) is the label every run of that hub carries: it appears only here, as a label on data. A page loaded by a name /api/hubs does not
 // list (a local hub) is its own hub's only.
 
-import { getJson } from '../../shared/fetch.js';
+import { getJson } from 'hwc/shared/fetch.js';
 
 /** @typedef {{name: string, origin: string, self: boolean, kind: string | null, runs: any[], error: string | null}} HubData */
 

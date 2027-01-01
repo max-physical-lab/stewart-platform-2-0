@@ -2,14 +2,14 @@
 // what was typed there comes back; a form kept by a build with other values starts at this build's defaults instead of failing the page.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 
 const kept = new Map();
 globalThis.localStorage = /** @type {any} */ ({ getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) });
 install();
 useVerbRows();
-const { createGate, openFacts } = await import('../web/control/gate/gate.js');
+const { createGate, openFacts } = await import('hwc/control/gate/gate.js');
 const { makeEditor } = await import('../web/control/script/editor.js');
 
 const num = (key, dflt) => ({ key, kind: 'float', unit: 's', doc: key, default: dflt, min: 0, max: 100, step: 1 });

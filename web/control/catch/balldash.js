@@ -1,12 +1,12 @@
 // The Balance dashboard embedded inside Pose control -> Balance (#1225): live 2D top-down plate view,
 // actual (SIM: --sky) and camera-tracked host estimate (--amber) readouts, r(t) time chart, tilt meter,
 // and status. Works on both SIM and REAL (on REAL the unused sim truth row is hidden).
-import { setVar } from '../style.js';
-import { timeChart } from '../chart/timechart.js';
+import { setVar } from 'hwc/control/style.js';
+import { timeChart } from 'hwc/control/chart/timechart.js';
 import { num } from 'hwc/ui/format.js';
 import { token } from 'hwc/shared/tokens.js';
-import { el, put } from '../ui.js';
-import { stateWord } from '../notice/index.js';
+import { el, put } from 'hwc/control/ui.js';
+import { stateWord } from 'hwc/control/notice/index.js';
 
 const key = (color, text) => setVar(el('span', { class: 'key' }, el('i'), text), '--key-ink', `var(${color})`);
 const MAP_PX = 148;

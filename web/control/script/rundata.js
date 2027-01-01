@@ -3,9 +3,9 @@
 // recorded it), downloaded (its hwc.run/1 document) or deleted (two presses: it moves to that hub's trash). Playing a run back is the Playground's Recorder.
 // The lists come from hubdata.js (every hub's /api/runs). A delete is the `runs delete` verb on this page's line, so it is of this page's own hub's runs; a run
 // of the other hub has a link to that hub's own routines page, where it is the hub's own (a page sends commands to one hub only: its line).
-import { bindLock, unbindLock } from '../gate/bind.js';
-import { arming, button, el, put } from '../ui.js';
-import { log } from '../plain.js';
+import { bindLock, unbindLock } from 'hwc/control/gate/bind.js';
+import { arming, button, el, put } from 'hwc/control/ui.js';
+import { log } from 'hwc/control/plain.js';
 import { cmd } from '../proto/cmd.js';
 import { autoGroup, runFacts, runTitle } from '../routinefacts.js';
 import { readHubs, readRun } from './hubdata.js';

@@ -1,11 +1,11 @@
 // The Disturb dock: the three actions as labelled pictograms (Drag, Rotate, Hit), the one picked lit; while the hand works, the
 // live number is the badge of the pictogram (the impulse while charging a hit); then "More" (the card: cap, responses, charts). In
 // Move the dock is inert and says so; paused, the hands are off and it says Resume to disturb (the tools stay on).
-import { setVar } from '../style.js';
+import { setVar } from 'hwc/control/style.js';
 import { icon } from './gicons.js';
 import { ACTIONS } from './gmodel.js';
-import { el, put, seg, svgFrom, tag, toggle } from '../ui.js';
-import { reasonLine } from '../notice/index.js';
+import { el, put, seg, svgFrom, tag, toggle } from 'hwc/control/ui.js';
+import { reasonLine } from 'hwc/control/notice/index.js';
 
 const TIP = { drag: 'Press and drag on the plate or the ball: a force along your hand, while you hold it',
   rotate: 'Press on the plate and sweep around its centre: a torque, while you hold it',

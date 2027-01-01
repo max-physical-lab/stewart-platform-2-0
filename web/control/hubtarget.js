@@ -2,8 +2,8 @@
 // (hubswitch.inPage) moves the line there without loading a page, and the choice is kept in the URL (?hub=<port>) so a reload
 // stays on it. Per-machine URLs (the socket, a replay, the camera, the routines page) are built here; on the page's own hub they
 // stay relative.
-import { policy } from './policy.js';
-import { getJson } from '../shared/fetch.js';
+import { policy } from 'hwc/control/policy.js';
+import { getJson } from 'hwc/shared/fetch.js';
 
 const KEY = 'hub';
 const parsed = (v) => (v != null && /^\d{1,5}$/.test(v) && Number(v) >= 1 && Number(v) <= 65535 ? Number(v) : null);

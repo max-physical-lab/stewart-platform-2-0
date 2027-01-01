@@ -8,9 +8,9 @@
 import { num } from 'hwc/ui/format.js';
 import { machineView, outOfReach } from './power/view.js';
 import { holdOf } from './power/recovery.js';
-import { ang, dist } from './units.js';
-import { WHY } from './gate/gate.js';
-import { machineOn } from './gate/powerstate.js';
+import { ang, dist } from 'hwc/control/units.js';
+import { WHY } from 'hwc/control/gate/gate.js';
+import { machineOn } from 'hwc/control/gate/powerstate.js';
 
 // hello → status's balance inputs (the page passes them where it passes the mode and goal)
 export function balanceInputs(h) {

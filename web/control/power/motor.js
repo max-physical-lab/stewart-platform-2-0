@@ -1,6 +1,6 @@
 // The motor supply's switch on the Machine window (`power motor on|off`), shown while the host says how it stands (frame.host.power.motor).
 // Off cuts a holding platform's supply, so it takes two presses, as Release does.
-import { button, lockNode, retitle, tag } from '../ui.js';
+import { button, lockNode, retitle, tag } from 'hwc/control/ui.js';
 import { inflight } from '../proto/inflight.js';
 
 const KEY = 'power.motor';

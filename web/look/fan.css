@@ -1,8 +1,0 @@
-/* The Fan & lamp card (web/control/panels/fan.js): per output one line, its switch, its level and the level's value; the two lines share their columns.
-   Tokens only: the card follows the page's light and dark. */
-.fan-row { display: grid; grid-template-columns: 9ch minmax(0, 1fr); align-items: center; gap: var(--space-4); font: var(--text-ui) var(--font-mono); }
-.fan-row + .fan-row { margin-top: var(--space-2); }
-.fan-row .btn { width: 100%; }
-.fan-row .row { grid-template-columns: minmax(0, 1fr) 6ch; margin: 0; }
-.fan-row .row > span[aria-hidden="true"]:empty { display: none; }
-.fan-row .row > output { text-align: right; }

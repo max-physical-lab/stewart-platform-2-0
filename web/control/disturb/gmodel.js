@@ -3,8 +3,8 @@
 // and the policy says which tool, pause and key take a press. The caps are the host's (hello.sim.disturb.gesture),
 // scaled by the card's percentage (view.js); the page only turns a hand into numbers and a mode into a message.
 
-import { log } from '../plain.js';
-import { policy } from '../policy.js';
+import { log } from 'hwc/control/plain.js';
+import { policy } from 'hwc/control/policy.js';
 import { round, sig } from 'hwc/ui/format.js';
 import { cmd } from '../proto/cmd.js';
 

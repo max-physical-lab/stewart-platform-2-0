@@ -6,8 +6,8 @@
 // timing; no total: the module graph is not known ahead). Drawn once per
 // animation frame, and every policy.loader.poll (a stall's clock runs while nothing
 // arrives); finish() logs each stage's time and takes the bar away.
-import { setVar } from './style.js';
-import { policy } from './policy.js';
+import { setVar } from 'hwc/control/style.js';
+import { policy } from 'hwc/control/policy.js';
 import { num } from 'hwc/ui/format.js'; // the kit's plumbing only (never ui.js): this file draws before the page's own code loads
 import { makeStartup, mb } from './startup.js';
 

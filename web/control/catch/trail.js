@@ -1,7 +1,7 @@
 // The ball's path over the last second (Balance mode): a line through its
 // centers, in the scene's frame (mm), in the actual color --sky. Not in the
 // camera window's shot. No input handling.
-import { policy } from '../policy.js';
+import { policy } from 'hwc/control/policy.js';
 import { token } from 'hwc/shared/tokens.js';
 
 const SPAN = policy.trail.spanS; // s of path kept

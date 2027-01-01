@@ -3,7 +3,7 @@
 // the host's hand, and a launch range is a kit slider whose scale is the range's (log or linear) and whose text is its unit.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 
 install();
 const { pitcherCard } = await import('../web/control/catch/pitcher.js');

@@ -3,11 +3,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 
 install();
 const { recorderPanel } = await import('../web/control/panels/recorder.js');
-const { createGate } = await import('../web/control/gate/gate.js');
+const { createGate } = await import('hwc/control/gate/gate.js');
 const { setVerbs, rowOf } = await import('../web/control/verbmsg.js');
 const { cmd } = await import('../web/control/proto/cmd.js');
 

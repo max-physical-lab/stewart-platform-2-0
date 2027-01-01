@@ -1,7 +1,7 @@
 // The machine switcher (web/control/hubswitch.js): each hub's words, and only a running hub that is not this tab's is a link.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 
 install();
 document.body.replaceChildren();
