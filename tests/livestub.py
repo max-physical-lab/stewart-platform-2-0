@@ -24,7 +24,7 @@ def live_stub(**fields: Any) -> Any:
 
 
 class LeaseStub(Lease):
-    """The hub's Lease (hwc.serve.lease), for the real machine's commands, with the fields a test passes."""
+    """The hub's Lease (hwc.serve.control.lease), for the real machine's commands, with the fields a test passes."""
 
     def __init__(self, **fields: Any) -> None:
         super().__init__(VERBS.policy_for("real"), table=VERBS, holds=HOLDS)

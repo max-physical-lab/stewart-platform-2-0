@@ -1,4 +1,4 @@
-"""Who reaches the host and who drives it (hwc.serve.access, hwc.serve.lease), and the commands
+"""Who reaches the host and who drives it (hwc.serve.access, hwc.serve.control.lease), and the commands
 queue a flood cannot hold a Stop behind (hwc.serve.inbox), with this machine's table (host/session/policy.py). No session: these are the server's."""
 
 from host.session.policy import new_lease

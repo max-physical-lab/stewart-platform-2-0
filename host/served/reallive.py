@@ -427,7 +427,7 @@ class RealLive:
         )
 
     def command(self, msg, page=None) -> bool:
-        """A page's command: whether the lease is the page's for it (hwc.serve.lease): the session took it, and it is one that takes the
+        """A page's command: whether the lease is the page's for it (hwc.serve.control.lease): the session took it, and it is one that takes the
         lease (leases.gives_lease). A claim is taken and nothing more.
         A Stop voids only the starts admitted before it (admitted_epoch); a start admitted after a power Stop is still held by that Stop's
         trailing hold, which runs after the G474's reply (hwc.serve.control.stops, pinned by tests/test_real_stop_batch.py)."""
