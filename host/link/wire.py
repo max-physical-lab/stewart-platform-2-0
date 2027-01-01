@@ -82,7 +82,7 @@ Up (G474 -> PC), one STATUS every F5 timer tick (800 Hz) whether or not the PC t
                (each older layout still decodes, with None for what it lacks), so a host from before the fan drops a fan firmware's HEALTH as `bad`, as it
                did when each earlier tail came: host and firmware are shipped together.
   0x86 MPWRST  seq u16 (of the MPWR), on u8, ms u32 (since it last changed), dwell_ms u16 (the off-dwell left). HEALTH carries the same fields as a tail after the
-               fan's (on, ms, dwell_ms; no seq); a firmware without the motor supply sends neither (mpwr: None). Wire rev 3: then host/link/wireamb.py.
+               fan's (on, ms, dwell_ms; no seq); a firmware without the motor supply sends neither (mpwr: None). Wire rev 3: then the ambiguity tail, host/link/wirehealth.py.
   0x88 FDIAG   n u16 (diagnoses since boot), leg u8, end u8 (DIAG_ENDS), hold u8 (DIAG_HOLDS: what the end ordered, not what was seen on the bus),
                t i64 µs (the fault) and done i64 µs (the diagnosis' end),
                command f32, read f32, origin f32 (crank deg: the command and the last position read at the fault, 0x35 as a crank angle, NaN none),
@@ -105,7 +105,7 @@ import struct
 
 import numpy as np
 
-from . import wirediag, wirefan, wirehealth, wirelight, wiremotion, wirempwr
+from . import wirediag, wirefan, wirehealth, wirelight, wirempwr
 from .wireframe import MAX_FRAME, WireError, cobs_decode, cobs_encode, crc16, frame, from_us, to_us  # noqa: F401 — the codec's framing, re-exported
 
 from host.base.currents import (  # noqa: F401 — kept so wire.CURRENT_* still resolve (host/base/currents.py owns them)
@@ -187,6 +187,7 @@ _POWER = struct.Struct("<HB")  # seq, action code
 _POWER_LEG = struct.Struct("<HBB")  # seq, action code, leg (reboot)
 _CONFIG_REF = struct.Struct("<B6f")  # the CONFIG tail (wire rev 2): mask, q_ref
 _ORIGIN = struct.Struct("<H6h")  # seq, turns
+_MOTION = struct.Struct("<HI")  # seq, epoch (HEALTH quiet's count)
 _STATUS_HEAD = struct.Struct("<HBBIIqq")  # seq, state, flags, fw, cfg, now, off
 _STATUS_BODY = struct.Struct("<6q6f6BHHB")  # t, q, drives, tgt, ack, qok
 _REPLY = struct.Struct("<HB")  # seq, ok
@@ -236,12 +237,22 @@ def _encode(msg) -> bytes:
     if isinstance(msg, LightCmd | LightState):
         return wirelight.encode(msg)
     if isinstance(msg, MotionCmd):
-        return wiremotion.encode(msg)
+        return _encode_motion(msg)
     if isinstance(msg, MpwrCmd | MpwrState):
         return wirempwr.encode(msg)
     if isinstance(msg, FollowDiag):
         return wirediag.encode(msg)
     raise WireError(f"cannot encode {type(msg).__name__}")
+
+
+def _encode_motion(msg: MotionCmd) -> bytes:
+    """The host's explicit request for a new motion, naming the host-silence hold it ends (SC3, #1199)."""
+    return frame(T_MOTION, _MOTION.pack(msg.seq, msg.epoch))
+
+
+def _decode_motion(p: bytes) -> MotionCmd:
+    seq, epoch = _MOTION.unpack(p)
+    return MotionCmd(seq, epoch)
 
 
 def _encode_health(msg: HealthMsg) -> bytes:
@@ -432,7 +443,7 @@ _DECODERS = {
     T_FANST: wirefan.decode_state,
     T_LIGHT: wirelight.decode_cmd,
     T_LIGHTST: wirelight.decode_state,
-    T_MOTION: wiremotion.decode_cmd,
+    T_MOTION: _decode_motion,
     T_MPWR: wirempwr.decode_cmd,
     T_MPWRST: wirempwr.decode_state,
     T_FDIAG: wirediag.decode,

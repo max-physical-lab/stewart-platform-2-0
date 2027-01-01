@@ -13,7 +13,7 @@ import pytest
 
 from host.base.refused import Refused
 from host.cal import imucal
-from host.calrun import imuwindow, tiltwatch
+from host.calrun import tiltwatch
 from host.sense import imumount as IM
 from hwc.serve.lease import Lease
 from host.served import realcmd, realsense
@@ -119,7 +119,7 @@ def test_a_window_is_refused_not_guessed_when_the_stream_is_not_in_the_ranges_th
     esp.run_for(0.5)
     live, *_ = world(monkeypatch, rig, esp, q)
     with pytest.raises(Refused, match="ranges"):
-        imuwindow.read_texts(live.session.machine)
+        tiltwatch.read_texts(live.session.machine)
     assert esp.sent == []
 
 

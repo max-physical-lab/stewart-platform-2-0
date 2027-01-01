@@ -1,4 +1,4 @@
-"""The cooling fan's frames (host/link/wire.py FAN, FANST, and HEALTH's fan tail): their codec, apart from wire.py so each stays under the file-length rule."""
+"""The cooling fan's frames (host/link/wire.py FAN, FANST, and HEALTH's fan tail): their codec."""
 
 from __future__ import annotations
 

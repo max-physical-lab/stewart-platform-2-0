@@ -1,16 +1,17 @@
 """The HEALTH frame (firmware/g474/core/fw_wire.c fw_wire_health): the fixed part, then each tail a newer firmware added, in order: reset and
-uptime, the turns, the ESP link, the fan, the motor supply (wirempwr), the ambiguity (wireamb), the downlink drops and the host silences (here). Every tail is
+uptime, the turns, the ESP link, the fan, the motor supply (wirempwr), the ambiguity (here), the downlink drops and the host silences (here). Every tail is
 additive: an older board's frame stops after the last tail it has, and the decode reads None for each tail it lacks. host/link/wire.py
 frames it (T_HEALTH) and dispatches here."""
 
 from __future__ import annotations
 
+import math
 import struct
 
-from . import wirefan, wireamb, wirempwr
+from . import wirefan, wirempwr
 from .wireframe import WireError
 from host.base.fwcfg import CORE, const
-from host.base.linkvocab import RESETS, HealthMsg
+from host.base.linkvocab import RESETS, HealthMsg, N
 
 # The G474 sends a HEALTH frame every FW_HEALTH_TICKS STATUS ticks (fw_app.h), each FW_TICK long (fw_cfg.h): 10 Hz on its own clock, which is link
 # time (host/base/clock.py). A HEALTH older than HEALTH_STALE_FRAMES of those periods is no answer: the G474 has stopped reporting, so its silence
@@ -38,6 +39,27 @@ _HEALTH_QUIET = struct.Struct(
     "<IBH"
 )  # HEALTH tail: host silences begun, quiet now 0/1, the longest come back from (ms) (#945, #953)
 _HEALTH_TGT = struct.Struct("<3I")  # HEALTH tail (last): TARGETs dropped late, refused, slewed cut (#1158)
+
+
+# the ambiguity tail: mask u8 (bit i = leg i's last origin was refused as ambiguous and no origin has taken since), then each leg's Δ in tenths of a
+# degree (0 where the bit is clear). It is how the host names the legs (host/served/realturn.py named_legs): the fault text holds 192 bytes and cannot
+# name three legs. It rides on HEALTH, not STATUS: STATUS is read to the exact length, so a longer one would drop every frame of an older host.
+AMB_TAIL = struct.Struct("<B6h")
+
+
+def amb_tail(delta: tuple[float | None, ...]) -> bytes:
+    if len(delta) != N or any(d is not None and not math.isfinite(d) for d in delta):
+        raise WireError(f"ambiguous: {N} entries, each None or a finite Δ (rad)")
+    mask = sum(1 << i for i, d in enumerate(delta) if d is not None)
+    tenths = [0 if d is None else round(math.degrees(d) * 10) for d in delta]
+    if any(not -32768 <= t <= 32767 for t in tenths):
+        raise WireError("ambiguous: a Δ out of range")
+    return AMB_TAIL.pack(mask, *tenths)
+
+
+def decode_amb_tail(b: bytes) -> tuple[float | None, ...]:
+    mask, *tenths = AMB_TAIL.unpack(b)
+    return tuple(math.radians(t / 10) if mask >> i & 1 else None for i, t in enumerate(tenths))
 
 
 def encode_body(msg: HealthMsg) -> bytes:
@@ -71,7 +93,7 @@ def encode_body(msg: HealthMsg) -> bytes:
                         if (
                             msg.ambiguous is not None
                         ):  # (the ambiguity tail follows the motor's: no layout without the one before it)
-                            body += wireamb.tail(msg.ambiguous)
+                            body += amb_tail(msg.ambiguous)
                             if (
                                 msg.down is not None
                             ):  # (the downlink tail follows the ambiguity's: no layout without the one before it)
@@ -90,7 +112,7 @@ def decode_body(p: bytes) -> HealthMsg:
     tail_aux = tail_turns + _HEALTH_AUX.size
     tail_fan = tail_aux + wirefan.TAIL.size
     tail_mpwr = tail_fan + wirempwr.TAIL.size
-    tail_amb = tail_mpwr + wireamb.TAIL.size
+    tail_amb = tail_mpwr + AMB_TAIL.size
     tail_down = tail_amb + _HEALTH_DOWN.size
     tail_quiet = tail_down + _HEALTH_QUIET.size
     tail_tgt = tail_quiet + _HEALTH_TGT.size
@@ -114,7 +136,7 @@ def decode_body(p: bytes) -> HealthMsg:
     aux = _HEALTH_AUX.unpack(p[tail_turns:tail_aux]) if len(p) > tail_turns else None
     fan = wirefan.decode_tail(p[tail_aux:tail_fan]) if len(p) > tail_aux else None
     mpwr = wirempwr.decode_tail(p[tail_fan:tail_mpwr]) if len(p) >= tail_mpwr else None
-    ambiguous = wireamb.decode_tail(p[tail_mpwr:tail_amb]) if len(p) >= tail_amb else None
+    ambiguous = decode_amb_tail(p[tail_mpwr:tail_amb]) if len(p) >= tail_amb else None
     down = _HEALTH_DOWN.unpack(p[tail_amb:tail_down]) if len(p) >= tail_down else None
     quiet = _HEALTH_QUIET.unpack(p[tail_down:tail_quiet]) if len(p) >= tail_quiet else None
     tgt = _HEALTH_TGT.unpack(p[tail_quiet:tail_tgt]) if len(p) == tail_tgt else None

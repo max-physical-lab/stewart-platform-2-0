@@ -1,5 +1,5 @@
-"""The motor supply's switch frames (host/link/wire.py MPWR and MPWRST, and HEALTH's motor tail): their codec, apart from wire.py so each stays under the
-file-length rule. The firmware side is firmware/g474/core/fw_mpwr.c (the rules) and fw_wire.c (the frames); the encoder here is the one the goldens test."""
+"""The motor supply's switch frames (host/link/wire.py MPWR and MPWRST, and HEALTH's motor tail): their codec.
+The firmware side is firmware/g474/core/fw_mpwr.c (the rules) and fw_wire.c (the frames); the encoder here is the one the goldens test."""
 
 from __future__ import annotations
 

@@ -464,7 +464,7 @@ class RtMachine:
 
     def hear(self, meter: Any) -> None:
         """The ESP's lines into `meter` from here on. The hub asks for the IMU's ranges once itself: the daemon asks as it connects to the board
-        and not again while the stream runs, and that answer may have come before this hub listened. The rest window's own ask (imuwindow.py) comes too
+        and not again while the stream runs, and that answer may have come before this hub listened. The rest window's own ask (host/calrun/tiltwatch.py read_texts) comes too
         late for a tape begun before the first look: a SIM tape without `imu_cfg` is read at the reset ranges, half the scale (imutape.py `_begin`)."""
         self.link.on_aux = espaux.Heard(meter)
         with contextlib.suppress(ValueError):  # (no ESP behind the G474: no samples to read the ranges of)

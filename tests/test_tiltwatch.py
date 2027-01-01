@@ -16,7 +16,7 @@ import pytest
 from kin.crank import CrankIK
 
 from host.cal import imucal, zerogate
-from host.calrun import consistency, imuwindow, tiltwatch
+from host.calrun import consistency, tiltwatch
 from host.machine import espaux
 from host.rules import zeroswatch
 from host.session.basicmodes import Hold, at_rest
@@ -325,7 +325,7 @@ def test_powered_a_creep_past_the_threshold_is_doubted_within_the_rest_creep_bou
         SimpleNamespace(session=SimpleNamespace(machine=SimpleNamespace(motor_supply=read))), tmp_path
     )
     worst = (
-        w.cadence() + (zeroswatch.CONFIRM_HOLDS - 1) * tiltwatch.CONFIRM_S + zeroswatch.CONFIRM_HOLDS * imuwindow.SECS
+        w.cadence() + (zeroswatch.CONFIRM_HOLDS - 1) * tiltwatch.CONFIRM_S + zeroswatch.CONFIRM_HOLDS * tiltwatch.SECS
     )
     assert w.cadence() == tiltwatch.POWERED_POLL_S and 0 < worst <= consistency.FRESH_S + 1e-9
     supply[0] = "raise"
@@ -382,7 +382,7 @@ def test_the_watch_looks_at_the_plate_a_finished_move_holds(monkeypatch, tmp_pat
 def test_a_look_asked_for_now_comes_at_once_and_the_slow_poll_keeps_the_verdict_fresh(monkeypatch, tmp_path):
     """#1120 with SC9 (host/cal/zerogate.py): a stale verdict at admission asks for a look (consistency.kick) and gets one within its window, not at the
     next poll; unpowered, a poll and its window fit inside consistency.FRESH_S. The stop ends the thread at once."""
-    assert tiltwatch.POLL_S + imuwindow.SECS <= consistency.FRESH_S + 1e-9
+    assert tiltwatch.POLL_S + tiltwatch.SECS <= consistency.FRESH_S + 1e-9
     looked = threading.Event()
     w = tiltwatch.TiltWatch(SimpleNamespace(session=None, tilt=None), tmp_path)
     monkeypatch.setattr(w, "sample", looked.set)

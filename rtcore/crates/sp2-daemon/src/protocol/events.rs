@@ -4,7 +4,7 @@ use sp2_core::wire::{BUSES, FollowDiag, HealthMsg};
 
 /// One HEALTH frame of the G474 (IpcEvent::Health, #1346 A3): the board's counters and tails as the host reads them. The field names are
 /// wire.HealthMsg's (host/base/linkvocab.py), so the host's `_on_health` decodes the event as it decodes a frame it reads itself. Lists are
-/// JSON arrays; `fan` and `mpwr` are objects; `ambiguous` is in radians, as host/link/wireamb.py decodes it.
+/// JSON arrays; `fan` and `mpwr` are objects; `ambiguous` is in radians, as host/link/wirehealth.py decodes it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HealthEvent {
     pub seq: u16,
