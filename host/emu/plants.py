@@ -30,10 +30,15 @@ class Plant(Protocol):
 
     drives: list[DriveLink]
     dt: float
-    s: int  # steps made
+
+    @property
+    def s(self) -> int: ...  # steps made
 
     @property
     def t(self) -> float: ...
+
+    @property
+    def theta(self) -> np.ndarray: ...
 
     def step(self) -> None: ...
 
@@ -42,6 +47,7 @@ class Plant(Protocol):
 
     def cranks(self) -> np.ndarray:
         """The output angles, rad from pose 0."""
+        ...
 
 
 def servo_params() -> tuple[dict, dict]:
@@ -175,3 +181,7 @@ class MjcfPlant:
 
     def cranks(self) -> np.ndarray:
         return self.d.qpos[self.adr].copy()
+
+    @property
+    def theta(self) -> np.ndarray:
+        return self.cranks() * self.ratio
