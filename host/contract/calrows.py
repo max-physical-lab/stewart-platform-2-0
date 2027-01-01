@@ -4,7 +4,7 @@ and the drives are calrun's (lease, drives: dropped by Stop). Pure data: the Ver
 from __future__ import annotations
 
 from host.base.currents import CURRENT_MAX, CURRENT_MIN, CURRENT_PAGE_DEFAULT
-from host.contract.verbs import Verb, args
+from hwc.serve.verbs import Verb, args
 
 LENS_SECONDS = (
     1,

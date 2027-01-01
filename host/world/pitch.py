@@ -38,7 +38,7 @@ from hw.drop import DROP, DROP_V
 
 from host.world import launch
 from host.world.actions import PLAIN
-from host.base.refused import is_number
+from hwc.serve.refused import is_number
 from core.units import MM
 
 SPEED_MAX = 80e3  # mm/s: a golf drive's ball speed is ~70 m/s

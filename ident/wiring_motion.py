@@ -34,7 +34,7 @@ from host.calrun.calroutine import holds
 from host.calrun.wiring import REST_SUFFIX, line, resolved_by_motion
 from host.cal import legmap_pose
 from host.cal.calfile import Outcome
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 from host.base.linkvocab import MOVING
 from host.served import runbundle
 from space.scene import home_pose

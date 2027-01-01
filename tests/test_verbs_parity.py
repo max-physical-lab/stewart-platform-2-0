@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from host.contract import verbs
+from host.contract.verbtable import VERBS as verbs
 
 SELECTED_BY = ("host/*.py",)  # a verb row or a route can come from any module of the host
 

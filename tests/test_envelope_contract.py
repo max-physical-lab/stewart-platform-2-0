@@ -15,7 +15,7 @@ import pytest
 from hwc.serve.lease import Lease
 
 from host.client import cli
-from host.contract import verbs
+from host.contract.verbtable import VERBS as verbs
 from host.rules.opening import Opening
 from host.served import reallive
 from host.session import machsel

@@ -9,7 +9,8 @@ import sys
 import time
 from collections.abc import Callable
 
-from host.base.refused import SETPOINT_MOVED, Refused
+from host.base.refused import SETPOINT_MOVED
+from hwc.serve.refused import Refused
 
 SPEED, FRAMES = 0.5, 24  # the moves' share of the fastest; frames a still is made of (~1.6 s at 15 fps)
 

@@ -14,7 +14,8 @@ import numpy as np
 import psutil
 import pytest
 
-from host.base.refused import CAL_LATE, Refused, refused_for
+from host.base.refused import CAL_LATE
+from hwc.serve.refused import Refused, refused_for
 from host.cal import zerogate
 from tests.poses import HOME
 from host.link.calmodel import COUNT, same_zeros

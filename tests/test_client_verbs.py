@@ -4,7 +4,7 @@ import json
 import re
 
 from host.client.help import EVERYDAY, grouped_usage
-from host.contract import verbs
+from host.contract.verbtable import VERBS as verbs
 
 
 def test_verbs_fit_one_screen_and_what_they_say_of_a_command_is_its_row():

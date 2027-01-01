@@ -1,4 +1,4 @@
-"""The command line's argument types: what a verb row's `type` strings (host/contract/verbs.py Arg) parse to, and the bounds checked at the prompt."""
+"""The command line's argument types: what a verb row's `type` strings (hwc/serve/verbs.py Arg) parse to, and the bounds checked at the prompt."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import math
 import re
 from typing import Any
 
-from host.contract import verbs
+from hwc.serve.verbs import Arg
 
 
 def finite(text: str) -> float:
@@ -133,8 +133,8 @@ def blob_file(path: str) -> str:
         raise argparse.ArgumentTypeError(f"{path}: {e}") from e
 
 
-def bounded(conv, a: verbs.Arg):
-    """The converter of a bounded argument: the host's bounds (verbs.Arg lo, hi) checked at the command line, a list (six values) too."""
+def bounded(conv, a: Arg):
+    """The converter of a bounded argument: the host's bounds (Arg lo, hi) checked at the command line, a list (six values) too."""
     if a.lo is None:
         return conv
 

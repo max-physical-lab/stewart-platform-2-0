@@ -50,7 +50,7 @@ def test_calwrites_refuses_while_on_without_naming_camera_kinds(tmp_path, monkey
     """#1690 review: calwrites.zero_from_truth names its kind (`camera`, `keep_fraction`, required keywords, never both) and refuses while `on`
     with no settling ask left: held, it writes nothing and stops nothing."""
     import pytest
-    from host.base.refused import Refused
+    from hwc.serve.refused import Refused
     from host.cal.calstore import origin_of
 
     s, path = rezero_once(tmp_path, monkeypatch)
@@ -154,7 +154,7 @@ def test_an_off_home_still_whose_turns_already_match_proves_without_writing(tmp_
 def test_an_off_home_still_while_held_on_proves_nothing(tmp_path, monkeypatch):
     """#1690 review: the prove-only path is no exception to the held rule. Held `on`, an off-home still whose turns already match proves
     nothing (no in-memory proof either), writes nothing, and leaves the machine held untouched."""
-    from host.base.refused import Refused
+    from hwc.serve.refused import Refused
 
     s, path = rezero_once(tmp_path, monkeypatch)
     carrier(s)

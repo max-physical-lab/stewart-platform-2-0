@@ -40,7 +40,8 @@ from ..safety.supplywant import SupplyWant
 from host.base.clock import Clock, shared_clock
 from host.base.eventlog import EventLog
 from host.base.rate import HOST_HZ
-from host.base.refused import SETPOINT_MOVED, Refused, refused_for
+from host.base.refused import SETPOINT_MOVED
+from hwc.serve.refused import Refused, refused_for
 from host.session.ready import NotReady, await_ready
 from .rtrun import RtRunner
 from .realsensor import check_spec as check_camera  # (the camera spec, judged here and by host/tools/preflight.py)

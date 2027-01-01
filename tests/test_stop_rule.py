@@ -20,7 +20,7 @@ import pytest
 from core import paths
 from host.cal import calib
 from host.cal.calstore import CalStore
-from host.contract import verbs
+from host.contract.verbtable import VERBS as verbs
 from host.link.calmodel import TURN
 from host.routines import compile as routine_compile
 from host.routines import store

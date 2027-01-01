@@ -26,10 +26,11 @@ from hwc.ops import jsonlog
 from host.base import tracking
 from host.base.fwcfg import QOK_ALL
 from host.base.linkvocab import Unanswered
-from host.base.refused import CAL_LATE, PASSING as PASSING_CODES, Refused
+from host.base.refused import CAL_LATE, PASSING as PASSING_CODES
+from hwc.serve.refused import Refused
 from host.cal import zerogate
 from host.calrun import consistency, slipguard
-from host.contract import verbs
+from host.contract.verbtable import VERBS as verbs
 from host.link import stopnote
 from host.rules import zeros
 from host.safety.certify import Work

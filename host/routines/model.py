@@ -20,7 +20,7 @@ from functools import cached_property
 import numpy as np
 from scipy.interpolate import CubicSpline
 
-from host.base.refused import is_int
+from hwc.serve.refused import is_int
 from host.routines import compiled
 from host.rules.scriptmath import Script
 

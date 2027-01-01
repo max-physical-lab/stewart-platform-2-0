@@ -8,7 +8,7 @@ from host.link.calmodel import IDENTITY
 from host.base.clock import Clock
 from host.base.eventlog import EventLog
 from host.base.linkvocab import Status
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 from host.served.realsession import Session
 from tests.machinestub import MachineStub
 

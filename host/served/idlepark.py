@@ -26,7 +26,8 @@ from functools import partial
 from pathlib import Path
 
 from hwc.ops import durable
-from host.base.refused import PASSING, Refused
+from host.base.refused import PASSING
+from hwc.serve.refused import Refused
 from host.safety.certify import Work
 from host.session import leasing
 from host.session.host import Hold

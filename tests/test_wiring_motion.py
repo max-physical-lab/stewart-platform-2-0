@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from host.base.linkvocab import MOVING
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 from host.cal import legmap_pose
 from host.cal.calfile import Outcome
 from host.client.api import Client

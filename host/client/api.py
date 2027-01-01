@@ -32,7 +32,7 @@ from host.base.fwcfg import const
 from host.base import tracking  # the one score of a motion (host/base/tracking.py)
 from host.base.rigdata import PARK_POSE  # (a park's target)
 from host.link import reads  # the firmware's age past which a read is not where the leg is
-from host.base.refused import Refused  # the one refusal (host/base/refused.py)
+from hwc.serve.refused import Refused
 from .powerwait import answered, left_of, stop_answered
 from .digest import RestHold, busy
 from .reasons import move_why, saved_as, short_why, stale_reads, written

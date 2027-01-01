@@ -6,7 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from host.base.refused import HOST_STALLED, LOOK_STALE, refused_for
+from host.base.refused import HOST_STALLED, LOOK_STALE
+from hwc.serve.refused import refused_for
 from host.cal import zerogate
 from host.calrun import consistency, tiltwatch
 from host.rtclient.protocol import TELEMETRY_BYTES, decode_telemetry

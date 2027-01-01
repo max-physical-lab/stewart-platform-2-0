@@ -8,7 +8,7 @@ folder for every hub (SP2_ROUTINES_DIR, deploy/hooks/env.sh; host/routines/store
 
 from __future__ import annotations
 
-from host.contract.verbs import ClientOpt, Verb, args
+from hwc.serve.verbs import ClientOpt, Verb, args
 
 ROWS: tuple[Verb, ...] = (
     Verb(

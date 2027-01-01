@@ -9,7 +9,7 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 from host.link import wire
 from host.link.calmodel import IDENTITY
 from host.base.clock import Clock

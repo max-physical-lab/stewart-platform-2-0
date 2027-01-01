@@ -10,7 +10,8 @@ from unittest.mock import MagicMock
 import pytest
 
 from host.analysis import recdrive
-from host.base.refused import SETPOINT_MOVED, Refused
+from host.base.refused import SETPOINT_MOVED
+from hwc.serve.refused import Refused
 from host.served import reallive
 
 from tests.livestub import double_live

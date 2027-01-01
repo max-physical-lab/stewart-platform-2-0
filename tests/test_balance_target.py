@@ -12,7 +12,7 @@ from control.balltests import CENTRE, Program, program
 from evals.perturb import Perturb
 from evals.scenarios import TRANSITIONS, run
 from host.base.ballscore import RAIL_MM
-from host.contract import verbs
+from host.contract.verbtable import VERBS as verbs
 from host.served import realcmd, realtarget
 from host.served.realtarget import plate_radius_mm
 from host.session.ballplay import Play

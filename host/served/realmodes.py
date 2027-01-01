@@ -16,7 +16,7 @@ from control import ballid, balltests
 from control.balancer import trial_overrides
 from host.base.policyhooks import Policed, Targets
 from host.base import balljudge
-from host.base.refused import is_number
+from hwc.serve.refused import is_number
 from host.cal import zerogate
 from host.session import leasing
 from host.session import modegate

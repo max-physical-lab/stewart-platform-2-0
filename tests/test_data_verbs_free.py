@@ -4,7 +4,7 @@ move the machine keep the lease."""
 
 import pytest
 
-from host.contract import verbs
+from host.contract.verbtable import VERBS as verbs
 
 DATA = [
     ("routines", "compile"),

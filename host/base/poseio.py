@@ -7,7 +7,7 @@ import math
 
 import numpy as np
 
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 
 
 def number(x, name: str) -> float:

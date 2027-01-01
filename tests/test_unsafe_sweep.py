@@ -7,7 +7,7 @@ import json
 import numpy as np
 import pytest
 
-from host.contract import verbs
+from host.contract.verbtable import VERBS as verbs
 from host.session.host import Hold
 from tests.helpers import routine_cmd
 from tests.realws import claimed_ws, emu_server, enable_on, home_on, next_msg, run, until

@@ -110,9 +110,7 @@ def test_registry_and_code_agree_on_start_able_programs():
     assert not stale, (
         f'deploy/entrypoints.json "files" lists {stale}, which have no __main__ guard any more: delete those entries (or restore the guard)'
     )
-    contract = " ".join(
-        text(f) for f in ("host/contract/verbtable.py", "host/contract/calrows.py", "host/contract/verbs.py")
-    )
+    contract = " ".join(text(f) for f in ("host/contract/verbtable.py", "host/contract/calrows.py"))
     cited = {
         m.rstrip(".").replace(".", "/") + ".py"
         for m in re.findall(

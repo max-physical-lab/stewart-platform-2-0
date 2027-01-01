@@ -10,7 +10,7 @@ import time
 from types import SimpleNamespace
 from typing import Any
 
-from host.contract import verbs
+from host.contract.verbtable import VERBS as verbs
 from tests.livestub import double_live, session_stub
 from tests.waiting import Budget
 from host.base.linkvocab import REPLY_TIMEOUT

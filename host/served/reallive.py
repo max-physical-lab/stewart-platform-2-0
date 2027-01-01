@@ -34,9 +34,10 @@ from hwc.serve.inbox import Inbox
 
 from hwc.ops import jsonlog
 from host.base.linkvocab import LinkError
-from host.base.refused import SETPOINT_MOVED, Refused
+from host.base.refused import SETPOINT_MOVED
+from hwc.serve.refused import Refused
 from host.calrun.consistency import Consistency
-from host.contract import verbs
+from host.contract.verbtable import VERBS as verbs
 from host.machine.absent import AbsentMachine
 from host.rules.opening import Opening
 from host.served.stopadmission import StopAdmission, TrimFreeze

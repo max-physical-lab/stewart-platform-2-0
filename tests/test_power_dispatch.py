@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from host.served.realsession import ON_SETTLE_S, Session
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 from host.session.host import Hold
 from host.link.calmodel import IDENTITY
 from host.base.clock import Clock

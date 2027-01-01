@@ -14,7 +14,7 @@ import time
 from collections.abc import Callable
 
 from host.base.fwcfg import const
-from host.contract import verbs
+from host.contract.verbtable import VERBS as verbs
 
 BOUND = const(
     "USB_QUIET"

@@ -11,7 +11,7 @@ import pytest
 from hwc.serve.access import ALLOW
 from hwc.serve.lease import LEASE, Lease
 
-from host.contract.verbs import find, policy_for, rows
+from host.contract.verbtable import VERBS
 from host.served import realcmd
 from host.served.realmove import Go
 from host.session import holding, leasing
@@ -60,7 +60,7 @@ class Hub:
         self.ran: list[tuple] = []
         self.logged: list[tuple[str, dict]] = []
         log = SimpleNamespace(add=lambda kind, **fields: self.logged.append((kind, fields)))
-        self.lease = Lease(policy_for("real"), clock=ManualClock(100.0))
+        self.lease = Lease(VERBS.policy_for("real"), clock=ManualClock(100.0))
         self.live = real_live(session_stub(log=log), self.said.append, lease=self.lease)
         monkeypatch.setattr(
             realcmd.verbs, "handler_for", lambda table, msg: lambda live, page, m: self.ran.append((page, dict(m)))
@@ -140,7 +140,7 @@ def test_a_command_is_not_run_once_another_page_took_the_lease_even_if_its_page_
 
 
 def test_the_rows_that_only_end_something_are_the_ones_tried_here():
-    assert {v.name for v in rows() if v.only_ends} == {v.name for m in ENDS if (v := find(m)) is not None}
+    assert {v.name for v in VERBS.rows() if v.only_ends} == {v.name for m in ENDS if (v := VERBS.find(m)) is not None}
 
 
 @pytest.mark.parametrize("msg", ENDS, ids=words)
@@ -463,4 +463,4 @@ def test_the_wait_is_refused_while_another_page_leads_and_leaves_a_lapsed_lease_
 
 
 def test_only_the_wait_of_the_idle_park_takes_no_lease():
-    assert {(v.name, v.unled) for v in rows() if v.unled} == {("park", ("after",))}
+    assert {(v.name, v.unled) for v in VERBS.rows() if v.unled} == {("park", ("after",))}

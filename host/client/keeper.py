@@ -28,7 +28,7 @@ import psutil
 
 from core import paths
 from host.client import api
-from host.contract.verbs import SCOPES
+from hwc.serve.verbs import SCOPES
 from host.session import holding
 
 RENEW_S = holding.TTL_S / 3

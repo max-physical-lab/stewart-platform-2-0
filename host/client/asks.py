@@ -8,9 +8,9 @@ import urllib.error
 import urllib.request
 from typing import Any, cast
 
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 
-from ..contract.verbs import rig_of_hello
+from host.base.rigdata import rig_of_hello
 from .api import Client
 from .digest import ball_motion, busy, way_out
 from .envelope import Fail

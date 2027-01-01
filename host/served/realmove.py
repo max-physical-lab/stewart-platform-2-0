@@ -20,7 +20,7 @@ import numpy as np
 from host.base import tracking
 from host.base.linkvocab import LinkError
 from host.base.poseio import as_pose
-from host.base.refused import Refused, refused_for
+from hwc.serve.refused import Refused, refused_for
 from host.base.rigdata import MOVE_SPEED, PLATFORM
 from host.cal import zerogate
 from host.link.reads import READ_FRESH

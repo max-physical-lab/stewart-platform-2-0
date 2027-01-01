@@ -19,7 +19,8 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from host.base.refused import LOOK_STALE, Reason
+from host.base.refused import LOOK_STALE
+from hwc.serve.refused import Reason
 from host.session.basicmodes import at_rest
 
 CAMERA, IMU = "camera", "imu"

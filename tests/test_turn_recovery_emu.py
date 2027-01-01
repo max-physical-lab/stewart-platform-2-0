@@ -4,7 +4,7 @@ reference keeper must leave Enable held for the remaining legs (#935, #1555). Ca
 import numpy as np
 import pytest
 
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 from host.cal import zerogate
 from host.calrun import rezero
 from host.calrun.rezero import TURN

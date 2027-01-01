@@ -27,7 +27,7 @@ from host.world.world import nominal
 from host.world import dstream
 from host.world.ballcaps import gesture_caps
 from host.base.rate import HOST_HZ
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 from host.world.readout import Readout
 from host.world.response import Response, baseline
 

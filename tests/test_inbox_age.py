@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from host.contract import verbs
+from host.contract.verbtable import VERBS as verbs
 from host.safety import certify
 from host.served import reallive, realscripts
 from host.served.inboxage import BOUND, Waiting

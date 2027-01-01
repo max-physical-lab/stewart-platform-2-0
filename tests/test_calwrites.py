@@ -6,8 +6,8 @@ from host.cal import calib
 from host.link import calmodel
 from host.cal.calstore import CalStore
 from host.calrun import calcurrent
-from host.base.refused import Refused
-from host.contract import verbs
+from hwc.serve.refused import Refused
+from host.contract.verbtable import VERBS as verbs
 from tests import calfixtures
 from tests.livestub import session_stub
 from host.base.linkvocab import Status

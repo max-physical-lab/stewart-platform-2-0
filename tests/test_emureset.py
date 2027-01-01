@@ -11,7 +11,7 @@ from tests import built
 from host.machine.absent import AbsentMachine
 from host.emu import emureset
 from host.session import machsel
-from host.contract import verbs
+from host.contract.verbtable import VERBS as verbs
 from host.served import reallive
 from host.rules.opening import Opening
 from hw.ball import BENCH

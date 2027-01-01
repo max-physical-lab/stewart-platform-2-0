@@ -30,7 +30,7 @@ import numpy as np
 
 from core import paths
 from hwc.ops import jsonlog
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 from host.base.stopthread import join as join_thread
 from host.cal import imucal
 from host.calrun import consistency, zerocheck

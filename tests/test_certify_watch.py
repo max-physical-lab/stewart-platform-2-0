@@ -12,7 +12,7 @@ from typing import Any, cast
 import pytest
 
 from tests.livestub import double_live, live_stub, session_stub
-from host.base.refused import HOLD_ENDED, Refused
+from hwc.serve.refused import HOLD_ENDED, Refused
 from host.safety import certify
 from host.served import realmodes, realscripts, routinerun
 from tests.certify_support import CTX, Call, FakeWorker, live_of, work_of
@@ -172,7 +172,7 @@ def test_a_stop_with_nothing_running_or_certifying_is_refused_as_before(monkeypa
 def test_a_stop_command_runs_on_its_own_thread_and_voids_the_drives_certified_before_it(monkeypatch):
     """The stop verbs go around the command thread (it waits on a certification): RealLive.command starts them at once and counts them."""
     from host.served import reallive
-    from host.contract import verbs
+    from host.contract.verbtable import VERBS as verbs
 
     assert verbs.stop_now_keys() == {("power", "stop"), ("stopScript", None)}
     live: Any = double_live(lambda msg: None)  # (a stub: the attributes command reads, the constructor's own)

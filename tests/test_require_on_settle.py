@@ -20,7 +20,8 @@ from host.served import realmodes, realmove, realscripts
 from host.served.realsession import ON_SETTLE_S, STOOD_S, Session, stood
 from host.base.linkvocab import Status
 from host.base.rate import HOST_HZ
-from host.base.refused import SETPOINT_MOVED, Refused
+from host.base.refused import SETPOINT_MOVED
+from hwc.serve.refused import Refused
 from host.safety import certify
 from host.session import streamverb
 from host.session.host import Hold

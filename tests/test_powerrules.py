@@ -334,7 +334,7 @@ def test_a_wait_keeps_the_switch_in_next():
 
 def _wait_refused(waiting, action, view, leg=None, back=None) -> str | None:
     """The hub's refusal code for `action` while `waiting` holds (refuse_while_waiting), or None."""
-    from host.base.refused import Refused
+    from hwc.serve.refused import Refused
     from host.served.realreprobe import refuse_while_waiting
 
     try:
@@ -400,7 +400,7 @@ def test_can_all_keeps_release_and_stop_and_names_link_and_supply_through_a_wait
 def _hub_refusal(waiting, action, view, leg=None, back=None) -> str | None:
     """The code Session.power_rules refuses `action` with on `view` (host/served/realsession.py: the effective wait's refusal, then the
     rules, both told which drives answer), or None: the hub sends it."""
-    from host.base.refused import Refused
+    from hwc.serve.refused import Refused
     from host.served.realreprobe import refuse_while_waiting
 
     try:

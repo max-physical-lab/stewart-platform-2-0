@@ -34,8 +34,8 @@ from typing import Any
 from hwc.serve.access import ALLOW
 from hwc.serve.lease import LEASE, Lease
 
-from host.base.refused import HOLD_ENDED, Refused
-from host.contract import verbs
+from hwc.serve.refused import HOLD_ENDED, Refused
+from host.contract.verbtable import VERBS as verbs
 from host.safety.certify import Work
 from host.session import holding
 from host.session.basicmodes import cut

@@ -11,7 +11,7 @@ import pytest
 from hwc.serve.lease import Lease
 
 from host.base.fwcfg import const
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 from host.client.api import Client
 from host.rules.opening import Opening
 from host.served import reallive

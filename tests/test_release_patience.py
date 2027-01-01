@@ -7,8 +7,8 @@ from typing import Any, cast
 
 import pytest
 
-from host.base.refused import Refused
-from host.contract import verbs
+from hwc.serve.refused import Refused
+from host.contract.verbtable import VERBS as verbs
 from host.safety.powerrules import Ctx, View, check
 from host.served.realsession import RELEASE_ASK_S, RELEASE_PATIENCE_S, Session
 

@@ -1,7 +1,6 @@
-"""The rows of the one verb table (host/contract/verbs.py derives everything from them; `uv run python -m host.client verbs` prints what the hub takes).
+"""The rows of the one verb table (hwc.serve.verbtable.VerbTable derives everything from them: `VERBS`, at the end; `uv run python -m host.client verbs` prints what the hub takes).
 
-A new verb is a row here; a row's name never changes (a new row replaces it). Import through host.contract.verbs
-(`verbs.rows()`): this module imports its types from there."""
+A new verb is a row here; a row's name never changes (a new row replaces it). Import the table as `from host.contract.verbtable import VERBS`."""
 
 from __future__ import annotations
 
@@ -12,7 +11,8 @@ from host.base.rigdata import MOVE_SPEED
 from host.contract.calrows import CAL_ROWS
 from host.contract.modereg import RUNS
 from host.contract.routinerows import ROWS as ROUTINE_ROWS
-from host.contract.verbs import EMU, ClientOpt, Verb, args, register_rows
+from hwc.serve.verbs import EMU, Axes, ClientOpt, Verb, args
+from hwc.serve.verbtable import VerbTable
 from host.rules.streamband import OMEGA, OMEGA_MAX, OMEGA_MIN
 from host.world.actions import BALL_ACTIONS, SIM_HELP  # the world's hand and its disturbances: the verb rows name them
 
@@ -78,7 +78,7 @@ _ROWS: tuple[Verb, ...] = (
         for action, spec, summary in (
             (
                 None,
-                "why:str who?:str ttl_s?:num[1,1800] scope?:enum(host.contract.verbs:SCOPES)",
+                "why:str who?:str ttl_s?:num[1,1800] scope?:enum(hwc.serve.verbs:SCOPES)",
                 "take the bench for this connection's hold: others' commands are refused while it lives; scope motion: its own connections may send only the motion, observe and routine verbs",
             ),
             (
@@ -154,6 +154,7 @@ _ROWS: tuple[Verb, ...] = (
         "reboot",
         drives=True,
         args=args("leg:leg@"),
+        echo=("leg",),
         cli="power reboot LEG",
         summary="boot one leg's drive again (LEG 0-5: legs are numbered 0-5 everywhere; its crank angle unknown, its drive off and answering)",
     ),
@@ -434,7 +435,7 @@ _ROWS: tuple[Verb, ...] = (
 
 # the rows that move or calibrate: an absent machine (no G474 plugged in, host/machine/absent.py) refuses them (the real admit's device check)
 NEEDS_DEVICE_TYPES = frozenset({"power", "mode", "move", "park", "script", "stopScript", "calrun", "stream"})
-# the rows a hold of scope `motion` refuses (verbs.SCOPES): powering down, flashing (fw, esp), calibrating, zeroing, restoring, injecting; a stop (calrun.job.stop) and the reads stay everybody's
+# the rows a hold of scope `motion` refuses (hwc SCOPES): powering down, flashing (fw, esp), calibrating, zeroing, restoring, injecting; a stop (calrun.job.stop) and the reads stay everybody's
 BENCH_ONLY = frozenset(
     {
         "power.release",
@@ -455,17 +456,15 @@ BENCH_ONLY = frozenset(
 assert BENCH_ONLY <= {v.name for v in _ROWS}, sorted(
     BENCH_ONLY - {v.name for v in _ROWS}
 )  # (a name that matches no row guards nothing)
-VERBS: tuple[Verb, ...] = tuple(
-    replace(
-        v,
-        needs_device=v.needs_device or v.type in NEEDS_DEVICE_TYPES,
-        scope="bench" if v.name in BENCH_ONLY else v.scope,
-    )
-    for v in _ROWS
+VERBS = VerbTable(
+    tuple(
+        replace(
+            v,
+            needs_device=v.needs_device or v.type in NEEDS_DEVICE_TYPES,
+            scope="bench" if v.name in BENCH_ONLY else v.scope,
+        )
+        for v in _ROWS
+    ),
+    axes=Axes("leg", 6),
+    types=("deg6", "ma6"),
 )
-assert len({v.key for v in VERBS}) == len(VERBS), "a (type, action) row twice"
-for t in {v.type for v in VERBS}:
-    assert len({(v.drives, v.coalesced) for v in VERBS if v.type == t}) == 1, (
-        f"{t}: drives / coalesced differ within the type"
-    )
-register_rows(VERBS)  # the table verbs.rows() reads (verbs.py cannot import this module: it imports Verb from there)

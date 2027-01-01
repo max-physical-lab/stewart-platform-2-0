@@ -11,7 +11,7 @@ from host.calrun import rezero, zerocheck
 from host.cal import calib as calibio
 from host.calrun.calreads import store
 from host.cal.calstore import Conflict, origin_of
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 from host.rules import zeros
 
 

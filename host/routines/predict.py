@@ -11,7 +11,7 @@ from __future__ import annotations
 import numpy as np
 
 from host.base import tracking
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 from host.base.worker import UTILITY
 from host.routines import generators
 from host.session import simulate

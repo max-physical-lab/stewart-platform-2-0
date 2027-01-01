@@ -8,7 +8,8 @@ import numpy as np
 import pytest
 
 from host.analysis import imurec, recdrive
-from host.base.refused import SETPOINT_MOVED, Refused
+from host.base.refused import SETPOINT_MOVED
+from hwc.serve.refused import Refused
 from host.client import api
 
 

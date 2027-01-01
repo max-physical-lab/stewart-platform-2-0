@@ -15,9 +15,10 @@ from typing import Any, cast
 
 import pytest
 
+from hwc.serve.verbs import EMU, Verb
 from host.calrun import calcurrent, calhandlers, calwrites
 from host.cal import calib as calmod
-from host.contract import verbs
+from host.contract.verbtable import VERBS as verbs
 from host.served import realcmd, realsession
 
 STATES = ("on", "off", "stopped", "fault")
@@ -149,7 +150,7 @@ def _unprobed(v) -> bool:
     return v.type == "power"
 
 
-def _row(type_: str, action: str | None) -> verbs.Verb:
+def _row(type_: str, action: str | None) -> Verb:
     return next(v for v in verbs.rows() if v.key == (type_, action))
 
 
@@ -193,7 +194,7 @@ def test_hello_publishes_the_state_need():
 
 def test_a_bad_state_need_is_refused_at_import():
     with pytest.raises(AssertionError, match="power 'maybe'"):
-        verbs.Verb("x", None, power="maybe")
+        Verb("x", None, power="maybe")
 
 
 def test_the_host_checks_the_lease_before_the_pause(monkeypatch):
@@ -208,8 +209,8 @@ def test_the_host_checks_the_lease_before_the_pause(monkeypatch):
     monkeypatch.setattr(emuadmit, "admit", lambda *_a: paused_asked.append(1) or True)
     live = live_stub(
         session=SimpleNamespace(machine=None),
-        spec=SimpleNamespace(kind=verbs.EMU),
-        policy=verbs.policy_for(verbs.EMU),
+        spec=SimpleNamespace(kind=EMU),
+        policy=verbs.policy_for(EMU),
         lease=LeaseStub(holder=9),
         _out=said.append,
     )

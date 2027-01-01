@@ -11,7 +11,7 @@ import pytest
 
 from host.emu import emutime
 from host.session import machsel
-from host.contract import verbs
+from host.contract.verbtable import VERBS as verbs
 from host.served import emuadmit
 from host.base.clock import MAX_K, Clock
 from host.session.policy import ACTED

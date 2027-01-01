@@ -28,7 +28,7 @@ from pathlib import Path
 
 import pytest
 
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 from host.client.api import START
 from tests.jobhub import JOURNAL, SLOW, Hub, during, events, go, names, page, record, records, same, under_way, verdict
 from tests.realws import loaded, rested
