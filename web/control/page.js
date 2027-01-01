@@ -43,6 +43,7 @@ import { consoleRefusal, makeRefusals } from 'hwc/control/refusals.js';
 import { reasonSlot } from 'hwc/control/notice.js';
 import { makeBinder } from 'hwc/control/window/defineWindow.js';
 import { rowOf, setVerbs } from 'hwc/control/verbmsg.js';
+import { rowOf as boardRow } from './gate/boardstate.js';
 import { cmd } from 'hwc/control/proto/cmd.js';
 import { HELP_TEXT, modeNames, PLAN, phoneGroups, registry, WINDOWS } from './plan.js';
 import { BUS, layoutOf } from './plan.js';
@@ -83,7 +84,7 @@ export function build(app, link, first) {
   const ghost = makeGhost(app), feed = makeFeed(); // the target
   // build()'s own, set once below and read by build's closures only (bar: the bar card; lib: the Components card)
   let bar = null, lib = null, playback = null, both = null, refit = /** @type {(smooth?: boolean) => void} */ (() => {}); // playback: the Recorder's (web/control/playback/), made once the bus is
-  const hubs = hubSwitch({ onSwitch: (h) => link.retarget(h.port) }); // top center: SIM | REAL, this tab's machine (hubswitch.js); a press moves the line
+  const hubs = hubSwitch({ onSwitch: (h) => link.retarget(h.port), rowOf: boardRow }); // top center: SIM | REAL, this tab's machine (hubswitch.js); a press moves the line
   // the console, the switcher, Components, the two-machine strip, and while a recording plays its bar alone: fixed, nothing laid over them
   const band = () => (document.body.dataset.replaying ? [playback?.bar.root] : [bar?.root, hubs.root, both?.strip, lib?.fab]);
   const desk = library(makeDesk({ plan: PLAN, registry, key: 'stewart.layout', obstacles: () => [bar?.root, document.querySelector('.viewcube')].filter(Boolean),

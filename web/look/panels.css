@@ -22,9 +22,9 @@
 .launch .field { margin: 3px 0; }
 /* the pitcher's rows (the aim sliders and the launch rows): a caption column of 9ch (the longest caption, 'distance', is 8 characters) and an
    8ch value, its caption font. A launch row names its mode for readers only (a hidden label: the kit's empty aria-hidden cell), so it keeps no caption column */
-.pitch-rows .row, .launch .row { grid-template-columns: 9ch minmax(0, 1fr) 8ch; gap: var(--space-2); }
+.pitch-rows .row, .launch .row { grid-template-columns: 9ch minmax(0, 1fr) max-content; gap: var(--space-2); }
 .pitch-rows .row label, .launch .row label { font: var(--text-label) var(--font-mono); }
-.launch .row:has(> span[aria-hidden="true"]:empty) { grid-template-columns: minmax(0, 1fr) 8ch; }
+.launch .row:has(> span[aria-hidden="true"]:empty) { grid-template-columns: minmax(0, 1fr) max-content; }
 
 /* Pose · drive bars */
 .vpose { display: grid; grid-template-rows: 1fr 1fr; gap: var(--gap); }
