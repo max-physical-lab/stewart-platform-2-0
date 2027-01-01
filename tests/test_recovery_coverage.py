@@ -259,3 +259,16 @@ def test_nonfinite_or_missing_exposure_cannot_authorize_or_seed_pose(monkeypatch
     del missing["t_exp"]
     v.coverage.row(missing, session)
     assert v.coverage.evidence(v.coverage.epoch(), 0.3) is not None
+
+
+def test_a_streamed_row_of_an_older_session_reaches_neither_the_record_nor_the_guard(monkeypatch, tmp_path):
+    v, now, old = camera(monkeypatch, tmp_path)
+    v.record, v.on = Mock(), True
+    now[0] = 100.1
+    new = session_stub(host=host_stub(), machine=resting_machine())
+    v.live.session = new
+    now[0] = 100.2
+    v._streamed(row(100.15, _source=old))
+    v.record.assert_not_called()
+    v._streamed(row(100.18, _source=new))
+    v.record.assert_called_once()
