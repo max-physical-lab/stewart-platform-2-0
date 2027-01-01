@@ -66,10 +66,6 @@ class StopQueue:
         self._spawn()
         return True
 
-    def run_here(self) -> None:
-        """Runs the waiting calls on this thread, as the queue's thread does (the calls it takes; the batch ends when nothing waits)."""
-        self._loop()
-
     def _spawn(self) -> None:
         """The batch's thread (`start`). A thread that cannot start (a resource limit) must not leave the batch busy with nothing to run it: the
         batch runs here, on the caller's thread (round 10 B4). The caller's Stop is then applied before its command returns."""

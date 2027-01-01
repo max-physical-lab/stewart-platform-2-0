@@ -75,7 +75,7 @@ def make_live(monkeypatch, build_hook):
     live.policy = verbs.policy_for("real")
     live.inbox = reallive.Inbox(live.policy)
     live.session, live.lease = _session(), LeaseStub(holder=1, clock=lambda: 0.0, last=0.0)
-    live.crank, live.planning, live.rig_kind = None, None, "platform"
+    live.crank, live.planning = None, None
     live.started_by, live.recs.recording, live.wall = (
         None,
         None,

@@ -3,7 +3,7 @@ symlink moves (deploy/deploy-felix.sh step 5), so a broken build never replaces 
 
 The runner and the checks every project has (the session's code imports, the state dir is writable, the endpoint table parses) are hw-console's,
 hwc/ops/preflight.py. This module composes them with Stewart's, in this order: the session's code imports (host.served.reallive); the served rig reads
-(core/rig.py) and SP2_RIG names one (host/session/machsel.py rig_kind); the camera spec is one the machine can have (host/served/realsensor.py
+(core/rig.py); the camera spec is one the machine can have (host/served/realsensor.py
 check_spec, the run path's own check); no asset is stale (source/assetsfresh.py refusals: the one freshness judgement); real only, the calibration
 passes the start gate with the same rig the hub gates with (host/session/machsel.py `gate`, at host/paths.calibration_path()); the state dir is
 writable and its files are of a format this version reads (core/stateformat.py); the endpoint table parses. It never opens a serial port and
@@ -45,10 +45,6 @@ def _machine(spec, camera: str):
 
         problems: list[str] = daemon_problems()  # #1285: a missing daemon is refused, never a silent Python runner
         facts["runner"], facts["daemon"] = rtenv.runner(spec.kind)
-        try:
-            facts["rig"] = machsel.rig_kind()
-        except ValueError as e:
-            problems.append(str(e))
         try:
             check_camera(camera, spec.kind)
             facts["camera"] = camera

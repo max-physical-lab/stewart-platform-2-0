@@ -37,7 +37,6 @@ def readiness_live(session: Any) -> Any:
     """A real machine's live (the attributes modegate.snapshot and ReadyPush read)."""
     return SimpleNamespace(
         spec=SimpleNamespace(kind="real"),
-        rig_kind="platform",
         session=session,
         ready=readypush.ReadyPush(),
     )

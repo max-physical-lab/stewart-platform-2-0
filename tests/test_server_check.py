@@ -89,12 +89,6 @@ def test_check_refuses_a_camera_the_machine_cannot_have():
     assert preflight.check(machsel.parse("emu"), camera="emu")["ok"]
 
 
-def test_check_refuses_an_unknown_rig(monkeypatch):
-    monkeypatch.setenv("SP2_RIG", "bogus")
-    r = preflight.check(machsel.parse("emu"))
-    assert not r["ok"] and any("SP2_RIG" in p for p in r["problems"]), r["problems"]
-
-
 def test_check_reports_stale_assets(monkeypatch):
     monkeypatch.setattr(
         provenance, "report", lambda path=None: ["motion_space.json  stale: rig.json abc (space; `npm run space`)"]

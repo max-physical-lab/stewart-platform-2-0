@@ -179,7 +179,7 @@ def _counting_facts(monkeypatch, tmp_path):
 
 def _deploy_app(warm: bool) -> web.Application:
     app = web.Application()
-    app.router.add_get("/api/deploy", deployinfo.handler(machsel.MachineSpec(), lambda: None, None, app, warm=warm))
+    app.router.add_get("/api/deploy", deployinfo.handler(machsel.MachineSpec(), lambda: None, app, warm=warm))
     return app
 
 

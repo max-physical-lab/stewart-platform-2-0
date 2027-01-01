@@ -104,7 +104,6 @@ REGISTRY: dict[str, str] = {
     "SP2_REMAKE": "1 makes a product again although this machine keeps its signature's result, and keeps the new one",
     "SP2_REMOTE": "the other Mac a job goes to: felix or oscar",
     "SP2_REPO": "the checkout deploy-felix.sh deploys (default: the checkout it runs from)",
-    "SP2_RIG": "the hub rig (only platform is supported, and is the default); set in ~/sp2-state/env",
     "SP2_ROUTINES_DIR": "the saved routines' folder, an absolute path (default <state>/routines); two hubs set one path to share them",
     "SP2_RTF_GATE": "set by tools/rtf.sh --gate for its own inner run: a pass/fail check, measured at once",
     "SP2_RTF_LOAD": "test override: a fixed one-minute load for tools/rtf.sh",

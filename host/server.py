@@ -33,7 +33,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-from host import jsonlog
+from hwc.ops import jsonlog
 from host.base import heap
 from host.base.buildid import BUILD
 from aiohttp import web
@@ -108,7 +108,6 @@ class MountCtx:
 
     app: web.Application
     machine: machsel.MachineSpec
-    rig_kind: str
     runs: Path
     prewarm: bool = False  # the server's own run (not a test's app): what a mount reads once is read at startup
 
@@ -156,9 +155,7 @@ def _place(c: MountCtx) -> Handlers:
 MOUNTS: dict[str, Callable[[MountCtx], Handlers]] = {
     "robot": lambda c: {("/api/robot", "GET"): robot},  # {id, robot_hash}
     "deploy": lambda c: {
-        ("/api/deploy", "GET"): deployinfo.handler(
-            c.machine, lambda: c.app[HUB].live, c.rig_kind, c.app, warm=c.prewarm
-        )
+        ("/api/deploy", "GET"): deployinfo.handler(c.machine, lambda: c.app[HUB].live, c.app, warm=c.prewarm)
     },  # what this server is
     "hubs": lambda c: {
         ("/api/hubs", "GET"): hubs.handler()
@@ -229,7 +226,6 @@ def make_app(
     bind: the address it is served on, if not this computer's own (pages reaching it by it drive it too);
     allow: who else may reach it (hwc.serve.access; default SP2_ALLOW; loopback always); on a hub's `port`, the other hubs' pages are as its own (hubs.siblings);
     machine: `emu` (default) or `real:<dev>`: the session is that machine's, opened as `opening` says (host/rules/opening.py)."""
-    rig_kind = machsel.rig_kind()
     machine = machine or machsel.MachineSpec()
     allowed = os.environ.get(ALLOW_ENV, "") if allow is None else allow
     sibs = hubs.siblings(port)
@@ -238,7 +234,7 @@ def make_app(
     )
     runs = paths.runs_dir()  # read when the app is made (SP2_STATE_DIR), not at import
     runs.mkdir(parents=True, exist_ok=True)
-    ctx = MountCtx(app=app, machine=machine, rig_kind=rig_kind, runs=runs, prewarm=prewarm)
+    ctx = MountCtx(app=app, machine=machine, runs=runs, prewarm=prewarm)
     for name in routetable.mounts(
         machine.kind
     ):  # the table's order; what a kind has no business serving is not in its rows
@@ -269,7 +265,7 @@ def _spawn_children_skip_this_main() -> None:
 
 def main() -> None:
     _spawn_children_skip_this_main()  # first: a child spawned from here on imports its own target, not this module
-    jsonlog.configure()  # the host's one log format (host/jsonlog.py): every log line from here on is a JSON object on stderr
+    jsonlog.configure()  # the host's one log format (hwc.ops.jsonlog): every log line from here on is a JSON object on stderr
     check = (
         "--check" in sys.argv
     )  # would this checkout serve? (host/tools/preflight.py; the deploy's step 5) — then exit

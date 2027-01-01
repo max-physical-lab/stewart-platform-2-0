@@ -14,12 +14,10 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 from dataclasses import dataclass, replace
 from pathlib import Path
 
 from core import paths
-from host.base.rigdata import PLATFORM
 from host.safety import continuity as cont
 from hw.ball import BALLS, BENCH
 from host.emu.process import launch  # (the host's side of the emulator's process: nothing of the simulator loads here)
@@ -40,15 +38,6 @@ EMU_LINK_TIMEOUT = (
 # and 0.14 once a script's certify worker took a core: it fell behind, and 50 ms of silence declared its pace a lost link (the hub's
 # scripts never ran). 0.4 is what every emulated session's tests had passed by hand.
 KINDS = ("real", "emu")
-
-
-def rig_kind() -> str:
-    """Validate SP2_RIG before opening a machine. Only the platform has a runner."""
-    r = os.environ.get("SP2_RIG", PLATFORM)
-    if r != PLATFORM:
-        reason = "the daemon cannot drive crank-level (#1570, #1490)" if r == "crank-level" else "unknown rig"
-        raise ValueError(f"SP2_RIG {r!r}: {reason}; unset SP2_RIG or set it to {PLATFORM!r}")
-    return PLATFORM
 
 
 class MachineRefused(RuntimeError):

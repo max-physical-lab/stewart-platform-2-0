@@ -56,9 +56,9 @@ SLOW_S = 0.5  # s: an answer this slow is logged with what took it (#807: the wa
 _LOG = logging.getLogger(__name__)
 
 
-def describe(spec, rig: str | None = None) -> dict:
+def describe(spec) -> dict:
     """The machine as the pill and /api/deploy name it: kind, device (real only), rig."""
-    return {"kind": spec.kind, "device": spec.device, "rig": rig or PLATFORM}
+    return {"kind": spec.kind, "device": spec.device, "rig": PLATFORM}
 
 
 def calibration(spec) -> dict | None:
@@ -99,11 +99,11 @@ def assets() -> dict:
     return {"robot_hash": robot_hash, "stale": stale}
 
 
-def extra_facts(spec, rig: str | None = None) -> dict:
+def extra_facts(spec) -> dict:
     """What this project adds to the facts every hub serves: its machine, the runner it uses and its daemon's key (#1285), calibration and assets."""
     runner, daemon = rtenv.runner(spec.kind)
     return {
-        "machine": describe(spec, rig),
+        "machine": describe(spec),
         "runner": runner,
         "daemon": daemon,
         "calibration": calibration(spec),
@@ -154,14 +154,14 @@ class _Facts:
     reading them as soon as it is up, so the first request finds them done (it took 1.0-1.4 s after each restart, and two first requests
     read them twice: #807, `deploy_slow` in real.err.log), and a request that comes first waits for that one read."""
 
-    def __init__(self, spec, rig: str | None):
-        self._spec, self._rig, self._lock = spec, rig, threading.Lock()
+    def __init__(self, spec):
+        self._spec, self._lock = spec, threading.Lock()
         self._read: tuple[str | None, dict] | None = None
 
     def get(self) -> tuple[str | None, dict]:
         with self._lock:
             if self._read is None:
-                self._read = (git_text(), extra_facts(self._spec, self._rig))
+                self._read = (git_text(), extra_facts(self._spec))
             return self._read
 
 
@@ -178,14 +178,13 @@ def _loop_stalled(**fields) -> None:
 def handler(
     spec,
     live: Callable[[], object],
-    rig: str | None,
     app: web.Application,
     warm: bool = False,
 ) -> Callable[[web.Request], Awaitable[web.Response]]:
     """The GET /api/deploy handler (host/server.py registers it, inside the access guard as every route): `live()` is the hub's session, or None.
     While `app` runs its event loop is watched (`loop_stall`), and a slow answer is logged (`deploy_slow`). `warm`: the server's own run reads the
     fixed facts as soon as it is up (`_Facts`); a test's app leaves them to its first request."""
-    facts = _Facts(spec, rig)
+    facts = _Facts(spec)
     inner = hwc_deployinfo.handler(
         paths.ROOT,
         lambda: paths.state_dir(),
