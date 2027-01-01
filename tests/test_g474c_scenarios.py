@@ -387,3 +387,18 @@ def test_gimbal_stop_then_release():
 def test_gimbal_a_drive_that_fails_faults_the_machine(event, words):
     _, _, seen, _ = gimbal([(0.2, "power", "enable"), (0.44, "amp", 0.3), (0.45, "stream", 1), (0.9, *event)], 2.0)
     assert any(words in f for f in seen), seen
+
+
+@pytest.mark.parametrize("machine, after", [("stewart", 0.0), ("gimbal", BOOT)])
+def test_a_drive_that_loses_its_supply_while_on_does_not_turn_when_it_returns(machine, after):
+    """It comes back enabled with its count at 0: an F5 of the target it held would turn it from there."""
+    events = [(0.2, "power", "enable"), (0.45, "stream", 1), (1.75, "stream", 0), (2.5, "cycle", 1)]
+    w, _, seen, _ = run(
+        [(t + after, *e) for t, *e in events],
+        6.0 + after,
+        machine=machine,
+        c_world=gimbal_world if machine == "gimbal" else None,
+    )
+    assert any("no reply" in f for f in seen), seen
+    assert np.isclose(w.p.cranks()[1], w.asked[1], atol=np.radians(0.2)), (w.p.cranks()[1], w.asked[1])
+
