@@ -3,6 +3,7 @@
 // host's target taken once it has settled after a drop.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import '../web/control/poseaxes.js';
 import { dragKind, dragPlane, dragPose, planeHit, settler } from 'hwc/control/dragmath.js';
 
 const near = (a, b, tol = 1e-9) => a.every((x, k) => Math.abs(x - b[k]) < tol);

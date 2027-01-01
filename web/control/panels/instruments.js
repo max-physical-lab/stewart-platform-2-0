@@ -17,7 +17,7 @@ export function instrumentsPanel(desk, app, feed, first, { machine, disturbs, ca
   const timeline = timelinePanel(desk, feed);
   const tracking = trackingPanel(desk, feed);
   const drives = drivesPanel(desk, feed, { rpmMax: first.rpmMax, torqueShare: first.torqueShare });
-  const camera = cameraPanel(desk, app, first.kind);
+  const camera = cameraPanel(desk, app, first.kind, { model: app.rig.camera.model, size: [640, 480] }); // size: camd's grey frame
   const sample = (f, host, goal, mode, h, sliders) => {
     const load = f.sim?.load ?? null, rpm = host.qd ? Math.max(...host.qd.map((w) => Math.abs(w) * h.ratio * RPM)) : null;
     const toGoal = dist(host.pose, goal), lag = dist(host.pose, host.setpoint), b = catcher.ball();

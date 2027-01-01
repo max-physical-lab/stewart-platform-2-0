@@ -40,11 +40,11 @@ const crankAt = (a) => { const { R, t } = chain(rig.legs[0], J(a)[0])[0]; return
 
 test('show: the plate at its pose, the legs on the joints given, or none', () => {
   const { g, legs, at, crank0 } = ghost();
-  g.show({ plate: P(5), legs: J(0.2) });
+  g.show({ pose: P(5), joints: J(0.2) });
   assert.deepEqual(at(), [5, 0, 0]);
   assert.ok(legs.visible);
   assert.deepEqual(round(crank0()), round(crankAt(0.2)));
-  g.show({ plate: P(9), legs: null });
+  g.show({ pose: P(9), joints: null });
   assert.deepEqual(at(), [9, 0, 0]);
   assert.ok(!legs.visible);
 });
@@ -53,7 +53,7 @@ test("place: the host's target, the same again draws nothing; after a slider sho
   const { g, at, legs } = ghost();
   g.place(P(3), J(0.05));
   assert.deepEqual(at(), [3, 0, 0]);
-  g.show({ plate: P(7), legs: null });
+  g.show({ pose: P(7), joints: null });
   g.place(P(3), J(0.05));
   assert.deepEqual(at(), [3, 0, 0]);
   assert.ok(legs.visible);
