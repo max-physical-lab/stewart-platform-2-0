@@ -69,18 +69,15 @@ def drill_findings(root: Path) -> list[str]:
         bad.append("main.c: the drill (a trap behind HAL_BOOT_DRILL) is gone")
     elif drill > main.find("hal_usb_init()"):
         bad.append("main.c: the drill is not before hal_usb_init(): it must fault before the USB is up")
-    elif (
-        not re.search(r"if\s*\(trap\)\s*DRILL_FAULT\(\)", main)
-        or not re.search(r"fw_bootdrill_next\(TAMP->BKP31R,\s*\(hal_reset_csr", main)
+    elif not re.search(r"if\s*\(trap\)\s*DRILL_FAULT\(\)", main) or not re.search(
+        r"fw_bootdrill_next\(TAMP->BKP31R,\s*\(hal_reset_csr", main
     ):
         bad.append(
             "main.c: the drill does not fault only while its own count (BKP31R, fw_bootdrill_next, the raw flags hal_reset_csr) says so: a failed breaker would leave a loop"
         )
     clock = code((src / "hal_clock.c").read_text())
     if not re.search(r"hal_reset_csr = csr;\s*__HAL_RCC_CLEAR_RESET_FLAGS", clock):
-        bad.append(
-            "hal_clock.c: the raw RCC->CSR is not kept before hal_reset_cause clears the flags"
-        )
+        bad.append("hal_clock.c: the raw RCC->CSR is not kept before hal_reset_cause clears the flags")
     for path in sorted(src.glob("*.[ch]")) + sorted((root / "include").glob("*.h")):
         if outside_drill(path.read_text()):
             bad.append(

@@ -17,7 +17,9 @@ from pathlib import Path
 
 CORE = Path(__file__).resolve().parents[2] / "firmware" / "g474" / "core"
 CFG = CORE / "fw_cfg.h"
-MACHINE = CORE.parent / "machines" / "stewart" / "machine.h"  # this host's machine (the Stewart); the gimbal has no host here
+MACHINE = (
+    CORE.parent / "machines" / "stewart" / "machine.h"
+)  # this host's machine (the Stewart); the gimbal has no host here
 OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul}
 
 

@@ -145,26 +145,8 @@ size_t fw_wire_status(uint8_t *out, uint16_t seq, const fw_status_t *s, uint32_t
     return frame(body, (size_t)(p - body), out);
 }
 
-size_t fw_wire_health(uint8_t *out, uint16_t seq, const fw_health_t *h) {
-    uint8_t body[FW_MAX_FRAME], *p = body;
-    p = u8(p, WT_HEALTH);
-    p = u16(p, seq);
-    p = u32(p, h->f5_deferred);
-    p = u32(p, h->f5_clipped);
-    p = u32(p, h->stray);
-    p = u32(p, h->bad_crc);
-    p = u32(p, h->tx_refused);
-    for (int i = 0; i < FW_N; i++) p = u32(p, h->asks[i]);
-    for (int i = 0; i < FW_N; i++) p = u32(p, h->misses[i]);
-    for (int i = 0; i < FW_N; i++) p = u32(p, h->skips[i]);
-    for (int i = 0; i < FW_N; i++) p = u32(p, h->slips[i]);
-    for (int i = 0; i < FW_N; i++) p = u32(p, h->giveups[i]);
-    for (int b = 0; b < FW_BUSES; b++) p = u8(p, h->tec[b]);
-    for (int b = 0; b < FW_BUSES; b++) p = u8(p, h->rec[b]);
-    p = u8(p, h->reset);
-    p = u32(p, h->up_ms);
-    for (int i = 0; i < FW_N; i++) p = u16(p, (uint16_t)h->turns[i]);
-    p = u32(p, h->turns_crc);
+/* the tails of what only some machines have; a tail's presence is the capability */
+static uint8_t *machine_tails(uint8_t *p, const fw_health_t *h) {
 #if FW_ESP
     p = u32(p, h->aux_bytes);
     p = u32(p, h->aux_good);
@@ -185,6 +167,31 @@ size_t fw_wire_health(uint8_t *out, uint16_t seq, const fw_health_t *h) {
     p = u32(p, h->mpwr.ms);
     p = u16(p, h->mpwr.dwell_ms);
 #endif
+    (void)h;
+    return p;
+}
+
+size_t fw_wire_health(uint8_t *out, uint16_t seq, const fw_health_t *h) {
+    uint8_t body[FW_MAX_FRAME], *p = body;
+    p = u8(p, WT_HEALTH);
+    p = u16(p, seq);
+    p = u32(p, h->f5_deferred);
+    p = u32(p, h->f5_clipped);
+    p = u32(p, h->stray);
+    p = u32(p, h->bad_crc);
+    p = u32(p, h->tx_refused);
+    for (int i = 0; i < FW_N; i++) p = u32(p, h->asks[i]);
+    for (int i = 0; i < FW_N; i++) p = u32(p, h->misses[i]);
+    for (int i = 0; i < FW_N; i++) p = u32(p, h->skips[i]);
+    for (int i = 0; i < FW_N; i++) p = u32(p, h->slips[i]);
+    for (int i = 0; i < FW_N; i++) p = u32(p, h->giveups[i]);
+    for (int b = 0; b < FW_BUSES; b++) p = u8(p, h->tec[b]);
+    for (int b = 0; b < FW_BUSES; b++) p = u8(p, h->rec[b]);
+    p = u8(p, h->reset);
+    p = u32(p, h->up_ms);
+    for (int i = 0; i < FW_N; i++) p = u16(p, (uint16_t)h->turns[i]);
+    p = u32(p, h->turns_crc);
+    p = machine_tails(p, h);
     p = u8(p, h->amb_mask); /* the ambiguity tail (wire rev 3): after the motor's, so each older layout still decodes; the host names the legs from it, not from the text */
     for (int i = 0; i < FW_N; i++) p = u16(p, (uint16_t)h->amb_tenths[i]);
     p = u32(p, h->down_cobs); /* the downlink tail: the frames the G474 dropped, by cause (#519): after the ambiguity tail, so each older layout still decodes */

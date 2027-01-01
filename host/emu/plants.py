@@ -25,7 +25,7 @@ from .record import Record
 class CrudePlant:
     """Each shaft: a unit inertia driven by the drive's acceleration command, held by stops."""
 
-    def __init__(self, abs0, clocks, theta0, log: Record, ratio=RATIO):
+    def __init__(self, abs0, clocks, theta0, log: Record, ratio: float | np.ndarray = RATIO):
         p, fixed = load()
         self.servo_p = with_vdc(p, fixed, MACHINE_VDC)
         self.dt = self.servo_p["dt"]

@@ -60,6 +60,39 @@ static void diag_up(fw_app *a, uint8_t *out) {
     a->diag_stands = faulted;
 }
 
+static void health_fill(fw_app *a, fw_health_t *h) {
+    h->f5_deferred = a->core.f5_deferred; h->f5_clipped = a->core.f5_clipped; h->stray = a->core.stray;
+    h->bad_crc = a->core.bad_crc; h->tx_refused = a->core.tx_refused;
+    for (int i = 0; i < FW_N; i++) {
+        const fw_leg *l = &a->core.leg[i];
+        h->asks[i] = (uint32_t)l->asks; h->misses[i] = (uint32_t)l->misses;
+        h->skips[i] = (uint32_t)l->skips; h->slips[i] = (uint32_t)l->slips; h->giveups[i] = (uint32_t)l->giveups;
+    }
+    for (int b = 0; b < FW_BUSES; b++) a->io.can_ec(a->io.ctx, b, &h->tec[b], &h->rec[b]);
+    h->reset = a->reset;
+    h->up_ms = a->core.now > a->t_boot ? (uint32_t)((a->core.now - a->t_boot) * 1000.0) : 0; /* (a clock behind its boot: 0, not an undefined cast) */
+    for (int i = 0; i < FW_N; i++) h->turns[i] = (int16_t)a->core.picked[i];
+    h->turns_crc = fw_picked_crc(&a->core);
+#if FW_ESP
+    h->aux_bytes = a->aux.bytes; h->aux_good = a->aux.rx.good; h->aux_bad = a->aux.rx.bad; h->aux_uart_err = a->aux.uart_err;
+    h->aux_gaps = a->aux.gaps; h->aux_last_seq = a->aux.last_seq; h->aux_age_ms = fw_aux_age_ms(&a->aux, a->core.now);
+#endif
+#if FW_FAN
+    h->fan = fw_fan_get(&a->fan, a->core.now);
+#endif
+#if FW_SUPPLY_SWITCH
+    h->mpwr = fw_mpwr_get(&a->mpwr, a->core.now);
+#endif
+    for (int i = 0; i < FW_N; i++) { /* the legs the origin refused as ambiguous (the core's amb, fw_turn_pick): the host names them from this, not from the fault text */
+        if (!a->core.leg[i].amb) continue;
+        h->amb_mask |= (uint8_t)(1u << i);
+        h->amb_tenths[i] = a->core.leg[i].amb_tenths;
+    }
+    h->down_cobs = a->de.cobs; h->down_crc = a->de.crc; h->down_overrun = a->de.overrun; h->down_other = a->de.other;
+    h->quiet_n = a->core.quiet_n; h->quiet_now = a->core.host_quiet ? 1 : 0; h->quiet_max_ms = a->core.quiet_max_ms;
+    h->tgt_late = a->core.usb_late; h->tgt_rejected = a->core.usb_rejected; h->tgt_slewed = a->core.usb_slewed; /* (#1158) */
+}
+
 void fw_app_report(fw_app *a) {
     fan_sync(a, a->core.now);
     uint8_t out[FW_WIRE_OUT];
@@ -71,36 +104,7 @@ void fw_app_report(fw_app *a) {
     if (++a->health_div >= FW_HEALTH_TICKS) {
         a->health_div = 0;
         fw_health_t h = {0};
-        h.f5_deferred = a->core.f5_deferred; h.f5_clipped = a->core.f5_clipped; h.stray = a->core.stray;
-        h.bad_crc = a->core.bad_crc; h.tx_refused = a->core.tx_refused;
-        for (int i = 0; i < FW_N; i++) {
-            const fw_leg *l = &a->core.leg[i];
-            h.asks[i] = (uint32_t)l->asks; h.misses[i] = (uint32_t)l->misses;
-            h.skips[i] = (uint32_t)l->skips; h.slips[i] = (uint32_t)l->slips; h.giveups[i] = (uint32_t)l->giveups;
-        }
-        for (int b = 0; b < FW_BUSES; b++) a->io.can_ec(a->io.ctx, b, &h.tec[b], &h.rec[b]);
-        h.reset = a->reset;
-        h.up_ms = a->core.now > a->t_boot ? (uint32_t)((a->core.now - a->t_boot) * 1000.0) : 0; /* (a clock behind its boot: 0, not an undefined cast) */
-        for (int i = 0; i < FW_N; i++) h.turns[i] = (int16_t)a->core.picked[i];
-        h.turns_crc = fw_picked_crc(&a->core);
-#if FW_ESP
-        h.aux_bytes = a->aux.bytes; h.aux_good = a->aux.rx.good; h.aux_bad = a->aux.rx.bad; h.aux_uart_err = a->aux.uart_err;
-        h.aux_gaps = a->aux.gaps; h.aux_last_seq = a->aux.last_seq; h.aux_age_ms = fw_aux_age_ms(&a->aux, a->core.now);
-#endif
-#if FW_FAN
-        h.fan = fw_fan_get(&a->fan, a->core.now);
-#endif
-#if FW_SUPPLY_SWITCH
-        h.mpwr = fw_mpwr_get(&a->mpwr, a->core.now);
-#endif
-        for (int i = 0; i < FW_N; i++) { /* the legs the origin refused as ambiguous (the core's amb, fw_turn_pick): the host names them from this, not from the fault text */
-            if (!a->core.leg[i].amb) continue;
-            h.amb_mask |= (uint8_t)(1u << i);
-            h.amb_tenths[i] = a->core.leg[i].amb_tenths;
-        }
-        h.down_cobs = a->de.cobs; h.down_crc = a->de.crc; h.down_overrun = a->de.overrun; h.down_other = a->de.other;
-        h.quiet_n = a->core.quiet_n; h.quiet_now = a->core.host_quiet ? 1 : 0; h.quiet_max_ms = a->core.quiet_max_ms;
-        h.tgt_late = a->core.usb_late; h.tgt_rejected = a->core.usb_rejected; h.tgt_slewed = a->core.usb_slewed; /* (#1158) */
+        health_fill(a, &h);
         size_t hn = fw_wire_health(out, ++a->hseq, &h);
         if (a->io.usb_write(a->io.ctx, out, hn, false)) a->health_sent++;  /* not droppable: the STATUS just written is still in flight (a droppable write is refused then: the bench saw no HEALTH at all) */
         diag_up(a, out);

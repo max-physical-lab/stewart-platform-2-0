@@ -43,6 +43,29 @@ def canon(x):
     return x
 
 
+def _event(w, p, kind, arg, answers):
+    """One event of `run` that acts on the machine or its drives."""
+    if kind == "power":
+        answers.append(w.power(arg[0]))
+    elif kind == "supply":
+        w.motor(bool(arg[0]))
+    elif kind == "cycle":
+        w.motor(True, legs=[arg[0]])
+    elif kind == "reboot":
+        answers.append("" if w.fw.reboot(p.t, arg[0]) else w.fw.err)
+        w.emit()
+    elif kind == "trip":
+        w.fault(arg[0], "trip")
+    elif kind in ("disable", "held_disable"):
+        p.drives[arg[0]].enabled = False
+    elif kind == "restart":
+        p.drives[arg[0]].zero_at = p.drives[arg[0]].theta
+    elif kind in ("mute", "unmute"):
+        p.drives[arg[0]].mute = kind == "mute"
+    elif kind == "block":  # the shaft jammed where it is, or free again
+        p.lo[arg[0]], p.hi[arg[0]] = (p.theta[arg[0]],) * 2 if arg[1] else (-np.inf, np.inf)
+
+
 def run(events, seconds, seed=3, every=25, pattern=None, wire=False, c_world=None, machine="stewart"):
     """events: (t, kind, arg…): power, stream (1/0), amp, silent (1/0: the host stops sending), block (leg, 1/0), mute / unmute (leg),
     trip (leg: its stall guard fires), supply (1/0:
@@ -73,31 +96,14 @@ def run(events, seconds, seed=3, every=25, pattern=None, wire=False, c_world=Non
         while events and events[0][0] <= t:
             _, kind, *arg = events.pop(0)
             arg: list[Any]
-            if kind == "power":
-                answers.append(w.power(arg[0]))
-            elif kind == "stream":
+            if kind == "stream":
                 stream, q0, k = bool(arg[0]), w.snap()["q"].copy(), 0
             elif kind == "amp":
                 amp = arg[0]
-            elif kind == "supply":
-                w.motor(bool(arg[0]))
-            elif kind == "cycle":
-                w.motor(True, legs=[arg[0]])
-            elif kind == "reboot":
-                answers.append("" if w.fw.reboot(p.t, arg[0]) else w.fw.err)
-                w.emit()
-            elif kind == "trip":
-                w.fault(arg[0], "trip")
             elif kind == "silent":
                 silent = bool(arg[0])
-            elif kind in ("disable", "held_disable"):
-                p.drives[arg[0]].enabled = False
-            elif kind == "restart":
-                p.drives[arg[0]].zero_at = p.drives[arg[0]].theta
-            elif kind in ("mute", "unmute"):
-                p.drives[arg[0]].mute = kind == "mute"
-            elif kind == "block":  # the shaft jammed where it is, or free again
-                p.lo[arg[0]], p.hi[arg[0]] = (p.theta[arg[0]],) * 2 if arg[1] else (-np.inf, np.inf)
+            else:
+                _event(w, p, kind, arg, answers)
         if stream and not silent:
             while q0 is not None and k * 1.25e-3 + 0.5e-3 <= t:  # a frame every 1.25 ms, 0.125-1.125 ms in flight
                 tag = k * 1.25e-3
@@ -281,7 +287,9 @@ def test_the_other_patterns(pattern, golden):
 
 
 # ---- the pan-tilt gimbal (firmware/g474/machines/gimbal): the same core and scenarios, two drives, two gears ----
-GEARS = np.array([6.0, 4.0])  # pan 6:1, tilt 4:1: the machine's, stated apart from its header so the plant cannot follow a wrong one
+GEARS = np.array(
+    [6.0, 4.0]
+)  # pan 6:1, tilt 4:1: the machine's, stated apart from its header so the plant cannot follow a wrong one
 BOOT = 3.5  # s: with no supply switch every boot waits 3 s from a drive's first answer
 # what the boot must have written over a drive that holds none of it: SR_CLOSE, 1600 mA, 16 subdivisions, holding 50 %, no ack frames
 WANT = {0x82: b"\x04", 0x83: b"\x06\x40", 0x84: b"\x10", 0x9B: b"\x04", 0x8C: b"\x00\x00"}
@@ -291,7 +299,9 @@ def gimbal_world(abs0, cal, theta0, clocks):
     fw = c.FwC(0.0, machine_name="gimbal")
     theta = theta0 / np.array(fw.machine.ratio) * GEARS
     regs = [{**FACTORY, (0x84, None): b"\x08", (0x9B, None): b"\x02"} for _ in GEARS]
-    return World(abs0, cal, theta, clocks, fw=fw, regs=regs, plant=lambda log: CrudePlant(abs0, clocks, theta, log, ratio=GEARS))
+    return World(
+        abs0, cal, theta, clocks, fw=fw, regs=regs, plant=lambda log: CrudePlant(abs0, clocks, theta, log, ratio=GEARS)
+    )
 
 
 def gimbal_start(wired=True):
@@ -382,9 +392,7 @@ def test_gimbal_a_dead_drive_does_not_stop_the_boot_of_a_later_one():
 
 
 def test_gimbal_a_drive_that_lost_its_supply_is_disabled_again_at_its_reboot():
-    w, answers, seen, _ = run(
-        [(3.8, "cycle", 1), (5.5, "reboot", 1)], 10.0, machine="gimbal", c_world=gimbal_world
-    )
+    w, answers, seen, _ = run([(3.8, "cycle", 1), (5.5, "reboot", 1)], 10.0, machine="gimbal", c_world=gimbal_world)
     assert any("no reply" in f for f in seen) and not any("enabled at reboot" in f for f in seen), seen
     assert answers == [""] and w.snap()["booted"] == 2 and not w.p.drives[1].enabled
 
@@ -393,7 +401,7 @@ def test_gimbal_both_axes_arrive_at_their_own_output_angles():
     # the stream ends 1.75 s after the boot (5.25 s), where the path 0.05 (1 - cos 4 pi t) is at its far end and at rest
     w, answers, seen, _ = gimbal([(0.2, "power", "enable"), (0.45, "stream", 1), (1.75, "stream", 0)], 2.6)
     assert answers == [""] and "fault" not in seen and all(w.snap()["locked"])
-    assert np.allclose(w.p.cranks(), w.asked, atol=np.radians(0.2)), (w.p.cranks(), w.asked)
+    assert w.asked is not None and np.allclose(w.p.cranks(), w.asked, atol=np.radians(0.2)), (w.p.cranks(), w.asked)
 
 
 def test_gimbal_silent_host_holds():
@@ -403,7 +411,14 @@ def test_gimbal_silent_host_holds():
 
 def test_gimbal_stop_then_release():
     _, answers, seen, _ = gimbal(
-        [(0.2, "power", "enable"), (0.45, "stream", 1), (1.0, "power", "stop"), (1.3, "stream", 0), (1.5, "power", "release")], 2.2
+        [
+            (0.2, "power", "enable"),
+            (0.45, "stream", 1),
+            (1.0, "power", "stop"),
+            (1.3, "stream", 0),
+            (1.5, "power", "release"),
+        ],
+        2.2,
     )
     assert {"on", "stopped", "off"} <= seen and answers == ["", "", ""]
 
@@ -433,5 +448,7 @@ def test_a_drive_that_loses_its_supply_while_on_does_not_turn_when_it_returns(ma
         c_world=gimbal_world if machine == "gimbal" else None,
     )
     assert any("no reply" in f for f in seen), seen
-    assert np.isclose(w.p.cranks()[1], w.asked[1], atol=np.radians(0.2)), (w.p.cranks()[1], w.asked[1])
-
+    assert w.asked is not None and np.isclose(w.p.cranks()[1], w.asked[1], atol=np.radians(0.2)), (
+        w.p.cranks()[1],
+        w.asked[1],
+    )

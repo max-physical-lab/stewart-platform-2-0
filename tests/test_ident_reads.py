@@ -20,9 +20,8 @@ def synthetic(n_s: float = 20.0, gaps=(0.011, 0.023), follow: bool = True) -> Ru
     """A run on 800 Hz ticks: leg 0 read at alternating `gaps` (G474 s), theta drifting on every tick; leg 1 repeats its angle from 10 s on when not `follow`."""
     t = np.arange(0, n_s, TICK)
     stamps = np.cumsum(np.resize(gaps, int(n_s / min(gaps)))) + 0.5
-    k = (
-        np.searchsorted(stamps, t + 0.5, side="right") - 1
-    )  # the newest read at or before each tick (G474 clock = host + 0.5)
+    # the newest read at or before each tick (G474 clock = host + 0.5)
+    k = np.searchsorted(stamps, t + 0.5, side="right") - 1
     s0 = np.where(k >= 0, stamps[np.clip(k, 0, None)], np.nan)
     sent = 0.05 * np.sin(2 * np.pi * 1.0 * t)
     q0 = np.interp(s0, t + 0.5, sent)
@@ -98,7 +97,8 @@ def test_follow_stalls_spares_a_lagged_drive_that_follows_a_swing():
 
 def test_thresholds_are_the_firmwares():
     """The header's numbers, read independently of host/base/fwcfg.py (its own parse of each #define line), match host.link.reads."""
-    text = fwcfg.MACHINE.read_text() + fwcfg.CFG.read_text()  # the follow thresholds are the machine's (machine.h); the window and freshness are the delivery's (fw_cfg.h)
+    # the follow thresholds are the machine's (machine.h); the window and freshness are the delivery's (fw_cfg.h)
+    text = fwcfg.MACHINE.read_text() + fwcfg.CFG.read_text()
     for name in ("FOLLOW_WIN", "FOLLOW_MOVE", "FOLLOW_SPAN", "READ_FRESH"):
         (value,) = re.findall(rf"^#define FW_{name} ([0-9.]+) ", text, re.M)
         assert getattr(reads, name) == float(value)
