@@ -10,6 +10,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from hw import can
+from host.base.fwcfg import STEWART, MachineDef
 from host.link import wire
 from host.base.linkvocab import N, RATIO
 from host.base.rate import FIRMWARE_HZ
@@ -20,26 +21,36 @@ L = lib.L
 vp, dp, u8p = C.c_void_p, C.POINTER(C.c_double), C.c_char_p
 
 
-class Msg(C.Structure):
-    _fields_ = [
+def _msg_fields(n: int) -> list:
+    """sim_app.c's sw_msg for a core built for `n` drives."""
+    return [
         ("type", C.c_int32),
         ("seq", C.c_int32),
         ("action", C.c_int32),
         ("leg", C.c_int32),
         ("tag_us", C.c_int64),
-        ("q", C.c_float * N),
-        ("addr", C.c_uint8 * N),
-        ("sign", C.c_int8 * N),
-        ("turns", C.c_int16 * N),
-        ("current", C.c_uint16 * N),
+        ("q", C.c_float * n),
+        ("addr", C.c_uint8 * n),
+        ("sign", C.c_int8 * n),
+        ("turns", C.c_int16 * n),
+        ("current", C.c_uint16 * n),
         ("ref_mask", C.c_uint8),
-        ("q_ref", C.c_float * N),
+        ("q_ref", C.c_float * n),
         ("aux", C.c_char * (wire.AUX_TEXT + 1)),
         ("fan_level", C.c_uint16),
         ("light_level", C.c_uint16),
         ("mpwr_level", C.c_uint8),
         ("epoch", C.c_uint32),  # MOTION: the host-silence hold it ends (SC3, #1199)
     ]
+
+
+class Msg(C.Structure):
+    _fields_ = _msg_fields(N)
+
+
+def msg_type(n: int) -> type[C.Structure]:
+    """`Msg` for another machine's core."""
+    return type(f"Msg{n}", (C.Structure,), {"_fields_": _msg_fields(n)})
 
 
 class BitTime(C.Structure):
@@ -148,6 +159,12 @@ def bind(lib: C.CDLL) -> C.CDLL:
 
 bind(L)
 
+
+def codec(m: MachineDef) -> C.CDLL:
+    """The core built for `m`, its entry points typed: what the C side of `m`'s wire is."""
+    return L if m == STEWART else bind(lib._load(m.name))
+
+
 DRIVE_C = {
     "off": 0,
     "on": 1,
@@ -184,22 +201,31 @@ def bittime(clk: int, rate: int | None = None, sample: float = 0.8) -> BitTime |
 
 
 def status_bytes(
-    seq: int, st, fw_id: int, cfg: int, tgt: int = 0, ack: int = 0, qok: int = 0x3F, drives_c=None, state_c=None
+    seq: int,
+    st,
+    fw_id: int,
+    cfg: int,
+    tgt: int = 0,
+    ack: int = 0,
+    qok: int = 0x3F,
+    drives_c=None,
+    state_c=None,
+    m: MachineDef = STEWART,
 ) -> bytes:
     """What the C encoder makes of host/base/linkvocab.py Status `st` (its drives and state in the firmware's own enums; `st.back` is the heartbeat's)."""
-    dr = drives_c if drives_c is not None else [DRIVE_C[d] for d in st.drives] or [DRIVE_C["off"]] * N
+    dr = drives_c if drives_c is not None else [DRIVE_C[d] for d in st.drives] or [DRIVE_C["off"]] * m.n
     state = state_c if state_c is not None else wire.STATES.index(st.state)
     out = C.create_string_buffer(wire.MAX_FRAME)
     fault = (st.fault or "").encode()
-    n = L.sw_status(
+    n = codec(m).sw_status(
         out,
         seq,
-        (C.c_double * N)(*st.t),
-        (C.c_double * N)(*st.q),
+        (C.c_double * m.n)(*st.t),
+        (C.c_double * m.n)(*st.q),
         st.now,
         st.off,
         state,
-        (C.c_int * N)(*dr),
+        (C.c_int * m.n)(*dr),
         int(st.clearable),
         int(bool(st.fault)),
         fault,
@@ -214,37 +240,37 @@ def status_bytes(
     return out.raw[:n]
 
 
-def health_bytes(m) -> bytes:
-    """What the C encoder (fw_wire_health) makes of host/base/linkvocab.py HealthMsg `m`, a layout with its tail."""
+def health_bytes(h, m: MachineDef = STEWART) -> bytes:
+    """What the C encoder (fw_wire_health) makes of host/base/linkvocab.py HealthMsg `h`, a layout with its tail."""
     counts = [
-        m.f5_deferred,
-        m.f5_clipped,
-        m.stray,
-        m.bad_crc,
-        m.tx_refused,
-        *m.asks,
-        *m.misses,
-        *m.skips,
-        *m.slips,
-        *m.giveups,
+        h.f5_deferred,
+        h.f5_clipped,
+        h.stray,
+        h.bad_crc,
+        h.tx_refused,
+        *h.asks,
+        *h.misses,
+        *h.skips,
+        *h.slips,
+        *h.giveups,
     ]
     out = C.create_string_buffer(wire.MAX_FRAME)
-    n = L.sw_health(
+    n = codec(m).sw_health(
         out,
-        m.seq,
+        h.seq,
         (C.c_uint32 * len(counts))(*counts),
-        bytes([*m.tec, *m.rec]),
-        m.reset or 0,
-        m.up_ms or 0,
-        (C.c_int16 * N)(*m.turns),
-        m.turns_crc or 0,
-        (C.c_uint32 * 7)(*(m.aux or (0,) * 7)),
-        (C.c_uint32 * 4)(*_fan_fields(m.fan)),
-        (C.c_uint32 * 3)(*_mpwr_fields(m.mpwr)),
-        *_amb_fields(m.ambiguous),
-        (C.c_uint32 * 4)(*(m.down or (0, 0, 0, 0))),
-        (C.c_uint32 * 3)(*(m.quiet or (0, 0, 0))),
-        (C.c_uint32 * 3)(*(m.tgt or (0, 0, 0))),
+        bytes([*h.tec, 0, 0][:2] + [*h.rec, 0, 0][:2]),  # (sim_app.c reads two of each; a one-bus core takes the first)
+        h.reset or 0,
+        h.up_ms or 0,
+        (C.c_int16 * m.n)(*h.turns),
+        h.turns_crc or 0,
+        (C.c_uint32 * 7)(*(h.aux or (0,) * 7)),
+        (C.c_uint32 * 4)(*_fan_fields(h.fan)),
+        (C.c_uint32 * 3)(*_mpwr_fields(h.mpwr)),
+        *_amb_fields(h.ambiguous, m.n),
+        (C.c_uint32 * 4)(*(h.down or (0, 0, 0, 0))),
+        (C.c_uint32 * 3)(*(h.quiet or (0, 0, 0))),
+        (C.c_uint32 * 3)(*(h.tgt or (0, 0, 0))),
     )
     return out.raw[:n]
 
@@ -253,12 +279,12 @@ def _fan_fields(f) -> tuple:
     return (0, 0, 0, 0) if f is None else (f.level, f.pm, f.duty, int(f.kick))
 
 
-def _amb_fields(delta) -> tuple:
+def _amb_fields(delta, n: int) -> tuple:
     """The ambiguity tail (wire rev 3) as the firmware's fields: the mask (bit i = leg i named) and each Δ in tenths (0 where clear)."""
     if delta is None:
-        return 0, (C.c_int16 * N)(*([0] * N))
+        return 0, (C.c_int16 * n)(*([0] * n))
     mask = sum(1 << i for i, d in enumerate(delta) if d is not None)
-    return mask, (C.c_int16 * N)(*(0 if d is None else round(math.degrees(d) * 10) for d in delta))
+    return mask, (C.c_int16 * n)(*(0 if d is None else round(math.degrees(d) * 10) for d in delta))
 
 
 def _mpwr_fields(s) -> tuple:

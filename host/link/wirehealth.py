@@ -5,13 +5,15 @@ frames it (T_HEALTH) and dispatches here."""
 
 from __future__ import annotations
 
+import functools
 import math
 import struct
+from typing import NamedTuple
 
 from . import wirefan, wirempwr
 from .wireframe import WireError
-from host.base.fwcfg import CORE, const
-from host.base.linkvocab import RESETS, HealthMsg, N
+from host.base.fwcfg import CORE, STEWART, MachineDef, const
+from host.base.linkvocab import RESETS, HealthMsg
 
 # The G474 sends a HEALTH frame every FW_HEALTH_TICKS STATUS ticks (fw_app.h), each FW_TICK long (fw_cfg.h): 10 Hz on its own clock, which is link
 # time (host/base/clock.py). A HEALTH older than HEALTH_STALE_FRAMES of those periods is no answer: the G474 has stopped reporting, so its silence
@@ -24,11 +26,7 @@ HEALTH_PERIOD_S = const("HEALTH_TICKS", CORE / "fw_app.h") * const("TICK")
 HEALTH_STALE_FRAMES = 3
 HEALTH_STALE_S = HEALTH_STALE_FRAMES * HEALTH_PERIOD_S
 
-_HEALTH = struct.Struct(
-    "<H5I30I4B"
-)  # seq, the core's five counts, asks/misses/skips/slips/giveups (6 each), tec (2), rec (2)
 _HEALTH_RESET = struct.Struct("<BI")  # HEALTH tail: reset, up_ms
-_HEALTH_TURNS = struct.Struct("<6hI")  # HEALTH tail: turns, turns_crc
 _HEALTH_AUX = struct.Struct(
     "<7I"
 )  # HEALTH tail: the ESP32-C3 link on USART3 (fw_aux.h): bytes, good, bad, uart_err, gaps, last_seq, age_ms
@@ -41,29 +39,85 @@ _HEALTH_QUIET = struct.Struct(
 _HEALTH_TGT = struct.Struct("<3I")  # HEALTH tail (last): TARGETs dropped late, refused, slewed cut (#1158)
 
 
+class _Layout(NamedTuple):
+    """The parts whose size is the machine's."""
+
+    head: (
+        struct.Struct
+    )  # seq, the core's five counts, asks/misses/skips/slips/giveups (a drive each), tec and rec (a bus each)
+    turns: struct.Struct  # HEALTH tail: turns, turns_crc
+    amb: struct.Struct  # HEALTH tail: the ambiguity's mask, then each drive's Δ
+
+
+@functools.cache
+def _layout(m: MachineDef) -> _Layout:
+    return _Layout(
+        struct.Struct(f"<H5I{5 * m.n}I{2 * m.buses}B"), struct.Struct(f"<{m.n}hI"), struct.Struct(f"<B{m.n}h")
+    )
+
+
 # the ambiguity tail: mask u8 (bit i = leg i's last origin was refused as ambiguous and no origin has taken since), then each leg's Δ in tenths of a
 # degree (0 where the bit is clear). It is how the host names the legs (host/served/realturn.py named_legs): the fault text holds 192 bytes and cannot
 # name three legs. It rides on HEALTH, not STATUS: STATUS is read to the exact length, so a longer one would drop every frame of an older host.
-AMB_TAIL = struct.Struct("<B6h")
+AMB_TAIL = _layout(STEWART).amb
 
 
-def amb_tail(delta: tuple[float | None, ...]) -> bytes:
-    if len(delta) != N or any(d is not None and not math.isfinite(d) for d in delta):
-        raise WireError(f"ambiguous: {N} entries, each None or a finite Δ (rad)")
+def amb_tail(delta: tuple[float | None, ...], m: MachineDef = STEWART) -> bytes:
+    if len(delta) != m.n or any(d is not None and not math.isfinite(d) for d in delta):
+        raise WireError(f"ambiguous: {m.n} entries, each None or a finite Δ (rad)")
     mask = sum(1 << i for i, d in enumerate(delta) if d is not None)
     tenths = [0 if d is None else round(math.degrees(d) * 10) for d in delta]
     if any(not -32768 <= t <= 32767 for t in tenths):
         raise WireError("ambiguous: a Δ out of range")
-    return AMB_TAIL.pack(mask, *tenths)
+    return _layout(m).amb.pack(mask, *tenths)
 
 
-def decode_amb_tail(b: bytes) -> tuple[float | None, ...]:
-    mask, *tenths = AMB_TAIL.unpack(b)
+def decode_amb_tail(b: bytes, m: MachineDef = STEWART) -> tuple[float | None, ...]:
+    mask, *tenths = _layout(m).amb.unpack(b)
     return tuple(math.radians(t / 10) if mask >> i & 1 else None for i, t in enumerate(tenths))
 
 
-def encode_body(msg: HealthMsg) -> bytes:
-    body = _HEALTH.pack(
+def _tails(m: MachineDef) -> tuple[tuple[str, int], ...]:
+    """The tails `m`'s firmware sends, in order, each with its size; an older image's frame stops after its last."""
+    at = _layout(m)
+    return (
+        ("reset", _HEALTH_RESET.size),
+        ("turns", at.turns.size),
+        *((("aux", _HEALTH_AUX.size),) if m.esp else ()),
+        *((("fan", wirefan.TAIL.size),) if m.fan else ()),
+        ("mpwr", wirempwr.TAIL.size),
+        ("amb", at.amb.size),
+        ("down", _HEALTH_DOWN.size),
+        ("quiet", _HEALTH_QUIET.size),
+        ("tgt", _HEALTH_TGT.size),
+    )
+
+
+def _pack_tail(name: str, msg: HealthMsg, m: MachineDef) -> bytes | None:
+    """The tail `name` of `msg` (None: it has none, and no later tail goes without it)."""
+    if name == "reset":
+        return None if msg.reset is None or msg.up_ms is None else _HEALTH_RESET.pack(msg.reset, msg.up_ms)
+    if name == "turns":
+        if msg.turns is None or msg.turns_crc is None:
+            return None
+        return _layout(m).turns.pack(*msg.turns, msg.turns_crc)
+    if name == "aux":
+        return None if msg.aux is None else _HEALTH_AUX.pack(*msg.aux)
+    if name == "fan":
+        return None if msg.fan is None else wirefan.tail(msg.fan)
+    if name == "mpwr":
+        return None if msg.mpwr is None else wirempwr.tail(msg.mpwr)
+    if name == "amb":
+        return None if msg.ambiguous is None else amb_tail(msg.ambiguous, m)
+    if name == "down":
+        return None if msg.down is None else _HEALTH_DOWN.pack(*msg.down)
+    if name == "quiet":
+        return None if msg.quiet is None else _HEALTH_QUIET.pack(*msg.quiet)
+    return None if msg.tgt is None else _HEALTH_TGT.pack(*msg.tgt)
+
+
+def encode_body(msg: HealthMsg, m: MachineDef = STEWART) -> bytes:
+    body = _layout(m).head.pack(
         msg.seq,
         msg.f5_deferred,
         msg.f5_clipped,
@@ -78,68 +132,27 @@ def encode_body(msg: HealthMsg) -> bytes:
         *msg.tec,
         *msg.rec,
     )
-    if msg.reset is not None and msg.up_ms is not None:
-        body += _HEALTH_RESET.pack(msg.reset, msg.up_ms)
-        if msg.turns is not None and msg.turns_crc is not None:
-            body += _HEALTH_TURNS.pack(*msg.turns, msg.turns_crc)
-            if msg.aux is not None:
-                body += _HEALTH_AUX.pack(*msg.aux)
-                if msg.fan is not None:
-                    body += wirefan.tail(msg.fan)
-                    if (
-                        msg.mpwr is not None
-                    ):  # (the motor tail follows the fan's; a motor state without a fan tail is no layout)
-                        body += wirempwr.tail(msg.mpwr)
-                        if (
-                            msg.ambiguous is not None
-                        ):  # (the ambiguity tail follows the motor's: no layout without the one before it)
-                            body += amb_tail(msg.ambiguous)
-                            if (
-                                msg.down is not None
-                            ):  # (the downlink tail follows the ambiguity's: no layout without the one before it)
-                                body += _HEALTH_DOWN.pack(*msg.down)
-                                if msg.quiet is not None:  # (the host-silence tail follows the downlink's)
-                                    body += _HEALTH_QUIET.pack(*msg.quiet)
-                                    if msg.tgt is not None:  # (the TARGET-drops tail follows the silences')
-                                        body += _HEALTH_TGT.pack(*msg.tgt)
+    for name, _ in _tails(m):
+        if (tail := _pack_tail(name, msg, m)) is None:
+            break
+        body += tail
     return body
 
 
-def decode_body(p: bytes) -> HealthMsg:
-    base = _HEALTH.size
-    tail_reset = base + _HEALTH_RESET.size
-    tail_turns = tail_reset + _HEALTH_TURNS.size
-    tail_aux = tail_turns + _HEALTH_AUX.size
-    tail_fan = tail_aux + wirefan.TAIL.size
-    tail_mpwr = tail_fan + wirempwr.TAIL.size
-    tail_amb = tail_mpwr + AMB_TAIL.size
-    tail_down = tail_amb + _HEALTH_DOWN.size
-    tail_quiet = tail_down + _HEALTH_QUIET.size
-    tail_tgt = tail_quiet + _HEALTH_TGT.size
-    # (older layouts: base, then + each tail in order; each reads None for what it lacks)
-    if len(p) not in (
-        base,
-        tail_reset,
-        tail_turns,
-        tail_aux,
-        tail_fan,
-        tail_mpwr,
-        tail_amb,
-        tail_down,
-        tail_quiet,
-        tail_tgt,
-    ):
+def decode_body(p: bytes, m: MachineDef = STEWART) -> HealthMsg:
+    head = _layout(m).head
+    parts: dict[str, bytes] = {}
+    end = head.size
+    for name, size in _tails(m):
+        if len(p) <= end:
+            break
+        parts[name], end = p[end : end + size], end + size
+    if len(p) != end:
         raise WireError("health: wrong length")
-    v = _HEALTH.unpack(p[:base])  # seq, the core's five, asks/misses/skips/slips/giveups (six each), tec (2), rec (2)
-    reset, up_ms = _HEALTH_RESET.unpack(p[base:tail_reset]) if len(p) > base else (None, None)
-    tail = _HEALTH_TURNS.unpack(p[tail_reset:tail_turns]) if len(p) > tail_reset else None
-    aux = _HEALTH_AUX.unpack(p[tail_turns:tail_aux]) if len(p) > tail_turns else None
-    fan = wirefan.decode_tail(p[tail_aux:tail_fan]) if len(p) > tail_aux else None
-    mpwr = wirempwr.decode_tail(p[tail_fan:tail_mpwr]) if len(p) >= tail_mpwr else None
-    ambiguous = decode_amb_tail(p[tail_mpwr:tail_amb]) if len(p) >= tail_amb else None
-    down = _HEALTH_DOWN.unpack(p[tail_amb:tail_down]) if len(p) >= tail_down else None
-    quiet = _HEALTH_QUIET.unpack(p[tail_down:tail_quiet]) if len(p) >= tail_quiet else None
-    tgt = _HEALTH_TGT.unpack(p[tail_quiet:tail_tgt]) if len(p) == tail_tgt else None
+    v = head.unpack(p[: head.size])
+    n, b = m.n, 6 + 5 * m.n
+    reset, up_ms = _HEALTH_RESET.unpack(parts["reset"]) if "reset" in parts else (None, None)
+    turns = _layout(m).turns.unpack(parts["turns"]) if "turns" in parts else None
     if reset is not None and reset >= len(RESETS):
         raise WireError("health: reset cause out of range")
     return HealthMsg(
@@ -149,22 +162,18 @@ def decode_body(p: bytes) -> HealthMsg:
         v[3],
         v[4],
         v[5],
-        v[36:38],
-        v[38:40],
-        v[6:12],
-        v[12:18],
-        v[18:24],
-        v[24:30],
-        v[30:36],
+        v[b : b + m.buses],
+        v[b + m.buses : b + 2 * m.buses],
+        *(v[6 + k * n : 6 + (k + 1) * n] for k in range(5)),
         reset,
         up_ms,
-        None if tail is None else tail[:6],
-        None if tail is None else tail[6],
-        aux,
-        fan,
-        mpwr,
-        ambiguous,
-        down,
-        quiet,
-        tgt,
+        None if turns is None else turns[:n],
+        None if turns is None else turns[n],
+        _HEALTH_AUX.unpack(parts["aux"]) if "aux" in parts else None,
+        wirefan.decode_tail(parts["fan"]) if "fan" in parts else None,
+        wirempwr.decode_tail(parts["mpwr"]) if "mpwr" in parts else None,
+        decode_amb_tail(parts["amb"], m) if "amb" in parts else None,
+        _HEALTH_DOWN.unpack(parts["down"]) if "down" in parts else None,
+        _HEALTH_QUIET.unpack(parts["quiet"]) if "quiet" in parts else None,
+        _HEALTH_TGT.unpack(parts["tgt"]) if "tgt" in parts else None,
     )
