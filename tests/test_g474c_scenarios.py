@@ -448,7 +448,6 @@ def test_a_drive_that_loses_its_supply_while_on_does_not_turn_when_it_returns(ma
         c_world=gimbal_world if machine == "gimbal" else None,
     )
     assert any("no reply" in f for f in seen), seen
-    assert w.asked is not None and np.isclose(w.p.cranks()[1], w.asked[1], atol=np.radians(0.2)), (
-        w.p.cranks()[1],
-        w.asked[1],
-    )
+    assert w.asked is not None
+    stood, asked = w.p.cranks()[1], w.asked[1]
+    assert np.isclose(stood, asked, atol=np.radians(0.2)), (stood, asked)
