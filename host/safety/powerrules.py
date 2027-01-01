@@ -23,12 +23,12 @@ from dataclasses import dataclass, replace
 from typing import Protocol
 
 from host.base.fwcfg import const
-from host.base.linkvocab import ACTIONS, MOVING, N
+from host.base.linkvocab import ACTIONS, MOVING, N, RATIO
 from host.base.fwcfg import QOK_ALL
 from hwc.serve.refused import Refused
 from host.machine.machine import enable_held_by_motion_only  # the one classification of motion-only holds (#1559)
 
-REST = const("REST")  # rad/s of crank: at rest, for a release (the firmware's, fw_cfg.h)
+REST = const("REST_MOTOR") / RATIO  # rad/s of crank: at rest, for a release (the firmware's, fw_cfg.h FW_REST_OF)
 
 STATES: dict[str, tuple[str, ...]] = {
     "enable": (

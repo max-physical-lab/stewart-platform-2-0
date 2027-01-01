@@ -165,6 +165,7 @@ size_t fw_wire_health(uint8_t *out, uint16_t seq, const fw_health_t *h) {
     p = u32(p, h->up_ms);
     for (int i = 0; i < FW_N; i++) p = u16(p, (uint16_t)h->turns[i]);
     p = u32(p, h->turns_crc);
+#if FW_ESP
     p = u32(p, h->aux_bytes);
     p = u32(p, h->aux_good);
     p = u32(p, h->aux_bad);
@@ -172,13 +173,18 @@ size_t fw_wire_health(uint8_t *out, uint16_t seq, const fw_health_t *h) {
     p = u32(p, h->aux_gaps);
     p = u32(p, h->aux_last_seq);
     p = u32(p, h->aux_age_ms);
+#endif
+#if FW_FAN
     p = u16(p, h->fan.level); /* the fan's tail: its presence is the capability */
     p = u16(p, h->fan.pm);
     p = u16(p, h->fan.duty);
     p = u8(p, h->fan.kick);
+#endif
+#if FW_SUPPLY_SWITCH
     p = u8(p, h->mpwr.on); /* the motor tail: after the fan's, so each older layout still decodes */
     p = u32(p, h->mpwr.ms);
     p = u16(p, h->mpwr.dwell_ms);
+#endif
     p = u8(p, h->amb_mask); /* the ambiguity tail (wire rev 3): after the motor's, so each older layout still decodes; the host names the legs from it, not from the text */
     for (int i = 0; i < FW_N; i++) p = u16(p, (uint16_t)h->amb_tenths[i]);
     p = u32(p, h->down_cobs); /* the downlink tail: the frames the G474 dropped, by cause (#519): after the ambiguity tail, so each older layout still decodes */

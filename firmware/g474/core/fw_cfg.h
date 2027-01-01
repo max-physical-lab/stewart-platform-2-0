@@ -90,7 +90,8 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
  * (FW_USB_QUIET is the old fault threshold, 250 ms: the host's own stall budgets, host/base/fwcfg.py const("USB_QUIET"), stay judged against it.) */
 #define FW_USB_QUIET 0.25
 
-#define FW_REST 0.02
+#define FW_REST_MOTOR 0.32 /* motor rad/s: a drive's speed read is coarse in motor counts */
+#define FW_REST_OF(i) (FW_REST_MOTOR / FW_RATIO_OF(i)) /* crank rad/s */
 #define FW_SETTLE 0.05
 #define FW_ENABLE_TRIES 2 /* a drive that did not take F3 1 gets it again this many times (FW_SETTLE apart) before the Enable faults: a frame lost on a loaded bus (docs/hardware/controller-g474.md) */
 #define FW_QUIET 2e-3

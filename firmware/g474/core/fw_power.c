@@ -19,7 +19,7 @@ static const char *const ACTION[] = {"enable", "release", "stop", "clear", "rebo
 unsigned fw_moving_legs(const fw_t *f, unsigned mask) {
     unsigned m = 0;
     for (int i = 0; i < FW_N; i++)
-        if ((mask >> i & 1) && fabs(f->leg[i].qd) > FW_REST) m |= 1u << i;
+        if ((mask >> i & 1) && fabs(f->leg[i].qd) > FW_REST_OF(i)) m |= 1u << i;
     return m;
 }
 

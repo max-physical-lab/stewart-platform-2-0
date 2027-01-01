@@ -81,6 +81,8 @@ FACTORY = {  # (code, sub) -> the bytes its read answers after the code, as the 
     (0x8C, None): b"\x01\x01",
     (0x82, None): b"\x02",
     (0x83, None): b"\x0b\xb8",
+    (0x84, None): b"\x10",
+    (0x9B, None): b"\x04",
     (0x96, 0): b"\x00\xdc\x00\x64",
     (0x96, 1): b"\x01\x0e\x01\x40",
     (0x95, None): b"\x01\x00\xc8",
@@ -90,6 +92,8 @@ WRITES = {
     0x8C: (1, 3),
     0x82: (1, 2),
     0x83: (1, 3),
+    0x84: (1, 2),
+    0x9B: (1, 2),
     0x95: (1, 4),
     0x4A: (1, 2),
     0x96: (2, 6),
@@ -364,7 +368,7 @@ class World:
         self.emit()
         return "" if ok else self.fw.err
 
-    def motor(self, on: bool) -> None:
+    def motor(self, on: bool, legs=None) -> None:
         """The motor supply switched: the firmware's pin changed (`emit`). Off: every drive is unpowered, not enabled, its reads unanswered. On: each
         powers up as a SERVO42D does (UP_ANSWER, UP_ENABLE, UP_GAP: the bench of 12-11), each drive at its own times: silent, then answering, then
         saying enabled, and at its power-up's end in its power-up state (DriveLink.cut, answers, powered) whatever it was sent before. A supply switched
@@ -372,7 +376,7 @@ class World:
         self._supply += 1
         gen = self._supply
         up_answer, up_enable, up_gap = UP[self.m.name]
-        for dv in self.p.drives:
+        for dv in self.p.drives if legs is None else [self.p.drives[i] for i in legs]:
             dv.cut()
             if not on:
                 continue

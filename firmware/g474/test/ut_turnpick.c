@@ -152,7 +152,7 @@ static void a_jump_past_the_ceiling_is_a_restart_and_one_within_it_is_motion(voi
 
 /* The bounds of fw_restart_seen, exact: a read of leg 2 at `d` rad off its last good q, `el` s after it, on a booted (OFF) machine. Each call
  * restores the leg first (a restart forgets it and faults). The jump bound: FW_SLEW x max(el, FW_TICK) + FW_JUMP_TOL; the drift bound (OFF, after
- * a give-up): FW_REST x el + FW_JUMP_TOL. */
+ * a give-up): FW_REST_OF x el + FW_JUMP_TOL. */
 static bool restart_seen_at(double d, double el, bool gave, int state) {
     fw_leg *l = &w.f.leg[2];
     double q0 = LANDING[2] * (M_PI / 180.0);
@@ -168,7 +168,7 @@ static bool restart_seen_at(double d, double el, bool gave, int state) {
 
 static void the_restart_bounds_are_exact(void) {
     boot(LANDING, 0, NULL);
-    const double tol = FW_JUMP_TOL, rest = FW_REST, ceil = FW_SLEW;
+    const double tol = FW_JUMP_TOL, rest = FW_REST_OF(0), ceil = FW_SLEW;
     const double m = FW_JUMP_MARGIN * ceil;
     CHECK(!restart_seen_at(rest * 0.5 + tol - 1e-4, 0.5, true, FW_OFF)); /* drift: just under the bound, after a give-up: kept */
     CHECK(restart_seen_at(rest * 0.5 + tol + 1e-4, 0.5, true, FW_OFF));  /* just over: a restart */

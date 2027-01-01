@@ -58,7 +58,7 @@ void fw_q_forget(fw_t *f, unsigned mask) {
 /* A drive that restarted (its supply cut, bench 2026-11-28) reads 0x31 from 0 where its shaft stands: the crank's q jumps by the shaft's
  * move since its last 0x92. The crank cannot move faster than FW_SLEW (the host's certified ceiling), so a read that jumped more than that
  * over the time since the last good read is a restart, in every state (a held or driven crank moves no faster than the ceiling, with
- * FW_JUMP_MARGIN for overshoot). In OFF (the platform at rest: FW_REST) the first read after a give-up is also held to the rest drift.
+ * FW_JUMP_MARGIN for overshoot). In OFF (the platform at rest: FW_REST_OF) the first read after a give-up is also held to the rest drift.
  * A drive disabled while held is found by fw_got_en / disabled (fw_reads.c). Returns true: the angle is forgotten and a fault said. A
  * restart with the shaft exactly at its last 0x92 pose is not seen by either test. */
 bool fw_restart_seen(fw_t *f, int i, double q, double t) {
@@ -70,7 +70,7 @@ bool fw_restart_seen(fw_t *f, int i, double q, double t) {
     el = el < 0.0 ? 0.0 : el;
     double d = fabs(q - l->q);
     bool jump = d > FW_JUMP_MARGIN * FW_SLEW_OF(i) * (el > FW_TICK ? el : FW_TICK) + FW_JUMP_TOL_OF(i); /* any state: a held or driven crank moves no faster than the ceiling */
-    bool drift = f->state == FW_OFF && gave && d > FW_REST * el + FW_JUMP_TOL_OF(i); /* at rest only: OFF */
+    bool drift = f->state == FW_OFF && gave && d > FW_REST_OF(i) * el + FW_JUMP_TOL_OF(i); /* at rest only: OFF */
     if (!jump && !drift) return false;
     char m[144];
     fw_q_forget(f, 1u << i);

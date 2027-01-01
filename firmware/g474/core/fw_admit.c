@@ -24,6 +24,11 @@ static void accel_reset(fw_t *f) {
     for (int i = 0; i < FW_N; i++) f->leg[i].prev_q = f->leg[i].vel = 0.0;
     f->accel_dt = 0.0;
     f->accel_n = 0;
+#if FW_ACCEL_SEED
+    for (int i = 0; i < FW_N; i++) f->leg[i].prev_q = f->leg[i].q; /* held here, at rest */
+    f->accel_dt = FW_SLEW_DT;
+    f->accel_n = 2;
+#endif
 }
 
 /* the crank angles the machine holds now are the base of the slew limiter and the acceleration guard: called when the drives are (re)enabled */

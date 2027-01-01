@@ -48,7 +48,7 @@ bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, con
         seen |= 1u << addr[i];
         if (sign[i] != 1 && sign[i] != -1) return refuse(f, "a sign is +1 or -1");
         if (turns[i] > FW_MAX_TURNS || turns[i] < -FW_MAX_TURNS) return refuse(f, "a turn count is within +-" FW_STR(FW_MAX_TURNS));
-        if (current[i] < FW_CURRENT_MA_MIN || current[i] > FW_CURRENT_MA_MAX) return refuse(f, "a working current is within " FW_STR(FW_CURRENT_MA_MIN) "-" FW_STR(FW_CURRENT_MA_MAX) " mA");
+        if (current[i] < FW_CURRENT_MA_MIN || current[i] > FW_CURRENT_MA_CAP) return refuse(f, "a working current is within " FW_STR(FW_CURRENT_MA_MIN) "-" FW_STR(FW_CURRENT_MA_CAP) " mA");
     }
     /* the wiring is never re-mapped under power: only while the machine is booting (a boot waiting for it, or one under
      * way) or off. Anywhere else the answer is no, even for the wiring it already has (nothing to resend then). */

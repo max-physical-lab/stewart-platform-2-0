@@ -68,7 +68,12 @@
 #define FW_STALL_TIME 10
 #define FW_SILENCE_MS 300 /* 0x98 heartbeat ms (off too it hung as often: bench arm nosup 4/208) */
 #define FW_WORKMODE 5   /* 0x82: SR_vFOC (servo42d/04, 08) */
-#define FW_PID_WRITE 1  /* the boot writes 0x96 (FW_KP) */
+#define FW_PID_WRITE 1
+#define FW_SUBDIV 0                              /* 0x84 and 0x9B are not written */
+#define FW_CURRENT_MA_CAP FW_CURRENT_MA_MAX      /* what a CONFIG may name */
+#define FW_ACCEL_SEED 0                          /* the first two TARGETs after an Enable walk in by the slew limit: not checked for acceleration */
+/* the check stroke goes toward the middle of the crank's range */
+#define FW_PROVE_WAY_OF(i, home, lo, hi) ((home) > ((lo) + (hi)) / 2 ? -1.0 : 1.0)  /* the boot writes 0x96 (FW_KP) */
 #define FW_CURRENT_MA_DEFAULT 3000 /* what a drive's flash holds: the sim's, until a CONFIG says another (host/base/currents.py CURRENT_DEFAULT) */
 #define FW_KP 1024         /* 0x96 vFOC [Kp, Ki, Kd, Kv] = [1024, 0, 0, 0] (lessons B) */
 
