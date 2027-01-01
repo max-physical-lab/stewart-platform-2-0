@@ -27,7 +27,7 @@ from tests.realws import emu_server, enable_on, next_msg, pumping, run, until
 
 JOB = "w1870"
 REFUSED = 3  # the keeper's exit code when somebody else has the bench
-BEATS = 3.4 * keeper_mod.RENEW_S  # wall s: three of the keeper's renewals and more after the takeover
+BEATS = 3.4 * hwc_keeper.RENEW_S  # wall s: three of the keeper's renewals and more after the takeover
 
 # The job's client: it drives as an agent's script does, and one that is refused tries again on a new connection, for ever.
 CLIENT = """
@@ -219,7 +219,7 @@ def test_a_hold_that_lapses_with_nobody_taking_over_is_taken_again_and_the_job_g
                 pass
 
             k = await job_that_overslept(c, tmp_path, nothing)
-            await until(lambda: held() == JOB, 3 * keeper_mod.RENEW_S)
+            await until(lambda: held() == JOB, 3 * hwc_keeper.RENEW_S)
             assert k.returncode is None
             (tmp_path / "end").write_text("")
             _, err = await asyncio.wait_for(k.communicate(), 90)

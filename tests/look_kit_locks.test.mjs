@@ -141,16 +141,16 @@ test('the phone rule leaves the action tiles their 44 px', () => {
   assert.equal(winner('min-height', q('#tile')), '44px');
 });
 
-test('the pitcher rows: a 9ch label column (the longest caption, distance, is 8 characters), an 8ch value column, and the label font', () => {
+test('the pitcher rows: a 9ch label column (the longest caption, distance, is 8 characters), a value column as wide as its readout, and the label font', () => {
   mount('<div class="win"><div class="pitch-rows"><div class="row" id="row"><label>distance</label><input type="range"><output class="line">1</output></div></div></div>');
-  assert.equal(winner('grid-template-columns', q('#row')), '9ch minmax(0, 1fr) 8ch');
+  assert.equal(winner('grid-template-columns', q('#row')), '9ch minmax(0, 1fr) max-content');
   assert.equal(winner('font', q('#row label')), 'var(--text-label) var(--font-mono)');
 });
 
-// a launch row names its mode in a hidden label (the kit's empty aria-hidden cell): no caption column, the track is 1fr and the 8ch value
-test('a launch row with its hidden label has no caption column: minmax(0, 1fr) 8ch', () => {
+// a launch row names its mode in a hidden label (the kit's empty aria-hidden cell): no caption column, the track is 1fr and the value
+test('a launch row with its hidden label has no caption column: minmax(0, 1fr) max-content', () => {
   mount('<div class="win"><div class="pitch-rows"><div class="launch"><div class="row" id="row"><span aria-hidden="true"></span><input type="range"><output class="line">1</output></div></div></div></div>');
-  assert.equal(winner('grid-template-columns', q('#row')), 'minmax(0, 1fr) 8ch');
+  assert.equal(winner('grid-template-columns', q('#row')), 'minmax(0, 1fr) max-content');
 });
 
 // Move: the actions are kit-locked, so the kit dims each one once and the dock keeps no opacity of its own: a locked tile sits under

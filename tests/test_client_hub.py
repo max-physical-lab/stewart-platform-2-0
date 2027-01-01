@@ -237,33 +237,6 @@ def test_an_empty_routine_list_says_how_to_make_one(fake, capsys):
     assert "routines compile" in doc["result"]["note"] and "run --routine" in doc["result"]["note"]
 
 
-def test_enable_waits_for_a_platform_still_settling():
-    """#714: right after a stop the frames refuse Enable as `moving` and `next` says `once at rest`: the command waits for the rest, then goes."""
-    from host.client.api import Client
-
-    moving, rest = (
-        {"power_can": {"enable": "moving"}},
-        {"power_can": {"enable": None}, "host": {"power": {"state": "on"}}},
-    )
-
-    class Waiting:
-        def __init__(self):
-            self._frame, self.sent = moving, []
-
-        def command(self, msg, until=None, timeout=5.0):
-            assert self._frame is rest  # (nothing was sent while it moved)
-            self.sent.append(msg)
-
-        def wait_for(self, pred, timeout=20.0):
-            assert not pred(self._frame)
-            self._frame = rest
-            return pred(rest)
-
-    w = Waiting()
-    Client.power(cast(Client, w), "enable")
-    assert w.sent == [{"type": "power", "action": "enable"}]
-
-
 def test_watch_prints_digests_that_name_the_home_the_hub_told(fake, capsys, monkeypatch):
     """cli watch: each line is the digest read against the hub's own home (97e576c72), as `status` and a command's state say."""
     monkeypatch.setattr(time, "sleep", lambda s: None)

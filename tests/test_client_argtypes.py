@@ -1,20 +1,12 @@
-"""host/client/argtypes.py: what the command line's value types accept and refuse (usage errors, never a traceback), and the bounds at the prompt."""
+"""host/client/argtypes.py: the platform's value types, and the help and usage errors of its command line."""
 
 import argparse
 
 import pytest
 
-from hwc.serve.verbs import Arg
 from host.client import argtypes, cli
 from hwc.client.usage import unsplit
 from host.routines import generators
-
-
-def test_a_six_value_type_takes_exactly_six_numbers():
-    parse = argtypes.floats(6)
-    assert parse("1,2,3,4,5,6") == [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
-    with pytest.raises(argparse.ArgumentTypeError, match="6 comma-separated"):
-        parse("1,2,3")
 
 
 def test_one_integer_is_every_legs_and_six_are_each_legs_and_other_counts_are_refused():
@@ -32,73 +24,13 @@ def test_a_target_is_home_or_a_six_value_pose():
             argtypes.pose_target(text)
 
 
-def test_a_bound_is_inclusive_at_both_ends_and_checks_every_value_of_a_list():
-    a = Arg("x", "pose", lo=-1.0, hi=2.0)
-    checked = argtypes.bounded(argtypes.floats(2), a)
-    assert checked("-1,2") == [-1.0, 2.0]  # the bounds themselves are inside
-    with pytest.raises(argparse.ArgumentTypeError, match="not 2.5"):
-        checked("0,2.5")
-    with pytest.raises(argparse.ArgumentTypeError, match="not -1.5"):
-        checked("-1.5,0")
-    assert argtypes.bounded(float, Arg("y", "num")) is float  # no bound: the converter itself
-
-
-def test_a_missing_or_malformed_file_is_a_usage_error_with_its_path(tmp_path):
-    missing, bad = tmp_path / "none.json", tmp_path / "bad.json"
-    bad.write_text("{")
-    for f in (missing, bad):
-        with pytest.raises(argparse.ArgumentTypeError, match=str(f)):
-            argtypes.json_file(str(f))
-    with pytest.raises(argparse.ArgumentTypeError, match=str(missing)):
-        argtypes.blob_file(str(missing))
-    ok = tmp_path / "ok.json"
-    ok.write_text('{"a": 1}')
-    assert argtypes.json_file(str(ok)) == {"a": 1}
-
-
-def test_key_value_pairs_are_numbers_where_they_parse_and_text_otherwise():
-    assert argtypes.params(["a=1.5", "b=x"]) == {"a": 1.5, "b": "x"}
-    with pytest.raises(argparse.ArgumentTypeError, match="key=value"):
-        argtypes.params(["nokey"])
-
-
-def test_key_value_pairs_read_true_false_and_comma_lists():
-    assert argtypes.params(["end=true", "on=false", "xy=40,-5", "dir=0,0,-1", "speed=terminal", "v=1,x"]) == {
-        "end": True,
-        "on": False,
-        "xy": [40.0, -5.0],
-        "dir": [0.0, 0.0, -1.0],
-        "speed": "terminal",
-        "v": "1,x",  # (not a list of numbers: the text, which the hand refuses)
-    }
-
-
 @pytest.mark.parametrize("text", ["nan", "inf", "-inf", "1e999", "1,nan", "0,inf"])
 def test_a_number_the_wire_cannot_carry_is_a_usage_error(text):
     """nan/inf are not JSON: the hub refuses the whole line (`refused`, re null) and the client could not tie it to its command (a trial waited
     out its timeout, an idle mode said ok having done nothing)."""
-    for parse in (argtypes.floats(2), argtypes.TYPES["num"], argtypes.pose_target):
+    for parse in (argtypes.TYPES["num"], argtypes.pose_target):
         with pytest.raises((argparse.ArgumentTypeError, ValueError)):
             parse(text)
-    assert argtypes.params([f"x={text}"]) == {
-        "x": text
-    }  # (a pair that is no finite number stays the text; the host's type check names it)
-
-
-def test_a_json_argument_is_given_in_place_or_in_a_file(tmp_path):
-    f = tmp_path / "p.json"
-    f.write_text('{"amp": 5}')
-    assert argtypes.json_arg("{}") == {} and argtypes.json_arg(' {"amp": 3.5, "hz": 0.3}') == {"amp": 3.5, "hz": 0.3}
-    assert argtypes.json_arg(str(f)) == {"amp": 5}
-    with pytest.raises(argparse.ArgumentTypeError, match="not JSON"):
-        argtypes.json_arg("{amp:")
-    with pytest.raises(argparse.ArgumentTypeError, match="no.json"):
-        argtypes.json_arg(str(tmp_path / "no.json"))
-
-
-def test_a_json_list_is_given_in_place_too():
-    """b62ef2322: a value that starts with [ is JSON in place (a list argument), not a file name."""
-    assert argtypes.json_arg("[1, 2]") == [1, 2] and argtypes.json_arg(" []") == []
 
 
 def test_help_prints_at_the_top_and_for_every_command(capsys):

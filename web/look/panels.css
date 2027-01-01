@@ -20,8 +20,8 @@
 .pad .handle { fill: var(--card); stroke: var(--accent); stroke-width: 1.1; cursor: grab; }
 .launch { display: grid; grid-template-columns: 1fr; gap: 0; }
 .launch .field { margin: 3px 0; }
-/* the pitcher's rows (the aim sliders and the launch rows): a caption column of 9ch (the longest caption, 'distance', is 8 characters) and an
-   8ch value, its caption font. A launch row names its mode for readers only (a hidden label: the kit's empty aria-hidden cell), so it keeps no caption column */
+/* the pitcher's rows (the aim sliders and the launch rows): a caption column of 9ch (the longest caption, 'distance', is 8 characters) and a
+   value column as wide as its readout, its caption font. A launch row names its mode for readers only (a hidden label: the kit's empty aria-hidden cell), so it keeps no caption column */
 .pitch-rows .row, .launch .row { grid-template-columns: 9ch minmax(0, 1fr) max-content; gap: var(--space-2); }
 .pitch-rows .row label, .launch .row label { font: var(--text-label) var(--font-mono); }
 .launch .row:has(> span[aria-hidden="true"]:empty) { grid-template-columns: minmax(0, 1fr) max-content; }
