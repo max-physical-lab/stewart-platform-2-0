@@ -6,11 +6,11 @@
 // (the acrylic plate, the cover) at its own opacity is a part like any
 // other. Escape or a click on empty space closes. sync(): Show changed (the
 // button follows).
-import { setVar } from './style.js';
+import { setVar } from 'hwc/control/style.js';
 import { token } from 'hwc/shared/tokens.js';
-import { ESC, onEscape } from './pointer.js';
+import { ESC, onEscape } from 'hwc/control/pointer.js';
 import { pointRay, visible } from './ray.js';
-import { button, el, num } from './ui.js';
+import { button, el, num } from 'hwc/control/ui.js';
 
 const PICKABLE = 0.5; // opacity below which a part is clicked through, unless it is its own
 const GLOW = 0.35; // emissive intensity of the picked part

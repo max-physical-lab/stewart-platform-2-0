@@ -3,8 +3,8 @@
 // The host pushes a changed document (tests/test_readiness_push.py); this pins the page's side of that: the newer one is taken, at once.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { lockModes, newer } from '../web/control/modebar.js';
-import { createGate } from '../web/control/gate/gate.js';
+import { lockModes, newer } from 'hwc/control/modebar.js';
+import { createGate } from 'hwc/control/gate/gate.js';
 import { rowOf } from '../web/control/verbmsg.js';
 import { useVerbRows } from './control_rows.mjs';
 

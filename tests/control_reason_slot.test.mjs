@@ -2,13 +2,13 @@
 // holds a reason is the line's words, and no card has a line of its own in the DOM.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
-import { WHY } from '../web/control/gate/gate.js';
+import { WHY } from 'hwc/control/gate/gate.js';
 
 install();
 useVerbRows(); // the host's hello.verbs: the Run and Go rows are on this rig (the Target window test locks through them)
-const { reasonSlot } = await import('../web/control/notice/index.js');
+const { reasonSlot } = await import('hwc/control/notice/index.js');
 
 test('a window with four locked cards has one reason line in the DOM; the top-most lock says it', () => {
   const slot = reasonSlot();
@@ -50,7 +50,7 @@ test('a lane that repeats its own reason does not move the line; a lower lane ne
 test('the Target window: Go (rank 1) and Run (rank 2) lock together; the one line says the Go words, and neither card keeps a line', async () => {
   const { movePanel } = await import('../web/control/move.js');
   const { scriptCard } = await import('../web/control/scriptcard.js');
-  const { createGate } = await import('../web/control/gate/gate.js');
+  const { createGate } = await import('hwc/control/gate/gate.js');
   const { rowOf } = await import('../web/control/verbmsg.js');
   const slot = reasonSlot();
   const gate = createGate(() => ({ up: true, paused: false, off: true, state: 'off', lead: null, readiness: null, row: rowOf }));

@@ -5,9 +5,9 @@ import { askAt } from '../shared/inspect.js';
 import { freshAt } from '../shared/fresh.js';
 import { makeLink } from './link.js';
 import { codeLoaded, draw, finish, startup } from './loader.js';
-import { readinessRouter } from './earlyready.js';
+import { readinessRouter } from 'hwc/control/earlyready.js';
 import { hubTarget } from './hubtarget.js';
-import { errorWords } from './plain.js';
+import { errorWords } from 'hwc/control/plain.js';
 
 // Startup (loader.js draws each stage as it goes): the host's line opens at
 // once, so its session builds while the model downloads (web/shared/boot.js); the

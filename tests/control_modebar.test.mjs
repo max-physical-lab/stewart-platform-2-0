@@ -2,14 +2,17 @@
 // a mode the readiness says may not run is disabled, its title the host's words verbatim; the page's own gate comes first.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 
 install();
 const mq = () => ({ matches: false, addEventListener() {} });
 Object.assign(globalThis, { window: { matchMedia: mq, addEventListener() {}, innerWidth: 1200 }, localStorage: { getItem: () => null, setItem() {}, removeItem() {} } });
 document.addEventListener = () => {}; document.body.replaceChildren();
-const { gate, lockModes, modeList, newer } = await import('../web/control/modebar.js');
+const { gate, lockModes, modeList, newer } = await import('hwc/control/modebar.js');
 const { modeSwitch } = await import('../web/control/modeswitch.js');
+const { setPlainWords } = await import('hwc/control/plain.js');
+const { PLAIN_WORDS } = await import('../web/control/plan.js');
+setPlainWords(PLAIN_WORDS); // this machine's refusal and need words (plan.js), as the page sets them
 
 const HELLO = { modes: [{ name: 'idle', label: 'Idle', group: 'Manual', summary: 'the host holds where it is' },
   { name: 'move', label: 'Move', group: 'Manual', summary: 'set a target, then Go' },

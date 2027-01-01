@@ -7,9 +7,9 @@ import { drivesPanel, trackingPanel } from './drives.js';
 import { legLag } from '../chart/legbars.js';
 import { timelinePanel } from './timeline.js';
 import { balanceInputs, progress, status } from '../status.js';
-import { machineOn } from '../gate/powerstate.js';
-import { ang, dist } from '../units.js';
-import { RPM } from '../../shared/units.js';
+import { machineOn } from 'hwc/control/gate/powerstate.js';
+import { ang, dist } from 'hwc/control/units.js';
+import { RPM } from 'hwc/shared/units.js';
 
 const PLAYING = Object.freeze({ text: 'recording', tone: 'cool' }); // a run played in place: its frames are not the machine's now
 

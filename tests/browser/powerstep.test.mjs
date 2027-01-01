@@ -2,7 +2,7 @@
 // already on needs no click, and nothing is decided before the page's controls say so.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { install } from '../dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { powerStepInPage } from './powerstep.mjs';
 
 install();

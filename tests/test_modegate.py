@@ -211,7 +211,7 @@ def test_the_session_snapshot_reads_the_stored_levels_staleness_and_rereads_it_w
 
 
 def test_the_page_has_words_for_every_code():
-    """A code the page does not know would lock a mode with no reason that helps (web/control/plain.js NEEDS)."""
-    src = (Path(__file__).resolve().parent.parent / "web/control/plain.js").read_text()
+    """A code the page does not know would lock a mode with no reason that helps (the page's NEEDS table, web/control/plan.js)."""
+    src = (Path(__file__).resolve().parent.parent / "web/control/plan.js").read_text()
     needs = src.split("const NEEDS = Object.freeze({", 1)[1].split("});", 1)[0]
     assert set(re.findall(r"(\w+): '", needs)) == set(modegate.CODES)

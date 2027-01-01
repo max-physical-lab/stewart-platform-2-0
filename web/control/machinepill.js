@@ -1,7 +1,7 @@
 // Which machine this page commands: the console's head (console.js): a filled badge in the machine's color (REAL red, EMU amber, SIM blue),
 // its name and what it is, and on the right its state now (the sim's clock; a real machine's connection); the tab's title; and a 3 px edge along the top of
 // the page: a person never mistakes the real machine's playground for the sim's.
-import { el, num, put } from './ui.js';
+import { el, num, put } from 'hwc/control/ui.js';
 
 const TONE = Object.freeze({ real: 'alarm', emu: 'hot', sim: 'cool' });
 const WHAT = Object.freeze({ real: 'real machine', emu: 'emulated machine', sim: 'simulated machine' });

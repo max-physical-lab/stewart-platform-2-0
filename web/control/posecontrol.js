@@ -5,9 +5,9 @@
 //   Position   move: the same six-axis template, then speed and Go (move.js); script: the menu template (scriptcard.js)
 //   Auto       balance: no manual control; what the control model needs and whether it may run (the host's readiness words)
 // The groups and the modes are the host's (hello.modes, host/contract/modereg.py): one table on every kind (MIL, SIL, HIL).
-import { inlineNote, stateWord } from './notice/index.js';
-import { gate } from './modebar.js';
-import { el } from './ui.js';
+import { inlineNote, stateWord } from 'hwc/control/notice/index.js';
+import { gate } from 'hwc/control/modebar.js';
+import { el } from 'hwc/control/ui.js';
 
 const TEMPLATE = { idle: 'hold', stream: 'joystick', move: 'joystick', script: 'menu' }; // any other mode: auto
 

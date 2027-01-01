@@ -4,7 +4,7 @@
 // option when none is picked, and an unknown value selects none; removing the hidden attribute shows the element again.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install, listeners } from './dom.mjs';
+import { install, listeners } from 'hwc/test-dom.mjs';
 
 install();
 const make = (tag, attrs = {}) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v)); return n; };

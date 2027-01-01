@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { makeHandOn } from '../web/control/playout.js';
-import { policy } from '../web/control/policy.js';
+import { policy } from 'hwc/control/policy.js';
 
 const FRAME = 1 / 60;
 

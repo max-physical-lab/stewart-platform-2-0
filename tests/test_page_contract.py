@@ -179,7 +179,9 @@ def test_every_silence_the_frame_can_carry_matches_the_schema():
 def test_the_pages_word_defaults_hold_no_copy_of_the_host():
     """web/control/hostwords.js: before hello (setWords) the host's number is null, so a word shows '–', and its power words are none.
     The values hello sends are pinned by test_hello_extension_matches_the_schema (f5Hz, powerWords)."""
-    js = "import('./web/control/hostwords.js').then(({ words }) => console.log(JSON.stringify(words)))"
+    from hwc.serve import WEB  # hostwords lives in hwc now (hwc/control/hostwords.js)
+
+    js = f"import({str(WEB / 'control/hostwords.js').__repr__()}).then(({{ words }}) => console.log(JSON.stringify(words)))"
     out = subprocess.run(["node", "-e", js], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     assert json.loads(out) == {"f5Hz": None, "power": {}}
 
@@ -191,8 +193,14 @@ def test_the_pages_enumerations_are_the_hosts(session):
         "Promise.all([import('./web/control/plan.js'), import('./web/control/catch/throwspec.js')])"
         ".then(([a, b]) => { const hello = JSON.parse(process.argv[1]); console.log(JSON.stringify({ modes: a.modeNames(hello), by: b.BY })); })"
     )
+    from hwc.serve import WEB  # plan.js imports hwc/control/*: the resolver hook maps them (hwc/web/node-resolve.mjs)
+
     out = subprocess.run(
-        ["node", "-e", js, json.dumps({"modes": hello["modes"]})], cwd=ROOT, capture_output=True, text=True, check=True
+        ["node", "--import", str(WEB / "node-resolve.mjs"), "-e", js, json.dumps({"modes": hello["modes"]})],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
     ).stdout
     page = json.loads(out)
     assert page["modes"] == list(MODES)

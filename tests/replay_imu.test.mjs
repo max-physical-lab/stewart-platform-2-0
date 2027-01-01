@@ -3,7 +3,7 @@
 // part the strips are drawn from; the canvas is a recorder (node has no canvas), so the labels, the moves and the strokes are what is checked.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 
 install();
 
@@ -37,7 +37,7 @@ const flush = () => { for (const f of frames.splice(0)) f(0); };
 
 const { imuModel, imuPlot, BINS } = await import('../web/replay/imu.js');
 const { loadRun, frameRun } = await import('../web/replay/kinds.js');
-const ui = await import('../web/control/ui.js');
+const ui = await import('hwc/control/ui.js');
 
 const DEG = 180 / Math.PI;
 const ctx = { v: { render() {} }, rig: {} };

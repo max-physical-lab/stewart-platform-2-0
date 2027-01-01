@@ -4,7 +4,7 @@
 // way, and a release whose end or hit is refused keeps its refusal on the line (the say of the release is said before the sends).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 import { ev, rig as makeRig } from './gesture_rig.mjs';
 

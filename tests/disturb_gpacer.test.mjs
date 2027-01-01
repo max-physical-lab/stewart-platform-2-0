@@ -2,9 +2,9 @@
 // time; stop() ends the timer, the beat and the queued vector, so nothing follows a stop.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { policy } from '../web/control/policy.js';
+import { policy } from 'hwc/control/policy.js';
 import { makePacer } from '../web/control/disturb/gpacer.js';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 
 install();

@@ -12,7 +12,7 @@
 // and never goes back (a host build that restarts counts its steps again).
 // Stalled: active stages and no progress for policy.startup.stall.
 
-import { policy } from './policy.js';
+import { policy } from 'hwc/control/policy.js';
 import { num } from 'hwc/ui/format.js';
 
 const LOADING = 'Loading', STARTING = 'Starting the machine'; // what the person is told: the page or the machine; which stage is the console's (loader.js finish)

@@ -5,8 +5,8 @@
 // either side is unknown (a machine still booting). legBars draws six rows
 // (the Tracking and Drives panels').
 import { LEGS } from '../common.js';
-import { DEG_PER_RAD } from '../../shared/units.js';
-import { UNKNOWN, meter, num } from '../ui.js';
+import { DEG_PER_RAD } from 'hwc/shared/units.js';
+import { UNKNOWN, meter, num } from 'hwc/control/ui.js';
 
 /** @param {{ qTarget?: number[] | null, q?: number[] | null } | null | undefined} host
  *  @returns {{ deg: number[], rms: number } | null} per leg, deg; their rms */

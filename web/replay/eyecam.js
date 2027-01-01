@@ -6,7 +6,7 @@
 // The control page puts the same picture in a window of its desk instead
 // (web/control/panels/camera.js).
 import { eyeView } from '../control/eyeview.js';
-import { el, settled, shut } from '../control/ui.js';
+import { el, settled, shut } from 'hwc/control/ui.js';
 import { store } from 'hwc/ui/dom.js';
 
 const KEY = 'stewart.eyecam';

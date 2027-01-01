@@ -1,9 +1,10 @@
-import { laneFor } from './control_lane.mjs';
+import { reasonSlot } from 'hwc/control/notice/index.js';
+const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); // was tests/control_lane.mjs
 // The Script and Power cards' lines on happy-dom (web/control/scriptcard.js, power.js): what a frame leaves of a
 // run that is not this page's, and how long a refusal's words last.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows, confirmed } from './control_rows.mjs';
 import { cmd } from '../web/control/proto/cmd.js';
 import { inflight } from '../web/control/proto/inflight.js';
@@ -15,7 +16,7 @@ beforeEach(() => inflight.clear()); // each test is a fresh page
 install();
 const { scriptCard } = await import('../web/control/scriptcard.js');
 const { powerCard } = await import('../web/control/power.js');
-const { createGate, WHY } = await import('../web/control/gate/gate.js');
+const { createGate, WHY } = await import('hwc/control/gate/gate.js');
 const { rowOf } = await import('../web/control/verbmsg.js');
 
 const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };

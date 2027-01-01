@@ -4,6 +4,10 @@ import { readFileSync } from 'node:fs';
 import { beforeEach } from 'node:test';
 import { setVerbs } from '../web/control/verbmsg.js';
 import { inflight } from '../web/control/proto/inflight.js';
+import { setPlainWords } from 'hwc/control/plain.js';
+import { PLAIN_WORDS } from '../web/control/plan.js';
+
+setPlainWords(PLAIN_WORDS); // this machine's refusal and need words (plan.js), as the page sets them
 
 export const VERB_ROWS = JSON.parse(readFileSync(new URL('./verb_rows.json', import.meta.url), 'utf8'));
 export function useVerbRows() { setVerbs(VERB_ROWS); }

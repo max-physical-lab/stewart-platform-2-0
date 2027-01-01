@@ -12,7 +12,7 @@ import { boot as hwcBoot } from 'hwc/shared/boot.js';
 import { attachRig } from './rig.js';
 import { unveilOnFirstPose } from './unveil.js';
 import { attachInspect } from './inspect.js';
-import { getJson } from './fetch.js';
+import { getJson } from 'hwc/shared/fetch.js';
 
 // The interactive pages (control, replay) draw the display model (display GLB: the render model with each part simplified
 // within the bound of twin/displayterms.py, 0.3 % of its extent, baked once at `npm run assets` (twin/display.py); #488). Before, each page

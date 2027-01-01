@@ -7,16 +7,11 @@
     "web/control/common.js",
     "web/control/frameq.js",
     "web/control/main.js",
-    "web/control/notice/index.js",
-    "web/control/notice/progress.js",
-    "web/control/notice/state.js",
     "web/control/plan.js",
     "web/control/proto/hand.js",
     "web/control/routinefacts.js",
-    "web/control/window/card.js",
     "web/shared/numfmt.js",
     "web/shared/kin/placement.js",
-    "web/shared/theme-key.js",
-    "web/shared/units.js"
+    "web/shared/theme-key.js"
   ]
 }

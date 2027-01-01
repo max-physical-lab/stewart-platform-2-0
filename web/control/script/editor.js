@@ -1,8 +1,8 @@
 // The editor: choose a generator, set its parameters (the form is the generator's own schema, form.js), read what the host compiled (a plot of the six
 // axes, the check about this hub's home, the verdict), and save it under a name. Nothing here runs the machine: a routine runs from the shelf, after
 // it is saved. The compiled routine is the host's (a compile is asked again at each pause: compileloop.js); the page keeps no copy of its table.
-import { bindLock, relock } from '../gate/bind.js';
-import { button, el, put, select, store, textField } from '../ui.js';
+import { bindLock, relock } from 'hwc/control/gate/bind.js';
+import { button, el, put, select, store, textField } from 'hwc/control/ui.js';
 import { cmd } from '../proto/cmd.js';
 import { makeForm } from './form.js';
 import { makeReadout } from './readout.js';

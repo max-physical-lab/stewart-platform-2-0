@@ -1,8 +1,9 @@
-import { laneFor } from './control_lane.mjs';
+import { reasonSlot } from 'hwc/control/notice/index.js';
+const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); // was tests/control_lane.mjs
 // Platform pose and speed inputs on the kit.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 useVerbRows(); // the page's rows: its commands are built from them
 

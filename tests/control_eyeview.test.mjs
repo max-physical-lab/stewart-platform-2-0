@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 
 install();
 const proto = document.createElement('canvas').constructor.prototype;

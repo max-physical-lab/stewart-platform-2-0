@@ -2,7 +2,7 @@
 // seg with a group each (Hold | Streaming | Position | Auto: the host's `group`, never the page's). A mode that may not run now
 // is locked, its title the host's words for why (modebar.js lockModes). It was the console's MODE row; it lives with the
 // controls it switches (user 11-30).
-import { el, seg, tag } from './ui.js';
+import { el, seg, tag } from 'hwc/control/ui.js';
 
 // modes: [[id, label, title, group]] (modebar.js modeList); onMode(id): a press, the chosen mode's too (refire: ask again)
 export function modeSwitch({ modes, onMode }) {

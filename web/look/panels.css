@@ -1,0 +1,73 @@
+/* This machine's panels' own rules (the general window rules are hwc's look/panes.css): the leg dots and
+   cells, the Pitcher's pad, the pose and drive charts, the ball dash, the Disturb responses, the six drives' hues. */
+
+/* a dot or a cell per drive */
+.cells.legs6 { grid-template-columns: repeat(6, 1fr); margin-bottom: var(--space-3); }
+
+.legdots { display: flex; gap: var(--space-1); margin-left: auto; }
+.legdots i { width: 6px; height: 6px; border-radius: 50%; background: var(--field-line); }
+.legdots i.on { background: var(--ok-ink); } .legdots i.tripped { background: var(--bad-ink); }
+.legdots i.clearing { background: var(--warn-ink); }
+.legcell { height: 28px; border-radius: var(--radius-field); background: var(--field); display: grid; place-items: center; position: relative;
+  font: var(--text-label) var(--font-mono); color: var(--ink-muted); }
+.legcell::after { content: ''; position: absolute; left: 7px; right: 7px; bottom: var(--space-1); height: 2px; border-radius: var(--radius-pill);
+  background: var(--field-line); }
+.legcell.on::after { background: var(--ok-ink); }
+.legcell.tripped { color: var(--bad-ink); } .legcell.tripped::after { background: var(--bad-ink); }
+.legcell.clearing::after { background: var(--warn-ink); }
+/* a leg whose position is lost: the one the alarm names */
+.legcell.lost { color: var(--bad-ink); font-weight: var(--weight-strong); box-shadow: inset 0 0 0 1px var(--bad-ink); }
+.legcell.lost::after { background: var(--bad-ink); } .legdots i.lost { background: var(--bad-ink); }
+
+/* Pitcher: the plate from above (the aim, the hand on the rim), the throw's sliders */
+/* the Pitcher's pick row: the preset (the die beside it) on the first row, the drops select across the second, so a 250 px window holds every control (issue 225) */
+.cells.pick { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.menu > a.muted { display: inline-block; margin-top: var(--space-3); font-size: var(--text-ui-s); color: var(--ink-muted); }
+.cells.pick > .field:nth-child(1) { grid-column: 1; grid-row: 1; }
+.cells.pick > .field:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+.cells.pick > .btn { grid-column: 2; grid-row: 1; }
+.cells.pick .field select { width: 100%; min-width: 0; }
+/* the plate's SVG: its labels are drawn in the plate's own units (a 7 px label is not a text size) */
+.pad { width: 100%; max-width: 240px; margin: var(--space-2) auto 2px; display: block; touch-action: none; user-select: none; }
+.pad .rim { fill: none; stroke: var(--field-line); stroke-width: 0.6; stroke-dasharray: 2 4; }
+.pad .plate { fill: var(--field); stroke: var(--field-line); stroke-width: 0.8; }
+.pad .cross { stroke: var(--field-line); stroke-width: 0.5; }
+.pad .env { fill: none; stroke: var(--ink-muted); stroke-width: 0.7; stroke-dasharray: 3 3; }
+.pad .env-t { fill: var(--ink-muted); font: 7px var(--font-mono); }
+.pad .way { stroke: var(--accent); stroke-width: 1.2; stroke-dasharray: 4 3; }
+.pad .ball { fill: var(--accent); stroke: var(--card); stroke-width: 1.5; cursor: grab; }
+.pad .handle { fill: var(--card); stroke: var(--accent); stroke-width: 1.1; cursor: grab; }
+.launch { display: grid; grid-template-columns: 1fr; gap: 0; }
+.launch .field { margin: 3px 0; }
+/* the pitcher's rows (the aim sliders and the launch rows): a caption column of 9ch (the longest caption, 'distance', is 8 characters) and an
+   8ch value, its caption font. A launch row names its mode for readers only (a hidden label: the kit's empty aria-hidden cell), so it keeps no caption column */
+.pitch-rows .row, .launch .row { grid-template-columns: 9ch minmax(0, 1fr) 8ch; gap: var(--space-2); }
+.pitch-rows .row label, .launch .row label { font: var(--text-label) var(--font-mono); }
+.launch .row:has(> span[aria-hidden="true"]:empty) { grid-template-columns: minmax(0, 1fr) 8ch; }
+
+/* Pose · drive bars */
+.vpose { display: grid; grid-template-rows: 1fr 1fr; gap: var(--gap); }
+.vcranks > .chart, .vpose > .chart { height: 100%; }
+
+.ball-dash { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-2); }
+.ball-dash[hidden] { display: none; }
+.ball-map-wrap { display: flex; justify-content: center; }
+.ball-map { width: 148px; height: 148px; display: block; }
+.ball-keys { display: flex; gap: var(--space-3); justify-content: flex-end; font-size: var(--text-ui-s); }
+
+.legbars .meter > span:first-child, .drives-meters .meter > span:first-child { color: var(--panel-muted); } /* the leg labels L0..L5 (chart/legbars.js), the drives' τ labels (panels/drives.js) */
+
+/* Disturb (disturb/card.js): the responses */
+.dist-events { list-style: none; margin: var(--space-3) 0 0; padding: 0; font: var(--text-data) var(--font-mono); }
+.dist-events li { padding: var(--space-1) 0; border-top: 1px solid var(--card-line); }
+.dist-events li b { display: inline-block; width: 1.4em; }
+.dist-events li.ok b { color: var(--ok-ink); }
+.dist-events li.bad b { color: var(--bad-ink); }
+.dist-events li .muted { font-size: 0.92em; padding-left: 1.4em; }
+.dist-charts .chart { margin-top: var(--space-2); }
+
+/* the six drives: this machine's names for the generic series hues (look/tokens.css --series0..5) */
+:root {
+  --leg0: var(--series0); --leg1: var(--series1); --leg2: var(--series2);
+  --leg3: var(--series3); --leg4: var(--series4); --leg5: var(--series5);
+}

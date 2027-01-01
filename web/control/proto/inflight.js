@@ -20,9 +20,9 @@
 // policy timeout (a Run: planning, 120 s; a power press: ask, 2 s). The start and the end are announced once each (ui.js), not per update.
 // A same-name Run is confirmed only by the run that
 // began after the press (its pre is the run live at the press). A busy control's text wins over its owner's edit of it (hwc busy.js).
-import { policy } from '../policy.js';
+import { policy } from 'hwc/control/policy.js';
 import { CONFIRM, confirmOf, keyOf } from './confirm.js';
-import { STOPPED, stateValue } from '../gate/powerstate.js';
+import { STOPPED, stateValue } from 'hwc/control/gate/powerstate.js';
 
 /** The words of the command that just ended, for its busy control's end (busyAnnounce): 'done' (the host showed it), 'refused', or
  *  'timed out'. Of several keys, the one asked last (its entry's t0 is the latest) that is no longer asking; done when none is. An entry

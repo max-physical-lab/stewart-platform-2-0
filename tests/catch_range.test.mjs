@@ -3,7 +3,7 @@
 // with a range is shown, its value rounded to the range's decimals, and it reports its own value (get) as it is set.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import './control_rows.mjs';
 
 install();

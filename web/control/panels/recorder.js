@@ -4,10 +4,10 @@
 // and marks the run that plays), delete one (to the trash, two presses). Every message is built on the host's verb rows (cmd.run); this file is the DOM only. The host tells what is recording in each frame
 // (host.recording: {name, kind, t}; host.auto_record: the automatic one is on) and the catalogue in `runs` messages (host/served/routinebook.py: the runs, newest first; the automatic ones are folded at the
 // end; the saved routines are the Script card's and the routines page's to list); a `recorded` message (a file written) asks for the catalogue again.
-import { bindLock, unbindLock } from '../gate/bind.js';
-import { openGate } from '../gate/gate.js';
-import { arming, button, el, num, put, tag, textField, toggle } from '../ui.js';
-import { inlineNote } from '../notice/index.js';
+import { bindLock, unbindLock } from 'hwc/control/gate/bind.js';
+import { openGate } from 'hwc/control/gate/gate.js';
+import { arming, button, el, num, put, tag, textField, toggle } from 'hwc/control/ui.js';
+import { inlineNote } from 'hwc/control/notice/index.js';
 import { cmd } from '../proto/cmd.js';
 import { autoGroup, runFacts, runTitle } from '../routinefacts.js';
 

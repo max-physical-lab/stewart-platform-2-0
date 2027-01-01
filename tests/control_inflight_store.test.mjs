@@ -1,14 +1,15 @@
-import { laneFor } from './control_lane.mjs';
+import { reasonSlot } from 'hwc/control/notice/index.js';
+const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); // was tests/control_lane.mjs
 // The in-flight store's rules that the commands lean on (web/control/proto/inflight.js), on fake clocks: a frame confirms only what it
 // received after the press (playout holds frames: arrivalStamped in web/control/link.js stamps them); a loop reads a shown run after a hello; a
 // stale frame of a finished run confirms no new Run; a mode's certification is pending, not its answer; a Go the link refuses at once
 // leaves no planning row; a shown command is not overwritten; Stop and E-stop are sent again; a float timescale is shown.
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows, confirmed } from './control_rows.mjs';
 import { inflight, makeInflight } from '../web/control/proto/inflight.js';
-import { policy } from '../web/control/policy.js';
+import { policy } from 'hwc/control/policy.js';
 import { cmd } from '../web/control/proto/cmd.js';
 import { fakeClock } from './control_fakes.mjs';
 

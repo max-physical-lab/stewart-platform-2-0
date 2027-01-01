@@ -8,7 +8,7 @@ import { boot } from '../shared/boot.js';
 import { THEME_KEY } from '../shared/theme-key.js';
 import { eyeCam } from './eyecam.js';
 import { makeGhost } from '../control/ghost.js';
-import * as ui from '../control/ui.js';
+import * as ui from 'hwc/control/ui.js';
 import { put } from 'hwc/ui/dom.js';
 import { viewCube } from 'hwc/operator/viewcube.js';
 import { imuPlot } from './imu.js';

@@ -1,11 +1,12 @@
-import { laneFor } from './control_lane.mjs';
+import { reasonSlot } from 'hwc/control/notice/index.js';
+const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); // was tests/control_lane.mjs
 // The drivers of the golden table (control_golden_messages.mjs): each runs one control through its own module, with the link's real
 // wire (web/control/link.js over a fake socket: the messages the host would receive are what the socket was sent). Keyed by row id; each returns the
 // messages its trigger put on the wire. Imports come after install() (the page's modules read the DOM when they load).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { mock } from 'node:test';
-import { install, listeners } from './dom.mjs';
+import { install, listeners } from 'hwc/test-dom.mjs';
 import { POSE } from './control_golden_messages.mjs';
 import { confirmed } from './control_rows.mjs';
 import { FakeSocket, sockets } from './control_fakes.mjs';

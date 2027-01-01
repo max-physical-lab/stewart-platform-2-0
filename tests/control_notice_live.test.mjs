@@ -1,9 +1,10 @@
-import { laneFor } from './control_lane.mjs';
+import { reasonSlot } from 'hwc/control/notice/index.js';
+const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); // was tests/control_lane.mjs
 // Every refusal on the page is a live region (Phase 3c), checked on the cards as the page builds them: a card's refused line is role=alert
 // while it shows the words. A progress row is not live by default (its words change per frame).
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 import { inflight } from '../web/control/proto/inflight.js';
 

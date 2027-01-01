@@ -4,7 +4,7 @@
 // say it on the facts line: one bad recording does not take the page down.
 // parts (main.js): ghost, plot (the IMU's strips), word, say, now, facts, right (the column), and `state`: the kinds' memory
 // between runs (the panels). Nothing here imports three: the page passes its builders in.
-import * as ui from '../control/ui.js';
+import * as ui from 'hwc/control/ui.js';
 import { endedWord } from '../control/routinefacts.js';
 import { num } from 'hwc/ui/format.js';
 import { put } from 'hwc/ui/dom.js';

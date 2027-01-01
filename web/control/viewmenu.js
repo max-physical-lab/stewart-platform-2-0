@@ -2,13 +2,13 @@
 // Show (showparts.js's part controls), Dark, the charts' window (chart/timeaxis.js), Reset layout, and the help (mouse,
 // keys, Disturb). One popover under its button, right-aligned with it; a press outside or Escape shuts it. The theme is
 // pinned on <html data-theme> only while it differs from the system's, and remembered in this browser (a convenience).
-import { setVar } from './style.js';
+import { setVar } from 'hwc/control/style.js';
 import { getTheme, initTheme, setTheme, setThemeKey } from 'hwc/shared/theme.js';
-import { sliderOf, spanOf, spanText } from './chart/timeaxis.js';
+import { sliderOf, spanOf, spanText } from 'hwc/control/chart/timeaxis.js';
 import { THEME_KEY } from '../shared/theme-key.js';
-import { ESC, onEscape } from './pointer.js';
+import { ESC, onEscape } from 'hwc/control/pointer.js';
 import { slider } from 'hwc/ui/index.js';
-import { button, el, put, seg, toggle } from './ui.js';
+import { button, el, put, seg, toggle } from 'hwc/control/ui.js';
 // the help: groups of items (a heading and a list each)
 const HELP = [
   { title: 'Time', items: ['simulated ÷ real time (log); past what this computer runs (max, hatched) it runs flat out, behind'] },

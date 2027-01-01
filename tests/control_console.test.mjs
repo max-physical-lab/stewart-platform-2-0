@@ -3,7 +3,7 @@
 // View ▾'s help is grouped (a heading and a list per group).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 
 install();
 // happy-dom nodes lack the few DOM calls the console makes on placement and hit tests
@@ -196,7 +196,7 @@ test('a refusal says for policy.notice.say, then the lock reason (or ready) show
 // out of the foot's flow, so the line beside it keeps the row (measured in Chrome: a box-less line still held its full row before)
 test('a collapsed status line is visually hidden: out of flow, clipped to 1px, not display:none', async () => {
   const { readFileSync } = await import('node:fs');
-  const css = readFileSync(new URL('../web/look/console.css', import.meta.url), 'utf8');
+  const css = readFileSync(`${process.env.HWC_WEB}/look/console.css`, 'utf8'); // hwc's sheet (tools/node-test.sh sets HWC_WEB)
   const m = css.match(/\.console \.status\.collapsed\s*\{([^}]*)\}/);
   assert.ok(m, 'a .console .status.collapsed rule exists');
   const body = m[1].replace(/\s+/g, ' ');

@@ -3,7 +3,7 @@
 // or a drag on the ball; a cancel the stream's end). The rig is gesture_rig.mjs.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 import { ev, rig } from './gesture_rig.mjs';
 

@@ -20,8 +20,8 @@ globalThis.window = win;
 globalThis.document = win.document;
 const read = (dir, f) => readFileSync(join(dir, f), 'utf8');
 // the sheets a control page loads: the kit's (components.css, desk.css, phone.css) then the page's (gestui.css, panes.css, console.css)
-const SHEETS = ['components.css', 'desk.css', 'phone.css'].map((f) => read(KIT_LOOK, f)).join('\n')
-  + '\n' + ['gestui.css', 'panes.css', 'console.css', 'viewmenu.css', 'console-phone.css', 'workspace.css'].map((f) => read(LOOK, f)).join('\n');
+const SHEETS = ['components.css', 'desk.css', 'phone.css', 'panes.css', 'console.css', 'viewmenu.css', 'console-phone.css', 'workspace.css'].map((f) => read(KIT_LOOK, f)).join('\n')
+  + '\n' + ['gestui.css', 'panels.css'].map((f) => read(LOOK, f)).join('\n');
 
 // the specificity of one selector: ids, classes (attributes, pseudo-classes), types; :where adds nothing, :is/:not/:has take their
 // most specific argument; a pseudo-element is a type
@@ -184,8 +184,10 @@ const ALLOW = {
 };
 test('every :disabled selector left in web/look is on the allow-list with its reason (a new one is reviewed here)', () => {
   const found = {};
-  for (const f of readdirSync(LOOK).filter((x) => x.endsWith('.css'))) {
-    const text = read(LOOK, f).replace(/\/\*[\s\S]*?\*\//g, '');
+  const pageKit = ['panes.css', 'console.css', 'viewmenu.css', 'console-phone.css', 'workspace.css', 'geometry.css', 'fan.css', 'playback.css', 'script.css']; // the page's sheets that live in hwc now (the kit's own sheets are hwc's tests' business)
+  for (const [dir, f] of [...readdirSync(LOOK).filter((x) => x.endsWith('.css')).map((f) => [LOOK, f]),
+    ...pageKit.map((f) => [KIT_LOOK, f])]) {
+    const text = read(dir, f).replace(/\/\*[\s\S]*?\*\//g, '');
     for (const m of text.matchAll(/([^{}]+)\{/g)) {
       for (const part of splitTop(m[1])) if (/:disabled|\[disabled\]/.test(part)) (found[f] ??= []).push(part);
     }
@@ -209,7 +211,7 @@ test('the palette: the highlighted row is accent and accent ink on hover; anothe
 
 // the rows are out of the tab order and their press keeps the focus in the input: no rule paints a row on focus
 test('no palette row rule keys on focus: a row is never focused (tabindex -1, its mousedown is prevented)', () => {
-  assert.doesNotMatch(read(LOOK, 'workspace.css'), /pal-row:focus/);
+  assert.doesNotMatch(read(KIT_LOOK, 'workspace.css'), /pal-row:focus/);
 });
 
 // the legs meters' labels (L0..L5) keep the muted colour the panel's .muted label had (web/control/chart/legbars.js: the container's class)

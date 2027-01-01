@@ -10,8 +10,8 @@
 // what the host last said (paused) and what this page asked and the host
 // has not shown yet (asked: true | false | null; proto/inflight.js askedValues). Pure.
 import { inflight } from './proto/inflight.js';
-import { liveNode, stateWord } from './notice/index.js';
-import { button, el, lockNode, num, retitle, tag, toggle } from './ui.js';
+import { liveNode, stateWord } from 'hwc/control/notice/index.js';
+import { button, el, lockNode, num, retitle, tag, toggle } from 'hwc/control/ui.js';
 
 export function state(paused, asked) {
   if (asked === true && !paused)

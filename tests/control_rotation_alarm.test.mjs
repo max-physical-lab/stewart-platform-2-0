@@ -5,9 +5,9 @@ import { ON, P, byLabel, card, liveFrame } from './control_power_card.mjs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-const { createGate, reasonOf } = await import('../web/control/gate/gate.js');
-const { heldWords, setWords } = await import('../web/control/hostwords.js');
-const { errorWords, plainRefusal } = await import('../web/control/plain.js');
+const { createGate, reasonOf } = await import('hwc/control/gate/gate.js');
+const { heldWords, setWords } = await import('hwc/control/hostwords.js');
+const { errorWords, plainRefusal } = await import('hwc/control/plain.js');
 const { powerView } = await import('../web/control/power/view.js');
 const { holdOf } = await import('../web/control/power/recovery.js');
 const { status } = await import('../web/control/status.js');

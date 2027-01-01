@@ -1,8 +1,8 @@
 // A recording's frames, as the host builds them (host/served/playframe.py, sp2.playframes/1: the run's own time, the envelope of a live frame): read
 // once per run from the hub that holds it. The player (hw-console's replay player: hwc player module) steps through them by time; each is handed to the page's own bus.
-import { policy } from '../policy.js';
-import { num } from '../ui.js';
-import { getJson } from '../../shared/fetch.js';
+import { policy } from 'hwc/control/policy.js';
+import { num } from 'hwc/control/ui.js';
+import { getJson } from 'hwc/shared/fetch.js';
 
 const SCHEMA = 'sp2.playframes/1';
 export const SPEEDS = policy.playback.speeds;

@@ -4,7 +4,7 @@
 // contact segments (red) and closest-point links (amber) on top. No collider
 // runs in the browser. Adds no input handlers (the agent page is read-only).
 import { token } from 'hwc/shared/tokens.js';
-import { unwrap } from './fetch.js';
+import { unwrap } from 'hwc/shared/fetch.js';
 
 // The opacity of the parts a check leaves ghosted (the rest): one owner for every page's inspection (control's ghost toggle reads it too)
 export const GHOST = 0.12;

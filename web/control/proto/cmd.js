@@ -8,7 +8,7 @@
 import { rowOf, verbMsg } from '../verbmsg.js';
 import { inflight } from './inflight.js';
 import { confirmOf, keyOf } from './confirm.js';
-import { plainRefusal } from '../plain.js';
+import { plainRefusal } from 'hwc/control/plain.js';
 
 const wire = { sink: null }; // the page's refusal path: setRefusalSink sets it (web/control/page.js, once refusals.js exists)
 /** The page's refusal sink: fn(refusal). null clears it (tests). */

@@ -4,13 +4,13 @@
 // panel's state colors.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { G, KEEP, M, SNAP, TOP, anchorOf, defaults, fromAnchor, keep, snap, stepped } from '../web/control/win/geometry.js';
-import { aside, clashes, clear, hit, nearestFree } from '../web/control/win/layout.js';
-import { stripLayout } from '../web/control/win/strip.js';
+import { G, KEEP, M, SNAP, TOP, anchorOf, defaults, fromAnchor, keep, snap, stepped } from 'hwc/control/win/geometry.js';
+import { aside, clashes, clear, hit, nearestFree } from 'hwc/control/win/layout.js';
+import { stripLayout } from 'hwc/control/win/strip.js';
 import { crankSense } from '../web/shared/crank.js';
 import { SPAN_MAX, SPAN_MIN, first, history, nice, scaler, sliderOf, spanOf, spread, stride }
-  from '../web/control/chart/timeaxis.js';
-import { policy } from '../web/control/policy.js';
+  from 'hwc/control/chart/timeaxis.js';
+import { policy } from 'hwc/control/policy.js';
 import { LO, ceiling, rateText, settle } from '../web/control/timescale.js';
 
 const view = { w: 1400, h: 900 };

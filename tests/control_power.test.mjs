@@ -2,14 +2,15 @@
 // host's code, its words hello.powerWords; Release takes two presses within ARM_MS (no forced release: no pose guard, 12-01);
 // E-stop is never disabled. Its alarms and Calibrate: control_recovery.test.mjs.
 import { HELLO, ON, P, byLabel, card, desk, liveFrame, locked, powerCard, withoutAsk } from './control_power_card.mjs';
-import { laneFor } from './control_lane.mjs';
+import { reasonSlot } from 'hwc/control/notice/index.js';
+const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); // was tests/control_lane.mjs
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fakeClock } from './control_fakes.mjs';
 
-const { policy } = await import('../web/control/policy.js');
+const { policy } = await import('hwc/control/policy.js');
 const { ARM_MS } = await import('../web/control/power.js');
-const { createGate } = await import('../web/control/gate/gate.js');
+const { createGate } = await import('hwc/control/gate/gate.js');
 const { cmd } = await import('../web/control/proto/cmd.js');
 const { inflight } = await import('../web/control/proto/inflight.js');
 const { STOP_UNANSWERED } = await import('../web/control/proto/confirm.js');
@@ -17,7 +18,7 @@ const { STOP_UNANSWERED } = await import('../web/control/proto/confirm.js');
 const CUE = (kind) => `${kind}: ${STOP_UNANSWERED}`;
 const CUE_NOT_SENT = 'E-stop not sent';
 const { rowOf } = await import('../web/control/verbmsg.js');
-const { setWords } = await import('../web/control/hostwords.js');
+const { setWords } = await import('hwc/control/hostwords.js');
 
 test('what may run is the host\'s: a code disables its button and titles it with the host\'s words', () => {
   const { c } = card();

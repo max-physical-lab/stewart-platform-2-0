@@ -5,17 +5,17 @@
 // - E-stop is never disabled (DV8). With the line down it is refused here and nothing is queued; an unanswered one stays said (stopcue.js).
 // - Release and Motor off let the plate go, so they take two presses within ARM_MS.
 // - `frame` is always the live machine's; `update` is the frame on show, which is a recording's while one plays.
-import { policy } from './policy.js';
-import { words } from './hostwords.js';
-import { ARM_MS, arming, busyAnnounce, button, el, lockNode, num, put, tag } from './ui.js';
-import { notice, progress, reasonLine, stateWord } from './notice/index.js';
+import { policy } from 'hwc/control/policy.js';
+import { words } from 'hwc/control/hostwords.js';
+import { ARM_MS, arming, busyAnnounce, button, el, lockNode, num, put, tag } from 'hwc/control/ui.js';
+import { notice, progress, reasonLine, stateWord } from 'hwc/control/notice/index.js';
 import { has } from './verbmsg.js';
 import { cmd } from './proto/cmd.js';
-import { WHY, openGate } from './gate/gate.js';
-import { bindLock } from './gate/bind.js';
+import { WHY, openGate } from 'hwc/control/gate/gate.js';
+import { bindLock } from 'hwc/control/gate/bind.js';
 import { endWord, inflight } from './proto/inflight.js';
 import { stopCues } from './stopcue.js';
-import { BOOTING, CLEARING, ENABLING } from './gate/powerstate.js';
+import { BOOTING, CLEARING, ENABLING } from 'hwc/control/gate/powerstate.js';
 import { stillOn } from './power/view.js';
 import { makeMotor } from './power/motor.js';
 import { calibrateButton, calibrating, dismissButton, failureOf, offered, restartButton, slidOf, stepOf, trouble } from './power/recovery.js';
@@ -34,7 +34,7 @@ const AWAY = 0.1; // mm, deg: nearer the target than this it is there, and nothi
 
 const legWord = (drive, i, lost) => (lost.includes(i) ? 'position lost' : DRIVE[drive] ?? 'not responding');
 
-/** @param {any} desk @param {(m: object) => any} send @param {{ clock?: () => number, later?: (fn: () => void, ms: number) => any, gate?: import('./gate/gate.js').Gate }} [o] */
+/** @param {any} desk @param {(m: object) => any} send @param {{ clock?: () => number, later?: (fn: () => void, ms: number) => any, gate?: import('hwc/control/gate/gate.js').Gate }} [o] */
 export function powerCard(desk, send, { clock = () => performance.now(), later = policy.after, gate = openGate() } = {}) {
   const word = el('span', { class: 'pword', 'data-c': 'also' }, '–');
   const dots = el('span', { class: 'legdots', 'data-only': 's', 'data-c': 'also' });

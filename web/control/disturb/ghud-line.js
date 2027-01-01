@@ -2,9 +2,9 @@
 // (gestui.css), over the desk's windows, which the Time window would cover under the view. A result or a refusal is a note (form
 // 1, announced); a live reading is not. The cap's meter (.gest-meter, not the kit's meter: no label, no track or value cell, and
 // a tick) shows with a live reading that has a share of the cap.
-import { setVar } from '../style.js';
-import { el } from '../ui.js';
-import { inlineNote } from '../notice/index.js';
+import { setVar } from 'hwc/control/style.js';
+import { el } from 'hwc/control/ui.js';
+import { inlineNote } from 'hwc/control/notice/index.js';
 
 const TONES = ['live', 'ok', 'bad'];
 // the words a result reads in plain English: view.js and model.js say 'settled X s' and 'not settled'; the line says at rest

@@ -1,13 +1,14 @@
-import { laneFor } from './control_lane.mjs';
+import { reasonSlot } from 'hwc/control/notice/index.js';
+const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); // was tests/control_lane.mjs
 // The busy controls' ends and their words (ui.js busyAnnounce, web/control/proto/inflight.js endWord): each consumer (the lease's Take control, Run,
 // Enable, Release, Reboot) says its start once ("<name>: <text>") and its end once with the outcome of its ask: "done" (the host showed
 // it), "refused", or "timed out". Also the script's end: a Run that finishes between two frames (it ran, then no script) is confirmed.
 import assert from 'node:assert/strict';
 import test, { beforeEach, mock } from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows, confirmed } from './control_rows.mjs';
 import { inflight, endWord } from '../web/control/proto/inflight.js';
-import { policy } from '../web/control/policy.js';
+import { policy } from 'hwc/control/policy.js';
 import { refuseByHost } from './host_refusals.mjs';
 
 install();
@@ -16,7 +17,7 @@ beforeEach(() => inflight.clear());
 const { makeLease, WHO } = await import('../web/control/lease.js');
 const { scriptCard } = await import('../web/control/scriptcard.js');
 const { powerCard } = await import('../web/control/power.js');
-const { ARM_MS } = await import('../web/control/ui.js');
+const { ARM_MS } = await import('hwc/control/ui.js');
 const { movePanel } = await import('../web/control/move.js');
 const { cmd } = await import('../web/control/proto/cmd.js');
 

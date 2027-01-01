@@ -3,7 +3,7 @@
 // the 26 views and Home goes home. Pinned as the orbit's calls, so the split of the input from the geometry keeps them.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 
 install();
 const proto = document.createElement('div').constructor.prototype;

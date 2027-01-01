@@ -12,7 +12,11 @@ const config = ts.getParsedCommandLineOfConfigFile(path.join(ROOT, 'tsconfig.jso
 const program = ts.createProgram(config.fileNames, config.options);
 const checker = program.getTypeChecker();
 const web = path.join(ROOT, 'web') + path.sep;
-const sources = program.getSourceFiles().filter((s) => path.resolve(s.fileName).startsWith(web) && !/\/(vendor|assets)\//.test(s.fileName));
+const hwcControl = path.join(process.env.HWC_WEB ?? path.join(ROOT, '.hwc-web'), 'control') + path.sep; // the page's shared modules live in hwc now
+const sources = program.getSourceFiles().filter((s) => {
+  const f = path.resolve(s.fileName);
+  return (f.startsWith(web) || f.startsWith(hwcControl)) && !/\/(vendor|assets)\//.test(s.fileName);
+});
 
 const held = new Map(); // a declaration -> the paths its value may be
 let changed = true;

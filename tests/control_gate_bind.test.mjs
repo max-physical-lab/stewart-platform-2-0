@@ -1,18 +1,19 @@
-import { laneFor } from './control_lane.mjs';
+import { reasonSlot } from 'hwc/control/notice/index.js';
+const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); // was tests/control_lane.mjs
 import { readFileSync } from 'node:fs';
 // The controls the gate locks (Script, the Machine's Calibrate and Park, a hand, the timescale): each is bound to the page's gate
 // (web/control/gate/bind.js bindLock) by its verb row, so a state the host refuses is shown as the lock's reason before it is pressed.
 // Stop stays pressable whatever the state (only the link locks it). A card built alone (no page) is open (gate.js openGate).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 useVerbRows();
 
 install();
-const { createGate, openGate, WHY, LEASED } = await import('../web/control/gate/gate.js');
+const { createGate, openGate, WHY, LEASED } = await import('hwc/control/gate/gate.js');
 const { rowOf } = await import('../web/control/verbmsg.js');
-const { bindLock } = await import('../web/control/gate/bind.js');
+const { bindLock } = await import('hwc/control/gate/bind.js');
 const { scriptCard } = await import('../web/control/scriptcard.js');
 const { powerCard } = await import('../web/control/power.js');
 
@@ -79,7 +80,7 @@ test('an open gate (a card on its own) locks nothing', () => {
 });
 
 // the bind's own rules (review items 2, 3): locked at creation; a redrawn row lets go of its subscription; the history's redraws stay bounded
-const { unbindLock } = await import('../web/control/gate/bind.js');
+const { unbindLock } = await import('hwc/control/gate/bind.js');
 
 test('bindLock locks at its creation: a control built while paused is not pressable before the next gate change', () => {
   apply({ paused: true });

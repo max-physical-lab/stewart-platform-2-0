@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { balanceInputs, progress, status } from '../web/control/status.js';
 import { makeInflight } from '../web/control/proto/inflight.js';
-import { policy } from '../web/control/policy.js';
+import { policy } from 'hwc/control/policy.js';
 
 // the judge the host sends (tests/hello_rows.json, pinned by tests/test_hello_rows.py), so no test hardcodes settle
 const HELLO = JSON.parse(readFileSync(new URL('./hello_rows.json', import.meta.url), 'utf8'));

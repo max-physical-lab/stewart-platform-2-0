@@ -1,8 +1,8 @@
 // What stands between the machine and trusted leg angles, and the one button that fixes it: Calibrate (`calrun.recalibrate`,
 // host/served/recalibrate.py) photographs, corrects, goes home and confirms; Stop ends it where it is. `trouble` and `stepOf` are pure.
-import { bindLock } from '../gate/bind.js';
+import { bindLock } from 'hwc/control/gate/bind.js';
 import { rowOf, withLegs } from '../gate/boardstate.js';
-import { busy, busyAnnounce, button, tag } from '../ui.js';
+import { busy, busyAnnounce, button, tag } from 'hwc/control/ui.js';
 import { cmd } from '../proto/cmd.js';
 import { endWord, inflight } from '../proto/inflight.js';
 

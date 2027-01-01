@@ -1,6 +1,6 @@
 // The Machine window's word for a machine that no mode drives, {text, tone}. Pure. The words are web/control/gate/boardstate.js's.
 import { rowOf } from '../gate/boardstate.js';
-import { FAULT, STOPPED_STATE, stateOf } from '../gate/powerstate.js';
+import { FAULT, STOPPED_STATE, stateOf } from 'hwc/control/gate/powerstate.js';
 
 const MOTORS_ON = Object.freeze([STOPPED_STATE, FAULT]);
 const UNKNOWN_VIEW = Object.freeze({ text: 'unknown', tone: 'alarm' });

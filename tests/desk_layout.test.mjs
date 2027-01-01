@@ -4,7 +4,7 @@
 // below); ready() runs the desk's arrange pass synchronously, so each test reads the layout it made.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 
 install();
 // the prototype that owns getBoundingClientRect (a section inherits it from the element base, not the div's class)
@@ -29,11 +29,11 @@ class ResizeObserverStub { constructor(fn) { this.fn = fn; } observe(n) { observ
 Object.assign(globalThis, { ResizeObserver: ResizeObserverStub,
   window: { innerWidth: 1280, innerHeight: 800, matchMedia: mq, addEventListener() {}, removeEventListener() {} },
   localStorage: { getItem: () => null, setItem: (k) => SAVED.push(k), removeItem() {} } });
-const { makeDesk } = await import('../web/control/win/desk.js');
-const { hit } = await import('../web/control/win/layout.js');
-const { STRIP_MAX } = await import('../web/control/win/strip.js');
-const { PLAN } = await import('../web/control/plan.js');
-const { layoutOf } = await import('../web/control/window/registry.js');
+const { makeDesk } = await import('hwc/control/win/desk.js');
+const { hit } = await import('hwc/control/win/layout.js');
+const { STRIP_MAX } = await import('hwc/control/win/strip.js');
+const { PLAN, registry } = await import('../web/control/plan.js');
+const { layoutOf } = await import('../web/control/plan.js');
 
 // the page's plan with one more window in the left column (no such window in the registry): enough to overfill it at 800 px
 const CROWDED = { ...PLAN, left: PLAN.left.toSpliced(2, 0, 'spare') };
@@ -42,7 +42,7 @@ let seq = 0;
 // a desk with the registry's plan, the given windows added (their registry sizes and kinds), and laid out once
 function deskWith(ids, narrow = false, sizes = {}) {
   narrowView = narrow;
-  const desk = makeDesk({ plan: CROWDED, key: `test.desk.${seq++}` });
+  const desk = makeDesk({ plan: CROWDED, registry, key: `test.desk.${seq++}` });
   const wins = {};
   for (const id of ids) {
     const l = layoutOf(id);

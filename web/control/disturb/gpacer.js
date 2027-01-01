@@ -2,7 +2,7 @@
 // and the same vector again on a beat while the hand rests (the host lets a stream go after its TTL of silence). Its state is its
 // own: the queued vector, when the last one went, the timer and the beat. hand(make) sends a built message; a refusal is the
 // gesture's (sendBuilt), so the pacer neither counts nor ends anything.
-import { policy } from '../policy.js';
+import { policy } from 'hwc/control/policy.js';
 import { streamMsg } from './gmodel.js';
 
 export function makePacer(hand) {

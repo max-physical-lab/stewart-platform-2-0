@@ -2,14 +2,14 @@
 // text, updates say nothing, the end says its outcome. The page has one status region; its messages are written in later tasks (a FIFO).
 import assert from 'node:assert/strict';
 import test, { beforeEach, mock } from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows, confirmed } from './control_rows.mjs';
 import { inflight } from '../web/control/proto/inflight.js';
 useVerbRows();
 
 install();
 const { makeLease } = await import('../web/control/lease.js');
-const { busyAnnounce } = await import('../web/control/ui.js');
+const { busyAnnounce } = await import('hwc/control/ui.js');
 beforeEach(() => inflight.clear());
 
 const region = () => document.body.children.find((c) => c.getAttribute('role') === 'status');

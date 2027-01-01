@@ -2,7 +2,7 @@
 // sweeping `sweep` (signed), with a cone at its tip. Its geometry is rebuilt only when the sweep moves by TURN_STEP (half a
 // degree); its position and turn always follow.
 import { token } from 'hwc/shared/tokens.js';
-import { RAD_PER_DEG } from '../../shared/units.js';
+import { RAD_PER_DEG } from 'hwc/shared/units.js';
 import { TARGETS } from './gtarget.js';
 import { hide, mat } from './ghud-base.js';
 

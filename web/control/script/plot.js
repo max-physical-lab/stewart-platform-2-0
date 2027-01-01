@@ -2,8 +2,8 @@
 // column), so a sweep that turns many times in a column shows as its swing; or, with `line`, one value a sample (a recorded run's pose: rundata.js).
 // A strip is scaled to its own peak (the label says it), the zero line
 // is drawn, the axis colors are the page's (--pose-*, as the Playground's sliders). Pure drawing: no state but the last plot (a resize redraws it).
-import { setVar } from '../style.js';
-import { el, num } from '../ui.js';
+import { setVar } from 'hwc/control/style.js';
+import { el, num } from 'hwc/control/ui.js';
 import { AXIS_NAMES as AXES, AXIS_UNITS as UNITS } from '../poseaxes.js';
 
 const STRIP = 44, GUTTER = 64, FOOT = 18, PAD = 4;

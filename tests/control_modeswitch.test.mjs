@@ -3,12 +3,15 @@
 // and Pose control (posecontrol.js) shows one template a mode: six axes for Stream and Move, the menu for Script, Auto's words.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 
 install();
 const { modeSwitch } = await import('../web/control/modeswitch.js');
 const { poseControl } = await import('../web/control/posecontrol.js');
-const { reasonSlot } = await import('../web/control/notice/index.js');
+const { reasonSlot } = await import('hwc/control/notice/index.js');
+const { setPlainWords } = await import('hwc/control/plain.js');
+const { PLAIN_WORDS } = await import('../web/control/plan.js');
+setPlainWords(PLAIN_WORDS); // this machine's refusal and need words (plan.js), as the page sets them
 
 const MODES = [['idle', 'Idle', 'the host holds where it is', 'Hold'], ['stream', 'Stream', 'sliders streamed live', 'Streaming'],
   ['move', 'Move', 'set a target, then Go', 'Position'], ['script', 'Script', 'a scripted trajectory', 'Position'],

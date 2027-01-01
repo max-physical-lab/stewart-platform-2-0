@@ -3,7 +3,7 @@
 // hello.sim.disturb.gesture), its head on the plate, turned with the load's sign; an arc about the plate's centre for a rotate; a ring
 // and an arrow that flash out from a hit's point. An arrow is red only at its cap, else in its surface's colour (TARGETS). No input
 // handling (gesture.js has it); the hands' own marks are ghud.js's.
-import { policy } from '../policy.js';
+import { policy } from 'hwc/control/policy.js';
 import { token } from 'hwc/shared/tokens.js';
 import { plateEuler, plateToWorld } from '../../shared/kin/plate.js';
 import { arrowLength } from './model.js';

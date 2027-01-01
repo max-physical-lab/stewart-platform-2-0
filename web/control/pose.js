@@ -19,17 +19,17 @@
 // along its axis with them fixed): otherwise it is stale, dimmed and not
 // clamped to (the host's walk stops at the wall) until the new ones come.
 // What the target does to the machine is the mode's business (main.js).
-import { setVar } from './style.js';
-import { policy } from './policy.js';
-import { SOFT, current } from './band.js';
+import { setVar } from 'hwc/control/style.js';
+import { policy } from 'hwc/control/policy.js';
+import { SOFT, current } from 'hwc/control/band.js';
 import { makeTarget } from './target.js';
 import { AXES, usableReach } from './poseaxes.js';
 import { inWall } from './wall.js';
 import { num } from 'hwc/ui/format.js';
 import { OUT_OF_REACH } from './verdict.js';
-import { log } from './plain.js';
-import { button, el, lockNode, put, retitle, slider } from './ui.js';
-import { inlineNote, stateWord } from './notice/index.js';
+import { log } from 'hwc/control/plain.js';
+import { button, el, lockNode, put, retitle, slider } from 'hwc/control/ui.js';
+import { inlineNote, stateWord } from 'hwc/control/notice/index.js';
 
 const NO_REACH = 'Waiting for the machine';
 const dot = (k) => setVar(el('i', { class: 'dot' }), '--dot-ink', `var(--pose-${AXES[k][0]}-ink)`);

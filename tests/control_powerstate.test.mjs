@@ -5,8 +5,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { createGate } from '../web/control/gate/gate.js';
-import { STATES, STOPPED, UNKNOWN, machineOn, needKnown, needMet, stateOf, stateValue } from '../web/control/gate/powerstate.js';
+import { createGate } from 'hwc/control/gate/gate.js';
+import { STATES, STOPPED, UNKNOWN, machineOn, needKnown, needMet, stateOf, stateValue } from 'hwc/control/gate/powerstate.js';
 import { status } from '../web/control/status.js';
 import { CONFIRM } from '../web/control/proto/confirm.js';
 import { makeInflight } from '../web/control/proto/inflight.js';
@@ -111,6 +111,6 @@ test('status: a frame with no power state says unknown, never the mode driving',
 
 // a card built without the page (openGate) reads no state: unknown, never 'on' by default (its rows are power any, so no lock depends on it)
 test('the open gate has no default power state: unknown', async () => {
-  const { openGate } = await import('../web/control/gate/gate.js');
+  const { openGate } = await import('hwc/control/gate/gate.js');
   assert.equal(openGate().facts().state, UNKNOWN);
 });

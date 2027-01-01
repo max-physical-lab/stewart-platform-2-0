@@ -10,7 +10,7 @@
 // 'terminal' for by speed), arc 'low' | 'high', spin rev/s (backspin > 0,
 // topspin < 0: about the horizontal axis across its way)}.
 
-import { RAD_PER_DEG } from '../../shared/units.js';
+import { RAD_PER_DEG } from 'hwc/shared/units.js';
 
 export const BY = ['rest', 'speed', 'elevation', 'time', 'apex'];
 

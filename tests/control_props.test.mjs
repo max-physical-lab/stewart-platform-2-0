@@ -5,11 +5,15 @@
 // yields nothing cannot pass vacuously.
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows, VERB_ROWS } from './control_rows.mjs';
-import { reasonOf, isStop, WHY, LEASED } from '../web/control/gate/gate.js';
-import { WINDOWS, WINDOW_IDS } from '../web/control/window/registry.js';
-import { route, defineWindow } from '../web/control/window/defineWindow.js';
+import { reasonOf, isStop, WHY, LEASED } from 'hwc/control/gate/gate.js';
+import { WINDOWS, WINDOW_IDS } from '../web/control/plan.js';
+import { makeBinder, ownerIndex, routeIn } from 'hwc/control/window/defineWindow.js';
+
+const binder = makeBinder(WINDOWS); // this machine's binder (hwc defineWindow.js makeBinder)
+const defineWindow = binder.defineWindow;
+const route = (re, action, widget) => routeIn(ownerIndex(WINDOWS), re, action, widget);
 import { makeInflight } from '../web/control/proto/inflight.js';
 import { CONFIRM, keyOf } from '../web/control/proto/confirm.js';
 

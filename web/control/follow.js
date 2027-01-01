@@ -4,7 +4,7 @@
 // from that target on (a change of the knob tells the target again: changed()). Its range and default are the stream row's
 // (hello.verbs bounds and defaults, the host's one copy): the slider is built when the hello brings them, on a log track.
 import { slider, logScale } from 'hwc/ui/index.js';
-import { el } from './ui.js';
+import { el } from 'hwc/control/ui.js';
 import { rowBounds, rowDefault, rowOf } from './verbmsg.js';
 
 // changed(): the knob was let go at a new value (the page tells the host the target again, with it)

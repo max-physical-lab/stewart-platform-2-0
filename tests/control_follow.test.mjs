@@ -2,7 +2,7 @@
 // its omega on every stream message the page builds, and a change tells the host again.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { VERB_ROWS, useVerbRows } from './control_rows.mjs';
 import { cmd } from '../web/control/proto/cmd.js';
 import { setVerbs } from '../web/control/verbmsg.js';

@@ -2,7 +2,7 @@
 // (the schema's closed set: num, int, enum, vec6, table); a generator that uses only those needs no page code. The schema carries the bounds, the
 // units and the words; the host validates again (the page's bounds are a hint, not the rule). values() is the `params` object a compile takes.
 // A field edit calls onChange(); a table's row buttons too. set(values) puts values in without calling it (a loaded routine's recipe).
-import { button, el, lockNode, numberField, select } from '../ui.js';
+import { button, el, lockNode, numberField, select } from 'hwc/control/ui.js';
 import { AXES } from '../poseaxes.js';
 
 // one number box of a schema entry (a parameter, a table column, one axis of a vec6)

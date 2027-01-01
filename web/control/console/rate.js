@@ -3,11 +3,11 @@
 // TIME (a sim's): Pause (pause.js), the time scale (timescale.js: log, to hello.sim.kMax, hatched past what this computer runs).
 // The range is the kit's slider (readout none: rateOut shows the text, the hatch and the capped class are this file's); the value takes
 // settle() on each drag (the kit's limit: the user's values only), so the box and the host see the settled value.
-import { setVar } from '../style.js';
-import { bindLock } from '../gate/bind.js';
+import { setVar } from 'hwc/control/style.js';
+import { bindLock } from 'hwc/control/gate/bind.js';
 import { LO, ceiling, cut, rateText, settle } from '../timescale.js';
 import { slider } from 'hwc/ui/index.js';
-import { el, num, put, tag } from '../ui.js';
+import { el, num, put, tag } from 'hwc/control/ui.js';
 import { inflight } from '../proto/inflight.js';
 
 // onRate(k): the asked rate (the send begins the wait: inflight.js); pause: Pause's node (pause.js); gate: the lease gate.

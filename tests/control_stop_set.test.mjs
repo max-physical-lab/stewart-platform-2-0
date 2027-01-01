@@ -3,14 +3,14 @@
 // confirm entry (power.stop, stopScript, calrun job.stop). A Stop is never locked (DV8) and is confirmed as power.stop is.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { VERB_ROWS, useVerbRows } from './control_rows.mjs';
 
 install();
 useVerbRows();
 const { CONFIRM, confirmOf, keyOf } = await import('../web/control/proto/confirm.js');
 const { isStop } = await import('../web/control/proto/cmd.js');
-const { createGate, isStop: gateIsStop } = await import('../web/control/gate/gate.js');
+const { createGate, isStop: gateIsStop } = await import('hwc/control/gate/gate.js');
 const { rowOf } = await import('../web/control/verbmsg.js');
 
 const act = (r) => r.action ?? null;

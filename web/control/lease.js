@@ -6,11 +6,11 @@
 // A job or a window holds the bench (frame lease.held): it has the machine whoever leads, nobody between two of its commands, and the hub
 // refuses all of this page but a Stop and the two presses.
 // An agent drives under the same lease (no arming: the user is told aloud, user 11-30).
-import { policy } from './policy.js';
-import { ARM_MS, arming, busyAnnounce, button, el, tag } from './ui.js';
+import { policy } from 'hwc/control/policy.js';
+import { ARM_MS, arming, busyAnnounce, button, el, tag } from 'hwc/control/ui.js';
 import { cmd } from './proto/cmd.js';
 import { endWord, inflight } from './proto/inflight.js';
-import { stateWord } from './notice/index.js';
+import { stateWord } from 'hwc/control/notice/index.js';
 
 export const WHO = 'playground'; // what this page's claims call it (shown to the other pages)
 export { ARM_MS }; // a takeover's second press, within this (ui.js)

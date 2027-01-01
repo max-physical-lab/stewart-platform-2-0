@@ -1,9 +1,9 @@
 // The phone layout's pure parts (web/control/win/sheet.js): the bottom sheet's detents and where a drag settles.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { FLICK, cover, detents, dragged, settle } from '../web/control/win/sheet.js';
+import { FLICK, cover, detents, dragged, settle } from 'hwc/control/win/sheet.js';
 import { PLAN, phoneGroups } from '../web/control/plan.js';
-import { layoutOf, WINDOW_IDS } from '../web/control/window/registry.js';
+import { layoutOf, WINDOW_IDS } from '../web/control/plan.js';
 const DESK_IDS = WINDOW_IDS.filter((id) => layoutOf(id)); // the desk's windows (a registry window with a layout)
 
 const d = detents(812); // a 375 × 812 phone

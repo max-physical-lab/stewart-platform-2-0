@@ -1,16 +1,17 @@
-import { laneFor } from './control_lane.mjs';
+import { reasonSlot } from 'hwc/control/notice/index.js';
+const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); // was tests/control_lane.mjs
 // The busy state of the commands a press starts and the host answers later (Phase 3 item 4 of the modularization plan): power.enable,
 // power.release, claim.take (Take control), script (Run) and move (Go). Each one: the press shows busy on the very frame it
 // is pressed (before any host reply), a second press while it asks is not sent, a frame that shows it or a host refusal ends the busy,
 // and a lapse with no answer ends it too. Run is busy until the host answers (nothing is certified at a press) and Stop stays pressable. The clock is the in-flight store's: a fake one, moved by hand.
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows, confirmed } from './control_rows.mjs';
 import { inflight } from '../web/control/proto/inflight.js';
-import { policy } from '../web/control/policy.js';
+import { policy } from 'hwc/control/policy.js';
 import { cmd } from '../web/control/proto/cmd.js';
-import { ARM_MS } from '../web/control/ui.js';
+import { ARM_MS } from 'hwc/control/ui.js';
 import { refuseByHost } from './host_refusals.mjs';
 import { fakeClock } from './control_fakes.mjs';
 

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 // look/: this machine's own sheets (gestui, panes) and hwc's (components...: HWC_WEB, set by tools/node-test.sh)
-const css = (path) => readFileSync(path === 'gestui.css' || path === 'panes.css' ? new URL(`../web/look/${path}`, import.meta.url)
+const css = (path) => readFileSync(path === 'gestui.css' ? new URL(`../web/look/${path}`, import.meta.url)
   : `${process.env.HWC_WEB}/look/${path}`, 'utf8');
 
 test('the three Power commands stay on one line: nowrap in the row, the small size pads less (no global .btn change)', () => {

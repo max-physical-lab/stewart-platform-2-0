@@ -1,8 +1,8 @@
 // The routine chosen on the shelf: what it is, Load into editor, Delete (two presses). This page plans, compiles, saves and deletes routines; it does not run
 // anything: a routine is run from the Playground's Script card (web/control/scriptcard.js), which picks it from the same catalogue (one folder for both hubs).
 // The runs a routine made are data, managed in the Recorded runs card (rundata.js), where each is labelled with its machine.
-import { bindLock } from '../gate/bind.js';
-import { arming, button, el, lockNode, num, put } from '../ui.js';
+import { bindLock } from 'hwc/control/gate/bind.js';
+import { arming, button, el, lockNode, num, put } from 'hwc/control/ui.js';
 import { cmd } from '../proto/cmd.js';
 import { when } from '../routinefacts.js';
 

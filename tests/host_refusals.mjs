@@ -3,11 +3,14 @@
 // words). A test names the command; the routing keys (action, leg) are the host's, never written here.
 import { readFileSync } from 'node:fs';
 import { makeRefusals } from '../web/control/refusals.js';
-import { bindAll } from '../web/control/window/defineWindow.js';
-import { WINDOWS } from '../web/control/window/registry.js';
+import { makeBinder } from 'hwc/control/window/defineWindow.js';
+import { WINDOWS } from '../web/control/plan.js';
 import { inflight } from '../web/control/proto/inflight.js';
 import { keyOf } from '../web/control/proto/confirm.js';
-import { plainRefusal } from '../web/control/plain.js';
+import { plainRefusal, setPlainWords } from 'hwc/control/plain.js';
+import { PLAIN_WORDS } from '../web/control/plan.js';
+
+setPlainWords(PLAIN_WORDS); // this machine's refusal words (plan.js), as main.js sets them
 
 const FIXTURE = JSON.parse(readFileSync(new URL('./fixtures/refusals.json', import.meta.url), 'utf8'));
 
@@ -27,7 +30,7 @@ const handlers = Object.fromEntries(Object.keys(WINDOWS).map((id) => [id, {
   refused: (text, action, type) => { placed.push({ id, text, action, type }); },
   status: { set: (text, kind) => { placed.push({ id, text, action: null, type: kind }); }, clear: () => {} }, // the window's one status line (the sink the page gives each window)
 }]));
-const windows = bindAll(handlers);
+const windows = makeBinder(WINDOWS).bindAll(handlers);
 const page = makeRefusals({ windows, fallback: (text) => placed.push({ id: 'now', text }), mode: () => 'idle' });
 
 /** The host refuses the command, and the page routes the refusal (its ask ends with the host's keys). The host echoes the ask the page

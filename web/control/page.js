@@ -20,7 +20,7 @@ import { makeBall } from '../shared/ball.js';
 import { makeConsole } from './console.js';
 import { frameIn, orbit } from 'hwc/operator/camera.js';
 import { makeCatch } from './catch/view.js';
-import { makeFeed } from './chart/timechart.js';
+import { makeFeed } from 'hwc/control/chart/timechart.js';
 import { makeDisturb } from './disturb/view.js';
 import { attachDrag } from './drag.js';
 import { makeGhost } from './ghost.js';
@@ -29,31 +29,31 @@ import { ask } from '../shared/inspect.js';
 import { showParts } from './showparts.js';
 import { makeLease } from './lease.js';
 import { machinePill } from './machinepill.js';
-import { adoptHello, lockModes, modeList, newer } from './modebar.js';
-import { createGate, gateFacts } from './gate/gate.js';
-import { ON, UNKNOWN, machineOn, stateOf, stateValue } from './gate/powerstate.js';
+import { adoptHello, lockModes, modeList, newer } from 'hwc/control/modebar.js';
+import { createGate, gateFacts } from 'hwc/control/gate/gate.js';
+import { ON, UNKNOWN, machineOn, stateOf, stateValue } from 'hwc/control/gate/powerstate.js';
 import { modeSwitch } from './modeswitch.js';
 import { poseControl } from './posecontrol.js';
 import { movePanel } from './move.js';
 import { followPanel } from './follow.js';
 import { pauseControl } from './pause.js';
 import { consoleRefusal, makeRefusals } from './refusals.js';
-import { reasonSlot } from './notice/index.js';
-import { bindAll } from './window/defineWindow.js';
+import { reasonSlot } from 'hwc/control/notice/index.js';
+import { makeBinder } from 'hwc/control/window/defineWindow.js';
 import { rowOf, setVerbs } from './verbmsg.js';
 import { cmd } from './proto/cmd.js';
-import { modeNames, PLAN } from './plan.js';
-import { BUS, layoutOf } from './window/registry.js';
+import { modeNames, PLAN, phoneGroups, PLAIN_WORDS, registry, WINDOWS } from './plan.js';
+import { BUS, layoutOf } from './plan.js';
 import { byLeg } from './frameq.js';
 import { instrumentsPanel } from './panels/instruments.js';
-import { library, libraryMenu } from './library.js';
+import { library, libraryMenu } from 'hwc/control/library.js';
 import { palette } from './palette.js';
 import { attachPick } from './pick.js';
-import { makeRouter } from './pointer.js';
+import { makeRouter } from 'hwc/control/pointer.js';
 import { posePanel } from './pose.js';
 import { show } from 'hwc/ui/format.js';
-import { heldWords, setWords, words } from './hostwords.js';
-import { errorWords, log } from './plain.js';
+import { heldWords, setWords, words } from 'hwc/control/hostwords.js';
+import { errorWords, log, setPlainWords } from 'hwc/control/plain.js';
 import { calibrating, holdOf } from './power/recovery.js';
 import { powerCard } from './power.js';
 import { scriptCard } from './scriptcard.js';
@@ -64,22 +64,23 @@ import { inflight } from './proto/inflight.js';
 import { certifyingOf } from './proto/certifying.js';
 import { has, targetHint } from './status.js';
 import { viewCube } from 'hwc/operator/viewcube.js';
-import { makeDesk } from './win/desk.js';
-import { phoneShell } from './win/phone.js';
+import { makeDesk } from 'hwc/control/win/desk.js';
+import { phoneShell } from 'hwc/control/win/phone.js';
 import { fanPanel } from './panels/fan.js';
 import { recorderPanel } from './panels/recorder.js';
 import { makePlayback, replaying } from './playback/index.js';
 import { hubTarget } from './hubtarget.js';
-import { busFrom } from './bus.js';
+import { busFrom } from 'hwc/control/bus.js';
 import { createPageState } from './state/pageState.js';
 export function build(app, link, first) {
+  setPlainWords(PLAIN_WORDS); // this machine's refusal and need words (plan.js), as main.js sets them before start
   const ghost = makeGhost(app), feed = makeFeed(); // the target
   // build()'s own, set once below and read by build's closures only (bar: the bar card; lib: the Components card)
   let bar = null, lib = null, playback = null; // playback: the Recorder's (web/control/playback/), made once the bus is
   const hubs = hubSwitch({ onSwitch: (h) => link.retarget(h.port) }); // top center: SIM | REAL, this tab's machine (hubswitch.js); a press moves the line
-  const desk = library(makeDesk({ plan: PLAN, obstacles: () => [bar?.root, document.querySelector('.viewcube')].filter(Boolean),
+  const desk = library(makeDesk({ plan: PLAN, registry, key: 'stewart.layout', obstacles: () => [bar?.root, document.querySelector('.viewcube')].filter(Boolean),
     // the console, the switcher, Components, and while a recording plays its bar alone: fixed, nothing laid over them
-    band: () => (document.body.dataset.replaying ? [playback?.bar.root] : [bar?.root, hubs.root, lib?.fab]) }));
+    band: () => (document.body.dataset.replaying ? [playback?.bar.root] : [bar?.root, hubs.root, lib?.fab]) }), { registry, key: 'stewart.library' });
   // build()'s own, read by build's closures only: ball (the simulated ball, rebuilt on a new plant), plateTop (its plant's height, hello),
   // shown (the last drawn pose and joints, the redraw check). The host facts live in the store (state/pageState.js) and are read
   // through helloOf/modesOf/powered below: a second copy of one could disagree with the gate about power, modes or the last hello.
@@ -137,7 +138,7 @@ export function build(app, link, first) {
   const catcher = makeCatch(app, { sim, desk, feed });
   const poseCtl = poseControl(desk, { sw, pose, script, ballDash: catcher.panel, slot: targetReason });
   const disturbs = makeDisturb(app, { send: link.send, desk, feed, router, gate }); // the world's hands: drag, rotate, hit (their gestures are the Disturb tool's)
-  lib = libraryMenu(desk);
+  lib = libraryMenu(desk, registry);
   const pal = palette({ windows: { item: (id) => desk.tabs.item(id), open: (id) => desk.tabs.open(id) }, leave: () => playback?.exit() }); // Components (library.js); ⌘K (palette.js)
   document.body.append(pal.root);
   document.addEventListener('keydown', pal.shortcut);
@@ -192,7 +193,7 @@ export function build(app, link, first) {
     feed, onReset: () => desk.reset(), show: partView.controls, pause: pause.button,
   });
   bar.tools(router); // ✥ Drag | ✋ Disturb: the tool of a press on the view
-  const W = bindAll({ // each window's contract (window/defineWindow.js): gate (its locks), refused (its owned refusals; none: the Machine window)
+  const W = makeBinder(WINDOWS).bindAll({ // each window's contract (hwc/control/window/defineWindow.js): gate (its locks), refused (its owned refusals; none: the Machine window)
     console: { status: { set: (t) => {
       if (t)
       bar.say(t);
@@ -221,7 +222,7 @@ export function build(app, link, first) {
   desk.ready(); // bottom right
   // build()'s own, late-bound: phoneShell's onCover needs refit before frameIn returns it; read by that callback only
   let refit = () => {};
-  const phone = phoneShell({ desk: document.querySelector('.desk'), bar: bar.root, onCover: () => refit() });
+  const phone = phoneShell({ desk: document.querySelector('.desk'), bar: bar.root, onCover: () => refit(), groups: phoneGroups(PLAN), key: 'stewart.phone' });
   refit = frameIn(app.v, phone.cover); // a phone: the part its windows leave; else centered under them
 
   // The page's per-host state, cleared in one place: when the line goes away (down) the lease and the power are the last session's, not

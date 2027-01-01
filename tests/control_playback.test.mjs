@@ -2,17 +2,17 @@
 // locks everything but a stop and the data verbs while one plays (the one place: gate.js), a seek refills the charts' history, and leaving puts the page back.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 
 install();
 globalThis.requestAnimationFrame = () => 1; // (the player's clock: no tick comes here, a test seeks)
 globalThis.cancelAnimationFrame = () => {};
 const { makePlayback, replaying } = await import('../web/control/playback/index.js');
 const { history, clock, runOf, loadFrames } = await import('../web/control/playback/frames.js');
-const { WINDOWS, WINDOW_IDS } = await import('../web/control/window/registry.js');
-const { makeBus } = await import('../web/control/bus.js');
+const { WINDOWS, WINDOW_IDS } = await import('../web/control/plan.js');
+const { makeBus } = await import('hwc/control/bus.js');
 const { createPageState } = await import('../web/control/state/pageState.js');
-const { createGate, WHY } = await import('../web/control/gate/gate.js');
+const { createGate, WHY } = await import('hwc/control/gate/gate.js');
 
 const doc = (n = 61) => ({ schema: 'sp2.playframes/1', name: 'r1', title: 'wobble', kind: 'emu', T: (n - 1) / 30, hz: 30,
   frames: Array.from({ length: n }, (_, i) => ({ t: i / 30, q: [i], base: { pose: [0, 0, i, 0, 0, 0] } })) });

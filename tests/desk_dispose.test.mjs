@@ -3,7 +3,7 @@
 // through a stub that keeps the count, and the relayout is counted through policy.after (the desk's one scheduling call).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 
 install();
 const listeners = new Map(); // "target|type" -> the live listener count
@@ -16,15 +16,15 @@ Object.assign(globalThis, { ResizeObserver: class { observe() {} unobserve() {} 
     addEventListener(t) { count('window', t, 1); }, removeEventListener(t) { count('window', t, -1); } },
   localStorage: { getItem: () => null, setItem() {}, removeItem() {} } });
 
-const { makeDesk } = await import('../web/control/win/desk.js');
-const { PLAN } = await import('../web/control/plan.js');
+const { makeDesk } = await import('hwc/control/win/desk.js');
+const { PLAN, registry } = await import('../web/control/plan.js');
 
 // the fonts: a load that the test finishes by hand
 let finishFonts = () => {};
 document.fonts = { ready: new Promise((res) => { finishFonts = res; }) };
 
 test('dispose removes every listener the desk added (window resize, the phone and the narrow view), and the late font relayout is dropped', async () => {
-  const desk = makeDesk({ plan: PLAN, key: 'test.desk.dispose' });
+  const desk = makeDesk({ plan: PLAN, registry, key: 'test.desk.dispose' });
   const scheduled = []; // the relayouts the desk schedules (policy.after is one setTimeout: counted on the global)
   const realTimeout = globalThis.setTimeout;
   globalThis.setTimeout = (fn, ms, ...rest) => { scheduled.push(ms); return realTimeout(fn, ms, ...rest); };

@@ -1,10 +1,11 @@
-import { laneFor } from './control_lane.mjs';
+import { reasonSlot } from 'hwc/control/notice/index.js';
+const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); // was tests/control_lane.mjs
 // The pose panel's reach from a hello (web/control/pose.js home): a reach whose axis lacks an extreme (a NaN end) keeps the last reach,
 // so no slider span and no ranges box is built from NaN (the slider refuses a NaN span, and the ranges row refuses a NaN box). The ranges
 // ask after it is the last finite reach's box; a complete reach that comes later moves the box.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { install } from './dom.mjs';
+import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
 useVerbRows(); // the page's rows: a ranges message is built from them
 

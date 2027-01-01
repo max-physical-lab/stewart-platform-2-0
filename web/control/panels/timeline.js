@@ -7,11 +7,11 @@
 // limit bands holds: web/shared/crank.js crankSense) against the motion space's
 // crank limits (motion_space JSON crank, shaded past them). Sizes: s, the
 // values now; h, the charts at half width; m, full width; l, taller.
-import { setVar } from '../style.js';
+import { setVar } from 'hwc/control/style.js';
 import { LEGS } from '../common.js';
 import { crankDeg, crankSense } from '../../shared/crank.js';
-import { timeChart } from '../chart/timechart.js';
-import { el, num, put, seg } from '../ui.js';
+import { timeChart } from 'hwc/control/chart/timechart.js';
+import { el, num, put, seg } from 'hwc/control/ui.js';
 import { AXIS_NAMES as AXES } from '../poseaxes.js';
 const SHORT = ['x', 'y', 'z', 'rol', 'pit', 'yaw'];
 const H = { s: 0, h: 190, m: 190, l: 250 }; // px: the charts' height per size

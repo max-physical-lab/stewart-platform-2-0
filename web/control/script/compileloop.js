@@ -6,8 +6,8 @@
 // `shown` is the compiled routine the page may save: the answer of the newest ask, and only while no later edit has been made.
 import { cmd } from '../proto/cmd.js';
 import { inflight } from '../proto/inflight.js';
-import { log } from '../plain.js';
-import { policy } from '../policy.js';
+import { log } from 'hwc/control/plain.js';
+import { policy } from 'hwc/control/policy.js';
 
 // the verb each reply action answers (its ask ends, web/control/proto/inflight.js reply); `superseded` answers an ask that has been replaced: it ends nothing
 const VERB = { compiled: 'compile', interrupted: 'compile', got: 'get', saved: 'save', deleted: 'delete' };

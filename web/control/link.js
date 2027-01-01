@@ -16,7 +16,7 @@ import { makeHandOn } from './playout.js';
 import { cmd } from './proto/cmd.js';
 import { inflight } from './proto/inflight.js';
 import { hubTarget } from './hubtarget.js';
-import { plainRefusal } from './plain.js';
+import { plainRefusal } from 'hwc/control/plain.js';
 
 // a frame is stamped when it arrives (inflight.arrive), before playout holds it: a frame received before a command was sent is not
 // taken as its answer when playout hands it on after the press
