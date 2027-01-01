@@ -24,7 +24,6 @@ def test_the_definition_is_the_built_cores(name):
 def test_what_the_host_sends_the_core_reads(name):
     m = machine(name)
     core, msg = A.codec(m), A.msg_type(m.n)
-    core.sw_decode.argtypes = [C.c_char_p, C.c_size_t, C.POINTER(msg), C.c_int] + [C.POINTER(C.c_uint32)] * 2
     q = [0.125 * (i + 1) for i in range(m.n)]
     wiring = (
         tuple(range(1, m.n + 1)),

@@ -6,6 +6,7 @@ from __future__ import annotations
 import ctypes as C
 import math
 from dataclasses import dataclass
+from functools import cache
 
 import numpy as np
 
@@ -48,9 +49,10 @@ class Msg(C.Structure):
     _fields_ = _msg_fields(N)
 
 
+@cache
 def msg_type(n: int) -> type[C.Structure]:
-    """`Msg` for another machine's core."""
-    return type(f"Msg{n}", (C.Structure,), {"_fields_": _msg_fields(n)})
+    """sw_msg for a core of `n` drives: one class a count, which a library's argument types and its callers' arrays share."""
+    return Msg if n == N else type(f"Msg{n}", (C.Structure,), {"_fields_": _msg_fields(n)})
 
 
 class BitTime(C.Structure):
@@ -162,7 +164,11 @@ bind(L)
 
 def codec(m: MachineDef) -> C.CDLL:
     """The core built for `m`, its entry points typed: what the C side of `m`'s wire is."""
-    return L if m == STEWART else bind(lib._load(m.name))
+    if m == STEWART:
+        return L
+    core = bind(lib._load(m.name))
+    core.sw_decode.argtypes = [u8p, C.c_size_t, C.POINTER(msg_type(m.n)), C.c_int] + [C.POINTER(C.c_uint32)] * 2
+    return core
 
 
 DRIVE_C = {
