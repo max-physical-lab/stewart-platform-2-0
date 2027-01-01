@@ -13,7 +13,6 @@
 #define FW_DIAG_TEXT_N 4736
 
 /* what the board carries beside the drives (0: its code is not in the image and its command is refused) */
-#define FW_SUPPLY_SWITCH 1 /* the motor supply's switch */
 #define FW_FAN 1
 #define FW_LIGHT 1
 #define FW_ESP 1 /* the ESP32-C3 link */

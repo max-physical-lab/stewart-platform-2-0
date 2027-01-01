@@ -21,9 +21,7 @@ void fw_app_init(fw_app *a, const fw_cfg_t *cfg, const fw_app_port *io, fw_reset
     a->fw_id = cfg->fw_id;
     a->reset = (uint8_t)reset;
     a->t_boot = now;
-#if FW_SUPPLY_SWITCH
     fw_mpwr_init(&a->mpwr, now);
-#endif
     fw_port p = {a, tx_cb, report_cb, log_cb};
     fw_init(&a->core, cfg, &p, now);
     if (cfg->drives_switched) fw_supply(&a->core, now, false); /* the switch is off from every reset (its gate's pull-down): the drives are dark, and the core says so (#512) */
@@ -80,9 +78,7 @@ static void health_fill(fw_app *a, fw_health_t *h) {
 #if FW_FAN
     h->fan = fw_fan_get(&a->fan, a->core.now);
 #endif
-#if FW_SUPPLY_SWITCH
     h->mpwr = fw_mpwr_get(&a->mpwr, a->core.now);
-#endif
     for (int i = 0; i < FW_N; i++) { /* the legs the origin refused as ambiguous (the core's amb, fw_turn_pick): the host names them from this, not from the fault text */
         if (!a->core.leg[i].amb) continue;
         h->amb_mask |= (uint8_t)(1u << i);
@@ -198,7 +194,6 @@ static void light_cmd(fw_app *a, const fw_down *m) {
 }
 #endif
 
-#if FW_SUPPLY_SWITCH
 /* MPWR: the motor supply's level (fw_mpwr.c decides it); the state is answered (MPWRST), a refusal is a REPLY ok=0 with its words. A level that changes
  * the switch is told to the core at once (fw_run.c fw_supply): off, every drive is unpowered and nothing is asked of one; on, the core boots them again
  * by itself, each leg waiting for its own drive's power-up. The host sends the MPWR and watches the state: nothing else is its part */
@@ -236,12 +231,6 @@ static void mpwr_cmd(fw_app *a, double now, const fw_down *m) {
     a->io.usb_write(a->io.ctx, out, n, false);
 }
 
-#else
-static void mpwr_cmd(fw_app *a, double now, const fw_down *m) {
-    a->ack = m->seq;
-    reply(a, m->seq, false, "motor power: no supply switch on this machine");
-}
-#endif
 
 /* the board's own outputs: the fan, the lamp, the motor supply's switch */
 static void output_cmd(fw_app *a, double now, const fw_down *m) {

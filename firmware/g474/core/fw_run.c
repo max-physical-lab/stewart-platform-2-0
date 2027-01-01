@@ -79,8 +79,6 @@ void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now) {
  * reference of the next reboot), the fault stops the drives' targets as a silent drive does */
 void fw_drives_silent(fw_t *f, unsigned mask, const char *m) {
     fw_q_forget(f, mask);
-    /* no supply switch to watch: a drive that went silent may have lost its power, so its next boot (POWER reboot) waits its power-up out and disables it */
-    if (!FW_SUPPLY_SWITCH) f->fresh_mask |= mask;
     /* no target either: a drive that lost its supply comes back enabled with its count at 0, and an F5 of the old target would turn it there */
     for (int i = 0; i < FW_N; i++)
         if (mask >> i & 1) f->leg[i].target = NAN, f->leg[i].hold_wait = false;

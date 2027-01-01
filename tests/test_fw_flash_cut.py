@@ -131,9 +131,9 @@ def test_a_caller_whose_group_is_killed_mid_write_leaves_the_flash_and_the_hub_s
 
 def test_a_cut_flash_is_finished_by_the_next_run_with_no_image_named(tmp_path):
     env, log, pend = _rig(
-        tmp_path, 'echo "flash $*" >> LOG\necho "machine $SP2_MACHINE" >> LOG\n', loaded=False
+        tmp_path, 'echo "flash $*" >> LOG\necho "machine $SP2_BUILD_MACHINE" >> LOG\n', loaded=False
     )  # (the hub is not in launchd: the worker that stopped it was killed)
-    env.pop("SP2_MACHINE", None)
+    env.pop("SP2_BUILD_MACHINE", None)
     img = _firmware_image(tmp_path / "img.bin")
     pend.parent.mkdir(parents=True)
     pend.write_text(f"{img}\n")
@@ -294,7 +294,7 @@ def test_the_dfu_write_survives_a_sigterm_to_its_group_and_a_closed_pipe(tmp_pat
     )
     img = tmp_path / "img.bin"
     img.write_bytes(STEWART)
-    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "SP2_MACHINE": "stewart"}
+    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "SP2_BUILD_MACHINE": "stewart"}
     p = subprocess.Popen(
         ["sh", str(ROOT / "firmware/g474/flash.sh"), "--no-port-wait", str(img)],
         env=env,
@@ -335,7 +335,7 @@ def test_the_write_is_judged_by_dfu_utils_status_or_its_success_line(tmp_path, l
     )
     img = tmp_path / "img.bin"
     img.write_bytes(STEWART)
-    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "SP2_MACHINE": "stewart"}
+    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "SP2_BUILD_MACHINE": "stewart"}
     p = subprocess.run(
         ["sh", str(ROOT / "firmware/g474/flash.sh"), "--no-port-wait", str(img)],
         env=env,
@@ -372,7 +372,7 @@ def test_nothing_is_written_to_a_board_the_image_is_not_for(tmp_path, image, nam
     )
     img = tmp_path / "img.bin"
     img.write_bytes(image)
-    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "SP2_MACHINE": named}
+    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "SP2_BUILD_MACHINE": named}
     p = subprocess.run(
         ["sh", str(ROOT / "firmware/g474/flash.sh"), "--no-port-wait", str(img)],
         env=env,
@@ -450,7 +450,7 @@ def test_a_board_whose_size_register_does_not_read_is_judged_by_its_dfu_layout(t
     )
     img = tmp_path / "img.bin"
     img.write_bytes(image)
-    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "SP2_MACHINE": named}
+    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "SP2_BUILD_MACHINE": named}
     p = subprocess.run(
         ["sh", str(ROOT / "firmware/g474/flash.sh"), "--no-port-wait", str(img)],
         env=env,

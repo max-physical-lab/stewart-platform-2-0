@@ -104,13 +104,13 @@ static inline void ud_serve(uw *w, ubus *b, const fw_frame *fr) {
         ud_reply(w, leg, p, 7);
         break;
     case 0x40: p[0] = 0x40; p[1] = 0x12; p[2] = 1; p[3] = 0; p[4] = 9; ud_reply(w, leg, p, 5); break; /* (a real drive's: 40 12 01 00 09 + crc) */
-    case 0x8C: case 0x82: case 0x83: case 0x95: case 0x4A: case 0x96: case 0x9D: case 0x98: case 0x01: {
+    case 0x8C: case 0x82: case 0x83: case 0x95: case 0x4A: case 0x96: case 0x9D: case 0x98: case 0x01: case 0x84: case 0x9B: {
         bool ok = d->refuse != code;
         if (ok) {
             d->writes++;
             if (code == 0x96) ud_store(d, 0x96, fr->d[1], fr->d + 2, 4);
             else if (code == 0x8C) ud_store(d, code, -1, fr->d + 1, 2);
-            else if (code == 0x82 || code == 0x4A) ud_store(d, code, -1, fr->d + 1, 1);
+            else if (code == 0x82 || code == 0x4A || code == 0x84 || code == 0x9B) ud_store(d, code, -1, fr->d + 1, 1);
             else if (code == 0x83) ud_store(d, code, -1, fr->d + 1, 2);
             else if (code == 0x95) ud_store(d, code, -1, fr->d + 1, 3);
             else if (code == 0x9D) ud_store(d, code, -1, fr->d + 1, 5); /* on, time hi lo, err hi lo */

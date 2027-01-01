@@ -20,7 +20,7 @@ DFU_S=${DFU_S:-90} # the first drill took 35.5 s (twice: 35.63, 35.50), not the 
 # firmware/g474/src/hal_halt.c now writes the 512 ms period itself, so ~3.5 s is the expectation again; 90 s still covers an image without that (2.5x the measured 35.5 s). The path is told by what appears first, not by the time.
 for image in "$drill" "$good"; do [ -f "$image" ] || { echo "no such file: $image (nothing written)" >&2; exit 1; }; done
 cmp -s "$drill" "$good" && { echo "drill and good image are the same file" >&2; exit 1; }
-export SP2_MACHINE=stewart # (the drill's images and board)
+export SP2_BUILD_MACHINE=stewart # (the drill's images and board)
 restore() { # the EXIT trap while the drill image may be on the board
     status=$?
     set +e                 # (a closed pipe fails the echoes, never the write)

@@ -149,9 +149,6 @@ void fw_boot_restart(fw_t *f, int i) {
 /* when a powering-up drive's wait ends (fw_cfg.h): FW_UP_READY after it first said enabled; one that answers and has not said so, FW_UP_HEARD after its
  * first answer; one that has not answered, at its up_by (its boot then asks it: its misses are the no-reply fault, its first answer starts the wait) */
 double fw_up_end(const fw_leg *l) {
-#if !FW_SUPPLY_SWITCH
-    return isnan(l->up_heard) ? l->up_by : l->up_heard + FW_MPWR_UP_S; /* (fw_boot_start) */
-#endif
     if (!isnan(l->up_en)) return l->up_en + FW_UP_READY;
     if (!isnan(l->up_heard)) return l->up_heard + FW_UP_HEARD;
     return l->up_by;
@@ -179,7 +176,6 @@ static void drive_off(fw_t *f, int i) {
 /* a fresh drive answered its 0x3A (`enabled`): its times are kept; true while its power-up is still waited out (asked again FW_UP_POLL later, nothing written) */
 static bool up_waits(fw_t *f, int i, bool enabled) {
     fw_leg *l = &f->leg[i];
-    if (!FW_SUPPLY_SWITCH && isnan(l->up_heard) && !enabled) f->fresh_mask |= 1u << i;
     if (isnan(l->up_heard)) l->up_heard = f->now;
     l->enabled = enabled;
     if (enabled && isnan(l->up_en)) l->up_en = f->now; /* its power-up runs on FW_UP_READY from here (fw_cfg.h: what is written before its end is undone) */
@@ -196,20 +192,6 @@ void fw_up_given_up(fw_t *f, int i) {
 
 void fw_boot_start(fw_t *f) {
     f->boot_sent = true;
-#if !FW_SUPPLY_SWITCH
-    /* nobody says when a drive got its supply, so every boot waits: nothing is written to a drive until FW_MPWR_UP_S after its first
-     * answer. Only one that answers disabled first is fresh (full provisioning: a drive powered with the controller says so from 0.90
-     * to 1.07 s after its supply). One enabled from its first answer is holding across a controller reset, however late that answer:
-     * adopted, never disabled. The fault that ends that boot is left by commands alone: POWER release, reboot each leg, enable. */
-    f->up_at = f->now;
-    f->reboot_mask = FW_ALL_LEGS; /* every boot is under way: a fault of one leg's does not stop the other's */
-    for (int i = 0; i < FW_N; i++) {
-        fw_leg *l = &f->leg[i];
-        l->up = true;
-        l->up_heard = l->up_en = NAN;
-        l->up_by = f->now + FW_BOOT_UP_S;
-    }
-#endif
     for (int i = 0; i < FW_N; i++) boot_step(f, i);
 }
 
@@ -481,8 +463,7 @@ void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {
         if (!l->up) return; /* (its wait ended while this was out) */
         if (up_waits(f, i, r->val != 0)) return; /* still powering up: asked again, nothing written */
         up_over(f, i, l->enabled);
-        if (l->enabled && !FW_SUPPLY_SWITCH && !(f->fresh_mask >> i & 1)) adopt(f, i);
-        else if (l->enabled) drive_off(f, i); /* its power-up state: disabled first (then the boot from its 0x3A, which must read 0) */
+        if (l->enabled) drive_off(f, i); /* its power-up state: disabled first (then the boot from its 0x3A, which must read 0) */
         else next_step(f, i, 1); /* disabled at the end of the wait: this was its B_ENQ's answer */
     } else if (kind == RQ_STALL_RD) { /* already so: no write (C4) */
         bool same = r->body[0] == FW_STALL_ON && ((r->body[1] << 8) | r->body[2]) == FW_STALL_TIME &&

@@ -162,11 +162,9 @@ static uint8_t *machine_tails(uint8_t *p, const fw_health_t *h) {
     p = u16(p, h->fan.duty);
     p = u8(p, h->fan.kick);
 #endif
-#if FW_SUPPLY_SWITCH
     p = u8(p, h->mpwr.on); /* the motor tail: after the fan's, so each older layout still decodes */
     p = u32(p, h->mpwr.ms);
     p = u16(p, h->mpwr.dwell_ms);
-#endif
     (void)h;
     return p;
 }

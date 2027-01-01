@@ -3,11 +3,11 @@
 # (platformio.ini). -D_DEFAULT_SOURCE: glibc hides M_PI under strict -std=c99 (macOS does not), so Linux builds need it. -ffp-contract=off: no fused multiply-add, so every double operation is the IEEE one the
 # Python model does (the parity tests compare bits).
 CC ?= cc
-MACHINE ?= stewart
-FLAGS := -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Imachines/$(MACHINE) -Itest -Iinclude $(CFLAGS)
+SP2_BUILD_MACHINE ?= stewart
+FLAGS := -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Imachines/$(SP2_BUILD_MACHINE) -Itest -Iinclude $(CFLAGS)
 # (one directory per machine: objects of one are never another's)
-B := build/$(MACHINE)
-BP := build-prof/$(MACHINE)
+B := build/$(SP2_BUILD_MACHINE)
+BP := build-prof/$(SP2_BUILD_MACHINE)
 CORE := $(wildcard core/*.c)
 OBJ := $(CORE:core/%.c=$(B)/%.o)
 # (BP: the core built with -DHAL_PROF, the measurement hooks in, #939)
@@ -40,7 +40,7 @@ $(BP)/fwprobe: test/probe_prof.c test/probe_scn.h $(wildcard test/ut*.h) include
 probe: $(BP)/fwprobe
 	$(BP)/fwprobe
 
-$(B)/fwtest: $(UT) test/ut.h $(wildcard test/*.h) src/hal_pwm.c src/hal_mpwr.c src/hal_halt.c machines/$(MACHINE)/board.h $(OBJ) $(STAMP) | $(B)
+$(B)/fwtest: $(UT) test/ut.h $(wildcard test/*.h) src/hal_pwm.c src/hal_mpwr.c src/hal_halt.c machines/$(SP2_BUILD_MACHINE)/board.h $(OBJ) $(STAMP) | $(B)
 	$(CC) $(FLAGS) $(UT) $(OBJ) -lm -o $@
 
 $(B)/libg474sim.$(SHLIB): $(SIM) $(OBJ) $(wildcard test/*.h) $(STAMP) | $(B)
@@ -53,10 +53,10 @@ $(BP):
 	mkdir -p $(BP)
 
 # every machine's unit tests (one directory each under machines/), or the one named on the command line
-TESTED := $(if $(filter command,$(origin MACHINE)),$(MACHINE),$(notdir $(wildcard machines/*)))
+TESTED := $(if $(filter command,$(origin SP2_BUILD_MACHINE)),$(SP2_BUILD_MACHINE),$(notdir $(wildcard machines/*)))
 test: $(TESTED:%=test-%)
 test-%:
-	$(MAKE) MACHINE=$* unit
+	$(MAKE) SP2_BUILD_MACHINE=$* unit
 
 unit: $(B)/fwtest asan probe
 	$(B)/fwtest
@@ -64,8 +64,8 @@ unit: $(B)/fwtest asan probe
 # the same unit tests under AddressSanitizer and UBSan (#564, #565: fw_boot's step_of read one past its table after a leg's boot was over, and only
 # a sanitizer saw it). CFLAGS from the environment is appended to FLAGS above.
 asan:
-	CFLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined" $(MAKE) B=build-asan/$(MACHINE) build-asan/$(MACHINE)/fwtest
-	build-asan/$(MACHINE)/fwtest
+	CFLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined" $(MAKE) B=build-asan/$(SP2_BUILD_MACHINE) build-asan/$(SP2_BUILD_MACHINE)/fwtest
+	build-asan/$(SP2_BUILD_MACHINE)/fwtest
 
 clean:
 	rm -rf build build-asan build-prof
