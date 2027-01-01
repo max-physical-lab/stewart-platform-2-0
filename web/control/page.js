@@ -72,6 +72,7 @@ import { has, targetHint } from './status.js';
 import { viewCube } from 'hwc/operator/viewcube.js';
 import { makeDesk } from 'hwc/control/win/desk.js';
 import { phoneShell } from 'hwc/control/win/phone.js';
+import { uncovered } from 'hwc/control/win/uncovered.js';
 import { fanPanel } from 'hwc/control/panels/fan.js';
 import { recorderPanel } from 'hwc/control/panels/recorder.js';
 import { makePlayback, replaying } from 'hwc/control/playback/index.js';
@@ -81,11 +82,12 @@ import { createPageState } from 'hwc/control/state/pageState.js';
 export function build(app, link, first) {
   const ghost = makeGhost(app), feed = makeFeed(); // the target
   // build()'s own, set once below and read by build's closures only (bar: the bar card; lib: the Components card)
-  let bar = null, lib = null, playback = null; // playback: the Recorder's (web/control/playback/), made once the bus is
+  let bar = null, lib = null, playback = null, both = null, refit = /** @type {(smooth?: boolean) => void} */ (() => {}); // playback: the Recorder's (web/control/playback/), made once the bus is
   const hubs = hubSwitch({ onSwitch: (h) => link.retarget(h.port) }); // top center: SIM | REAL, this tab's machine (hubswitch.js); a press moves the line
+  // the console, the switcher, Components, the two-machine strip, and while a recording plays its bar alone: fixed, nothing laid over them
+  const band = () => (document.body.dataset.replaying ? [playback?.bar.root] : [bar?.root, hubs.root, both?.strip, lib?.fab]);
   const desk = library(makeDesk({ plan: PLAN, registry, key: 'stewart.layout', obstacles: () => [bar?.root, document.querySelector('.viewcube')].filter(Boolean),
-    // the console, the switcher, Components, and while a recording plays its bar alone: fixed, nothing laid over them
-    band: () => (document.body.dataset.replaying ? [playback?.bar.root] : [bar?.root, hubs.root, lib?.fab]) }), { registry, key: 'stewart.library' });
+    band }), { registry, key: 'stewart.library' });
   // build()'s own, read by build's closures only: ball (the simulated ball, rebuilt on a new plant), plateTop (its plant's height, hello),
   // shown (the last drawn pose and joints, the redraw check). The host facts live in the store (state/pageState.js) and are read
   // through helloOf/modesOf/powered below: a second copy of one could disagree with the gate about power, modes or the last hello.
@@ -195,7 +197,7 @@ export function build(app, link, first) {
   const rebuilt = () => modeCtl.rebuilt();
   const setMode = (m, send = true) => modeCtl.set(m, send);
 
-  const both = juxtapose(app); // the other machine beside this one, view only (View menu)
+  both = juxtapose(app, { changed: () => refit(true) }); // the other machine beside this one, view only (View menu)
   bar = makeConsole({ extra: [both.toggle], machine: pill, lease: lease.root, tabs: lib.phone, palette: pal.button, gate,
     icons: icon, tools: TOOLS,
     help: HELP_TEXT, helpSummary: 'Help: mouse, keys, Disturb', themeKey: THEME_KEY,
@@ -231,10 +233,11 @@ export function build(app, link, first) {
   document.body.append(pause.badge);
   viewCube(app.v, camera);
   desk.ready(); // bottom right
-  // build()'s own, late-bound: phoneShell's onCover needs refit before frameIn returns it; read by that callback only
-  let refit = () => {};
-  const phone = phoneShell({ desk: document.querySelector('.desk'), bar: bar.root, onCover: () => refit(), groups: phoneGroups(PLAN), key: 'stewart.phone' });
-  refit = frameIn(app.v, phone.cover); // a phone: the part its windows leave; else centered under them
+  const root = /** @type {HTMLElement} */ (document.querySelector('.desk'));
+  const phone = phoneShell({ desk: root, bar: bar.root, onCover: () => refit(), groups: phoneGroups(PLAN), key: 'stewart.phone' });
+  const free = uncovered({ desk: root, band, onChange: () => refit(true) });
+  // the machine where no window lies over it: a phone's sheets (phone.js), else the desk's windows and band (uncovered.js)
+  refit = frameIn(app.v, () => phone.cover() ?? free.cover()); // refit is read by the callbacks above only
 
   // The page's per-host state, cleared in one place: when the line goes away (down) the lease and the power are the last session's, not
   // the next host's, and no window keeps a status line (a refusal, a thrown ValueError) from the old session (#245, #241). Each hello
