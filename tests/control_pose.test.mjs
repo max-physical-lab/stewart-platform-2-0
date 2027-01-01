@@ -110,12 +110,12 @@ test('inside the dragged slider\'s fresh wall the target moves at once; the host
   p.ranges(WALLS);
   drag(ranges, 2, 20.25);
   assert.deepEqual(p.pose(), [0, 0, Z + 20.25, 0, 0, 0]); // no answer yet: taken (sure)
-  assert.deepEqual(calls.shown.at(-1).plate, [0, 0, Z + 20.25, 0, 0, 0]);
-  assert.ok(calls.shown.at(-1).legs); // trailing: the last that closed, while it is asked
+  assert.deepEqual(calls.shown.at(-1).pose, [0, 0, Z + 20.25, 0, 0, 0]);
+  assert.ok(calls.shown.at(-1).joints); // trailing: the last that closed, while it is asked
   await tick();
   drag(ranges, 0, 4); // a second axis off the walls' target: not covered, the host decides
   assert.deepEqual(p.pose(), [0, 0, Z + 20.25, 0, 0, 0]);
-  assert.equal(calls.shown.at(-1).legs, null);
+  assert.equal(calls.shown.at(-1).joints, null);
   await tick();
   answer({ ok: true, joints: J });
   await tick();
@@ -131,7 +131,7 @@ test('a pose the host refuses leaves the target at the last it closed, and says 
   assert.deepEqual(p.pose(), [3, 0, Z, 0, 0, 0]);
   assert.match(p.root.textContent, /Out of reach/);
   assert.deepEqual(calls.pose.at(-1)[0], [3, 0, Z, 0, 0, 0]); // nothing unreachable was sent
-  assert.deepEqual(calls.shown.at(-1).plate, [3, 0, Z, 0, 0, 0]); // the ghost on the target
+  assert.deepEqual(calls.shown.at(-1).pose, [3, 0, Z, 0, 0, 0]); // the ghost on the target
 });
 
 test('a sure target the host refuses after all goes back to the last it closed, settled and walled there', async () => {
@@ -178,7 +178,7 @@ test('a reconnect (hello: home, then the mode set again) forgets the host\'s ans
   assert.equal(calls.asked.length, n + 1); // asked anew, once
   assert.equal(calls.ask.length, asks + 1); // its walls, once
   assert.deepEqual(p.pose(), [3, 0, Z, 0, 0, 0]);
-  assert.ok(calls.shown.at(-1).legs);
+  assert.ok(calls.shown.at(-1).joints);
   assert.doesNotMatch(p.root.textContent, /Couldn't check the target/);
 });
 
@@ -207,7 +207,7 @@ test('entering a slider mode redraws the target: a pose still awaiting its answe
   p.idle();
   p.redraw();
   assert.equal(+boxes[1].value, 0); // the sliders back on the target
-  assert.deepEqual(calls.shown.at(-1).plate, HOME);
+  assert.deepEqual(calls.shown.at(-1).pose, HOME);
   answer({ ok: true, joints: J }); // its late answer: dropped with the mode
   await tick();
   assert.deepEqual(p.pose(), HOME);

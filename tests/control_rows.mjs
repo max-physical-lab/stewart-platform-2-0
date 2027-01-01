@@ -19,13 +19,4 @@ export function useVerbRows() { setVerbs(VERB_ROWS); }
 beforeEach(() => inflight.clear());
 export function confirmed(frame) { inflight.frame(frame); return frame; }
 
-// The Machine card's machine arguments (hwc/control/power.js powerCard: recovery, checking, titles), as page.js builds it:
-// a test building the card on its own passes ...POWER_RIG so the card is this machine's, calibrate button and all.
-import { calibrateButton, calibrating, dismissButton, failureOf, lost, offered, restartButton, slidOf, stepOf, trouble } from '../web/control/power/recovery.js';
-
-export const POWER_RIG = {
-  recovery: { calibrateButton, dismissButton, restartButton, calibrating, trouble, failureOf, offered, slidOf, stepOf, lost },
-  checking: 'Checking the legs: the plate moves about 3 mm',
-  titles: { enable: 'Hold here with the motors on. From off, the plate first moves about 3 mm and back',
-    release: 'Let go of the plate', motorOn: "Cut the motors' power: the plate sinks" },
-};
+export { POWER_RIG } from '../web/control/power/rig.js'; // the Machine window's arguments, the same object page.js hands it

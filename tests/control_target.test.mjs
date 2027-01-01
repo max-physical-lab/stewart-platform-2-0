@@ -35,7 +35,7 @@ import { J, closes, flush, key, legsOf, reach, reply, rng, world } from './contr
 
 // (f) over the drawn plate and note: f = {plate, note, input, out, bad} carried between events
 function flicker(w, ev, before, s, f) {
-  const plate = w.shown ? key(w.shown.plate) : null, was = f.plate, wasNote = f.note;
+  const plate = w.shown ? key(w.shown.pose) : null, was = f.plate, wasNote = f.note;
   f.plate = plate;
   f.note = w.note;
   // the sliders' pose again is no new input (target.js ignores it; so does a sure one on a sure pose)
@@ -75,11 +75,11 @@ function check(w, ev, before, f) {
   assert.ok(open.length <= 1, `(d) ${open.length} in flight after ${ev}`);
   const { shown } = w;
   flicker(w, ev, before, s, f);
-  if (s.active && shown?.legs) {
-    const legs = legsOf(shown.legs);
-    assert.ok(closes(shown.legs[0].map((x) => x * 100)), `(a) legs of a pose that does not close after ${ev}`);
-    const own = legs === `${shown.plate[0]},${shown.plate[1]}`;
-    assert.ok(own || open.length || w.due(), `(a) legs ${legs} under plate ${shown.plate} with nothing asked after ${ev}`);
+  if (s.active && shown?.joints) {
+    const legs = legsOf(shown.joints);
+    assert.ok(closes(shown.joints[0].map((x) => x * 100)), `(a) legs of a pose that does not close after ${ev}`);
+    const own = legs === `${shown.pose[0]},${shown.pose[1]}`;
+    assert.ok(own || open.length || w.due(), `(a) legs ${legs} under plate ${shown.pose} with nothing asked after ${ev}`);
     assert.ok(own || (f.okPose && legs === legsOf(J(f.okPose))), `(a) trailing legs ${legs}, not the newest the target passed (${f.okPose}) on ${JSON.stringify(ev)}`);
   }
   assert.ok(s.at >= before.at, `(e) the target went back to an older input (${before.at} -> ${s.at}) on ${JSON.stringify(ev)}`);
@@ -122,11 +122,11 @@ async function quiesce(w, f) { // answer as the model host until nothing is aske
   const s = w.T.state(), { shown } = w;
   assert.ok(!w.open().length && !w.due(), 'never quiet');
   if (!s.active) return;
-  assert.equal(key(shown.plate), key(s.good), '(b) plate is the target');
-  assert.equal(!!shown.legs, !!s.vGood?.ok, '(b) legs iff the target closed');
-  if (shown.legs) assert.equal(legsOf(shown.legs), `${s.good[0]},${s.good[1]}`, '(b) the target\'s legs');
+  assert.equal(key(shown.pose), key(s.good), '(b) plate is the target');
+  assert.equal(!!shown.joints, !!s.vGood?.ok, '(b) legs iff the target closed');
+  if (shown.joints) assert.equal(legsOf(shown.joints), `${s.good[0]},${s.good[1]}`, '(b) the target\'s legs');
   assert.ok(s.vP && (s.vP.ok || s.vGood), '(c) the pose shown is answered');
-  if (s.vP.ok) assert.equal(key(shown.plate), key(s.P.pose), '(b) a closed latest input is the plate');
+  if (s.vP.ok) assert.equal(key(shown.pose), key(s.P.pose), '(b) a closed latest input is the plate');
   assert.equal(w.note, noteOf(s.vP), '(c) the note is the latest input\'s verdict');
   assert.equal(/Couldn't check the target/.test(w.note), !!s.vP.noAnswer, '(c) the no-answer note iff none came');
   if (f.okPose) assert.ok(closes(s.good) || s.vGood?.noAnswer, `(e) at rest on ${s.good}, a refused pose`);
@@ -151,7 +151,7 @@ async function run(seed, steps) {
   };
   redraw();
   await flush();
-  f.plate = key(w.shown.plate);
+  f.plate = key(w.shown.pose);
   for (i = 0; i < steps; i++) {
     const before = { ...w.T.state(), good: w.target() }, r = R(), sent0 = w.streams.length, t0 = w.targets.length;
     f.i = i;
@@ -202,7 +202,7 @@ async function run(seed, steps) {
       ev = { kind: 'quiesce' };
       if (!mode) continue; // (g) at rest is Stream's
       await quiesce(w, f);
-      f.plate = w.shown ? key(w.shown.plate) : null;
+      f.plate = w.shown ? key(w.shown.pose) : null;
       f.note = w.note;
       f.out = 0; // answers closed (or not) in there: a new window
       continue;

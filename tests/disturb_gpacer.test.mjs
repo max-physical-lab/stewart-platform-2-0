@@ -2,7 +2,7 @@
 // time; stop() ends the timer, the beat and the queued vector, so nothing follows a stop.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { policy } from 'hwc/control/policy.js';
+import { timing } from '../web/control/timing.js';
 import { makePacer } from '../web/control/disturb/gpacer.js';
 import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
@@ -11,7 +11,7 @@ install();
 useVerbRows(); // the stream message is a verb row: the rows the page ships
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const gap = policy.gesture.send + 40;
+const gap = timing.gesture.send + 40;
 
 test('the first vector goes at once; a vector pushed inside the send gap waits for its time, and the newest one is the one sent', async () => {
   const sent = [];
@@ -44,6 +44,6 @@ test('stop() ends the beat: a beat set before stop never fires after it', async 
   const p = makePacer(() => {});
   p.beat(() => { beats++; });
   p.stop();
-  await sleep(policy.gesture.beat + 60);
+  await sleep(timing.gesture.beat + 60);
   assert.equal(beats, 0, 'no beat after stop');
 });

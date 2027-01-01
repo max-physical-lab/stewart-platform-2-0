@@ -30,12 +30,10 @@ function setup() {
   const button = bar.querySelector('.more');
   return { bar, button, s, tools, more };
 }
-// the console builds its tools row with these two labels (console.js tools(router): tool('move', 'Drag'), tool('hand', 'Disturb'))
+// the console builds its tools row with this machine's labels (web/control/tools.js)
 test('the tools row the fixture models is labelled as the console labels it: Drag and Disturb', async () => {
-  const { readFileSync } = await import('node:fs');
-  const src = readFileSync(`${process.env.HWC_WEB}/control/console.js`, 'utf8'); // hwc's console (tools/node-test.sh sets HWC_WEB)
-  assert.match(src, /tool\('move', 'Drag'\)/, 'console.js labels the move tool Drag');
-  assert.match(src, /tool\('hand', 'Disturb'\)/, 'console.js labels the hand tool Disturb');
+  const { TOOLS } = await import('../web/control/tools.js');
+  assert.deepEqual(TOOLS.map((t) => t.label), ['Drag', 'Disturb']);
   const { s } = setup();
   assert.equal(s.button('move').textContent, 'Drag');
   assert.equal(s.button('disturb').textContent, 'Disturb');

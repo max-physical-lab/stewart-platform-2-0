@@ -24,7 +24,7 @@ function dial() {
   const on = (name) => (m) => got.push([name, m]);
   const link = makeLink({ onHello: on('hello'), onFrame: on('frame'), onPlan: on('plan'), onRanges: on('ranges'),
     onRefused: on('refused'), onError: on('error'), onDown: on('down'), onOpen: on('open'), onWarming: on('warming'),
-    onThrow: on('throw'), onPreview: on('preview') });
+    onOther: (m) => got.push([m.type, m.throw]) });
   return { link, sock: sockets.at(-1), got };
 }
 

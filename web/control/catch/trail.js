@@ -2,9 +2,10 @@
 // centers, in the scene's frame (mm), in the actual color --sky. Not in the
 // camera window's shot. No input handling.
 import { policy } from 'hwc/control/policy.js';
+import { timing } from '../timing.js';
 import { token } from 'hwc/shared/tokens.js';
 
-const SPAN = policy.trail.spanS; // s of path kept
+const SPAN = timing.trail.spanS; // s of path kept
 const MAX = 512; // points (frames come at ~60 Hz: room to spare)
 
 // How many of the oldest of n times (ascending) fall out of the last `span` s at t.

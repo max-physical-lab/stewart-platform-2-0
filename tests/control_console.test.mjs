@@ -22,11 +22,12 @@ document.addEventListener = noop;
 const { makeConsole: makeBar } = await import('hwc/control/console.js');
 const { machinePill } = await import('hwc/control/machinepill.js');
 const { icon } = await import('../web/control/disturb/gicons.js');
+const { TOOLS } = await import('../web/control/tools.js');
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const feed = { span: () => 1, setSpan: noop, onSpan: noop };
 const bar = () => makeBar({ onGhost: noop, onRate: noop, feed, onReset: noop, show: [], pause: document.createElement('button'),
-  icons: icon, toolWords: { move: 'Drag the plate to set the target (M)', disturb: 'Disturb: drag, rotate or hit the plate and the ball (D)' },
+  icons: icon, tools: TOOLS,
   help: HELP_TEXT, helpSummary: 'Help: mouse, keys, Disturb', themeKey: THEME_KEY });
 const every = (root) => [root, ...root.querySelectorAll("*")];
 const find = (root, pred) => every(root).find(pred);
@@ -66,7 +67,7 @@ test('a refusal says its words in the status line (role=alert) and a lock does n
 test('a sim has TIME and TOOL; a real machine has neither', () => {
   appended.length = 0;
   const machine = machinePill();
-  const b = makeBar({ onGhost: noop, onRate: noop, feed, onReset: noop, show: [], pause: document.createElement('button'), machine });
+  const b = makeBar({ onGhost: noop, onRate: noop, feed, onReset: noop, show: [], pause: document.createElement('button'), machine, tools: TOOLS });
   const rowOf = (c) => find(appended.find((n) => cls(n, 'console')), (n) => cls(n, 'row') && cls(n, c));
   b.configure({ kMax: 4, disturb: {} }, 'sim');
   assert.deepEqual(['time', 'world'].map((c) => rowOf(c).hidden), [false, false]);
@@ -121,7 +122,7 @@ test('View ▾ is a disclosure; its Reset layout is a kit button', () => {
 // (settle), the readout shows the settled rate, and a change asks the host for it; a double-click asks for 1×
 test('the time scale is a tagged kit range: it settles near a power of two, reads its rate, and a change asks the host', () => {
   const asked = [];
-  const b = makeBar({ onGhost: noop, onRate: (k) => asked.push(k), feed, onReset: noop, show: [], pause: document.createElement('button') });
+  const b = makeBar({ onGhost: noop, onRate: (k) => asked.push(k), feed, onReset: noop, show: [], tools: TOOLS, pause: document.createElement('button') });
   b.configure({ kMax: 64, disturb: false }, 'sim');
   const every2 = [b.root, ...b.root.querySelectorAll("*")];
   const range = every2.find((n) => n.id === 'rate');
@@ -141,7 +142,7 @@ test('the time scale is a tagged kit range: it settles near a power of two, read
 // a double-click on the rate is 1× by the slider itself: the browser's range value goes back to 0 (log2 of 1×) and the host is asked for 1×
 test('a double-click on the time scale resets the slider to 1× (range value 0) and asks the host for 1×', () => {
   const asked = [];
-  const b = makeBar({ onGhost: noop, onRate: (k) => asked.push(k), feed, onReset: noop, show: [], pause: document.createElement('button') });
+  const b = makeBar({ onGhost: noop, onRate: (k) => asked.push(k), feed, onReset: noop, show: [], tools: TOOLS, pause: document.createElement('button') });
   b.configure({ kMax: 64, disturb: false }, 'sim');
   const range = [b.root, ...b.root.querySelectorAll("*")].find((n) => n.id === 'rate');
   range.value = '0.95';
@@ -156,7 +157,7 @@ test('a double-click on the time scale resets the slider to 1× (range value 0) 
 // a machine that cannot run 1× (kMax < 1: logMax < 0): the double-click asks for its fastest, 2^logMax, not 1×
 test('a double-click on the time scale on a machine that cannot run 1× asks for its fastest (2^logMax), not 1×', () => {
   const asked = [];
-  const b = makeBar({ onGhost: noop, onRate: (k) => asked.push(k), feed, onReset: noop, show: [], pause: document.createElement('button') });
+  const b = makeBar({ onGhost: noop, onRate: (k) => asked.push(k), feed, onReset: noop, show: [], tools: TOOLS, pause: document.createElement('button') });
   b.configure({ kMax: 0.5, disturb: false }, 'sim');
   const every2 = [b.root, ...b.root.querySelectorAll("*")];
   const range = every2.find((n) => n.id === 'rate');

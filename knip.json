@@ -3,7 +3,6 @@
   "entry": [
     "web/main.js",
     "web/control/main.js",
-    "web/control/loader.js",
     "web/control/page.js",
     "web/control/script/main.js",
     "web/replay/main.js",

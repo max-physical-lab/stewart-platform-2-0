@@ -13,30 +13,5 @@
     "complexity": {
       "count": 1
     }
-  },
-  "web/control/link.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "web/control/pause.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "web/control/pointer.js": {
-    "complexity": {
-      "count": 1
-    }
-  },
-  "web/control/target.js": {
-    "complexity": {
-      "count": 2
-    }
-  },
-  "web/control/win/layout.js": {
-    "complexity": {
-      "count": 1
-    }
   }
 }

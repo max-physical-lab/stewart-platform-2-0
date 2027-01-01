@@ -51,14 +51,16 @@ import { library, libraryMenu } from 'hwc/control/library.js';
 import { palette } from 'hwc/control/palette.js';
 import { attachPick } from 'hwc/control/pick.js';
 import { makeRouter } from 'hwc/control/pointer.js';
+import { TOOLS } from './tools.js';
 import { posePanel } from 'hwc/control/pose.js';
 import { show } from 'hwc/ui/format.js';
 import { heldWords, setWords, words } from 'hwc/control/hostwords.js';
 import { errorWords, log } from 'hwc/control/plain.js';
-import { calibrateButton, calibrating, dismissButton, failureOf, holdOf, lost, offered, restartButton, slidOf, stepOf, trouble } from './power/recovery.js';
+import { calibrating, holdOf } from './power/recovery.js';
 import { icon } from './disturb/gicons.js';
 import { THEME_KEY } from '../shared/theme-key.js';
 import { powerCard } from 'hwc/control/power.js';
+import { POWER_RIG } from './power/rig.js';
 import { scriptCard } from 'hwc/control/scriptcard.js';
 import { askRanges, goalOf } from 'hwc/control/sync.js';
 import { createModeController, isSlider } from 'hwc/control/state/modeController.js';
@@ -101,16 +103,13 @@ export function build(app, link, first) {
   // the one gate (gate/gate.js; facts read at each ask: the lease and the pause made above it; lock() tells the subscribers); the sliders' send waits for the Go (Move) or the target (Stream)
   const gate = createGate(() => {
     const s = store.get();
-    return { up: s.link, paused: s.paused, off: s.power !== 'on', state: s.power, lead: s.lease, readiness: s.ready, playback: s.playback, calibrating: s.calibrating, held: s.held, row: rowOf };
+    return { up: s.link, paused: s.paused, off: s.power !== 'on', state: s.power, lead: s.lease, readiness: s.ready, playback: s.playback, calibrating: s.calibrating, held: s.held, heldModes: ['balance'], row: rowOf };
   });
   const lease = makeLease({ send: link.send, who: 'playground', up: link.up, refused: (r) => refusals.refused(r) }), pill = machinePill({ name: 'Stewart 2.0', short: 'Stewart' }); // who drives (lease.js); which machine
   const pause = pauseControl((on) => sim('pause', { on }), { busy: () => router.busy(), up: () => link.up(), changed: () => store.setPaused(pause.paused()) }); // the session's: every page shows it
   const sendWhy = (m = modeOf()) => gate.why(m === 'move' ? 'move' : 'stream');
-  const power = powerCard(desk, link.send, { gate,
-    recovery: { calibrateButton, dismissButton, restartButton, calibrating, trouble, failureOf, offered, slidOf, stepOf, lost },
-    checking: 'Checking the legs: the plate moves about 3 mm',
-    titles: { enable: 'Hold here with the motors on. From off, the plate first moves about 3 mm and back',
-      release: 'Let go of the plate', motorOn: "Cut the motors' power: the plate sinks" } }), recorder = recorderPanel(desk, link.send, gate, { play: (n) => playback.enter(n), exit: () => playback.exit() }); // recorder: its window is in the Components menu, off the first desk
+  const power = powerCard(desk, link.send, { gate, ...POWER_RIG }),
+    recorder = recorderPanel(desk, link.send, gate, { play: (n) => playback.enter(n), exit: () => playback.exit() }); // recorder: its window is in the Components menu, off the first desk
   const fan = fanPanel(desk, link.send, gate); // the cooling fan (panels/fan.js): in the Components menu, off the first desk
   let pose = null; // build()'s own, late-bound: built below, and the wiring above reads it only inside its callbacks
   const targetReason = reasonSlot(); // the Target window's one reason line (notice/index.js): lanes by card order, top to bottom: pose 0, move 1, script 2, auto 3
@@ -133,7 +132,7 @@ export function build(app, link, first) {
   const camera = orbit(app.v);
   const slider = (m) => isSlider(m, ['stream', 'move']); // the target is the sliders' (this machine's slider modes)
   // the one owner of a press on the 3D view (pointer.js): Drag where the plate can be dragged, Disturb elsewhere
-  const router = makeRouter(app.v.renderer.domElement, { controls: camera.controls, canMove: () => slider(modeOf()) && !sendWhy(),
+  const router = makeRouter(app.v.renderer.domElement, { tools: TOOLS, controls: camera.controls, canMove: () => slider(modeOf()) && !sendWhy(),
     why: () => (slider(modeOf()) ? sendWhy() : 'Drag edits the target in Stream or Move mode'), say: (m) => bar?.say(m) });
   router.onCancel(() => W.get('target').cancel()); // Escape: a pending Go is dropped, never sent (the target window's cancel)
   let pick = null; // build()'s own, late-bound: attachPick needs partView.show (showparts.js), whose callback reads pick only after it is attached
@@ -144,7 +143,7 @@ export function build(app, link, first) {
   const sw = modeSwitch({ modes: has('mode') ? modeList(first) : [], onMode: (m) => setMode(m) }); // the host's modes, at the top of Pose control; none on a rig without the mode row
   const sim = (action, values = {}) => cmd.run(link.send, 'sim', action, values, (r) => refusals.refused(r)); // the simulated world's
   const catcher = makeCatch(app, { sim, desk, feed });
-  const poseCtl = poseControl(desk, { sw, pose, script, ballDash: catcher.panel, slot: targetReason });
+  const poseCtl = poseControl(desk, { sw, pose, script, dash: catcher.panel, slot: targetReason });
   const disturbs = makeDisturb(app, { send: link.send, desk, feed, router, gate }); // the world's hands: drag, rotate, hit (their gestures are the Disturb tool's)
   lib = libraryMenu(desk, registry);
   const pal = palette({ windows: { item: (id) => desk.tabs.item(id), open: (id) => desk.tabs.open(id) }, leave: () => playback?.exit() }); // Components (library.js); ⌘K (palette.js)
@@ -180,9 +179,9 @@ export function build(app, link, first) {
   // the target's stream: paused, nothing is sent (state/targetController.js)
   const stream = (p) => target.stream(p);
   // the page's mode and its side effects on the windows (state/modeController.js; its table: tests/control_mode_controller.test.mjs)
-  const modeCtl = createModeController({ store, sliderModes: ['stream', 'move'], catcherMode: 'balance', fx: {
+  const modeCtl = createModeController({ store, sliderModes: ['stream', 'move'], fx: {
     knows: (m) => modesOf().includes(m) || m === 'idle', // the host's modes (hello); idle is the page's own fallback when the host lists none
-    pick: (m) => poseCtl.select(m), moveShow: (on) => move.show(on), catcherShow: (on) => catcher.show(on),
+    pick: (m) => poseCtl.select(m), moveShow: (on) => move.show(on), modeShow: (m) => catcher.show(m === 'balance'), // the Pitcher's window belongs to Balance
     machineReset: () => power.reset('…'), moveCancel: () => move.cancel(), scriptCancel: () => script.cancel(),
     sendMode: (m) => cmd.run(link.send, 'mode', null, { mode: m }, (r) => refusals.refused(r)), // the send begins its wait (inflight.js)
     hint: (m) => pose.hint(targetHint(m, sendWhy(m))), redraw: () => pose.redraw(), streaming: (on) => {
@@ -196,7 +195,7 @@ export function build(app, link, first) {
   const setMode = (m, send = true) => modeCtl.set(m, send);
 
   bar = makeConsole({ machine: pill, lease: lease.root, tabs: lib.phone, palette: pal.button, gate,
-    icons: icon, toolWords: { move: 'Drag the plate to set the target (M)', disturb: 'Disturb: drag, rotate or hit the plate and the ball (D)' },
+    icons: icon, tools: TOOLS,
     help: HELP_TEXT, helpSummary: 'Help: mouse, keys, Disturb', themeKey: THEME_KEY,
     onGhost: (on) => ghost.visible(on && powered()),
     onRate: (k) => sim('timescale', { k }), // the session's: every page shows it (frames)
@@ -429,12 +428,17 @@ export function build(app, link, first) {
       move.record(m.data);
     }, // the record of this page's Go
     ranges: (r) => pose.ranges(r), // this page's sliders' walls
-    thrown: (t) => catcher.thrown(t), // any page's throw, with the host's arc
-    preview: (t) => catcher.preview(t), // this page's aim
     readiness: (r) => {
       store.setReady(newer(store.get().ready, r));
     }, // the modes that may run, anew (a reply carries `to`: the hub delivers it only to that page, hwc/serve/app.py:123, merged the same way; the broadcast push has none)
-    cal: (m) => inflight.reply(`${m.type}.${m.action}`), // a calibration verb's reply: how the job goes is in the frames
+    other: (m) => { // this machine's own message types
+      if (m.type === 'throw')
+        catcher.thrown(m.throw); // any page's throw, with the host's arc
+      else if (m.type === 'preview')
+        catcher.preview(m.throw); // this page's aim
+      else if (m.type === 'cal' || m.type === 'calrun')
+        inflight.reply(`${m.type}.${m.action}`); // a calibration verb's reply: how the job goes is in the frames
+    },
     ended: (m) => script.ended(m), // the run this page asked says how it ended
     recorded: (m) => {
       recorder.recorded();
