@@ -34,7 +34,7 @@ def _session(q_seen=None, fresh=True, machine=None, keeper=None, age=None):
     q_cam = np.zeros(6) if q_seen is None else np.asarray(q_seen, float)
     host = SimpleNamespace(
         t=0.0,
-        camera=SimpleNamespace(fresh=lambda t: pose, age=lambda t: age),
+        finder=SimpleNamespace(camera=SimpleNamespace(fresh=lambda t: pose, age=lambda t: age)),
         ik=SimpleNamespace(reach=lambda p: (q_cam, np.ones(6, bool))),
     )
     s = SimpleNamespace(

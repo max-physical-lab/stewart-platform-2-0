@@ -28,6 +28,7 @@ from host.served import realbuild
 from host.served.reallive import RealLive
 from host.served.realsession import Session
 from tests.calfixtures import seed_cal
+from tests.livestub import LeaseStub
 
 GOOD = {
     "version": 1,
@@ -281,7 +282,7 @@ def test_the_relink_claims_before_each_open_and_releases_a_refused_try(tmp_path,
         machsel.parse("real:sn:D6B0C1"),
         {},
         lambda m: None,
-        None,
+        LeaseStub(),
         1.0,
     )
     try:

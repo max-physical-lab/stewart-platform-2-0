@@ -84,7 +84,7 @@ def test_every_host_builds_its_stop_admission_with_the_same_collaborators():
     sites = [
         str(p.relative_to(root.parent))
         for p in root.rglob("*.py")
-        if re.search(r"\bStopAdmission\(", p.read_text(encoding="utf-8"))
+        if re.search(r"(?<!class )\bStopAdmission\(", p.read_text(encoding="utf-8"))
     ]
     assert sites == ["host/served/reallive.py"], (
         f"StopAdmission is constructed at {sites}: each host must wire the same Stop collaborators"

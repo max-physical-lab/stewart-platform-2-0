@@ -92,7 +92,7 @@ def _session(g: FakeG474):
     s = SimpleNamespace(
         keeper=None,  # the session's pose keeper: none while the session has no reference to keep (basis reads it for a leg with no q_ref sent)
         clock=SimpleNamespace(now=lambda: t[0], sleep=sleep),
-        host=SimpleNamespace(enc=object(), camera=SimpleNamespace(fresh=lambda t: None), t=0.0),
+        host=SimpleNamespace(enc=object(), finder=SimpleNamespace(camera=SimpleNamespace(fresh=lambda t: None)), t=0.0),
         turns=Turns(),
         machine=g,
         log=SimpleNamespace(add=lambda kind, **kw: logged.append((kind, kw))),

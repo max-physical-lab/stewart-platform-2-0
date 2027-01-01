@@ -67,7 +67,9 @@ def test_what_a_trial_does_is_admitted_and_a_stop_or_a_read_never_refused():
     }
     for v in verbs.rows():
         if v.type in motion or v.observe or v.data or v.stop:
-            assert v.scope == "motion", v.name
+            assert holding.scope_refusal(hold("motion"), v) is None, (
+                v.name
+            )  # (a read states no scope: every hold admits it)
     assert {"power.enable", "power.clear", "power.stop", "light.set", "calrun.job.stop"} <= {
         v.name for v in verbs.rows() if v.scope == "motion"
     }

@@ -14,7 +14,7 @@ from host.served import relink as relink_mod
 from host.served.reallive import RealLive
 from host.served.realsession import Session
 from tests.calfixtures import seed_cal
-from tests.livestub import session_stub
+from tests.livestub import LeaseStub, session_stub
 
 GOOD = {
     "version": 1,
@@ -54,7 +54,7 @@ class Fake:
 
 def make_live() -> RealLive:
     absent = Session.absent("no USB device with serial 'D6B0C1' is plugged in")
-    return RealLive(cast(Any, absent), machsel.parse("real:sn:D6B0C1"), {}, lambda m: None, None, 1.0)
+    return RealLive(cast(Any, absent), machsel.parse("real:sn:D6B0C1"), {}, lambda m: None, LeaseStub(), 1.0)
 
 
 def port_is_unmarked() -> bool:

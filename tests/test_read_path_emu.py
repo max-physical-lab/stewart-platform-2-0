@@ -50,7 +50,11 @@ def test_reads_answer_while_another_pages_command_holds_the_command_thread(monke
 
 def test_a_pages_read_waits_behind_its_own_unfinished_command():
     ran_now: list = []
-    policy = SimpleNamespace(key=lambda m: (m["type"], m.get("action")), urgent=frozenset({("power", "stop")}))
+    policy = SimpleNamespace(
+        key=lambda m: (m["type"], m.get("action")),
+        urgent=frozenset({("power", "stop")}),
+        observe=frozenset({(STATUS["type"], STATUS.get("action"))}),
+    )
     live = type("Live", (), {"policy": policy, "run_command": lambda self, page, msg: ran_now.append(page)})()
     write, stop, mine = {"type": "cal", "action": "apply"}, {"type": "power", "action": "stop"}, dict(STATUS)
     assert not reads.offload(live, write, 1)

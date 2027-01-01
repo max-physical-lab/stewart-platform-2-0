@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 from host.served import reallive
-from tests.livestub import session_stub
+from tests.livestub import LeaseStub, session_stub
 
 
 class _Companion:
@@ -27,7 +27,7 @@ def _session(log: list) -> Any:
 def test_companions_stop_before_the_drives_are_told_to_stop():
     log: list = []
     live = reallive.RealLive(
-        cast(Any, _session(log)), cast(Any, SimpleNamespace(kind="real")), {}, lambda m: None, None, 1.0
+        cast(Any, _session(log)), cast(Any, SimpleNamespace(kind="real")), {}, lambda m: None, LeaseStub(), 1.0
     )
     live.companions.extend([_Companion(log, "a"), _Companion(log, "b")])
     live.end.shutdown()
@@ -37,7 +37,7 @@ def test_companions_stop_before_the_drives_are_told_to_stop():
 def test_companions_stop_once_however_often_the_session_ends():
     log: list = []
     live = reallive.RealLive(
-        cast(Any, _session(log)), cast(Any, SimpleNamespace(kind="real")), {}, lambda m: None, None, 1.0
+        cast(Any, _session(log)), cast(Any, SimpleNamespace(kind="real")), {}, lambda m: None, LeaseStub(), 1.0
     )
     live.companions.append(_Companion(log, "a"))
     live.end.shutdown()

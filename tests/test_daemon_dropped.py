@@ -57,8 +57,10 @@ def test_a_dropped_trajectory_ends_its_move_dropped_with_the_daemons_reason():
     go = _go()
     machine = _machine("Trajectory")
     machine.turns_proof = TurnsProof()
-    machine.turns_proof.proven, go.recovery_epoch = True, 0
-    assert daemon_dropped(machine, _runner(go), go) == f"the daemon dropped the motion: {REASON}"
+    machine.turns_proof.proven = True
+    runner = _runner(go)
+    go.recovery_epoch = 0  # (a recovery move: set on the installed one, whose install would ask for the camera's check)
+    assert daemon_dropped(machine, runner, go) == f"the daemon dropped the motion: {REASON}"
     assert not machine.turns_proof.proven, "a dropped recovery move leaves its whole-turn proof standing"
     assert [(e["why"], e["mode"], e["traj_id"]) for e in machine.log.events("motion_abandoned")] == [
         (REASON, "Trajectory", LOADED)

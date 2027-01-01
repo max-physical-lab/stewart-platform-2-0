@@ -11,7 +11,7 @@ from host.served import sessionopen
 from host.client import digest
 from host.served import realturn
 from host.served.realreprobe import Waiting
-from tests.livestub import resting_machine, session_stub
+from tests.livestub import LeaseStub, resting_machine, session_stub
 
 CAM = "cal vision-measure"
 
@@ -32,7 +32,7 @@ def _session(*, named=(), unconfirmed=None, refused=None, camera_age=None, stale
     pose = None if camera_age is None else SimpleNamespace(q=np.zeros(6))
     host = SimpleNamespace(
         t=0.0,
-        camera=SimpleNamespace(fresh=lambda t: pose, age=lambda t: camera_age),
+        finder=SimpleNamespace(camera=SimpleNamespace(fresh=lambda t: pose, age=lambda t: camera_age)),
         ik=SimpleNamespace(reach=lambda p: (np.zeros(6), np.ones(6, bool))),
     )
     s = session_stub(machine=machine, host=host, turns=turns, calib=SimpleNamespace(zero_error=np.zeros(6)))
@@ -119,7 +119,7 @@ def test_an_emulated_session_with_no_motor_power_says_it_waits_in_its_report_and
             and r["waiting"]["legs"] == [0, 1, 2, 3, 4, 5]
             and "no valid encoder read" in r["waiting"]["why"]
         )
-        live = reallive.RealLive(cast(Any, s), machsel.parse("emu"), {}, lambda m: None, None, 1.0)
+        live = reallive.RealLive(cast(Any, s), machsel.parse("emu"), {}, lambda m: None, LeaseStub(), 1.0)
         f = realframe.frame(live)
         assert f["host"]["power"]["waiting"]["legs"] == [0, 1, 2, 3, 4, 5]
         assert digest.digest(f)["waiting"]["why"] == f["host"]["power"]["waiting"]["why"]

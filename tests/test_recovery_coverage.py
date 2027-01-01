@@ -268,7 +268,9 @@ def test_a_streamed_row_of_an_older_session_reaches_neither_the_record_nor_the_g
     new = session_stub(host=host_stub(), machine=resting_machine())
     v.live.session = new
     now[0] = 100.2
-    v._streamed(row(100.15, _source=old))
+    v._streamed(row(100.15, _source=old))  # (the first row after the swap: the coverage sees the new session here)
+    now[0] = 100.3
+    v._streamed(row(100.25, _source=old))
     v.record.assert_not_called()
-    v._streamed(row(100.18, _source=new))
+    v._streamed(row(100.28, _source=new))
     v.record.assert_called_once()

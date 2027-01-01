@@ -124,7 +124,9 @@ def test_a_stop_whose_dropped_refusal_emit_raises_still_stops_and_its_token_retu
     live, frames, sent = _served(monkeypatch, emit=broken_emit)
     drive = {"type": "power", "action": "enable"}
     live.policy = SimpleNamespace(
-        key=lambda m: "stop-key" if m.get("action") == "stop" else "drive-key", drives=frozenset({"power"}), stop_now=frozenset({"stop-key"})
+        key=lambda m: "stop-key" if m.get("action") == "stop" else "drive-key",
+        drives=frozenset({"power"}),
+        stop_now=frozenset({"stop-key"}),
     )
     live.inbox = SimpleNamespace(
         put=lambda page, msg: [(2, drive, "dropped: a Stop came after it")], empty=lambda: True

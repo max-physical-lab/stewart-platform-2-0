@@ -3,14 +3,14 @@
 // row fields only (tests/verb_rows.json): never from
 // gate.js. A drift test fails if gate.js reads a row field the host does not publish.
 import assert from 'node:assert/strict';
-import { readFileSync, realpathSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { useVerbRows, VERB_ROWS } from './control_rows.mjs';
 useVerbRows();
 
 const { createGate, isStop, LEASED, WHY } = await import('hwc/control/gate/gate.js');
 // the host's power vocabulary, read from its own contract (hwc/serve/verbs.py POWER_STATES): the page's accepted values follow it
-const HOST_POWER = [...readFileSync(realpathSync(new URL('../.hwc-web', import.meta.url)) + '/../serve/verbs.py', 'utf8').match(/POWER_STATES = \(([^)]*)\)/)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+const HOST_POWER = [...readFileSync(`${process.env.HWC_WEB}/../serve/verbs.py`, 'utf8').match(/POWER_STATES = \(([^)]*)\)/)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
 const lookup = (rows) => (type, action) => rows.find((r) => r.type === type && (r.action ?? null) === (action ?? null)) ?? null;
 
 const STATES = [];

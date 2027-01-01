@@ -17,12 +17,13 @@ from host.machine.absent import AbsentMachine
 from host.machine.machine import DiagRefused
 from host.served.realsession import Session
 from host.served.reallive import RealLive
+from tests.livestub import LeaseStub
 
 
 def absent_live(emitted: list):
     spec = machsel.parse("real:sn:D6B0C1")
     return RealLive(
-        Session.absent("no USB device with serial 'D6B0C1' is plugged in"), spec, {}, emitted.append, None, 1.0
+        Session.absent("no USB device with serial 'D6B0C1' is plugged in"), spec, {}, emitted.append, LeaseStub(), 1.0
     )
 
 

@@ -78,9 +78,9 @@ def _rig(state: str = "off", busy: bool = False, finish=FINISH):
     host = host_stub(
         t=0.0,
         enc=Reading(*np.zeros((3, 6))),
-        camera=SimpleNamespace(fresh=lambda t: home_pose(), age=lambda t: 0.0),
         ik=SimpleNamespace(reach=lambda p: (np.zeros(6), np.ones(6, bool))),
     )
+    host.finder.camera = cast(Any, SimpleNamespace(fresh=lambda t: home_pose(), age=lambda t: 0.0))
     turns = realturn.Turns()
     turns.gone = {2}
     s = session_stub(
