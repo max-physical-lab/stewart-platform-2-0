@@ -128,6 +128,21 @@ static void on_and_streaming(int *k) {
     stream(0.0, 0.05, k);
 }
 
+/* a drive that restarts between two reads counts from somewhere else: the fault it raises gives it no target from what was read before */
+static void a_restarted_drive_gets_no_target_in_its_old_coordinates(void) {
+    int k = 0;
+    on_and_streaming(&k);
+    b.d[3].pos += 200000; /* it still answers and is enabled: only its count moved */
+    while (w.f.state == FW_ON && w.now < 3.0) stream(0.0, 0.00125, &k);
+    CHECK(w.f.state == FW_FAULT && strstr(w.f.fault, "leg 3: its drive restarted") != NULL);
+    CHECK(isnan(w.f.leg[3].target));
+    for (int i = 0; i < FW_N; i++)
+        if (i != 3) CHECK(w.f.leg[i].target == fw_motor(&w.f, i, w.f.leg[i].q));
+    int at = w.n;
+    ud_run(&w, &b, w.now + 0.05);
+    CHECK(count_from(at, 0xF5, 3) == 0);
+}
+
 static void a_drive_that_stops_following_f5_is_a_fault(void) {
     int k = 0;
     on_and_streaming(&k);
@@ -384,6 +399,7 @@ void ut_silent(void) {
     RUN(a_host_silent_for_ever_stays_held_at_the_measured_pose_and_never_lets_go);
     RUN(the_longest_status_fault_is_whole);
     RUN(a_silent_leg_gets_no_f5_the_others_hold_where_they_read);
+    RUN(a_restarted_drive_gets_no_target_in_its_old_coordinates);
     RUN(enable_waits_for_a_fresh_read_of_every_leg);
     RUN(a_stale_speed_is_not_rest);
     RUN(a_drive_that_stops_following_f5_is_a_fault);

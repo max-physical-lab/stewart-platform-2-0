@@ -511,6 +511,7 @@ static void tag_jitter_alone_does_not_cross_the_limit_up_to_500_us(void) {
 }
 
 void ut_admit(void) {
+    CHECK(fabs(FW_SLEW(0) - 16.362461737446838) < 1e-12); /* rad/s: 2500 motor rpm through 16 */
     the_certified_envelope_is_pinned_and_the_odd_legs_mirror_it();
     the_return_value_is_what_tgt_counts();
     a_backlog_is_dropped_and_not_taken_as_a_new_host_clock();
