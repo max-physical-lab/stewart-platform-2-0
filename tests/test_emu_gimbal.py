@@ -1,25 +1,24 @@
 """The emulator as the pan-tilt gimbal (`--machine gimbal`): its own firmware build, two drive models on one bus, and the plant of an MJCF the
 caller names. The model here is a made-up two-hinge one (the gimbal's own lives in its repo), without friction and with
-ranges the moves pass: the emulator's joint settings (host/emu/gimbal.toml) and its endless axes are what let it enable and get there. The frames are packed here because host/link/wire.py
-is the six-leg Stewart's: the layouts are its, with two entries."""
+ranges the moves pass: the emulator's joint settings (host/emu/gimbal.toml) and its endless axes are what let it enable and get there.
+"""
 
 import math
 import os
 import select
-import struct
 import time
 import tty
 
 import numpy as np
 import pytest
 
-from host.base.linkvocab import ACTIONS, STATES
+from host.base import fwcfg
 from host.emu import board as B
 from host.emu.process import launch
 from host.link import wire
-from host.link.wireframe import cobs_decode, frame
 
 RATE = 800.0
+GIMBAL = fwcfg.machine("gimbal")
 MJCF = """<mujoco><compiler angle="radian"/><option integrator="implicitfast"/>
 <worldbody><body name="pan"><joint name="pan" type="hinge" axis="0 0 1" range="-0.3 0.3" armature="4.608e-4"/>
 <inertial pos="0 0 0.05" mass="1.5" diaginertia="0.015 0.015 0.012"/>
@@ -35,16 +34,18 @@ def mjcf(tmp_path_factory):
     return str(path)
 
 
-def config(c) -> bytes:
-    return frame(wire.T_CONFIG, struct.pack("<H2B2b2h2H", 1, *c.legmap, *c.sign, *c.turns, *c.current_ma))
+def encode(msg) -> bytes:
+    return wire.encode(msg, GIMBAL)
 
 
 class Rig:
     """The board, and a host that sends it frames at link time."""
 
-    def __init__(self, mjcf):
+    def __init__(self, mjcf, supply=True):
         self.b = B.build(3, machine="gimbal", mjcf=mjcf)
         self.w, self.app = self.b.world, self.b.app
+        if supply:
+            B.switch_on(self.b)
 
     def send(self, data: bytes) -> None:
         self.app.rx(self.w.p.t, data)
@@ -60,21 +61,21 @@ class Rig:
         for k in range(1, n + 1):
             s = (1 - math.cos(math.pi * k / n)) / 2
             q = np.asarray(q0) + (0 if q1 is None else s * (np.asarray(q1) - q0))
-            self.send(frame(wire.T_TARGET, struct.pack("<q2f", round(self.w.p.t * 1e6), *q)))
+            self.send(encode(wire.Target(self.w.p.t, q)))
             self.run(1 / RATE)
 
     def state(self) -> tuple[str, str]:
         st = self.app.status(self.w.p.t)
-        return STATES[st["state"]], st["fault"] if st["has_fault"] else ""
+        return wire.STATES[st["state"]], st["fault"] if st["has_fault"] else ""
 
     def enable(self) -> np.ndarray:
         """Configured and on, holding where it stands; that angle, in the firmware's frame: the one it reports once on, which the first
         TARGET's acceleration is judged from (0.009 deg off it at 800 Hz is over the pan's limit)."""
-        self.send(config(self.b.calib))
+        self.send(encode(self.b.calib.config(1)))
         self.run(6.0)
         assert self.state() == ("off", "")
         q = self.app.status(self.w.p.t)["q"]
-        self.send(frame(wire.T_POWER, struct.pack("<HB", 2, ACTIONS.index("enable") + 1)))
+        self.send(encode(wire.PowerCmd(2, "enable", None)))
         for _ in range(1000):
             self.run(0.01)
             if self.state()[0] == "on":
@@ -125,39 +126,30 @@ def test_a_drive_that_goes_silent_faults_its_own_axis(mjcf, leg):
     assert state == "fault" and fault.startswith(f"legs [{leg}]: no reply"), (state, fault)
 
 
-def test_a_supply_that_comes_up_late_is_waited_out_and_the_drives_keep_their_settings(mjcf):
-    rig = Rig(mjcf)
-    rig.w.motor(False)
-    rig.send(config(rig.b.calib))
+def test_the_drives_stay_dark_until_the_motor_supply_is_on_and_are_set_up_when_it_comes(mjcf):
+    rig = Rig(mjcf, supply=False)
+    rig.send(encode(rig.b.calib.config(1)))
     rig.run(2.0)
-    assert rig.state() == ("booting", "") and rig.w.writes == [0, 0]
-    rig.w.motor(True)
+    assert rig.state()[0] != "fault" and rig.w.writes == [0, 0], (rig.state(), rig.w.writes)
+    B.switch_on(rig.b)
     rig.run(6.0)
     assert rig.state() == ("off", "")
     assert [r[(0x82, None)] for r in rig.w.regs] == [b"\x04", b"\x04"]  # SR_CLOSE, over the factory's b"\x02"
 
 
-def status_state(body: bytes) -> str | None:
-    """The state a two-drive STATUS frame says (None: another frame)."""
-    if body[0] != wire.T_STATUS:
-        return None
-    head, legs = struct.calcsize("<HBBIIqq"), struct.calcsize("<2q2f2BHHB")
-    assert len(body) == 1 + head + legs + 1 + body[1 + head + legs] + 2, len(body)  # (the text's length, then the crc)
-    return STATES[body[3]]
-
-
-def test_the_process_speaks_the_gimbals_wire_on_a_pty(mjcf):
-    emu = launch(machine="gimbal", mjcf=mjcf, seed=3)
+def test_a_powered_start_is_configured_and_the_process_speaks_the_gimbals_wire_on_a_pty(mjcf):
+    emu = launch(machine="gimbal", mjcf=mjcf, seed=3, unpowered=False)
     try:
         fd = os.open(emu.device, os.O_RDWR | os.O_NOCTTY)
         tty.setraw(fd)
-        os.write(fd, config(emu.calib))
-        buf, states, end = b"", [], time.monotonic() + 60.0
-        while states[-1:] != ["off"]:
-            assert time.monotonic() < end, states[-3:]
+        os.write(fd, encode(emu.calib.config(1)))  # no MPWR: the switch was closed at the start
+        link, state, end = wire.Decoder(GIMBAL), None, time.monotonic() + 60.0
+        while state != "off":
+            assert time.monotonic() < end, state
             if select.select([fd], [], [], 0.1)[0]:
-                *frames, buf = (buf + os.read(fd, 4096)).split(b"\0")
-                states += [s for f in frames[1:] if f and (s := status_state(cobs_decode(f)))]
+                for msg in link.feed(os.read(fd, 4096)):
+                    if isinstance(msg, wire.StatusMsg):
+                        state = msg.status.state
         os.close(fd)
     finally:
         emu.close()
