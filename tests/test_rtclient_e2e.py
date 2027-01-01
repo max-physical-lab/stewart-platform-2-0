@@ -40,7 +40,7 @@ from host.rtclient.protocol import (
 )
 from host.served import realreprobe, realturn
 from host.served import realmove
-from host.served.realhold import broken, daemon_dropped
+from host.served.realwatch import broken, daemon_dropped
 from host.served.rtrun import RtRunner
 from host.session.basicmodes import Follow, Hold
 from host.session.host import Host
@@ -481,7 +481,7 @@ def test_a_host_silence_hold_ends_only_by_resume_motion_and_the_old_motion_never
 
 
 def test_the_watchdog_leaves_a_run_asked_for_during_a_daemon_hold_to_its_motion() -> None:
-    """SC3 (#1199), the watchdog (host/served/realhold.py `broken`) on the daemon's RtMachine.motion_hold: a run installed before the hold
+    """SC3 (#1199), the watchdog (host/served/realwatch.py `broken`) on the daemon's RtMachine.motion_hold: a run installed before the hold
     began is abandoned; one asked for during it (`since`: the hold RtMachine said was live at its start) has sent the MOTION that ends it, and is left
     alone also until the board has said so. tests/test_silence_hold_watchdog.py: the cases."""
 
@@ -1193,7 +1193,7 @@ def _assert_the_clock_is_named(machine: RtMachine) -> None:
 def test_a_trajectory_the_daemon_drops_on_an_unreadable_link_clock_ends_the_move_dropped_with_its_reason() -> None:
     """#1525, through the real sp2-daemon: a Move's trajectory plays, then the link clock goes unreadable (its
     segment NaN for a few ticks), so the daemon's engine abandons it (sp2-core `invalidate_motion`). The daemon says so (`motion_abandoned`,
-    with that id), the machine logs the Python runner's row for it, and the watchdog's read (realhold.daemon_dropped) ends the Go of that id
+    with that id), the machine logs the Python runner's row for it, and the watchdog's read (realwatch.daemon_dropped) ends the Go of that id
     `dropped` with the daemon's reason (realmove.ended), where it ran out its time and read `short`. Read late, after a new trajectory took its
     place, the same abandon ends nothing: its id is not the new Go's."""
     bin_path = sp2_daemon_binary()

@@ -172,7 +172,7 @@ class IdlePark:
         )
 
     def watch(self) -> None:
-        """One pass of the watchdog (host/served/realhold.py): count the wait, and park when it is over."""
+        """One pass of the watchdog (host/served/realwatch.py): count the wait, and park when it is over."""
         try:
             self._pass()
         finally:

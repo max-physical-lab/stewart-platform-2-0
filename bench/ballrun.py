@@ -167,7 +167,7 @@ def pushed(events: list[dict[str, Any]]) -> list[tuple[float, float]]:
 
 
 def ended_at(events: list[dict[str, Any]]) -> float | None:
-    """When the ending Balance took the ball home to leave it there (host/served/realhold.py `put_down`; None: it was not, or an older tape)."""
+    """When the ending Balance took the ball home to leave it there (host/served/realwatch.py `_put_down`; None: it was not, or an older tape)."""
     return next((float(e["t"]) for e in events if e.get("type") == "log" and e.get("what") == "put_down"), None)
 
 

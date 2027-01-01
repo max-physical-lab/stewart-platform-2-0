@@ -1,4 +1,4 @@
-"""#1536, the watchdog's side of a move's end (host/served/realhold.py `watch`, host/served/realmove.py `settle`): a move holds once the plate
+"""#1536, the watchdog's side of a move's end (host/served/realwatch.py `watch`, host/served/realmove.py `settle`): a move holds once the plate
 is measured within the tolerance of its end, not at the pass that first sees the plan's time up. The plan ends at rest, but the plate follows it
 0.05-0.15 s late (the daemon's pose filter and the link): the verdict taken at that pass read `short` on a plate that arrived 0.1 s later, ~1 move
 in 8 on the SIM hub. A plate that never arrives is held SETTLE_S after the move's time, and its verdict says how it stopped."""
@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 from host.base import tracking
-from host.served import realhold, realmove
+from host.served import realmove, realwatch
 from host.base.eventlog import EventLog
 from tests.livestub import LeaseStub, host_stub, live_stub, resting_machine, runner_stub, session_stub
 
@@ -46,7 +46,7 @@ def _watch(measured: np.ndarray, t: float, *, lost: bool = False) -> list:
         _out=lambda m: held.append(("out", m)),
         hold=hold,
     )
-    realhold.watch(live)
+    realwatch.watch(live)
     return held
 
 

@@ -1,4 +1,4 @@
-"""The watchdog (host/served/reallive.py RealLive.watchdog, host/served/realhold.py watch) judges the session as it is at each pass: a demote or a
+"""The watchdog (host/served/reallive.py RealLive.watchdog, host/served/realwatch.py watch) judges the session as it is at each pass: a demote or a
 relink's adoption swaps live.session (a sim reset, a replug). Read once at the thread's start, the host was the old session's, and on SIM after
 a reset every finished Go stayed in the frame as a move and nothing held it (2026-12-05)."""
 
@@ -81,7 +81,7 @@ def test_the_watchdog_holds_a_finished_move_on_the_session_swapped_in_after_it_s
 def test_a_guard_trip_is_held_once_through_the_one_hold_with_its_why():
     """#417 review r1: the runner's trip (host/served/rtrun.py _trip) puts the host in Hold itself; the watchdog then holds the session the
     one way (RealLive.hold: the trial, the leader and the recording ended, the pages told), once per trip, with the guard's words."""
-    from host.served import realhold
+    from host.served import realwatch
     from host.session.host import Hold
 
     run = runner_stub(lock=_Passed(), trips=1, tripped="the commanded crank accelerates 31,000 deg/s²")
@@ -96,18 +96,18 @@ def test_a_guard_trip_is_held_once_through_the_one_hold_with_its_why():
         _out=lambda m: held.append(("out", m)),
         hold=lambda why=None, label="idle", stopped=False, ends=None: held.append(why),
     )
-    realhold.watch(live)
-    realhold.watch(live)  # (the same trip: not held again)
+    realwatch.watch(live)
+    realwatch.watch(live)  # (the same trip: not held again)
     assert held == ["guard trip: the commanded crank accelerates 31,000 deg/s²"] and run.trips_held == 1
     run.trips = 2
-    realhold.watch(live)
+    realwatch.watch(live)
     assert len(held) == 2
 
 
 def test_no_full_collection_starts_while_the_session_is_powered_and_a_lost_device_gives_the_collector_back(monkeypatch):
     """One stops every thread of the hub, also the one that sends a balance its targets. With the device gone no `off` is ever heard, and the
     failed opens that follow are freed by that collection only (#398)."""
-    from host.served import realhold
+    from host.served import realwatch
     from host.session.host import Hold
 
     monkeypatch.setattr(heap, "PROCESS", heap.Heap())  # a process of its own for this test
@@ -119,10 +119,10 @@ def test_no_full_collection_starts_while_the_session_is_powered_and_a_lost_devic
     s.machine = resting_machine(status=lambda: Status(np.zeros(6), np.zeros(6), state="on"))
     live = live_stub(session=s, started_by=None, lease=LeaseStub(holder=None), current_trial=None, _finishing=None)
     try:
-        realhold.watch(live)
+        realwatch.watch(live)
         assert gc.get_threshold() == (was[0], was[1], heap.NEVER)
         s.machine = AbsentMachine("unplugged", "no_board")
-        realhold.watch(live)
+        realwatch.watch(live)
         assert gc.get_threshold() == was
     finally:
         gc.set_threshold(*was)

@@ -32,7 +32,7 @@ from host.rtclient.env import Binary
 from host.rtclient.machine import RtMachine
 from host.rtclient.protocol import FLAG_CLEARABLE, FLAG_LINK_UP, FLAG_TRIM_FROZEN, TapeSample, Telemetry
 from host.safety import certify
-from host.served import realhold, realscripts, realsession, recalwait
+from host.served import realhold, realscripts, realsession, realwatch, recalwait
 from host.served.reallive import RealLive
 from host.served.rtrun import RtRunner
 from host.session.host import Hold
@@ -362,7 +362,7 @@ class Bench:
             self.daemon.ticks += 1
             cast(Any, self.session.runner).turn(self.daemon.latest_telemetry())
             if hasattr(self, "live"):
-                realhold.watch(self.live)
+                realwatch.watch(self.live)
                 mode = self.session.host.mode
                 new = mode is not self.mode and not self.whole
                 if self.stopped and not isinstance(mode, Hold) and (new or not self.live.stops.pending()):

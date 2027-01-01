@@ -1,5 +1,5 @@
 """A camera that breaks while somebody holds it (#1970): the subscription is dead for its holders and gone with the last hold, the mode that drove on it is
-levelled and its trial ended by the watchdog (host/served/realhold.py), so
+levelled and its trial ended by the watchdog (host/served/realwatch.py), so
 the next look or run opens a new one. The camd is the fake socket of tests/test_camera_hold.py, which has the subscription's own life; what takes the
 place of such a trial: tests/test_camera_replaced.py."""
 
@@ -18,7 +18,7 @@ import pytest
 from control.estimator import ball_accel
 from host.base.rate import HOST_HZ
 from host.safety.trialmeter import Meter, Trial
-from host.served import realhold, realmodes, realsensor, rtrun
+from host.served import realmodes, realsensor, rtrun, realwatch
 from host.served.realsensor import RealSensor
 from host.served.reallive import WATCH_HZ
 from host.session.host import Hold as HoldMode
@@ -76,14 +76,14 @@ def test_a_run_that_lost_its_camera_never_sees_it_again_and_the_next_look_opens_
     camd.drop()  # (camd itself is up: it answers the next subscriber)
     live = watching(runner)
     assert until(lambda: look() or rows)
-    realhold.watch(live)
+    realwatch.watch(live)
     why = "camd closed the socket"
     assert isinstance(runner.host.mode, HoldMode) and rows == [("camera_fault", {"why": why})]
     seen, end = balance.seen, time.monotonic() + 0.2
     runner.host.mode = (
         balance  # (a mode put in while the run still holds the broken view gets nothing from it and is stopped too)
     )
-    realhold.watch(live)
+    realwatch.watch(live)
     while time.monotonic() < end:
         look()
     assert isinstance(runner.host.mode, HoldMode) and len(rows) == 1 and balance.seen == seen
@@ -134,7 +134,7 @@ def test_the_loss_stops_the_mode_with_a_second_run_waiting_for_the_camera():
     camd.drop()
     assert until(lambda: rs.fault is not None)
     look()
-    realhold.watch(watching(runner))
+    realwatch.watch(watching(runner))
     assert isinstance(runner.host.mode, HoldMode)
     run.release()
     following.release()
@@ -300,7 +300,7 @@ def run_until_camera_breaks(monkeypatch, runner, camera, clock, case, law):
         if threading.current_thread() is not runner.thread or timeout is None:
             return wait(event, timeout)
         if camera.fault and not isinstance(runner.host.mode, HoldMode):
-            realhold.watch(live)
+            realwatch.watch(live)
         waits.put(timeout)
         if camera.fault:
             return wait(event, timeout)
@@ -440,7 +440,7 @@ def _interrupt(case, bench, live, runner, h, mode, i):
     assert not mode.levelled
     if case == "lease":
         live.started_by = 17
-        realhold.watch(live)
+        realwatch.watch(live)
         assert h.mode is mode, "the plate is put level first, whoever leads"
     else:
         live.hold(stopped=True)
@@ -457,14 +457,14 @@ def drive_until_hold(bench, live, runner, clock, case):
         realsensor.poll_sensor(runner, runner.sensor)
         runner.orders.step()
         if i % (HOST_HZ // WATCH_HZ) == 0:
-            realhold.watch(live)
+            realwatch.watch(live)
         if mode.levelling and levelling_at is None:
             levelling_at = h.t - bench.t
         if case == "back" and h.t - bench.t <= 0.7:
             assert h.mode is mode and not mode.ending
         _interrupt(case, bench, live, runner, h, mode, i)
         if isinstance(h.mode, HoldMode):
-            realhold.watch(live)
+            realwatch.watch(live)
             return levelling_at
     return levelling_at
 
@@ -531,7 +531,7 @@ def test_a_pose_lost_with_the_ball_unseen_is_named_with_both(rig_json):
         h.t = clock()
         realsensor.poll_sensor(runner, runner.sensor)
     h.lost = "the crank angles have no platform pose"
-    realhold.watch(live)
+    realwatch.watch(live)
     assert holds_within(lambda: any(m["type"] == "trial" for m in told)), told
     (result,) = [m for m in told if m["type"] == "trial"]
     assert "no picture" in result["ended"] and "no platform pose" in result["ended"] and not result["ok"], result
@@ -606,8 +606,8 @@ def test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_cam
     assert until(lambda: look() or balance.seen > 3)
     camd.drop()
     assert until(lambda: look() or rows)
-    realhold.watch(live)
-    realhold.watch(live)
+    realwatch.watch(live)
+    realwatch.watch(live)
     why = "camd closed the socket"
     said = [("camera_fault", {"why": why}), ("watchdog_hold", {"why": f"the camera stopped: {why}"})]
     assert until(lambda: bool(ends)) and ends == [f"the camera stopped: {why}"] and rows == said
@@ -631,7 +631,7 @@ def test_only_a_balance_ends_for_a_lost_camera(mode, camera, ends):
     sensor = None if camera is None else SimpleNamespace(fault=camera or None, age=lambda now: 0.0)
     runner = runner_stub(host=host_stub(mode=mode), sensor=sensor)
     live = watching(runner)
-    realhold.watch(live)
+    realwatch.watch(live)
     assert ("hold" in runner.machine.client.sent) is ends
 
 
@@ -687,7 +687,7 @@ def test_a_guard_trip_is_the_reason_of_a_trial_that_lost_its_camera_in_the_same_
     live, ends = _lost(monkeypatch)
     runner = live.session.runner
     runner.trips, runner.tripped = runner.trips + 1, "leg 3 too fast"
-    realhold.watch(live)
+    realwatch.watch(live)
     assert holds_within(lambda: bool(ends)) and ends == ["guard trip: leg 3 too fast"]
 
 
@@ -700,7 +700,7 @@ def test_what_is_told_once_is_taken_in_the_pass_that_ends_the_trial_and_named_be
 ):
     """Left for a later pass it would end the next run."""
     live, ends = _lost(monkeypatch)
-    monkeypatch.setattr(realhold, "daemon_dropped", lambda *a: dropped.pop() if dropped else None)
-    realhold.watch(live)
+    monkeypatch.setattr(realwatch, "daemon_dropped", lambda *a: dropped.pop() if dropped else None)
+    realwatch.watch(live)
     assert holds_within(lambda: bool(ends)) and ends == [why]
     assert not dropped

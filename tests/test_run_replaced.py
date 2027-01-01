@@ -84,7 +84,7 @@ def test_a_mode_that_takes_a_trials_place_ends_it_once(served, record):
 
 
 def test_a_trial_whose_time_is_up_is_not_done_when_something_takes_its_place(served):
-    """Its ball was still being put down (host/served/realhold.py `_level_first`)."""
+    """Its ball was still being put down (host/served/realwatch.py `_level_first`)."""
     served.trial("one")
     served.live.session.host.t = served.live.trials.trial.secs + 1.0
     served.live.drive(1, _mode())

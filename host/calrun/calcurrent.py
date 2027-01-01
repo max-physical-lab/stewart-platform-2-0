@@ -6,7 +6,7 @@ machine's writer; the store write outside it; the adoption and the CONFIG publis
 Stop that came during the write rolls the file's current back and refuses the command.
 
 A trial (`trial: true`, the platform rig) is published and never written: the file keeps the operator's
-current, so a restarted hub has it back, and so does the trial's end (`end: true`, or its page no longer leading: host/served/realhold.py,
+current, so a restarted hub has it back, and so does the trial's end (`end: true`, or its page no longer leading: host/served/realwatch.py,
 which first releases the drives once no motion runs) once the G474 is off. The drives' own 0x83 is read back and written by the G474 at each boot; a refused write faults the board."""
 
 from __future__ import annotations
@@ -101,7 +101,7 @@ def end_trial(live) -> bool:
 
 
 def expire(live, resting: bool) -> None:
-    """A trial whose page no longer leads ends (host/served/realhold.py watch, each pass). Under power, the drives are released first, once no
+    """A trial whose page no longer leads ends (host/served/realwatch.py watch, each pass). Under power, the drives are released first, once no
     motion runs (`resting`: the host holds): a release at any pose is safe, and nobody is left to make one."""
     t = live.current_trial
     if t is None or live.lease.holder == t.page or end_trial(live):

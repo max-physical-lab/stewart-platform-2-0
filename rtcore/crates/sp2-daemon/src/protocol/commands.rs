@@ -274,7 +274,7 @@ mod tests {
         }
     }
 
-    /// The host matches these words (host/served/realhold.py `daemon_dropped`): a renamed variant must not change the wire (#1525).
+    /// The host matches these words (host/served/realwatch.py `daemon_dropped`): a renamed variant must not change the wire (#1525).
     #[test]
     fn an_abandon_goes_out_with_fixed_mode_words_and_its_trajectory_id() {
         use sp2_core::engine::{Abandon, Abandoned};

@@ -64,7 +64,7 @@ class Ready:
     path: int | None  # the id the daemon has its path under; None: a stream
     board_hold: (
         int | None
-    )  # the silence hold of the board it was asked to end; None: none (host/served/realhold.py broken)
+    )  # the silence hold of the board it was asked to end; None: none (host/served/realwatch.py broken)
 
 
 LATE_WINDOW_S = 60.0  # s a count of late answers is kept over (#2002)
@@ -222,7 +222,7 @@ class Orders:
         self._r.host.asked.clear()  # (the daemon follows what a stream asked for no more)
 
     def path_of(self, mode: Any) -> int | None:
-        """The id of the path the daemon plays for `mode`, while it is the host's; None: it plays none. What an abandon names (host/served/realhold.py
+        """The id of the path the daemon plays for `mode`, while it is the host's; None: it plays none. What an abandon names (host/served/realwatch.py
         daemon_dropped, #1525). Under the lock."""
         return self._path if mode is self._r.host.mode else None
 

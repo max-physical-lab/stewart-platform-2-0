@@ -135,7 +135,7 @@ def plan(snap: modegate.Snapshot, msg: dict) -> Request:
 def start(live, page, msg: dict) -> None:
     """{type: mode, mode: balance, secs, scale?, record?}, or a ball test ({…, test, seed}): the real machine's trial. Refused (ValueError, nothing
     changed) unless the readiness gate and the request's limits pass; then the session's Balance at the scale's tilt cap, the trial's clock and meter,
-    and the recording, if asked for. A trial whose time is up puts the ball down, goes level and then holds (realhold.watch)."""
+    and the recording, if asked for. A trial whose time is up puts the ball down, goes level and then holds (realwatch.watch)."""
     snap = modegate.snapshot(live)
     p = plan(snap, msg)
     if p.mode not in TRIAL_MODES:

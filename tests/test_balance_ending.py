@@ -1,5 +1,5 @@
 """The end of a Balance (host/session/modes.py `end`): the ball put down at rest on a level plate whatever it was doing (#1923), and the plate's level, which is
-what the ball showed of it (tests/ballbench.py). And the watchdog's end of one (host/served/realhold.py `watch`) when the platform's pose is lost: no tick asks a
+what the ball showed of it (tests/ballbench.py). And the watchdog's end of one (host/served/realwatch.py `watch`) when the platform's pose is lost: no tick asks a
 mode for a pose then, so no ball can be put down. Through the real hub: tests/test_balance_ending_emu.py."""
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from control.estimator import BallKF, ball_accel
 from evals import scenarios
 from hw.ballsample import resolve
 from host.safety.trialmeter import Trial
-from host.served import realhold
+from host.served import realwatch
 from host.session.modes import END_S, Balance
 
 from tests.ballbench import BALL, DT, Bench, played
@@ -267,7 +267,7 @@ def test_with_the_pose_lost_no_ball_is_put_down(rig_json, ends):
     """No tick asks a mode for a pose then: the hold comes at once, and the tape does not say that the ball was brought to the centre from here on."""
     b = Bench(rig_json)
     live, told, held = _to_end(b.bal, ends, "no platform pose")
-    realhold.watch(live)
+    realwatch.watch(live)
     assert len(held) == 1 and not b.bal.ending and told == []
 
 
@@ -276,9 +276,9 @@ def test_a_pose_lost_while_the_ball_is_put_down_ends_the_wait_and_a_trial_whose_
     """No tick would ever level the plate. A hold with a reason ends the trial for it: a page that left as the time ran out is none."""
     b = Bench(rig_json)
     live, told, held = _to_end(b.bal, ends, None)
-    realhold.watch(live)
+    realwatch.watch(live)
     assert held == [] and b.bal.ending and told == ["put_down"]
     live.session.host.lost = "no platform pose"
-    realhold.watch(live)
+    realwatch.watch(live)
     (why,) = held
     assert (why is not None and "no longer leads" in why) if ends == "its page has left" else why is None
