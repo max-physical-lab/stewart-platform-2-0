@@ -94,6 +94,8 @@ static void bus_offs_while_the_transceiver_comes_up_are_no_fault(double since_bo
 }
 
 void ut_boards(void) {
+    CHECK(fabs(FW_SLEW(0) - 26.179938779914941) < 1e-12); /* pan, rad/s: 1500 motor rpm through 6 */
+    CHECK(fabs(FW_SLEW(1) - 39.269908169872416) < 1e-12); /* tilt, through 4 */
     bus_offs_while_the_transceiver_comes_up_are_no_fault(1.0, false);
     bus_offs_while_the_transceiver_comes_up_are_no_fault(FW_BOOT_UP_S + 1.0, true);
     boards();

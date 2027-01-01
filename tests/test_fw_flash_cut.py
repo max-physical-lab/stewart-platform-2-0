@@ -27,8 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FW_ID = "0x9902286B"
 
 
-def _firmware_image(path: Path) -> Path:
-    content = b"test firmware"
+def _firmware_image(path: Path, content: bytes = b"test firmware") -> Path:
     path.write_bytes(content)
     path.with_suffix(".bin.fw_id").write_text(f"{FW_ID} {hashlib.sha256(content).hexdigest()}\n")
     return path
@@ -91,6 +90,15 @@ def _staged_pin(calls: list[str], original: Path, fw_id: str = FW_ID) -> tuple[s
     staged = Path(pin.removeprefix(prefix))
     assert staged != original and staged.name == original.name
     return pin, staged
+
+
+def test_another_machines_image_is_refused_before_the_plate_moves(tmp_path):
+    env, log, pend = _rig(tmp_path, 'echo "flash start" >> LOG\n')
+    _stub(tmp_path / "bin", "uv", f'echo "uv $*" >> {log}\nshift 4\nexec {sys.executable} "$@"\n')
+    img = _firmware_image(tmp_path / "fw.bin", GIMBAL)
+    out = subprocess.run(["sh", "tools/fw-flash.sh", str(img)], env=env, cwd=ROOT, capture_output=True, text=True)
+    assert out.returncode == 2 and "is the gimbal's" in out.stderr
+    assert [c for c in _calls(log) if "target.py" not in c] == [] and not pend.exists()
 
 
 def test_a_caller_whose_group_is_killed_mid_write_leaves_the_flash_and_the_hub_start_to_finish(tmp_path):

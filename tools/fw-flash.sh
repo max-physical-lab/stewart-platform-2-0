@@ -198,6 +198,7 @@ else
         echo "$bin is older than its build inputs ($(echo $stale_inputs)): rebuild it with pio run -d firmware/g474 -e drg_st10; refused before anything moved" >&2
         exit 2
     }
+    uv run --frozen --no-sync python firmware/g474/target.py image "$bin" stewart >/dev/null || exit 2 # another machine's image: refused before the plate moves
     settle_plate
 fi
 
