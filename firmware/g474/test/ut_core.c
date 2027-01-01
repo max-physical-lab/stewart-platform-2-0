@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "ut.h"
+#include "fw_can42d.h"
 #include "ut_world.h"
 
 static uw w; /* (big: static) */
@@ -45,6 +46,28 @@ static void a_silent_bus_faults_the_machine_in_the_words_the_python_uses(void) {
     CHECK(!fw_power(&w.f, w.now, FW_POWER_RELEASE) && strstr(w.f.err, "the boot failed") != NULL); /* no origins: power-cycle */
 }
 
+/* an F5 waiting for its bus is in the count the drive had: when the drive turns out to have restarted, or stops answering, it is not sent */
+static void a_queued_f5_dies_with_the_count_it_was_made_in(bool silent) {
+    uw_init(&w);
+    uw_identity_cal(&w);
+    uw_run(&w, 0.01);
+    w.f.state = FW_ON;
+    w.f.qok_mask = FW_ALL_LEGS;
+    w.f.leg[1].q = 0.1, w.f.leg[1].t_read = w.now, w.f.leg[1].c = 0.0;
+    fw_frame fr;
+    can42d_f5(&fr, w.f.addr[1], 100, 0, 5000);
+    w.refuse = true; /* the bus does not take it: it stays queued */
+    fw_ctl_push(&w.f, 1, &fr);
+    CHECK(fw_ctl_pending(&w.f, 0xF5) == 2U);
+    if (silent) fw_drives_silent(&w.f, 2U, "silent");
+    else fw_got_pos(&w.f, 1, 200.0, w.now + 0.01);
+    CHECK(w.f.state == FW_FAULT && !(fw_ctl_pending(&w.f, 0xF5) & 2U));
+    w.refuse = false;
+    int at = w.n;
+    uw_run(&w, w.now + 0.05);
+    for (int i = at; i < w.n; i++) CHECK(!(w.fr[i].d[0] == 0xF5 && w.fr[i].id == w.f.addr[1]));
+}
+
 static void commands_out_of_turn_are_refused_with_the_reason(void) {
     uw_init(&w);
     uw_identity_cal(&w);
@@ -59,4 +82,6 @@ void ut_core(void) {
     boot_asks_every_address();
     a_silent_bus_faults_the_machine_in_the_words_the_python_uses();
     commands_out_of_turn_are_refused_with_the_reason();
+    a_queued_f5_dies_with_the_count_it_was_made_in(false);
+    a_queued_f5_dies_with_the_count_it_was_made_in(true);
 }
