@@ -11,7 +11,7 @@ const { makePlayback, replaying } = await import('../web/control/playback/index.
 const { history, clock, runOf, loadFrames } = await import('../web/control/playback/frames.js');
 const { WINDOWS, WINDOW_IDS } = await import('../web/control/plan.js');
 const { makeBus } = await import('hwc/control/bus.js');
-const { createPageState } = await import('../web/control/state/pageState.js');
+const { createPageState } = await import('hwc/control/state/pageState.js');
 const { createGate, WHY } = await import('hwc/control/gate/gate.js');
 
 const doc = (n = 61) => ({ schema: 'sp2.playframes/1', name: 'r1', title: 'wobble', kind: 'emu', T: (n - 1) / 30, hz: 30,

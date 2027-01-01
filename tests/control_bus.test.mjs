@@ -11,7 +11,7 @@ const { makeBus, busFrom, FRAME, HELLO } = await import('hwc/control/bus.js');
 const { BUS } = await import('../web/control/plan.js');
 const { ARM_MS, arming, put } = await import('hwc/control/ui.js');
 const { has } = await import('../web/control/status.js');
-const { setVerbs } = await import('../web/control/verbmsg.js');
+const { setVerbs } = await import('hwc/control/verbmsg.js');
 const { policy } = await import('hwc/control/policy.js');
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', 'web', 'control');

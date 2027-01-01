@@ -5,7 +5,7 @@
 // percentage.
 import { round, sig } from 'hwc/ui/format.js';
 import { MIN_PX, magnitude } from './gmodel.js';
-import { cmd } from '../proto/cmd.js';
+import { cmd } from 'hwc/control/proto/cmd.js';
 
 export const TWIST_RAD = Math.PI / 2; // the sweep about the plate's center for the full torque
 

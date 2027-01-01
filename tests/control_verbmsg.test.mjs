@@ -3,7 +3,7 @@
 // it is refused, in a declared arg or anywhere inside an open row's field, nested or not).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { verbMsg } from '../web/control/verbmsg.js';
+import { verbMsg } from 'hwc/control/verbmsg.js';
 
 const row = (extra = {}) => ({ type: 't', lease: 'lease', args: {}, ...extra });
 

@@ -1,15 +1,17 @@
+import { WINDOWS } from '../web/control/plan.js';
 // The page's one in-flight store (web/control/proto/inflight.js, Phase 3a): every command cmd.run sends is `asking` until the host
 // shows it (its confirm table entry), refuses it, or its wait lapses (policy.js). Table-driven over the confirm table: each command goes
 // through every outcome on a fake clock, and a re-press of a command still asking is not sent twice.
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { endWord, makeInflight, inflight } from '../web/control/proto/inflight.js';
-import { CONFIRM, confirmOf, keyOf } from '../web/control/proto/confirm.js';
+import { endWord, makeInflight, inflight } from 'hwc/control/proto/inflight.js';
+import { confirmOf, keyOf } from 'hwc/control/proto/confirm.js';
+import { CONFIRM_TABLE as CONFIRM } from '../web/control/plan.js';
 import { STOPPED as STOPPED_STATES } from 'hwc/control/gate/powerstate.js';
 import { policy } from 'hwc/control/policy.js';
-import { makeStopCues } from '../web/control/stopcue.js';
-import { cmd } from '../web/control/proto/cmd.js';
+import { makeStopCues } from 'hwc/control/stopcue.js';
+import { cmd } from 'hwc/control/proto/cmd.js';
 import { useVerbRows } from './control_rows.mjs';
 import { fakeClock } from './control_fakes.mjs';
 
@@ -151,8 +153,8 @@ test('cmd.run: one press sends once; a second press while it asks is not sent; a
 });
 
 test('the host\'s refusal ends the wait where its words are shown (refusals.js → inflight.refuse)', async () => {
-  const { makeRefusals } = await import('../web/control/refusals.js');
-  const r = makeRefusals({ windows: new Map(), fallback() {}, mode: () => 'idle' }); // no window: the Now panel
+  const { makeRefusals } = await import('hwc/control/refusals.js');
+  const r = makeRefusals({ registry: WINDOWS, windows: new Map(), fallback() {}, mode: () => 'idle' }); // no window: the Now panel
   inflight.clear();
   let sent = null;
   cmd.run((m) => { sent = m; }, 'sim', 'pause', { on: true });

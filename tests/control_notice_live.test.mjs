@@ -5,15 +5,15 @@ const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); 
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
 import { install } from 'hwc/test-dom.mjs';
-import { useVerbRows } from './control_rows.mjs';
-import { inflight } from '../web/control/proto/inflight.js';
+import { useVerbRows, POWER_RIG } from './control_rows.mjs';
+import { inflight } from 'hwc/control/proto/inflight.js';
 
 install();
 useVerbRows();
 beforeEach(() => inflight.clear());
 const { movePanel } = await import('../web/control/move.js');
 const { scriptCard } = await import('../web/control/scriptcard.js');
-const { powerCard } = await import('../web/control/power.js');
+const { powerCard } = await import('hwc/control/power.js');
 
 // the desk stub: each window is a section holding its head, body and end (as the desk lays them out)
 const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.end ?? []), ...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
@@ -46,8 +46,8 @@ test('a Power card: a refused command (not sent, the link is down) is a live ale
 });
 
 test('a Power card: a command the link refuses (send answers false) is a live alert line, through the real send path', async () => {
-  const { cmd } = await import('../web/control/proto/cmd.js');
-  const c = powerCard(desk, () => false); // the link is down: cmd.run reports NOT_CONNECTED to the card's own callback
+  const { cmd } = await import('hwc/control/proto/cmd.js');
+  const c = powerCard(desk, () => false, { ...POWER_RIG }); // the link is down: cmd.run reports NOT_CONNECTED to the card's own callback
   const enable = every(c.root).find((n) => n.tagName === 'BUTTON' && n.textContent === 'Enable');
   assert.ok(enable, 'the Enable button is on the card');
   enable.click();

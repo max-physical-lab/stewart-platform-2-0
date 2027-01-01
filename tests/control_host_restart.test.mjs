@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
 import { install } from 'hwc/test-dom.mjs';
-import { useVerbRows } from './control_rows.mjs';
+import { useVerbRows, POWER_RIG } from './control_rows.mjs';
 import { FakeSocket, sockets } from './control_fakes.mjs';
 import { noAsk } from './wire_ask.mjs';
 useVerbRows();
@@ -13,10 +13,12 @@ install();
 Object.defineProperty(document, 'hidden', { value: true, configurable: true }); // frames are handed on as they come (no animation frames here)
 globalThis.WebSocket = FakeSocket;
 globalThis.location = { protocol: 'http:', host: 'twin' };
-const { makeLink } = await import('../web/control/link.js');
-const { makeLease } = await import('../web/control/lease.js');
-const { powerCard } = await import('../web/control/power.js');
-const { powerView } = await import('../web/control/power/view.js');
+const { makeLink } = await import('hwc/control/link.js');
+const { makeLease } = await import('hwc/control/lease.js');
+const { powerCard } = await import('hwc/control/power.js');
+const { makeView } = await import('hwc/control/power/view.js');
+const { NO_MACHINE, rowOf } = await import('../web/control/gate/boardstate.js');
+const { powerView } = makeView(rowOf, NO_MACHINE); // this machine's board words (gate/boardstate.js)
 const { createGate } = await import('hwc/control/gate/gate.js');
 const { scriptCard } = await import('../web/control/scriptcard.js');
 const { reasonSlot } = await import('hwc/control/notice/index.js');
@@ -29,7 +31,7 @@ test('a host restart: the old holder is forgotten at the line going away; no cla
     let t = 0;
     const ticks = [];
     const events = [];
-    const lease = makeLease({ send: (m) => link.send(m), up: () => link.up(), visible: () => true, clock: () => t, every: (fn) => ticks.push(fn) });
+    const lease = makeLease({ who: 'playground', send: (m) => link.send(m), up: () => link.up(), visible: () => true, clock: () => t, every: (fn) => ticks.push(fn) });
     const link = makeLink({ now: () => t,
       onHello: (h) => { events.push('hello'); lease.hello(h); },
       onFrame: (f) => { lease.frame(f); },
@@ -62,7 +64,7 @@ test('the power card: a host restart clears the state the old session showed unt
   const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
   const sent = [];
   const gate = createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: () => null }));
-  const card = powerCard(desk, (m) => sent.push(m), { clock: () => 0, later: () => 0, gate });
+  const card = powerCard(desk, (m) => sent.push(m), { ...POWER_RIG, clock: () => 0, later: () => 0, gate });
   const word = () => card.root.querySelector('.pword').textContent;
   const P = (state) => ({ state, drives: ['on', 'on', 'on', 'on', 'on', 'on'], fault: null });
   // a live frame, then the frame on show (the page samples each frame after its frame: its status words come from update)

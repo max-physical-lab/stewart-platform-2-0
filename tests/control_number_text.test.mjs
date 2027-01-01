@@ -8,7 +8,7 @@ import { install } from 'hwc/test-dom.mjs';
 install();
 const { sigValue, sigText } = await import('hwc/control/units.js');
 const { catchStatus } = await import('../web/control/catch/status.js');
-const { rateText } = await import('../web/control/timescale.js');
+const { rateText } = await import('hwc/control/timescale.js');
 const { spanText } = await import('hwc/control/chart/timeaxis.js');
 const { tickLabel } = await import('hwc/control/chart/timechart.js');
 const { calibrateButton } = await import('../web/control/power/recovery.js');

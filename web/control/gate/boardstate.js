@@ -43,3 +43,6 @@ export function withLegs(text, legs) {
     return `A leg${rest}`;
   return `${legs.length === 1 ? 'Leg' : 'Legs'} ${legs.join(', ')}${rest}`;
 }
+
+/** The board states that mean there is no machine to speak of (the connection's word shows): power/view.js's NO_MACHINE. */
+export const NO_MACHINE = Object.freeze(['host_dead', 'no_board', 'port_held', 'refused', 'restarting', 'no_answer', 'link_down']);

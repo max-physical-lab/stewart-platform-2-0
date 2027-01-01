@@ -3,14 +3,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from 'hwc/test-dom.mjs';
-import { useVerbRows, VERB_ROWS } from './control_rows.mjs';
+import { useVerbRows, VERB_ROWS, POWER_RIG } from './control_rows.mjs';
 useVerbRows(); // the page's rows: its commands are built from them
 
 install();
-const { powerCard } = await import('../web/control/power.js');
-const { powerView } = await import('../web/control/power/view.js');
-const { setVerbs } = await import('../web/control/verbmsg.js');
-const { stopCues } = await import('../web/control/stopcue.js');
+const { powerCard } = await import('hwc/control/power.js');
+const { makeView } = await import('hwc/control/power/view.js');
+const { NO_MACHINE, rowOf } = await import('../web/control/gate/boardstate.js');
+const { powerView } = makeView(rowOf, NO_MACHINE); // this machine's board words (gate/boardstate.js)
+const { setVerbs } = await import('hwc/control/verbmsg.js');
+const { stopCues } = await import('hwc/control/stopcue.js');
 const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
 const byLabel = (root, label) => root.querySelectorAll('button').find((b) => b.textContent === label);
 const HELLO = { powerWords: {}, verbs: [{ type: 'power', action: 'reboot' }] };
@@ -25,7 +27,7 @@ function card() {
   stopCues.reset();
   let t = 0;
   const sent = [];
-  const c = powerCard(desk, ({ ask: _ask, ...m }) => sent.push(m), { clock: () => t, later: () => 0 });
+  const c = powerCard(desk, ({ ask: _ask, ...m }) => sent.push(m), { ...POWER_RIG, clock: () => t, later: () => 0 });
   c.hello(MOTOR);
   return { c, sent, tick: (ms) => { t += ms; } };
 }

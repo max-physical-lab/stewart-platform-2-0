@@ -109,7 +109,7 @@ test('the line asks for the build steps and hands them on before the hello', asy
   globalThis.document = { hidden: false, addEventListener() {} };
   globalThis.requestAnimationFrame = () => 0;
   globalThis.WebSocket = class { constructor(url) { this.url = url; sockets.push(this); } };
-  const { makeLink } = await import('../web/control/link.js');
+  const { makeLink } = await import('hwc/control/link.js');
   const heard = [];
   makeLink({ onOpen: () => heard.push('open'), onWarming: (m) => heard.push(m.name), onHello: () => heard.push('hello') });
   const [ws] = sockets;

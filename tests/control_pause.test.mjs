@@ -2,10 +2,10 @@
 // that the host has not shown yet.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { VIEW, state } from '../web/control/pause.js';
+import { VIEW, state } from 'hwc/control/pause.js';
 import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows, confirmed } from './control_rows.mjs';
-import { cmd } from '../web/control/proto/cmd.js';
+import { cmd } from 'hwc/control/proto/cmd.js';
 
 install();
 useVerbRows(); // the page's rows: the press is built and sent by cmd.run, as the page sends it
@@ -28,7 +28,7 @@ test('pause view: the badge (with Resume) exactly while paused or resuming', () 
 // the toggle's pressed look is aria-pressed (no .on class); a press before the first paint does not throw; a failed send
 // leaves the pressed state at the host's (the send throws: nothing was asked)
 test('the Pause toggle: pressed is aria-pressed; a failed ask returns it to the host\'s state', async () => {
-  const { pauseControl } = await import('../web/control/pause.js');
+  const { pauseControl } = await import('hwc/control/pause.js');
   document.addEventListener ??= () => {};
   let fail = false;
   const sent = [];
@@ -51,7 +51,7 @@ test('the Pause toggle: pressed is aria-pressed; a failed ask returns it to the 
 
 // the host drives the pressed look too: a frame that says paused (or running) moves aria-pressed with no click of this page
 test('the Pause toggle follows the host\'s frames: aria-pressed with no click', async () => {
-  const { pauseControl } = await import('../web/control/pause.js');
+  const { pauseControl } = await import('hwc/control/pause.js');
   document.addEventListener ??= () => {};
   const p = pauseControl(() => {});
   p.hello({ paused: false });
@@ -62,7 +62,7 @@ test('the Pause toggle follows the host\'s frames: aria-pressed with no click', 
 });
 
 test('pause: its changed() is called on each repaint (the gate reads paused from it)', async () => {
-  const { pauseControl } = await import('../web/control/pause.js');
+  const { pauseControl } = await import('hwc/control/pause.js');
   let n = 0;
   const pc = pauseControl(() => {}, { changed: () => { n += 1; } });
   pc.hello({ paused: false, t: 0 });

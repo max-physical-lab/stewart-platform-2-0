@@ -15,7 +15,7 @@ globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {
 globalThis.requestAnimationFrame ??= () => 0;
 const { disturbCard } = await import('../web/control/disturb/card.js');
 const { pitcherCard } = await import('../web/control/catch/pitcher.js');
-const { setVerbs } = await import('../web/control/verbmsg.js');
+const { setVerbs } = await import('hwc/control/verbmsg.js');
 setVerbs(JSON.parse(readFileSync(new URL('./verb_rows.json', import.meta.url), 'utf8')));
 
 const GOLDEN = new URL('./control_card_skeleton.golden.json', import.meta.url);

@@ -12,9 +12,9 @@ globalThis.requestAnimationFrame = (fn) => painted.push(fn);
 const frame = () => { const was = painted; painted = []; for (const fn of was) fn(); };
 const { fanPanel } = await import('../web/control/panels/fan.js');
 const { createGate } = await import('hwc/control/gate/gate.js');
-const { setVerbs, rowOf } = await import('../web/control/verbmsg.js');
-const { cmd } = await import('../web/control/proto/cmd.js');
-const { inflight } = await import('../web/control/proto/inflight.js');
+const { setVerbs, rowOf } = await import('hwc/control/verbmsg.js');
+const { cmd } = await import('hwc/control/proto/cmd.js');
+const { inflight } = await import('hwc/control/proto/inflight.js');
 
 const ROWS = JSON.parse(readFileSync(new URL('./verb_rows.json', import.meta.url), 'utf8'));
 const board = (pm, applied = pm / 1000, kick = false, level = null) => ({ pm, duty: pm / 1000, applied, kick, level });

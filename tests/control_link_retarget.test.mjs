@@ -13,7 +13,7 @@ globalThis.WebSocket = FakeSocket;
 globalThis.document = { hidden: false, addEventListener() {} }; // visible: frames go through the playout queue
 const raf = [];
 globalThis.requestAnimationFrame = (cb) => raf.push(cb);
-const { makeLink } = await import('../web/control/link.js');
+const { makeLink } = await import('hwc/control/link.js');
 
 test('retarget drops the frames and messages the old line still held; the new line is shown as usual', () => {
   mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });

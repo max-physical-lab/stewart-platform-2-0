@@ -10,8 +10,8 @@ import { fakeClock } from './control_fakes.mjs';
 
 useVerbRows(); // the page's rows: its commands are built from them
 install();
-const { cmd } = await import('../web/control/proto/cmd.js');
-const { inflight } = await import('../web/control/proto/inflight.js');
+const { cmd } = await import('hwc/control/proto/cmd.js');
+const { inflight } = await import('hwc/control/proto/inflight.js');
 const { policy } = await import('hwc/control/policy.js');
 
 // a clock the test moves: a wait lapses when its time passes (inflight.useClock)

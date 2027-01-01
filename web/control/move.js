@@ -14,7 +14,7 @@ import { num } from 'hwc/ui/format.js';
 import { slider } from 'hwc/ui/index.js';
 import { busy, busyAnnounce, button, el, lockNode, tag } from 'hwc/control/ui.js';
 import { inlineNote, progress } from 'hwc/control/notice/index.js';
-import { endWord, inflight } from './proto/inflight.js';
+import { endWord, inflight } from 'hwc/control/proto/inflight.js';
 
 /** Why the record says the plate is not at its target. */
 function shortWords({ stopped, target, evidence }) {

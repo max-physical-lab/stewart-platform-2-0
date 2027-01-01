@@ -1,9 +1,10 @@
+import { HELP_TEXT } from '../web/control/plan.js';
 // The light / dark setting shared by the control and replay pages (hwc/web/shared/theme.js): the pin on <html
 // data-theme, the stored choice under one key, and a storage that is blocked (it must never break a page).
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { KEY, getTheme, initTheme, setTheme, setThemeKey } from 'hwc/shared/theme.js';
-import { viewMenu } from '../web/control/viewmenu.js';
+import { viewMenu } from 'hwc/control/viewmenu.js';
 import { THEME_KEY } from '../web/shared/theme-key.js';
 import { install } from 'hwc/test-dom.mjs';
 
@@ -105,7 +106,7 @@ test('View ▾ Dark pins the look under the control key; another tab\'s storage 
     install(); // the builders need only createElement; viewMenu also takes the document's listeners
     Object.defineProperty(globalThis.document, 'documentElement', { value: p.root, configurable: true }); // the page's root, as viewMenu reads it
     globalThis.document.addEventListener = () => {};
-    const { pop } = viewMenu({ show: [], feed: { span: () => 1, setSpan() {}, onSpan() {} }, onReset() {} });
+    const { pop } = viewMenu({ show: [], feed: { span: () => 1, setSpan() {}, onSpan() {} }, onReset() {}, help: HELP_TEXT, helpSummary: 'Help: mouse, keys, Disturb', themeKey: THEME_KEY });
     const dark = pop.querySelectorAll('button').find((b) => b.textContent === 'Dark');
     Object.defineProperty(dark, 'classList', { value: { toggle: (_c, on) => { dark.lit = on; } } }); // happy-dom has no classes
     dark.dispatchEvent(new Event('click'));

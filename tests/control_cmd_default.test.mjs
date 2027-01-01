@@ -1,3 +1,4 @@
+import { WINDOWS } from '../web/control/plan.js';
 import { reasonSlot } from 'hwc/control/notice/index.js';
 const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); // was tests/control_lane.mjs
 // The refusal path of every page command (web/control/proto/cmd.js run). A refusal this page decides (a row this machine does not have, a value its
@@ -11,9 +12,11 @@ import test from 'node:test';
 import { parse } from 'acorn';
 import { install } from 'hwc/test-dom.mjs';
 import { VERB_ROWS } from './control_rows.mjs';
-import { cmd } from '../web/control/proto/cmd.js';
-import { route, makeRefusals } from '../web/control/refusals.js';
-import { setVerbs } from '../web/control/verbmsg.js';
+import { cmd } from 'hwc/control/proto/cmd.js';
+import { makeRefusals } from 'hwc/control/refusals.js';
+import { ownerIndex, routeIn } from 'hwc/control/window/defineWindow.js';
+const route = (re, action, widget) => routeIn(ownerIndex(WINDOWS), re, action, widget); // the page's routing (refusals.js, over WINDOWS)
+import { setVerbs } from 'hwc/control/verbmsg.js';
 
 install();
 const { scriptCard } = await import('../web/control/scriptcard.js');
@@ -84,7 +87,7 @@ test('the Script card\'s Stop, end to end: the host-less refusal lands in the ca
   const alerts = [];
   const card = scriptCard(() => assert.fail('must not send'), undefined, laneFor());
   // the target window owns Stop (web/control/window/registry.js): its refused hands a script command to the Script part (web/control/main.js)
-  makeRefusals({ windows: new Map([['target', { refused: (t, a) => card.failed(t, a) }]]), fallback: (t) => alerts.push(t), mode: () => 'stream' });
+  makeRefusals({ registry: WINDOWS, windows: new Map([['target', { refused: (t, a) => card.failed(t, a) }]]), fallback: (t) => alerts.push(t), mode: () => 'stream' });
   // (makeRefusals installs the page sink: no setRefusalSink here)
   const stop = card.root.querySelectorAll('button').find((b) => b.textContent === 'Stop');
   stop.dispatchEvent(new Event('click'));

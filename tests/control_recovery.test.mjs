@@ -1,3 +1,4 @@
+import { POWER_RIG } from './control_rows.mjs';
 // The Machine window's alarm, leg cells and calibration: the page's words, from the live frame (web/control/power.js frame,
 // web/control/power/recovery.js). Calibrate starts the calibration job and Stop ends it.
 import { HELLO, ON, P, byLabel, card, desk, liveFrame, powerCard, withoutAsk } from './control_power_card.mjs';
@@ -6,8 +7,8 @@ import test from 'node:test';
 import { fakeClock } from './control_fakes.mjs';
 
 const { createGate } = await import('hwc/control/gate/gate.js');
-const { inflight } = await import('../web/control/proto/inflight.js');
-const { rowOf } = await import('../web/control/verbmsg.js');
+const { inflight } = await import('hwc/control/proto/inflight.js');
+const { rowOf } = await import('hwc/control/verbmsg.js');
 const { setWords } = await import('hwc/control/hostwords.js');
 
 test('an unverified zero says the leg it lost in the alarm line and marks that leg cell lost', () => {
@@ -77,7 +78,7 @@ test('no text of the host reaches the window: a refused command and a failed run
   const { c } = card();
   const refusedSent = [];
   const down = createGate(() => ({ up: false, paused: false, off: true, state: 'off', lead: null, readiness: null, row: rowOf }));
-  const refused = powerCard(desk, (m) => { refusedSent.push(withoutAsk(m)); return false; }, { clock: () => 0, later: () => 0, gate: down });
+  const refused = powerCard(desk, (m) => { refusedSent.push(withoutAsk(m)); return false; }, { ...POWER_RIG, clock: () => 0, later: () => 0, gate: down });
   refused.hello(HELLO);
   refused.frame(liveFrame(P('off'), { ...ON, enable: null }, { zeros: { unverified: true, legs: [4] }, recalibrate: { running: false, result: { ok: false, code: 'no_leg', why: 'leg 4 read 12.7 deg off its zero at 60 deg' } } }));
   byLabel(refused.root, 'Try again').dispatchEvent(new Event('click')); // a failed run with a trouble: the button says Try again
@@ -132,7 +133,7 @@ test('why Enable waits is on the window, not only in its title; a reason another
 test('a press the machine never answers says so on the window (Enable, past the ask wait)', () => {
   const fk = fakeClock(), restore = inflight.useClock(fk);
   try {
-    const c = powerCard(desk, () => true, { clock: () => 0, later: () => 0 });
+    const c = powerCard(desk, () => true, { ...POWER_RIG, clock: () => 0, later: () => 0 });
     c.hello(HELLO);
     c.frame(liveFrame(P('off'), { ...ON, enable: null }));
     byLabel(c.root, 'Enable').dispatchEvent(new Event('click'));

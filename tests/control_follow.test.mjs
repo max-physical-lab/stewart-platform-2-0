@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from 'hwc/test-dom.mjs';
 import { VERB_ROWS, useVerbRows } from './control_rows.mjs';
-import { cmd } from '../web/control/proto/cmd.js';
-import { setVerbs } from '../web/control/verbmsg.js';
+import { cmd } from 'hwc/control/proto/cmd.js';
+import { setVerbs } from 'hwc/control/verbmsg.js';
 
 install();
-const { followPanel } = await import('../web/control/follow.js');
+const { followPanel } = await import('hwc/control/follow.js');
 const omegaRow = VERB_ROWS.find((v) => v.type === 'stream' && v.action == null);
 
 test('before the hello there is no knob and no omega: the row default fills the message', () => {

@@ -11,7 +11,7 @@
 // the drag began; in Stream it stops where it last streamed (no second target is
 // sent). The arithmetic is dragmath.js; no geometry here but the platform's ids
 // and center (rig JSON).
-import { dragKind, dragPlane, dragPose, planeHit } from './dragmath.js';
+import { dragKind, dragPlane, dragPose, planeHit } from 'hwc/control/dragmath.js';
 import { TAP } from 'hwc/control/pointer.js';
 import { pointRay, visible } from './ray.js';
 

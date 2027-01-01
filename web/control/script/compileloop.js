@@ -4,8 +4,8 @@
 // a refused one is an answer with its reason (`ok: false`): the parameters are the page's to fix, not a refusal of the command.
 // The state is what the page draws: phase waiting (an edit not sent yet) | compiling | ready | failed | idle, the progress words, the answer.
 // `shown` is the compiled routine the page may save: the answer of the newest ask, and only while no later edit has been made.
-import { cmd } from '../proto/cmd.js';
-import { inflight } from '../proto/inflight.js';
+import { cmd } from 'hwc/control/proto/cmd.js';
+import { inflight } from 'hwc/control/proto/inflight.js';
 import { log } from 'hwc/control/plain.js';
 import { policy } from 'hwc/control/policy.js';
 

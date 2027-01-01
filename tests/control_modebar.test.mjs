@@ -9,7 +9,7 @@ const mq = () => ({ matches: false, addEventListener() {} });
 Object.assign(globalThis, { window: { matchMedia: mq, addEventListener() {}, innerWidth: 1200 }, localStorage: { getItem: () => null, setItem() {}, removeItem() {} } });
 document.addEventListener = () => {}; document.body.replaceChildren();
 const { gate, lockModes, modeList, newer } = await import('hwc/control/modebar.js');
-const { modeSwitch } = await import('../web/control/modeswitch.js');
+const { modeSwitch } = await import('hwc/control/modeswitch.js');
 const { setPlainWords } = await import('hwc/control/plain.js');
 const { PLAIN_WORDS } = await import('../web/control/plan.js');
 setPlainWords(PLAIN_WORDS); // this machine's refusal and need words (plan.js), as the page sets them

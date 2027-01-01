@@ -8,8 +8,8 @@ import { install } from 'hwc/test-dom.mjs';
 install();
 const { recorderPanel } = await import('../web/control/panels/recorder.js');
 const { createGate } = await import('hwc/control/gate/gate.js');
-const { setVerbs, rowOf } = await import('../web/control/verbmsg.js');
-const { cmd } = await import('../web/control/proto/cmd.js');
+const { setVerbs, rowOf } = await import('hwc/control/verbmsg.js');
+const { cmd } = await import('hwc/control/proto/cmd.js');
 
 const rows = (f) => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
 const PLATFORM = rows('./verb_rows.json');
@@ -116,7 +116,7 @@ test('the list is the recordings, newest first, by title, time, length and how e
 });
 
 test('the line going down or moving to another machine forgets the catalogue and an armed Delete', async () => {
-  const { hubTarget } = await import('../web/control/hubtarget.js');
+  const { hubTarget } = await import('hwc/control/hubtarget.js');
   let url = new URL('http://h:8730/control.html'); // the page's address and its history (hubtarget.js keeps the line's hub in ?hub=)
   globalThis.location = new Proxy({}, { get: (_, k) => url[k] });
   globalThis.history = { state: null, replaceState(_s, _t, u) { url = new URL(String(u), url); } };

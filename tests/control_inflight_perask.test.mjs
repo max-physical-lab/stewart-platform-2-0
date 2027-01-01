@@ -3,7 +3,11 @@
 // endWord never reads an entry still asking.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { endWord, inflight, makeInflight } from '../web/control/proto/inflight.js';
+import { endWord, inflight, makeInflight } from 'hwc/control/proto/inflight.js';
+import { setConfirmTable } from 'hwc/control/proto/confirm.js';
+import { CONFIRM_TABLE } from '../web/control/plan.js';
+
+setConfirmTable(CONFIRM_TABLE); // this machine's confirmation table (plan.js), as the page sets it
 import { fakeClock } from './control_fakes.mjs';
 
 test('a refusal of a command with no per-value key is exact, never a prefix: cal.vision does not end cal.vision.measure', () => {

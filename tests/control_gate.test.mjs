@@ -7,18 +7,21 @@ const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); 
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from 'hwc/test-dom.mjs';
-import { useVerbRows } from './control_rows.mjs';
+import { useVerbRows, POWER_RIG } from './control_rows.mjs';
 import { noAsk } from './wire_ask.mjs'; // the wire's ask is not what these assert (web/control/proto/cmd.js)
 useVerbRows(); // the page's rows: its commands are built from them
 
 install();
 const { createGate, LEASED, WHY } = await import('hwc/control/gate/gate.js');
 const { PAUSED_DRAFT, has, targetHint } = await import('../web/control/status.js');
-const { rowOf, setVerbs } = await import('../web/control/verbmsg.js');
+const { rowOf, setVerbs } = await import('hwc/control/verbmsg.js');
 const { noteOf, OUT_OF_REACH } = await import('../web/control/verdict.js');
-const { pauseControl } = await import('../web/control/pause.js');
-const { makeRefusals, route } = await import('../web/control/refusals.js');
-const { powerCard } = await import('../web/control/power.js');
+const { pauseControl } = await import('hwc/control/pause.js');
+const { makeRefusals } = await import('hwc/control/refusals.js');
+const { ownerIndex, routeIn } = await import('hwc/control/window/defineWindow.js');
+const { WINDOWS } = await import('../web/control/plan.js');
+const route = (re, action, widget) => routeIn(ownerIndex(WINDOWS), re, action, widget); // the page's routing (refusals.js makeRefusals, over WINDOWS)
+const { powerCard } = await import('hwc/control/power.js');
 const { movePanel } = await import('../web/control/move.js');
 
 // the gate over a set of facts: why(key) asks the verb row (stream, move, sim.drop, stopScript, power.release …) as the page does
@@ -80,7 +83,7 @@ test('a refusal goes to the window that owns it: the top bar for a pause or a ra
   const got = [];
   const rec = (name) => (...a) => got.push([name, ...a]);
   const windows = new Map(Object.entries({ console: { refused: rec('console') }, pitcher: { refused: rec('pitcher') }, disturb: { refused: rec('disturb') } }));
-  const r = makeRefusals({ windows, fallback: rec('now'), mode: () => 'move' });
+  const r = makeRefusals({ windows, registry: WINDOWS, fallback: rec('now'), mode: () => 'move' });
   r.refused({ re: 'sim', action: 'pause', message: 'the simulation is paused: Resume first' });
   assert.deepEqual(got, [['console', 'the simulation is paused: Resume first', 'pause', 'sim']]);
   got.length = 0;
@@ -130,7 +133,7 @@ test('P pauses or resumes only where the Pause button is shown (a sim) and the l
 
 test('Resume (Enable while the motors still hold) waits with its reason while gated; Release stays (the host takes it while paused)', () => {
   const sent = [];
-  const c = powerCard(desk, (m) => sent.push(m), { clock: () => 0, later: () => 0 });
+  const c = powerCard(desk, (m) => sent.push(m), { ...POWER_RIG, clock: () => 0, later: () => 0 });
   c.frame({ host: { power: POWER('stopped') }, power_can: { enable: null, release: null, stop: null, clear: 'not_clearable' } });
   c.gate(WHY.paused);
   assert.equal(locked(byLabel(c.root, 'Resume')), true);
@@ -168,7 +171,7 @@ test('Go waits with its reason while gated; Escape drops a pending Go, which is 
 // the page prints the legs it names, never the host's text. The alarm and the primary face go when the frame clears.
 test('a turn in doubt: the lost leg is the alarm and Calibrate is the way out, until the frame clears', () => {
   const sent = [];
-  const c = powerCard(desk, (m) => sent.push(m), { clock: () => 0, later: () => 0 });
+  const c = powerCard(desk, (m) => sent.push(m), { ...POWER_RIG, clock: () => 0, later: () => 0 });
   // held by reference: after the click the label reads Starting… until the host answers, so a label lookup would miss it
   const start = byLabel(c.root, 'Calibrate');
   const can = { enable: null, release: null, stop: null, clear: 'not_clearable' };

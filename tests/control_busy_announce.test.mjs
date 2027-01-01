@@ -4,11 +4,11 @@ import assert from 'node:assert/strict';
 import test, { beforeEach, mock } from 'node:test';
 import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows, confirmed } from './control_rows.mjs';
-import { inflight } from '../web/control/proto/inflight.js';
+import { inflight } from 'hwc/control/proto/inflight.js';
 useVerbRows();
 
 install();
-const { makeLease } = await import('../web/control/lease.js');
+const { makeLease } = await import('hwc/control/lease.js');
 const { busyAnnounce } = await import('hwc/control/ui.js');
 beforeEach(() => inflight.clear());
 
@@ -38,7 +38,7 @@ test('busyAnnounce: the start is said once with its first text, updates are not,
 
 test('the lease take announces its wait through the page region: the start once, the end once (shown)', async () => {
   let t = 0;
-  const l = makeLease({ send: () => {}, clock: () => t, every: () => 0 });
+  const l = makeLease({ who: 'playground', send: () => {}, clock: () => t, every: () => 0 });
   document.body.append(l.root);
   l.hello({ you: 3, leaseRenewS: 1 });
   const take = l.root.querySelector('button');

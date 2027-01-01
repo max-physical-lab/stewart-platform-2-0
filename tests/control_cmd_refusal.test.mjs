@@ -1,9 +1,10 @@
+import { WINDOWS } from '../web/control/plan.js';
 // A command this page refuses before it is sent (web/control/proto/cmd.js run): the refusal has the host's shape ({re, action, code, message}; widget when its row has one),
 // so refusals.js routes it to the card of the command's verb row, as it routes the host's own refusal (review: NIT b).
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cmd } from '../web/control/proto/cmd.js';
-import { makeRefusals } from '../web/control/refusals.js';
+import { cmd } from 'hwc/control/proto/cmd.js';
+import { makeRefusals } from 'hwc/control/refusals.js';
 import { useVerbRows } from './control_rows.mjs';
 useVerbRows();
 
@@ -33,7 +34,7 @@ test('a command with no row on this machine is refused with its type, and its ac
 
 test('after makeRefusals, a refused command with no onRefused reaches the page fallback and is shown', () => {
   const alerts = [];
-  makeRefusals({ windows: new Map(), fallback: (t) => alerts.push(t), mode: () => 'stream' });
+  makeRefusals({ registry: WINDOWS, windows: new Map(), fallback: (t) => alerts.push(t), mode: () => 'stream' });
   assert.equal(cmd.run(() => assert.fail('must not send'), 'nosuch', 'act', {}), false);
   assert.equal(alerts.length, 1, 'the refusal is shown, not dropped');
   assert.equal(alerts[0], 'Not available');
@@ -66,7 +67,7 @@ test('a refusal of a window that is not shown (closed) reaches Now too; the owne
   const rec = (name) => (...a) => got.push([name, ...a]);
   const windows = new Map(Object.entries({ target: { refused: rec('target') } }));
   const shown = new Set();
-  const r = makeRefusals({ windows, fallback: rec('now'), mode: () => 'move', shown: (id) => shown.has(id) });
+  const r = makeRefusals({ windows, registry: WINDOWS, fallback: rec('now'), mode: () => 'move', shown: (id) => shown.has(id) });
   r.refused({ re: 'move', message: 'the host refused the Go: out of reach' });
   assert.deepEqual(got, [['target', 'the host refused the Go: out of reach', undefined, 'move'], ['now', 'the host refused the Go: out of reach']], 'closed: the owner records it, Now shows it');
   got.length = 0;

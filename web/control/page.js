@@ -17,32 +17,32 @@
 // console fixed at the top right (console.js: the machine, who drives, E-stop, modes, a sim's time and world): controls (light cards: Machine, Target, Script, Pitcher, Disturb),
 // instruments (dark panels: Pose · Cranks, Drives, Tracking, Ball, Camera); every time chart reads one feed (chart/timechart.js).
 import { makeBall } from '../shared/ball.js';
-import { makeConsole } from './console.js';
+import { makeConsole } from 'hwc/control/console.js';
 import { frameIn, orbit } from 'hwc/operator/camera.js';
 import { makeCatch } from './catch/view.js';
 import { makeFeed } from 'hwc/control/chart/timechart.js';
 import { makeDisturb } from './disturb/view.js';
 import { attachDrag } from './drag.js';
 import { makeGhost } from './ghost.js';
-import { hubSwitch } from './hubswitch.js';
+import { hubSwitch } from 'hwc/control/hubswitch.js';
 import { ask } from '../shared/inspect.js';
 import { showParts } from './showparts.js';
-import { makeLease } from './lease.js';
-import { machinePill } from './machinepill.js';
+import { makeLease } from 'hwc/control/lease.js';
+import { machinePill } from 'hwc/control/machinepill.js';
 import { adoptHello, lockModes, modeList, newer } from 'hwc/control/modebar.js';
 import { createGate, gateFacts } from 'hwc/control/gate/gate.js';
 import { ON, UNKNOWN, machineOn, stateOf, stateValue } from 'hwc/control/gate/powerstate.js';
-import { modeSwitch } from './modeswitch.js';
+import { modeSwitch } from 'hwc/control/modeswitch.js';
 import { poseControl } from './posecontrol.js';
 import { movePanel } from './move.js';
-import { followPanel } from './follow.js';
-import { pauseControl } from './pause.js';
-import { consoleRefusal, makeRefusals } from './refusals.js';
+import { followPanel } from 'hwc/control/follow.js';
+import { pauseControl } from 'hwc/control/pause.js';
+import { consoleRefusal, makeRefusals } from 'hwc/control/refusals.js';
 import { reasonSlot } from 'hwc/control/notice/index.js';
 import { makeBinder } from 'hwc/control/window/defineWindow.js';
-import { rowOf, setVerbs } from './verbmsg.js';
-import { cmd } from './proto/cmd.js';
-import { modeNames, PLAN, phoneGroups, PLAIN_WORDS, registry, WINDOWS } from './plan.js';
+import { rowOf, setVerbs } from 'hwc/control/verbmsg.js';
+import { cmd } from 'hwc/control/proto/cmd.js';
+import { CONFIRM_TABLE, HELP_TEXT, modeNames, PLAN, phoneGroups, PLAIN_WORDS, registry, WINDOWS } from './plan.js';
 import { BUS, layoutOf } from './plan.js';
 import { byLeg } from './frameq.js';
 import { instrumentsPanel } from './panels/instruments.js';
@@ -54,14 +54,17 @@ import { posePanel } from './pose.js';
 import { show } from 'hwc/ui/format.js';
 import { heldWords, setWords, words } from 'hwc/control/hostwords.js';
 import { errorWords, log, setPlainWords } from 'hwc/control/plain.js';
-import { calibrating, holdOf } from './power/recovery.js';
-import { powerCard } from './power.js';
+import { setConfirmTable } from 'hwc/control/proto/confirm.js';
+import { calibrateButton, calibrating, dismissButton, failureOf, holdOf, lost, offered, restartButton, slidOf, stepOf, trouble } from './power/recovery.js';
+import { icon } from './disturb/gicons.js';
+import { THEME_KEY } from '../shared/theme-key.js';
+import { powerCard } from 'hwc/control/power.js';
 import { scriptCard } from './scriptcard.js';
-import { askRanges, goalOf } from './sync.js';
-import { createModeController, isSlider } from './state/modeController.js';
-import { createTargetController } from './state/targetController.js';
-import { inflight } from './proto/inflight.js';
-import { certifyingOf } from './proto/certifying.js';
+import { askRanges, goalOf } from 'hwc/control/sync.js';
+import { createModeController, isSlider } from 'hwc/control/state/modeController.js';
+import { createTargetController } from 'hwc/control/state/targetController.js';
+import { inflight } from 'hwc/control/proto/inflight.js';
+import { certifyingOf } from 'hwc/control/proto/certifying.js';
 import { has, targetHint } from './status.js';
 import { viewCube } from 'hwc/operator/viewcube.js';
 import { makeDesk } from 'hwc/control/win/desk.js';
@@ -69,11 +72,12 @@ import { phoneShell } from 'hwc/control/win/phone.js';
 import { fanPanel } from './panels/fan.js';
 import { recorderPanel } from './panels/recorder.js';
 import { makePlayback, replaying } from './playback/index.js';
-import { hubTarget } from './hubtarget.js';
+import { hubTarget } from 'hwc/control/hubtarget.js';
 import { busFrom } from 'hwc/control/bus.js';
-import { createPageState } from './state/pageState.js';
+import { createPageState } from 'hwc/control/state/pageState.js';
 export function build(app, link, first) {
   setPlainWords(PLAIN_WORDS); // this machine's refusal and need words (plan.js), as main.js sets them before start
+  setConfirmTable(CONFIRM_TABLE); // this machine's confirmation table (plan.js), as main.js sets it
   const ghost = makeGhost(app), feed = makeFeed(); // the target
   // build()'s own, set once below and read by build's closures only (bar: the bar card; lib: the Components card)
   let bar = null, lib = null, playback = null; // playback: the Recorder's (web/control/playback/), made once the bus is
@@ -92,7 +96,7 @@ export function build(app, link, first) {
     if (modeOf() === 'stream')
     pose.retell();
   } }); // Stream's knob: its omega rides on every stream target
-  const target = createTargetController({ streamTo: (p) => cmd.run(link.send, 'stream', null, { target: p, ...follow.arg() }, (r) => refusals.refused(r)), paused: () => pause.paused(), retell: () => pose.retell(), ask: () => pose.ask() });
+  const target = createTargetController({ streamTo: (p) => cmd.run(link.send, 'stream', null, { target: p, ...follow.arg() }, (r) => refusals.refused(r)), paused: () => pause.paused(), retell: () => pose.retell(), ask: () => pose.ask() }, { sliderModes: ['stream', 'move'], kindOf: (f) => f.sim.kind });
   const { lead, wanted, built } = target; // the target as it agrees with the host (state/targetController.js)
 
   // ---- windows, in the order a phone stacks them ----
@@ -101,10 +105,14 @@ export function build(app, link, first) {
     const s = store.get();
     return { up: s.link, paused: s.paused, off: s.power !== 'on', state: s.power, lead: s.lease, readiness: s.ready, playback: s.playback, calibrating: s.calibrating, held: s.held, row: rowOf };
   });
-  const lease = makeLease({ send: link.send, up: link.up, refused: (r) => refusals.refused(r) }), pill = machinePill(); // who drives (lease.js); which machine
+  const lease = makeLease({ send: link.send, who: 'playground', up: link.up, refused: (r) => refusals.refused(r) }), pill = machinePill({ name: 'Stewart 2.0', short: 'Stewart' }); // who drives (lease.js); which machine
   const pause = pauseControl((on) => sim('pause', { on }), { busy: () => router.busy(), up: () => link.up(), changed: () => store.setPaused(pause.paused()) }); // the session's: every page shows it
   const sendWhy = (m = modeOf()) => gate.why(m === 'move' ? 'move' : 'stream');
-  const power = powerCard(desk, link.send, { gate }), recorder = recorderPanel(desk, link.send, gate, { play: (n) => playback.enter(n), exit: () => playback.exit() }); // recorder: its window is in the Components menu, off the first desk
+  const power = powerCard(desk, link.send, { gate,
+    recovery: { calibrateButton, dismissButton, restartButton, calibrating, trouble, failureOf, offered, slidOf, stepOf, lost },
+    checking: 'Checking the legs: the plate moves about 3 mm',
+    titles: { enable: 'Hold here with the motors on. From off, the plate first moves about 3 mm and back',
+      release: 'Let go of the plate', motorOn: "Cut the motors' power: the plate sinks" } }), recorder = recorderPanel(desk, link.send, gate, { play: (n) => playback.enter(n), exit: () => playback.exit() }); // recorder: its window is in the Components menu, off the first desk
   const fan = fanPanel(desk, link.send, gate); // the cooling fan (panels/fan.js): in the Components menu, off the first desk
   let pose = null; // build()'s own, late-bound: built below, and the wiring above reads it only inside its callbacks
   const targetReason = reasonSlot(); // the Target window's one reason line (notice/index.js): lanes by card order, top to bottom: pose 0, move 1, script 2, auto 3
@@ -125,7 +133,7 @@ export function build(app, link, first) {
     tail: [...follow.tail, ...move.tail], after: move.notes,
   });
   const camera = orbit(app.v);
-  const slider = isSlider; // the target is the sliders'
+  const slider = (m) => isSlider(m, ['stream', 'move']); // the target is the sliders' (this machine's slider modes)
   // the one owner of a press on the 3D view (pointer.js): Drag where the plate can be dragged, Disturb elsewhere
   const router = makeRouter(app.v.renderer.domElement, { controls: camera.controls, canMove: () => slider(modeOf()) && !sendWhy(),
     why: () => (slider(modeOf()) ? sendWhy() : 'Drag edits the target in Stream or Move mode'), say: (m) => bar?.say(m) });
@@ -172,7 +180,7 @@ export function build(app, link, first) {
   // the target's stream: paused, nothing is sent (state/targetController.js)
   const stream = (p) => target.stream(p);
   // the page's mode and its side effects on the windows (state/modeController.js; its table: tests/control_mode_controller.test.mjs)
-  const modeCtl = createModeController({ store, fx: {
+  const modeCtl = createModeController({ store, sliderModes: ['stream', 'move'], catcherMode: 'balance', fx: {
     knows: (m) => modesOf().includes(m) || m === 'idle', // the host's modes (hello); idle is the page's own fallback when the host lists none
     pick: (m) => poseCtl.select(m), moveShow: (on) => move.show(on), catcherShow: (on) => catcher.show(on),
     machineReset: () => power.reset('…'), moveCancel: () => move.cancel(), scriptCancel: () => script.cancel(),
@@ -188,12 +196,14 @@ export function build(app, link, first) {
   const setMode = (m, send = true) => modeCtl.set(m, send);
 
   bar = makeConsole({ machine: pill, lease: lease.root, tabs: lib.phone, palette: pal.button, gate,
+    icons: icon, toolWords: { move: 'Drag the plate to set the target (M)', disturb: 'Disturb: drag, rotate or hit the plate and the ball (D)' },
+    help: HELP_TEXT, helpSummary: 'Help: mouse, keys, Disturb', themeKey: THEME_KEY,
     onGhost: (on) => ghost.visible(on && powered()),
     onRate: (k) => sim('timescale', { k }), // the session's: every page shows it (frames)
     feed, onReset: () => desk.reset(), show: partView.controls, pause: pause.button,
   });
   bar.tools(router); // ✥ Drag | ✋ Disturb: the tool of a press on the view
-  const W = makeBinder(WINDOWS).bindAll({ // each window's contract (hwc/control/window/defineWindow.js): gate (its locks), refused (its owned refusals; none: the Machine window)
+  const W = makeBinder(WINDOWS).bindAll({ // each window's contract (hwc/control/window/defineWindow.js'): gate (its locks), refused (its owned refusals; none: the Machine window)
     console: { status: { set: (t) => {
       if (t)
       bar.say(t);
@@ -213,7 +223,7 @@ export function build(app, link, first) {
     fan: { status: fan.status, gate: () => {}, refused: (t) => fan.refused(t) },
     recorder: { status: power.status, gate: () => {}, refused: (t) => recorder.refused(t) }, ...Object.fromEntries(['drives', 'tracking', 'camera', 'time'].map((id) => [id, { status: power.status, gate: () => {}, refused: (t) => power.alert(t) }])), // owns none: no refusal routes here (the registry); the contract requires the member, and it says on the Machine window, the one path
   });
-  const refusals = makeRefusals({ windows: W, fallback: (t) => power.alert(t), mode: modeOf, shown: (id) => desk.tabs.isShown(id) }); // a closed owner's refusal is said on the Machine window too
+  const refusals = makeRefusals({ windows: W, registry: WINDOWS, fallback: (t) => power.alert(t), mode: modeOf, shown: (id) => desk.tabs.isShown(id) }); // a closed owner's refusal is said on the Machine window too
   store.subscribe(gateFacts, () => lock()); // the gate's locks: when a fact it reads changes (not each frame)
   store.subscribe((s) => s.power, (p) => ghost.visible(p === ON && bar.ghost())); // the ghost follows the store's power: the one power the gate reads too
   ghost.visible(powered() && bar.ghost()); // subscribers fire on a change only: the seeded power is applied once here, or the ghost's default-visible root shows on a page opened unpowered

@@ -8,7 +8,7 @@ let url = new URL('http://h:8730/control.html');
 globalThis.location = new Proxy({}, { get: (_, k) => url[k] });
 globalThis.history = { state: null, replaceState(_s, _t, u) { url = new URL(String(u), url); } };
 const at = (u) => { url = new URL(u); };
-const fresh = async (url) => { at(url); return (await import(`../web/control/hubtarget.js?${Math.random()}`)).hubTarget; };
+const fresh = async (url) => { at(url); return (await import(`file://${process.env.HWC_WEB ?? new URL('../.hwc-web', import.meta.url).pathname}/control/hubtarget.js?${Math.random()}`)).hubTarget; }; // hwc's module, fresh per kept ?hub="" 
 const HUBS = { hubs: [
   { name: 'sim', port: 8730, self: true, up: true, sha: 'a' },
   { name: 'real', port: 8731, self: false, up: true, sha: 'a' }] };

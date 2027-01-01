@@ -5,8 +5,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { VERB_ROWS } from './control_rows.mjs';
-import { cmd } from '../web/control/proto/cmd.js';
-import { rowOf, setVerbs } from '../web/control/verbmsg.js';
+import { cmd } from 'hwc/control/proto/cmd.js';
+import { rowOf, setVerbs } from 'hwc/control/verbmsg.js';
 
 const without = (type, action = null) => VERB_ROWS.filter((r) => !(r.type === type && (r.action ?? null) === action));
 const refused = (type, action, values) => {

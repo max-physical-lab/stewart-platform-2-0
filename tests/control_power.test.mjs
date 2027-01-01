@@ -1,3 +1,4 @@
+import { POWER_RIG } from './control_rows.mjs';
 // The Machine window's power rows from the host's rules (web/control/power.js; frame.power_can, host/safety/powerrules.py): what may run is the
 // host's code, its words hello.powerWords; Release takes two presses within ARM_MS (no forced release: no pose guard, 12-01);
 // E-stop is never disabled. Its alarms and Calibrate: control_recovery.test.mjs.
@@ -9,15 +10,15 @@ import test from 'node:test';
 import { fakeClock } from './control_fakes.mjs';
 
 const { policy } = await import('hwc/control/policy.js');
-const { ARM_MS } = await import('../web/control/power.js');
+const { ARM_MS } = await import('hwc/control/power.js');
 const { createGate } = await import('hwc/control/gate/gate.js');
-const { cmd } = await import('../web/control/proto/cmd.js');
-const { inflight } = await import('../web/control/proto/inflight.js');
-const { STOP_UNANSWERED } = await import('../web/control/proto/confirm.js');
+const { cmd } = await import('hwc/control/proto/cmd.js');
+const { inflight } = await import('hwc/control/proto/inflight.js');
+const { STOP_UNANSWERED } = await import('hwc/control/proto/confirm.js');
 // the cue names its kind (stopcue.js): the E-stop's, the Script Stop's
 const CUE = (kind) => `${kind}: ${STOP_UNANSWERED}`;
 const CUE_NOT_SENT = 'E-stop not sent';
-const { rowOf } = await import('../web/control/verbmsg.js');
+const { rowOf } = await import('hwc/control/verbmsg.js');
 const { setWords } = await import('hwc/control/hostwords.js');
 
 test('what may run is the host\'s: a code disables its button and titles it with the host\'s words', () => {
@@ -68,7 +69,7 @@ test('no Force… on the card: a release has no pose guard to force', () => {
 test('E-stop with the link down: pressable, the refusal is shown where it is pressed, nothing is queued (DV8)', () => {
   const sent = [];
   const down = createGate(() => ({ up: false, paused: false, off: true, state: 'off', lead: null, readiness: null, row: rowOf }));
-  const c = powerCard(desk, (m) => { sent.push(withoutAsk(m)); return false; }, { clock: () => 0, later: () => 0, gate: down });
+  const c = powerCard(desk, (m) => { sent.push(withoutAsk(m)); return false; }, { ...POWER_RIG, clock: () => 0, later: () => 0, gate: down });
   c.hello(HELLO);
   c.frame(liveFrame(P('off'), ON));
   const stop = byLabel(c.root, 'E-stop');
@@ -101,9 +102,9 @@ test('the page\'s power, lease and script messages are the ones tests/test_playg
   byLabel(c.root, 'E-stop').dispatchEvent(new Event('click'));
   byLabel(c.root, 'Release').dispatchEvent(new Event('click')); tick(100); byLabel(c.root, 'Sure?').dispatchEvent(new Event('click'));
   assert.deepEqual(sent.map(withoutAsk), want((m) => m.type === 'power'));
-  const { makeLease } = await import('../web/control/lease.js');
+  const { makeLease } = await import('hwc/control/lease.js');
   const claims = [];
-  const l = makeLease({ send: (m) => claims.push(withoutAsk(m)), visible: () => true, every: () => 0 });
+  const l = makeLease({ who: 'playground', send: (m) => claims.push(withoutAsk(m)), visible: () => true, every: () => 0 });
   l.hello({ you: 3, leaseRenewS: 1 });
   l.frame({ lease: { holder: 3, who: 'playground', ttl: 5 } });
   assert.deepEqual(claims.map(withoutAsk), want((m) => m.type === 'claim'));
@@ -130,7 +131,7 @@ test('silent-dead socket: the E-stop is sent (the send says true), nothing answe
   const fk = fakeClock(), restore = inflight.useClock(fk);
   try {
     const sent = [];
-    const c = powerCard(desk, (m) => { sent.push(withoutAsk(m)); return true; }, { clock: () => 0, later: () => 0 });
+    const c = powerCard(desk, (m) => { sent.push(withoutAsk(m)); return true; }, { ...POWER_RIG, clock: () => 0, later: () => 0 });
     c.hello(HELLO);
     c.frame(liveFrame(P('on'), ON));
     const stop = byLabel(c.root, 'E-stop');
@@ -290,7 +291,7 @@ test('Calibrate is locked by the gate while another page has control, and sends 
   const card_ = (lead) => {
     const gate = createGate(() => ({ up: true, paused: false, lead, readiness: null, state: 'on', off: false, row: rowOf }));
     const sent = [];
-    const c = powerCard(desk, (m) => sent.push(withoutAsk(m)), { clock: () => 0, later: () => 0, gate });
+    const c = powerCard(desk, (m) => sent.push(withoutAsk(m)), { ...POWER_RIG, clock: () => 0, later: () => 0, gate });
     c.hello(HELLO);
     c.frame(liveFrame(P('on')));
     return { c, sent, calibrate: byLabel(c.root, 'Calibrate') };

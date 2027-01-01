@@ -6,7 +6,7 @@
 import { bindLock, unbindLock } from 'hwc/control/gate/bind.js';
 import { arming, button, el, put } from 'hwc/control/ui.js';
 import { log } from 'hwc/control/plain.js';
-import { cmd } from '../proto/cmd.js';
+import { cmd } from 'hwc/control/proto/cmd.js';
 import { autoGroup, runFacts, runTitle } from '../routinefacts.js';
 import { readHubs, readRun } from './hubdata.js';
 import { makePlot } from './plot.js';

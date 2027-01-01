@@ -3,8 +3,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { balanceInputs, progress, status } from '../web/control/status.js';
-import { makeInflight } from '../web/control/proto/inflight.js';
+import { makeInflight } from 'hwc/control/proto/inflight.js';
 import { policy } from 'hwc/control/policy.js';
+import { setConfirmTable } from 'hwc/control/proto/confirm.js';
+import { CONFIRM_TABLE } from '../web/control/plan.js';
+
+setConfirmTable(CONFIRM_TABLE); // this machine's confirmation table (plan.js), as the page sets it
 
 // the judge the host sends (tests/hello_rows.json, pinned by tests/test_hello_rows.py), so no test hardcodes settle
 const HELLO = JSON.parse(readFileSync(new URL('./hello_rows.json', import.meta.url), 'utf8'));
@@ -86,7 +90,7 @@ test('a mode asked for is shown until the host carries it, or until it gives up'
 });
 
 test('a page draws its own sliders while the host says the target is its', async () => {
-  const { leader } = await import('../web/control/sync.js');
+  const { leader } = await import('hwc/control/sync.js');
   let t = 0;
   const l = leader(500, () => t);
   l.hello(3);

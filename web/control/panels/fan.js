@@ -7,9 +7,9 @@ import { bindLock } from 'hwc/control/gate/bind.js';
 import { openGate } from 'hwc/control/gate/gate.js';
 import { el, num, put, tag, toggle } from 'hwc/control/ui.js';
 import { slider } from 'hwc/ui/index.js';
-import { cmd } from '../proto/cmd.js';
-import { followHand } from '../proto/hand.js';
-import { inflight } from '../proto/inflight.js';
+import { cmd } from 'hwc/control/proto/cmd.js';
+import { followHand } from 'hwc/control/proto/hand.js';
+import { inflight } from 'hwc/control/proto/inflight.js';
 import { inlineNote } from 'hwc/control/notice/index.js';
 
 const pct = (share) => `${num(share * 100, 0)} %`;

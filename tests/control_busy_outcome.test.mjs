@@ -6,20 +6,21 @@ const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); 
 import assert from 'node:assert/strict';
 import test, { beforeEach, mock } from 'node:test';
 import { install } from 'hwc/test-dom.mjs';
-import { useVerbRows, confirmed } from './control_rows.mjs';
-import { inflight, endWord } from '../web/control/proto/inflight.js';
+import { useVerbRows, confirmed, POWER_RIG } from './control_rows.mjs';
+import { inflight, endWord } from 'hwc/control/proto/inflight.js';
 import { policy } from 'hwc/control/policy.js';
 import { refuseByHost } from './host_refusals.mjs';
 
 install();
 useVerbRows();
 beforeEach(() => inflight.clear());
-const { makeLease, WHO } = await import('../web/control/lease.js');
+const { makeLease } = await import('hwc/control/lease.js');
+const WHO = 'playground'; // this page's claim name (lease.js makeLease's who, as page.js passes it)
 const { scriptCard } = await import('../web/control/scriptcard.js');
-const { powerCard } = await import('../web/control/power.js');
+const { powerCard } = await import('hwc/control/power.js');
 const { ARM_MS } = await import('hwc/control/ui.js');
 const { movePanel } = await import('../web/control/move.js');
-const { cmd } = await import('../web/control/proto/cmd.js');
+const { cmd } = await import('hwc/control/proto/cmd.js');
 
 const region = () => document.body.children.find((c) => c.getAttribute('role') === 'status');
 // the page timers run on node's mocked clock (the busy announce writes each message in a later task): a tick runs them, no wall time
@@ -87,7 +88,7 @@ test('script: another script\'s frame does not confirm the Run, and a null scrip
 for (const outcome of OUTCOMES) {
   test(`Take control (lease): start "Taking…", end "${outcome}"`, async () => {
     let t = 0;
-    const l = makeLease({ send: () => {}, clock: () => t, every: () => 0 });
+    const l = makeLease({ who: 'playground', send: () => {}, clock: () => t, every: () => 0 });
     document.body.append(l.root); // the page's control is on the page (a removed one is not announced)
     l.hello({ you: 3, leaseRenewS: 1 });
     const take = l.root.querySelector('button');
@@ -121,7 +122,7 @@ for (const outcome of OUTCOMES) {
   test(`Enable (power): start "Enabling…", end "${outcome}"`, async () => {
     let t = 0;
     const sent = [];
-    const c = powerCard({ add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); document.body.append(root); return { root }; } }, (m) => sent.push(m), { clock: () => t, later: () => 0 });
+    const c = powerCard({ add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); document.body.append(root); return { root }; } }, (m) => sent.push(m), { ...POWER_RIG, clock: () => t, later: () => 0 });
     c.hello(HELLO);
     c.frame(live('off', { ...ON, enable: null }));
     const en = byText(c.root, 'Enable');
@@ -136,7 +137,7 @@ for (const outcome of OUTCOMES) {
 
   test(`Release (power): start "Releasing…", end "${outcome}"`, async () => {
     let t = 0;
-    const c = powerCard({ add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); document.body.append(root); return { root }; } }, () => {}, { clock: () => t, later: () => 0 });
+    const c = powerCard({ add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); document.body.append(root); return { root }; } }, () => {}, { ...POWER_RIG, clock: () => t, later: () => 0 });
     c.hello(HELLO);
     c.frame(live('on', ON));
     const rel = byText(c.root, 'Release');
@@ -151,7 +152,7 @@ for (const outcome of OUTCOMES) {
 }
 
 test('Take control of a lapsed lease (its key is claim, not claim.take): the end is refused, named by the key it asked', async () => {
-  const l = makeLease({ send: () => {}, clock: () => 0, every: () => 0 });
+  const l = makeLease({ who: 'playground', send: () => {}, clock: () => 0, every: () => 0 });
   document.body.append(l.root); // the page's control is on the page (a removed one is not announced)
   l.hello({ you: 3, leaseRenewS: 1 });
   const take = l.root.querySelector('button');

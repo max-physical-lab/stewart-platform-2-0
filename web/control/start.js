@@ -3,10 +3,10 @@
 import { boot } from '../shared/boot.js';
 import { askAt } from '../shared/inspect.js';
 import { freshAt } from '../shared/fresh.js';
-import { makeLink } from './link.js';
+import { makeLink } from 'hwc/control/link.js';
 import { codeLoaded, draw, finish, startup } from './loader.js';
 import { readinessRouter } from 'hwc/control/earlyready.js';
-import { hubTarget } from './hubtarget.js';
+import { hubTarget } from 'hwc/control/hubtarget.js';
 import { errorWords } from 'hwc/control/plain.js';
 
 // Startup (loader.js draws each stage as it goes): the host's line opens at

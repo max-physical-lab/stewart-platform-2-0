@@ -6,7 +6,7 @@ import test from 'node:test';
 import { useVerbRows } from './control_rows.mjs';
 import { noAsk } from './wire_ask.mjs';
 import { makePlan } from '../web/control/script/compileloop.js';
-import { inflight } from '../web/control/proto/inflight.js';
+import { inflight } from 'hwc/control/proto/inflight.js';
 
 useVerbRows();
 
