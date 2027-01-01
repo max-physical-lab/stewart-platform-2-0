@@ -110,7 +110,7 @@ class Relink:
                 # A try with no device claims nothing (resolve raises first). A try that claims and then fails its open releases the claim, so the
                 # note names the port's holder only while a session of this hub is open on it.
                 if spec.device is not None:
-                    token = CalStore().claim_serial(spec.device, f"host.server {spec}")
+                    token = CalStore().port.claim(spec.device, f"host.server {spec}")
                 if self.halt.is_set():  # stop() came during the claim: nothing is opened, the claim goes
                     self._let_go(token)
                     return

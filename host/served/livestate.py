@@ -45,7 +45,7 @@ class PortClaimState:
     def release_claim(self, token: str) -> None:
         """Lets one port claim go. A store refusal (`Conflict`) or `OSError` keeps the claim in `pending_release`."""
         try:
-            CalStore(lock_timeout=self.release_wait).release_serial(token)
+            CalStore(lock_timeout=self.release_wait).port.release(token)
         except (Conflict, OSError) as e:
             self.keep_pending(token, e)
 

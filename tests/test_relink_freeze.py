@@ -77,7 +77,7 @@ def test_a_demote_whose_recording_finish_raises_still_closes_and_lets_the_port_g
     log: list = []
     live = make_live()
     live.session = cast(Any, Fake(log))
-    live.port.serial_token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
+    live.port.serial_token = CalStore().port.claim("/dev/cu.usbmodem9", "host.server real:D6B0C1")
     monkeypatch.setattr(realsessionrec, "finish", boom)
     live.demote("the cable is pulled")
     assert any("recording" in r.getMessage() for r in caplog.records)  # (the host's jsonlog record)
@@ -124,7 +124,7 @@ def _demote_with_recording(monkeypatch, rec, *, log_add_raises: bool):
     fake.__dict__["log"] = SimpleNamespace(add=log_add)  # (the session's event log)
     live.session = cast(Any, fake)
     live.recs.session_rec = cast(Any, rec)
-    live.port.serial_token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
+    live.port.serial_token = CalStore().port.claim("/dev/cu.usbmodem9", "host.server real:D6B0C1")
     live.demote("the cable is pulled")
     return saved, out, trace, live
 
@@ -175,7 +175,7 @@ def test_a_rec_start_whose_device_is_demoted_meanwhile_is_refused_and_records_no
     trace: list = []
     fake = Fake(trace)
     live.session = cast(Any, fake)
-    live.port.serial_token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
+    live.port.serial_token = CalStore().port.claim("/dev/cu.usbmodem9", "host.server real:D6B0C1")
     real_rec = realsessionrec.realrecord.ServedRecording
 
     attached: list = []

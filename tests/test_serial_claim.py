@@ -1,4 +1,4 @@
-"""The hub's port claim (CalStore.claim_serial / release_serial) and the guard that reads its marker beside the calibration.
+"""The hub's port claim (PortClaim.claim / release) and the guard that reads its marker beside the calibration.
 
 A claim's marker and the serial note carry one token each. A release removes only its own. The guard: a valid marker whose process is live
 refuses; one whose process is gone, or reused by another process (a different start time), does not. A corrupt marker (not JSON, no token, a
@@ -76,26 +76,26 @@ def _write_serial_note(note: dict) -> None:
 
 def test_each_claim_has_its_own_token_and_a_release_removes_only_its_own(tmp_path):
     path = _cal(tmp_path)
-    marker = CalStore(path).held_path()
-    a = CalStore(path).claim_serial("/dev/x", "host.server A")
-    b = CalStore(path).claim_serial(
+    marker = CalStore(path).port.held_path()
+    a = CalStore(path).port.claim("/dev/x", "host.server A")
+    b = CalStore(path).port.claim(
         "/dev/x", "host.server B"
     )  # this process's newer claim takes over the marker and the note
     assert a != b and json.loads(marker.read_text())["token"] == b and (owner.read() or {}).get("token") == b
-    CalStore(path).release_serial(a)  # the older claim's release: a no-op for the newer one
+    CalStore(path).port.release(a)  # the older claim's release: a no-op for the newer one
     assert json.loads(marker.read_text())["token"] == b and (owner.read() or {}).get("token") == b
-    CalStore(path).release_serial(b)
+    CalStore(path).port.release(b)
     assert not marker.exists() and owner.read() is None
 
 
 def test_the_marker_and_the_note_carry_the_process_start_time(tmp_path):
     path = _cal(tmp_path)
-    token = CalStore(path).claim_serial("/dev/x", "host.server A")
+    token = CalStore(path).port.claim("/dev/x", "host.server A")
     try:
-        note = json.loads(CalStore(path).held_path().read_text())
+        note = json.loads(CalStore(path).port.held_path().read_text())
         assert note["token"] == token and note["started"] == psutil.Process().create_time()
     finally:
-        CalStore(path).release_serial(token)
+        CalStore(path).port.release(token)
 
 
 def test_a_failed_marker_write_leaves_no_claim_and_no_temporary_file(tmp_path, monkeypatch):
@@ -109,7 +109,7 @@ def test_a_failed_marker_write_leaves_no_claim_and_no_temporary_file(tmp_path, m
 
     monkeypatch.setattr(os, "replace", failing_replace)
     with pytest.raises(OSError, match="disk full"):
-        CalStore(path).claim_serial("/dev/x", "host.server A")
+        CalStore(path).port.claim("/dev/x", "host.server A")
     assert owner.read() is None  # the claim's note is let go with the failed marker
     assert not [p for p in path.parent.iterdir() if ".held" in p.name]  # neither the marker nor its temporary file
     assert not [p for p in paths.run_dir().iterdir() if p.name.startswith(".")]  # nor a temporary note
@@ -122,7 +122,7 @@ def test_a_live_holder_refuses_even_when_its_since_is_far_in_the_past(tmp_path):
     """A wall-clock step backwards (or a since the clock disagrees with) must not make a live hub look dead: only the start time decides."""
     path = _cal(tmp_path)
     child = _live_child()
-    marker = CalStore(path).held_path()
+    marker = CalStore(path).port.held_path()
     try:
         started = psutil.Process(child.pid).create_time()
         marker.write_text(json.dumps({**_note(child.pid, started), "since": started - 10**6}))
@@ -141,7 +141,7 @@ def test_a_marker_whose_process_is_gone_does_not_refuse(tmp_path):
     started = psutil.Process(child.pid).create_time()
     child.kill()
     child.wait()  # the process is gone
-    CalStore(path).held_path().write_text(json.dumps(_note(child.pid, started)))
+    CalStore(path).port.held_path().write_text(json.dumps(_note(child.pid, started)))
     _write(path)  # allowed
     assert CalStore(path).rev() == 2
 
@@ -150,7 +150,7 @@ def test_a_marker_whose_pid_was_reused_by_another_start_time_does_not_refuse(tmp
     """The pid is alive (the child), but the note's `started` is another process's start time: the note's writer is gone."""
     path = _cal(tmp_path)
     child = _live_child()
-    marker = CalStore(path).held_path()
+    marker = CalStore(path).port.held_path()
     try:
         started = psutil.Process(child.pid).create_time()
         marker.write_text(json.dumps(_note(child.pid, started - 1000)))  # a start time that is not this process's
@@ -201,7 +201,7 @@ def test_an_unreadable_serial_note_refuses_even_when_the_marker_is_corrupt(tmp_p
     """The fail-open case: the marker is corrupt and the serial note cannot be read. The note may name a live holder, so the write is refused,
     the marker stays, and the refusal names the note's path (it is not read as no holder)."""
     path = _cal(tmp_path)
-    marker = CalStore(path).held_path()
+    marker = CalStore(path).port.held_path()
     marker.write_text("{ not json")
     note = owner.SERIAL.path()
     note.parent.mkdir(parents=True, exist_ok=True)
@@ -225,7 +225,7 @@ def test_an_unreadable_serial_note_refuses_even_when_the_marker_is_corrupt(tmp_p
 @pytest.mark.parametrize("name", ["not json", "pid -1", "pid as text", "started as text", "started NaN", "no token"])
 def test_a_corrupt_marker_with_no_live_note_is_cleared_and_the_write_goes_through(tmp_path, capsys, name):
     path = _cal(tmp_path)
-    marker = CalStore(path).held_path()
+    marker = CalStore(path).port.held_path()
     marker.write_text(_corrupt_markers(os.getppid())[name])
     _write(path)  # allowed: the stale marker is removed
     assert not marker.exists() and CalStore(path).rev() == 2
@@ -237,7 +237,7 @@ def test_a_corrupt_marker_with_no_live_note_is_cleared_and_the_write_goes_throug
 def test_a_corrupt_marker_with_a_live_note_refuses_and_names_the_path(tmp_path, name):
     path = _cal(tmp_path)
     child = _live_child()
-    marker = CalStore(path).held_path()
+    marker = CalStore(path).port.held_path()
     try:
         marker.write_text(_corrupt_markers(child.pid)[name])
         _write_serial_note(_note(child.pid, psutil.Process(child.pid).create_time()))  # a live holder: the serial note

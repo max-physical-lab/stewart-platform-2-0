@@ -20,7 +20,6 @@ from typing import Any
 
 from . import calhist
 from .calhist import Entry, canonical
-from core import owner
 from hwc.ops import durable
 from core.paths import calibration_path
 from ..link.calmodel import CalibrationError
@@ -105,6 +104,8 @@ class CalStore:
         self.history_dir = self.path.with_name(self.path.stem + ".history")
         self.lock_path = self.path.with_name(f".{self.path.name}.lock")
         self.geom, self.lock_timeout, self.fullsync = geom, lock_timeout, fullsync
+        # the hub's claim of the serial port, under this store's lock
+        self.port = heldmarker.PortClaim(self.path, self._lock)
 
     # reading: creates nothing
     def _bytes(self) -> bytes | None:
@@ -157,78 +158,11 @@ class CalStore:
         except LockBusy as e:
             raise Conflict(f"calibration busy: {self.lock_path.name} is held by {e}", "locked") from None
 
-    def held_path(self) -> Path:
-        """The marker the hub leaves beside this calibration while it holds the serial port (claim_serial). The guard reads it, and nothing
-        else decides whether a write is refused: the writer's environment does not matter."""
-        return self.path.with_name(f".{self.path.name}.held")
-
-    def _marker(self) -> dict | None:
-        """The marker's note, or None when there is no marker (FileNotFoundError only). An unreadable or corrupt marker raises Conflict(`held`)
-        naming the path (the release path: it cannot match this claim, so it stays; the guard decides: host/cal/heldmarker.py check)."""
-        p = self.held_path()
-        try:
-            raw = p.read_text(encoding="utf-8")
-        except FileNotFoundError:
-            return None
-        except (OSError, UnicodeDecodeError) as e:
-            raise Conflict(
-                f"calibration write refused: the hub marker {p} cannot be read ({type(e).__name__})", "held"
-            ) from None
-        try:
-            return heldmarker.parse(raw)
-        except ValueError as e:
-            raise Conflict(f"calibration write refused: the hub marker {p} is corrupt ({e})", "held") from None
-
-    def claim_serial(self, device: str, label: str) -> str:
-        """The hub's claim of the serial port, taken under this store's lock: the port's note (core/owner.py, its exclusivity) and the marker
-        beside this calibration (the guard), both carrying one token. A write that passed the guard has landed before the claim, so the
-        calibration the hub reads after it is the new one; a write after it is refused (`held`). Returns the token: release_serial(token) lets
-        the port go. Raises owner.Owned when another live process holds the port, Conflict(`locked`) when the lock stayed taken.
-
-        Invariant: no overlapping claim in one process. The hub makes a claim only while it holds none (RealLive's swap lock, and the assert
-        in RealLive.adopt). An overlap would be silent: claim_serial overwrites this process's note and marker, and the older token could then
-        never match anything to release."""
-        note = owner.draft(device, label)  # (the git sha is read before the lock is taken)
-        with self._lock("host.server claim"):
-            owner.claim(device, label, note)
-            try:
-                self._write_marker(note)
-            except BaseException:
-                self._release_locked(
-                    note["token"]
-                )  # the claim made just above is let go: no note survives a failed marker
-                raise
-        return note["token"]
-
-    def _write_marker(self, note: dict) -> None:
-        durable.replace_file(self.held_path(), json.dumps(note).encode("utf-8"))
-
-    def release_serial(self, token: str) -> None:
-        """The hub lets the claim `token` (from claim_serial) go: its marker beside the calibration goes, and its note, each only while it
-        still carries this token. Another claim's marker or note (a newer one from this process, another process's) is never touched.
-        Under this store's lock, like the claim, so a release and a claim cannot interleave."""
-        with self._lock("host.server release"):
-            self._release_locked(token)
-
-    def _release_locked(self, token: str) -> None:
-        try:
-            n = self._marker()
-        except (
-            Conflict
-        ):  # (an unreadable marker is not this claim's to remove; it stays, and refuses, as the message says)
-            n = None
-        if n is not None and n.get("token") == token:
-            try:
-                self.held_path().unlink()
-            except FileNotFoundError:
-                pass
-        owner.release(token)
-
     def _refuse_if_held(self) -> None:
-        """Run under the lock, before anything is read or written: a write past the hub's marker (held_path) refused, Conflict(`held`); who is
+        """Run under the lock, before anything is read or written: a write past the hub's marker (PortClaim.held_path) refused, Conflict(`held`); who is
         allowed is host/cal/heldmarker.py check."""
         try:
-            heldmarker.check(self.held_path())
+            self.port.refuse_if_held()
         except heldmarker.Held as e:
             raise Conflict(str(e), "held", by=e.by) from None
 

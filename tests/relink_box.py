@@ -58,4 +58,4 @@ def make_live() -> RealLive:
 
 
 def port_is_unmarked() -> bool:
-    return not CalStore().held_path().exists() and owner.read() is None
+    return not CalStore().port.held_path().exists() and owner.read() is None
