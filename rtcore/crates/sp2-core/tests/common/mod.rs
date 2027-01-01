@@ -3,7 +3,7 @@
 
 pub mod cone_bench;
 
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::engine::{PoseFilter, StatusSnapshot};
 use sp2_core::kin::{CrankIK, LegGeom};
 use sp2_core::tag_grid::filter_spacing_window;
@@ -23,7 +23,7 @@ pub fn symmetric_ik() -> CrankIK {
         w: [0.0, 1.0, 0.0],
         c: crank,
         rod: 180.0,
-    }; LEGS];
+    }; AXES];
     for (i, slot) in legs.iter_mut().enumerate() {
         let pair = (i / 2) as f64;
         let sign = if i % 2 == 0 { 1.0 } else { -1.0 };
@@ -56,7 +56,7 @@ pub fn symmetric_ik() -> CrankIK {
 }
 
 /// The pose at `s` of the way from `a` to `b`.
-pub fn lerp(a: &[f64; LEGS], b: &[f64; LEGS], s: f64) -> [f64; LEGS] {
+pub fn lerp(a: &[f64; AXES], b: &[f64; AXES], s: f64) -> [f64; AXES] {
     std::array::from_fn(|i| a[i] + s * (b[i] - a[i]))
 }
 
@@ -78,7 +78,7 @@ pub fn filter() -> PoseFilter {
 }
 
 /// The board's STATUS at `t`: every drive read there, at `q`.
-pub fn make_status(seq: u16, state: BoardState, t: f64, q: [f64; LEGS]) -> StatusSnapshot {
+pub fn make_status(seq: u16, state: BoardState, t: f64, q: [f64; AXES]) -> StatusSnapshot {
     StatusSnapshot {
         seq,
         board_state: state,
@@ -86,11 +86,11 @@ pub fn make_status(seq: u16, state: BoardState, t: f64, q: [f64; LEGS]) -> Statu
             DriveState::On
         } else {
             DriveState::Off
-        }; LEGS],
+        }; AXES],
         clearable: true,
         now_s: t,
         off_s: 0.0,
-        t_s: [t; LEGS],
+        t_s: [t; AXES],
         q_rad: q,
         qok: QOK_ALL,
         tgt: seq,

@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::wire::*;
 
 use super::ClockFile;
@@ -25,7 +25,7 @@ pub(crate) enum Saw {
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn spawn_status_board(
     master_fd: RawFd,
-    q: [f64; LEGS],
+    q: [f64; AXES],
     want_crc: u32,
     stop: Arc<AtomicBool>,
     state: Arc<Mutex<BoardState>>,
@@ -93,10 +93,10 @@ pub(crate) fn spawn_status_board(
             let st = encode(&WireMsg::Status(StatusMsg {
                 seq,
                 status: Status {
-                    t: [stamp; LEGS],
+                    t: [stamp; AXES],
                     q,
                     state: now_state,
-                    drives: [drive; LEGS],
+                    drives: [drive; AXES],
                     fault: None,
                     clearable: false,
                     now: stamp,
@@ -141,15 +141,15 @@ pub(crate) fn quiet_health(seq: u16, quiet_now: u8) -> HealthMsg {
         tx_refused: 0,
         tec: [0; 2],
         rec: [0; 2],
-        asks: [0; LEGS],
-        misses: [0; LEGS],
-        skips: [0; LEGS],
-        slips: [0; LEGS],
-        giveups: [0; LEGS],
+        asks: [0; AXES],
+        misses: [0; AXES],
+        skips: [0; AXES],
+        slips: [0; AXES],
+        giveups: [0; AXES],
         // (the tail is cumulative: the quiet field is on the wire only after every one before it)
         reset: Some(0),
         up_ms: Some(0),
-        turns: Some([0; LEGS]),
+        turns: Some([0; AXES]),
         turns_crc: Some(0),
         aux: Some([0; 7]),
         fan: Some(FanState {
@@ -165,7 +165,7 @@ pub(crate) fn quiet_health(seq: u16, quiet_now: u8) -> HealthMsg {
             ms: 0,
             dwell_ms: 0,
         }),
-        ambiguous: Some([None; LEGS]),
+        ambiguous: Some([None; AXES]),
         down: Some([0; 4]),
         quiet: Some((1, quiet_now, 0)),
         tgt: None,
@@ -204,7 +204,7 @@ pub(crate) struct BoardMark {
 /// a test can wait out and compare whole); `None`: it streams until stopped. `mark`: the board's progress, when a test waits on it.
 pub(crate) fn spawn_recording_board(
     master_fd: RawFd,
-    q: [f64; LEGS],
+    q: [f64; AXES],
     want_crc: u32,
     stop: Arc<AtomicBool>,
     status_frames: Option<usize>,
@@ -258,10 +258,10 @@ pub(crate) fn spawn_recording_board(
             let st = encode(&WireMsg::Status(StatusMsg {
                 seq,
                 status: Status {
-                    t: [stamp; LEGS],
+                    t: [stamp; AXES],
                     q,
                     state: BoardState::Off,
-                    drives: [DriveState::Off; LEGS],
+                    drives: [DriveState::Off; AXES],
                     fault: None,
                     clearable: false,
                     now: stamp,

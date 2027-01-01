@@ -10,15 +10,15 @@ use crate::wire::{BoardState, DriveState, QOK_ALL};
 /// Reads are 2 ms old, as in the issue's evidence run.
 const READ_AGE_S: f64 = 0.002;
 
-fn aged_status(seq: u16, t: f64, q: [f64; LEGS]) -> StatusSnapshot {
+fn aged_status(seq: u16, t: f64, q: [f64; AXES]) -> StatusSnapshot {
     StatusSnapshot {
         seq,
         board_state: BoardState::On,
-        drives: [DriveState::On; LEGS],
+        drives: [DriveState::On; AXES],
         clearable: true,
         now_s: t,
         off_s: 0.0,
-        t_s: [t - READ_AGE_S; LEGS],
+        t_s: [t - READ_AGE_S; AXES],
         q_rad: q,
         qok: QOK_ALL,
         tgt: seq,
@@ -33,7 +33,7 @@ fn aged_tick(
     eng: &mut ControlEngine,
     t: &mut f64,
     seq: &mut u16,
-    q_sim: [f64; LEGS],
+    q_sim: [f64; AXES],
 ) -> TickOutput {
     *t += DT;
     *seq += 1;
@@ -51,12 +51,12 @@ fn aged_tick(
 /// the last command sent before the snap tick, with the zeros given.
 fn frozen_short_of_the_zeros(
     zeros_deg: f64,
-) -> (ControlEngine, f64, u16, [f64; LEGS], [f64; LEGS]) {
+) -> (ControlEngine, f64, u16, [f64; AXES], [f64; AXES]) {
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
     let mut eng = ControlEngine::new(ik, None, 800.0, 4096);
     let (mut t, mut seq, mut q_sim) = bring_on(&mut eng, q0);
-    let cal = [zeros_deg.to_radians(); LEGS];
+    let cal = [zeros_deg.to_radians(); AXES];
     assert!(eng.apply_cmd(EngineCmd::SetCalZero(Some(cal))));
     for _ in 0..80 {
         let out = aged_tick(&mut eng, &mut t, &mut seq, q_sim);
@@ -87,7 +87,7 @@ fn a_trim_taken_whole_on_the_snap_tick_steps_no_sent_crank() {
         assert_eq!(out.tripped, None, "zeros {zeros_deg}: {:?}", out.tripped);
         assert_eq!(eng.trim.cur, Some(cal), "premise: the trim was taken whole");
         let sent = out.send_q.expect("the snap tick sends");
-        let step_deg = (0..LEGS)
+        let step_deg = (0..AXES)
             .map(|i| (sent[i] - q_sim[i]).abs().to_degrees())
             .fold(0.0, f64::max);
         assert!(
@@ -134,7 +134,7 @@ fn a_trim_taken_whole_on_a_tick_without_a_status_steps_no_crank_on_the_next_read
         "the first read after read {raw_vel_deg} deg/s"
     );
     let sent = out.send_q.expect("the next read sends");
-    let step_deg = (0..LEGS)
+    let step_deg = (0..AXES)
         .map(|i| (sent[i] - q_sim[i]).abs().to_degrees())
         .fold(0.0, f64::max);
     assert!(
@@ -143,12 +143,12 @@ fn a_trim_taken_whole_on_a_tick_without_a_status_steps_no_crank_on_the_next_read
     );
 }
 
-fn max_rate_deg(qd: &[f64; LEGS]) -> f64 {
+fn max_rate_deg(qd: &[f64; AXES]) -> f64 {
     qd.iter().map(|v| v.abs().to_degrees()).fold(0.0, f64::max)
 }
 
-fn sent_step_deg(sent: &[f64; LEGS], prev: &[f64; LEGS]) -> f64 {
-    (0..LEGS)
+fn sent_step_deg(sent: &[f64; AXES], prev: &[f64; AXES]) -> f64 {
+    (0..AXES)
         .map(|i| (sent[i] - prev[i]).abs().to_degrees())
         .fold(0.0, f64::max)
 }
@@ -156,7 +156,7 @@ fn sent_step_deg(sent: &[f64; LEGS], prev: &[f64; LEGS]) -> f64 {
 #[test]
 fn two_snaps_before_the_next_read_step_no_crank_and_read_no_speed() {
     let (mut eng, mut t, mut seq, q_sim, cal) = frozen_short_of_the_zeros(2.0);
-    for zeros in [cal, [3.0f64.to_radians(); LEGS]] {
+    for zeros in [cal, [3.0f64.to_radians(); AXES]] {
         if zeros != cal {
             assert!(eng.apply_cmd(EngineCmd::SetCalZero(Some(zeros))));
         }
@@ -233,11 +233,11 @@ fn new_zeros_while_pose_is_lost_and_still_unplaceable_step_no_crank() {
             status: Some(StatusSnapshot {
                 seq,
                 board_state: BoardState::Off,
-                drives: [DriveState::Off; LEGS],
+                drives: [DriveState::Off; AXES],
                 clearable: true,
                 now_s: t,
                 off_s: 0.0,
-                t_s: [t - READ_AGE_S; LEGS],
+                t_s: [t - READ_AGE_S; AXES],
                 q_rad: qp,
                 qok: QOK_ALL,
                 tgt: seq,
@@ -258,7 +258,7 @@ fn new_zeros_while_pose_is_lost_and_still_unplaceable_step_no_crank() {
             prev_sent = s;
         }
     }
-    let cal = [1.0; LEGS];
+    let cal = [1.0; AXES];
     assert!(eng.apply_cmd(EngineCmd::SetCalZero(Some(cal))));
     let out = aged_tick(&mut eng, &mut t, &mut seq, qp);
     assert_eq!(eng.trim.cur, Some(cal), "premise: the trim was taken whole");
@@ -275,9 +275,9 @@ fn new_zeros_while_pose_is_lost_and_still_unplaceable_step_no_crank() {
 fn a_trim_drop_then_invalidate_leaves_the_encoder_rate_true() {
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let cur0 = [0.1f64.to_radians(); LEGS];
-    let cal = [1.5; LEGS];
-    let check: [f64; LEGS] = core::array::from_fn(|i| q0[i] - 2.0 * cur0[i] + cal[i]);
+    let cur0 = [0.1f64.to_radians(); AXES];
+    let cal = [1.5; AXES];
+    let check: [f64; AXES] = core::array::from_fn(|i| q0[i] - 2.0 * cur0[i] + cal[i]);
     assert!(
         ik.forward(
             &check,
@@ -313,9 +313,9 @@ fn a_trim_drop_then_invalidate_leaves_the_encoder_rate_true() {
 fn a_trim_drop_while_braking_steps_no_crank_on_the_next_tick() {
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let cur0 = [2.0f64.to_radians(); LEGS];
-    let cal = [1.5; LEGS];
-    let check: [f64; LEGS] = core::array::from_fn(|i| q0[i] - 2.0 * cur0[i] + cal[i]);
+    let cur0 = [2.0f64.to_radians(); AXES];
+    let cal = [1.5; AXES];
+    let check: [f64; AXES] = core::array::from_fn(|i| q0[i] - 2.0 * cur0[i] + cal[i]);
     assert!(
         ik.forward(
             &check,
@@ -331,10 +331,10 @@ fn a_trim_drop_while_braking_steps_no_crank_on_the_next_tick() {
     let (mut t, mut seq, _q) = bring_on(&mut eng, q0);
     eng.trim.cal = Some(cal);
     let cur = eng.trim.cur.expect("premise: the trim is live");
-    let q_sim: [f64; LEGS] = core::array::from_fn(|i| q0[i] - cur[i]);
+    let q_sim: [f64; AXES] = core::array::from_fn(|i| q0[i] - cur[i]);
     eng.mode = ControlMode::CrankBrake {
         q0: eng.q,
-        v0: [0.01; LEGS],
+        v0: [0.01; AXES],
         t0: t,
         dur: 0.4,
     };
@@ -354,9 +354,9 @@ fn a_trim_drop_while_braking_steps_no_crank_on_the_next_tick() {
 fn a_trim_drop_while_crank_holding_steps_no_crank_on_the_next_tick() {
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let cur0 = [2.0f64.to_radians(); LEGS];
-    let cal = [1.5; LEGS];
-    let check: [f64; LEGS] = core::array::from_fn(|i| q0[i] - 2.0 * cur0[i] + cal[i]);
+    let cur0 = [2.0f64.to_radians(); AXES];
+    let cal = [1.5; AXES];
+    let check: [f64; AXES] = core::array::from_fn(|i| q0[i] - 2.0 * cur0[i] + cal[i]);
     assert!(
         ik.forward(
             &check,

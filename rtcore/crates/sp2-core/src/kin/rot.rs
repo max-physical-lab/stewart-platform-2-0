@@ -3,7 +3,7 @@
 
 use std::f64::consts::PI;
 
-use crate::LEGS;
+use crate::AXES;
 
 pub const DEG: f64 = PI / 180.0;
 
@@ -63,8 +63,8 @@ pub fn norm3(a: [f64; 3]) -> f64 {
 
 /// Solve `A * x = b` for a 6x6 system via Gaussian elimination with partial pivoting.
 /// Returns `None` if singular or non-finite. Zero heap allocations.
-pub fn solve_6x6(mut a: [[f64; LEGS]; LEGS], mut b: [f64; LEGS]) -> Option<[f64; LEGS]> {
-    for col in 0..LEGS {
+pub fn solve_6x6(mut a: [[f64; AXES]; AXES], mut b: [f64; AXES]) -> Option<[f64; AXES]> {
+    for col in 0..AXES {
         let mut pivot_row = col;
         let mut pivot_val = a[col][col].abs();
         for (row, r_data) in a.iter().enumerate().skip(col + 1) {
@@ -82,19 +82,19 @@ pub fn solve_6x6(mut a: [[f64; LEGS]; LEGS], mut b: [f64; LEGS]) -> Option<[f64;
             b.swap(col, pivot_row);
         }
         let diag = a[col][col];
-        for row in (col + 1)..LEGS {
+        for row in (col + 1)..AXES {
             let factor = a[row][col] / diag;
             a[row][col] = 0.0;
-            for k in (col + 1)..LEGS {
+            for k in (col + 1)..AXES {
                 a[row][k] -= factor * a[col][k];
             }
             b[row] -= factor * b[col];
         }
     }
-    let mut x = [0.0f64; LEGS];
-    for row in (0..LEGS).rev() {
+    let mut x = [0.0f64; AXES];
+    for row in (0..AXES).rev() {
         let mut sum = b[row];
-        for k in (row + 1)..LEGS {
+        for k in (row + 1)..AXES {
             sum -= a[row][k] * x[k];
         }
         let v = sum / a[row][row];
@@ -122,24 +122,24 @@ mod tests {
 
     #[test]
     fn solve_6x6_identity_and_general() {
-        let mut a = [[0.0; LEGS]; LEGS];
+        let mut a = [[0.0; AXES]; AXES];
         for (i, row) in a.iter_mut().enumerate() {
             row[i] = (i + 1) as f64;
-            if i + 1 < LEGS {
+            if i + 1 < AXES {
                 row[i + 1] = 0.5;
             }
         }
         let x_true = [1.0, -2.0, 3.5, -0.25, 4.0, -1.5];
-        let mut b = [0.0; LEGS];
-        for i in 0..LEGS {
-            for j in 0..LEGS {
+        let mut b = [0.0; AXES];
+        for i in 0..AXES {
+            for j in 0..AXES {
                 b[i] += a[i][j] * x_true[j];
             }
         }
         let x = solve_6x6(a, b);
         assert!(x.is_some());
         if let Some(x) = x {
-            for i in 0..LEGS {
+            for i in 0..AXES {
                 assert!((x[i] - x_true[i]).abs() < 1e-12);
             }
         }

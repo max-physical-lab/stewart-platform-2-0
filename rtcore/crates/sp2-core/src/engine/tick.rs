@@ -3,11 +3,11 @@
 //! Replaces the scattered state across `host/session/host.py`, `host/served/realrun.py`,
 //! and `host/machine/realmachine.py` with one deterministic `step()` function.
 
-use crate::LEGS;
+use crate::AXES;
 use crate::clock::ClockModel;
 use crate::fw_cfg::{PLAY_REBASE, RISE};
 use crate::kin::{CrankIK, LashIK, ZERO_POSE, wrap};
-use crate::safety::turnjump::{Relabel, TurnJudge, V_MAX_RAD_S};
+use crate::safety::turnjump::{Relabel, TurnJudge, v_max_rad_s};
 use crate::safety::{AccelGuard, GuardTrip, SourceLabel, SourceSwitch, check_jump};
 use crate::tag_grid::{A_G, a_cap_at, filter_spacing_window};
 use crate::wire::{BoardState, QOK_ALL};
@@ -38,15 +38,15 @@ pub struct ControlEngine {
     pub traj: TrajectoryStore,
     pub state: MachineState,
     pub mode: ControlMode,
-    pub setpoint: [f64; LEGS],
-    pub q: [f64; LEGS],
+    pub setpoint: [f64; AXES],
+    pub q: [f64; AXES],
     /// The last tick's raw (pre-trim) crank angles and their time, and the velocity between the last two:
     /// what a Hold during a trajectory brakes from (`enter_crank_brake`, #1684).
-    last_raw_q: [f64; LEGS],
+    last_raw_q: [f64; AXES],
     last_raw_t: f64,
-    raw_vel: [f64; LEGS],
+    raw_vel: [f64; AXES],
     pub trim: TrimState,
-    fk_guess: [f64; LEGS],
+    fk_guess: [f64; AXES],
     far_t: f64,
     /// Loop-clock time of the last observed tick (NaN before the first); see `observe_clock`.
     last_t: f64,
@@ -71,7 +71,7 @@ pub struct ControlEngine {
     /// The last motion `invalidate_motion` abandoned (#1525); `abandons` counts them.
     abandoned: Option<Abandoned>,
     resynced: u64,
-    last_sent: Option<([f64; LEGS], f64)>,
+    last_sent: Option<([f64; AXES], f64)>,
     accel: AccelGuard,
     switch: SourceSwitch,
     pose_filter: PoseFilter,
@@ -88,7 +88,7 @@ pub struct ControlEngine {
     /// Each leg's whole-turn relabels the turn judge found, in every board state, since the engine was made (#1507): the host's
     /// continuity keeper stops following a leg's reads once its count moves (host/safety/lastpose.py), as it does on the Python
     /// runner's count (host/link/linkcore.py `jumps`). Only the driven ones trip; the others are counted here and nowhere else.
-    relabels: [u32; LEGS],
+    relabels: [u32; AXES],
     /// Motions `invalidate_motion` abandoned (a stall, a link interruption or an unplaceable tick while not holding), since the engine was
     /// made (#1325): the host sees a trajectory or stream cut short without reading the mode around it.
     abandons: u64,
@@ -118,7 +118,7 @@ impl ControlEngine {
             q: q0,
             last_raw_q: q0,
             last_raw_t: f64::NAN,
-            raw_vel: [0.0; LEGS],
+            raw_vel: [0.0; AXES],
             trim: TrimState::new(rate_hz),
             fk_guess: ZERO_POSE,
             far_t: f64::NEG_INFINITY,
@@ -149,7 +149,7 @@ impl ControlEngine {
             turns: TurnJudge::new(),
             judged_seq: None,
             pending_relabel: None,
-            relabels: [0; LEGS],
+            relabels: [0; AXES],
             abandons: 0,
             gyro: GyroAlarm::new(clock),
         }
@@ -401,7 +401,7 @@ impl ControlEngine {
             }
             let mut q_host = st.q_rad;
             if let Some(trim) = self.trim.cur {
-                for i in 0..LEGS {
+                for i in 0..AXES {
                     q_host[i] += trim[i];
                 }
             }
@@ -410,7 +410,7 @@ impl ControlEngine {
                 let read_t = st.t_s.map(|t| self.clock.host(t));
                 let frame = self.trim.frame();
                 self.gyro.frame(&frame);
-                let crank: [f64; LEGS] = core::array::from_fn(|i| st.q_rad[i] + frame[i]);
+                let crank: [f64; AXES] = core::array::from_fn(|i| st.q_rad[i] + frame[i]);
                 self.gyro.reads(&read_t, &crank);
             }
         }
@@ -457,7 +457,7 @@ impl ControlEngine {
             if self.last_sent.is_none() {
                 self.tripped = None;
             }
-            let reads = input.status.map_or([f64::NAN; LEGS], |s| s.q_rad);
+            let reads = input.status.map_or([f64::NAN; AXES], |s| s.q_rad);
             let last_ref = self.last_sent.as_ref().map(|(q, ts)| (q, *ts));
             let verdict = match gyro_trip {
                 Some(g) => Err(GuardTrip::GyroResidual {
@@ -534,7 +534,7 @@ impl ControlEngine {
 
     fn output(
         &self,
-        send_q: Option<[f64; LEGS]>,
+        send_q: Option<[f64; AXES]>,
         power_stop: bool,
         status: Option<StatusSnapshot>,
     ) -> TickOutput {
@@ -545,7 +545,7 @@ impl ControlEngine {
             mode_kind: self.mode.kind(),
             pose: self.setpoint,
             q_cmd: self.q,
-            q_read: status.map_or([f64::NAN; LEGS], |s| s.q_rad),
+            q_read: status.map_or([f64::NAN; AXES], |s| s.q_rad),
             unreachable: self.unreachable,
             lost_pose: self.lost_pose,
             stream_expired: self.stream.expired,
@@ -594,7 +594,7 @@ impl ControlEngine {
         stalled
     }
 
-    fn follow_truth(&mut self, t: f64, link_t: f64, is_on: bool, was_on: bool) -> [f64; LEGS] {
+    fn follow_truth(&mut self, t: f64, link_t: f64, is_on: bool, was_on: bool) -> [f64; AXES] {
         let now_q = if self.sample_reseat {
             self.enc.last_measured()
         } else {
@@ -623,7 +623,7 @@ impl ControlEngine {
         }
     }
 
-    fn step_mode(&mut self, t: f64, link_t: f64) -> [f64; LEGS] {
+    fn step_mode(&mut self, t: f64, link_t: f64) -> [f64; AXES] {
         match self.mode {
             ControlMode::Hold { pose } => {
                 self.pose_filter.note_spacing(self.filter_dt());

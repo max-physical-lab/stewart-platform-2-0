@@ -12,8 +12,10 @@
 use std::io::Read;
 use std::path::PathBuf;
 
-use sp2_core::LEGS;
-use sp2_core::safety::turnjump::{Relabel, TURN_RAD, TurnJudge};
+use sp2_core::AXES;
+use sp2_core::safety::turnjump::{Relabel, TurnJudge, turn_rad};
+
+const TURN_RAD: f64 = turn_rad(0);
 use sp2_core::wire::{BoardState, Decoder, StatusMsg, WireMsg};
 use sp2_daemon::rawlog::{HEADER_LEN, UP};
 
@@ -70,7 +72,7 @@ fn the_recording_holds_a_half_turn_step_with_the_drives_on_after_lost_status() {
         .position(|m| m.seq == STEP_SEQ)
         .expect("the recording holds the step");
     let (before, at) = (&frames[k - 1], &frames[k]);
-    let stepped = (0..LEGS).fold(0u8, |m, i| {
+    let stepped = (0..AXES).fold(0u8, |m, i| {
         m | (u8::from((at.status.q[i] - before.status.q[i]).abs() >= TURN_RAD / 2.0) << i)
     });
     assert_eq!(stepped, STEP_LEGS);

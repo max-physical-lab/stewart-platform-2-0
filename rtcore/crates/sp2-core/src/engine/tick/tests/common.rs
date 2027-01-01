@@ -20,7 +20,7 @@ pub(super) fn symmetric_ik() -> CrankIK {
         w: [0.0, 1.0, 0.0],
         c: crank,
         rod: 180.0,
-    }; LEGS];
+    }; AXES];
     for (i, slot) in legs.iter_mut().enumerate() {
         let pair = (i / 2) as f64;
         let sign = if i % 2 == 0 { 1.0 } else { -1.0 };
@@ -52,7 +52,7 @@ pub(super) fn symmetric_ik() -> CrankIK {
     CrankIK::new(center, legs)
 }
 
-pub(super) fn status(seq: u16, state: BoardState, t: f64, q: [f64; LEGS]) -> StatusSnapshot {
+pub(super) fn status(seq: u16, state: BoardState, t: f64, q: [f64; AXES]) -> StatusSnapshot {
     let d = match state {
         BoardState::On => DriveState::On,
         _ => DriveState::Off,
@@ -60,11 +60,11 @@ pub(super) fn status(seq: u16, state: BoardState, t: f64, q: [f64; LEGS]) -> Sta
     StatusSnapshot {
         seq,
         board_state: state,
-        drives: [d; LEGS],
+        drives: [d; AXES],
         clearable: true,
         now_s: t,
         off_s: 0.0,
-        t_s: [t; LEGS],
+        t_s: [t; AXES],
         q_rad: q,
         qok: QOK_ALL,
         tgt: seq,
@@ -80,7 +80,7 @@ pub(super) fn tick(
     t: &mut f64,
     seq: &mut u16,
     state: BoardState,
-    q_sim: [f64; LEGS],
+    q_sim: [f64; AXES],
 ) -> TickOutput {
     *t += DT;
     *seq += 1;
@@ -94,7 +94,7 @@ pub(super) fn tick(
 }
 
 /// Drives off five ticks, then on seven: the engine follows truth, then commands it.
-pub(super) fn bring_on(eng: &mut ControlEngine, q0: [f64; LEGS]) -> (f64, u16, [f64; LEGS]) {
+pub(super) fn bring_on(eng: &mut ControlEngine, q0: [f64; AXES]) -> (f64, u16, [f64; AXES]) {
     let (mut t, mut seq) = (0.0f64, 0u16);
     for _ in 0..5 {
         tick(eng, &mut t, &mut seq, BoardState::Off, q0);
@@ -130,7 +130,7 @@ pub(super) fn z_edge(ik: &CrankIK) -> f64 {
 /// against `q0` (a teleport of the encoder feed would judge a relabel instead).
 /// The FK guess is rewound to the zero pose and the far-seed throttle released, so
 /// the brake's FK sees the same stale guess a mid-trajectory brake can have.
-pub(super) fn on_at(eng: &mut ControlEngine, q0: [f64; LEGS]) -> (f64, u16, [f64; LEGS]) {
+pub(super) fn on_at(eng: &mut ControlEngine, q0: [f64; AXES]) -> (f64, u16, [f64; AXES]) {
     let (t, seq, q_sim) = bring_on(eng, q0);
     eng.q = q0;
     eng.last_sent = None;
@@ -142,7 +142,7 @@ pub(super) fn on_at(eng: &mut ControlEngine, q0: [f64; LEGS]) -> (f64, u16, [f64
 }
 
 /// Cranks two 5 mm steps past the +z FK edge: no pose solves them.
-pub(super) fn past_edge_cranks(ik: &CrankIK) -> [f64; LEGS] {
+pub(super) fn past_edge_cranks(ik: &CrankIK) -> [f64; AXES] {
     let edge = z_edge(ik);
     let q_edge = ik
         .solve(&[0.0, 0.0, edge, 0.0, 0.0, 0.0], None, None)
@@ -157,14 +157,14 @@ pub(super) fn past_edge_cranks(ik: &CrankIK) -> [f64; LEGS] {
 /// `CrankHold` end: the held cranks have no pose, `setpoint` is the last solvable pose.
 pub(super) fn brake_to_crank_hold_without_pose(
     eng: &mut ControlEngine,
-    q_end: [f64; LEGS],
-) -> (f64, u16, [f64; LEGS]) {
+    q_end: [f64; AXES],
+) -> (f64, u16, [f64; AXES]) {
     let q_zero = eng.ik.solve(&ZERO_POSE, None, None).unwrap();
-    let disp_deg = (0..LEGS)
+    let disp_deg = (0..AXES)
         .map(|i| (q_end[i] - q_zero[i]).abs().to_degrees())
         .fold(0.0, f64::max);
     let dur = (2.0 * disp_deg / 2500.0).sqrt();
-    let v0: [f64; LEGS] = core::array::from_fn(|i| (q_end[i] - q_zero[i]) * 2.0 / dur);
+    let v0: [f64; AXES] = core::array::from_fn(|i| (q_end[i] - q_zero[i]) * 2.0 / dur);
     assert!(
         v0.iter()
             .map(|v| v.abs().to_degrees() / dur)
@@ -200,10 +200,10 @@ pub(super) fn brake_to_crank_hold_without_pose(
 }
 
 /// The largest per-tick second difference in `hist`, in deg/s²: the accel guard's reading.
-pub(super) fn max_accel_deg(hist: &[[f64; LEGS]]) -> f64 {
+pub(super) fn max_accel_deg(hist: &[[f64; AXES]]) -> f64 {
     hist.windows(3)
         .map(|w| {
-            (0..LEGS)
+            (0..AXES)
                 .map(|i| (((w[2][i] - w[1][i]) - (w[1][i] - w[0][i])) / (DT * DT)).abs())
                 .fold(0.0, f64::max)
                 .to_degrees()
@@ -212,7 +212,7 @@ pub(super) fn max_accel_deg(hist: &[[f64; LEGS]]) -> f64 {
 }
 
 /// Stages a two-sample trajectory through `p0`, `p1` (equal: a still first point).
-pub(super) fn stage_still_trajectory(eng: &mut ControlEngine, id: u64, p0: [f64; LEGS]) {
+pub(super) fn stage_still_trajectory(eng: &mut ControlEngine, id: u64, p0: [f64; AXES]) {
     let poses = [p0, p0];
     assert!(
         eng.traj

@@ -9,7 +9,7 @@ use std::sync::{Arc, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_daemon::os_rt::HubClass;
 use sp2_daemon::rawlog::{DOWN, HEADER_LEN, SEGMENT_BYTES, UP};
 use sp2_daemon::serial_io::SerialConfig;
@@ -332,8 +332,8 @@ fn a_raw_log_that_cannot_be_opened_stops_the_daemon_at_start() {
             expected_fw: None,
             addr: [1, 2, 3, 4, 5, 6],
             sign: [1, 1, 1, 1, 1, 1],
-            turns: [0; LEGS],
-            current: [CURRENT_DEFAULT; LEGS],
+            turns: [0; AXES],
+            current: [CURRENT_DEFAULT; AXES],
             q_ref: None,
             adoptable: Vec::new(),
             link_timeout_s: 0.2,

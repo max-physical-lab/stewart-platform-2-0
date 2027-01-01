@@ -15,7 +15,7 @@ use std::time::{Duration, Instant};
 use rtrb::Consumer;
 
 use crate::event_tx::EventTx;
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::clock::ClockModel;
 use sp2_core::engine::StatusSnapshot;
 use sp2_core::fw_cfg::RISE;
@@ -59,11 +59,11 @@ const RECONNECT_MAX_MS: u64 = 2000;
 pub struct SerialConfig {
     pub device: String,
     pub expected_fw: Option<u32>,
-    pub addr: [u8; LEGS],
-    pub sign: [i8; LEGS],
-    pub turns: [i16; LEGS],
-    pub current: [u16; LEGS],
-    pub q_ref: Option<[Option<f32>; LEGS]>,
+    pub addr: [u8; AXES],
+    pub sign: [i8; AXES],
+    pub turns: [i16; AXES],
+    pub current: [u16; AXES],
+    pub q_ref: Option<[Option<f32>; AXES]>,
     pub adoptable: Vec<u32>,
     pub link_timeout_s: f64,
 }
@@ -79,7 +79,7 @@ impl SerialConfig {
 pub enum RtToSerial {
     Target {
         tag_s: f64,
-        q: [f64; LEGS],
+        q: [f64; AXES],
     },
     /// A stop the rt tick decided, with its cause (#1303).
     PowerStop(StopSignal),
@@ -99,7 +99,7 @@ pub enum IpcToSerial {
     },
     Origin {
         ipc_id: u64,
-        turns: [i16; LEGS],
+        turns: [i16; AXES],
     },
     Config {
         ipc_id: u64,
@@ -118,7 +118,7 @@ pub enum IpcToSerial {
     /// The reference every CONFIG carries replaced (#1513): the host's, never the board's reads.
     QRef {
         ipc_id: u64,
-        q_ref: [Option<f32>; LEGS],
+        q_ref: [Option<f32>; AXES],
     },
     Diag {
         ipc_id: u64,
@@ -509,16 +509,19 @@ fn set_q_ref(
     ch: &mut SerialChannels,
     cfg: &mut SerialConfig,
     ipc_id: u64,
-    q_ref: [Option<f32>; LEGS],
+    q_ref: [Option<f32>; AXES],
 ) {
     let bad = q_ref
         .iter()
-        .flatten()
-        .any(|v| !v.is_finite() || f64::from(*v).abs() > QREF_MAX);
-    let (ok, text) = if bad {
+        .enumerate()
+        .find(|(i, v)| v.is_some_and(|v| !v.is_finite() || f64::from(v).abs() > qref_max(*i)));
+    let (ok, text) = if let Some((i, _)) = bad {
         (
             false,
-            format!("q_ref: each entry null or finite within +-{QREF_MAX:.3} rad"),
+            format!(
+                "q_ref: each entry null or finite within +-{:.3} rad",
+                qref_max(i)
+            ),
         )
     } else {
         cfg.q_ref = Some(q_ref);
@@ -836,8 +839,8 @@ pub(crate) mod offline_tests {
             expected_fw: None,
             addr: [1, 2, 3, 4, 5, 6],
             sign: [1, -1, 1, -1, 1, -1],
-            turns: [0; LEGS],
-            current: [3000; LEGS],
+            turns: [0; AXES],
+            current: [3000; AXES],
             q_ref: None,
             adoptable: vec![PENDING],
             link_timeout_s: 0.3,
@@ -925,7 +928,7 @@ pub(crate) mod offline_tests {
             rt_tx
                 .push(RtToSerial::Target {
                     tag_s: f64::from(k),
-                    q: [0.0; LEGS],
+                    q: [0.0; AXES],
                 })
                 .unwrap();
         }
@@ -1011,10 +1014,10 @@ pub(crate) mod offline_tests {
             let m = StatusMsg {
                 seq: 1,
                 status: Status {
-                    t: [0.0; LEGS],
-                    q: [0.0; LEGS],
+                    t: [0.0; AXES],
+                    q: [0.0; AXES],
                     state,
-                    drives: [drive; LEGS],
+                    drives: [drive; AXES],
                     fault: fault.map(str::to_string),
                     clearable: false,
                     now: 0.0,
@@ -1048,7 +1051,7 @@ pub(crate) mod offline_tests {
                 told.push((state, drives, fault));
             }
         }
-        let six = |w: &str| vec![w.to_string(); LEGS];
+        let six = |w: &str| vec![w.to_string(); AXES];
         assert_eq!(
             told,
             vec![
@@ -1103,10 +1106,10 @@ pub(crate) mod offline_tests {
             let m = StatusMsg {
                 seq: 1,
                 status: Status {
-                    t: [0.0; LEGS],
-                    q: [0.0; LEGS],
+                    t: [0.0; AXES],
+                    q: [0.0; AXES],
                     state: BoardState::Fault,
-                    drives: [DriveState::Tripped; LEGS],
+                    drives: [DriveState::Tripped; AXES],
                     fault: fault.map(str::to_string),
                     clearable: false,
                     now: 0.0,
@@ -1149,7 +1152,7 @@ pub(crate) mod offline_tests {
     /// the board's last STATUS is young enough to drive on, `stop` a stop due on this connection, `held` a host-silence hold, `dead` a board
     /// end closed before the pass (its writes fail). What the pass gave back, and the link's counts after it.
     fn flush_pass(
-        qs: &[[f64; LEGS]],
+        qs: &[[f64; AXES]],
         fresh: bool,
         stop: bool,
         held: bool,
@@ -1243,7 +1246,7 @@ pub(crate) mod offline_tests {
         rt_tx
             .push(RtToSerial::Target {
                 tag_s: 0.0,
-                q: [0.0; LEGS],
+                q: [0.0; AXES],
             })
             .unwrap();
         let enable = IpcToSerial::Power {
@@ -1348,7 +1351,7 @@ pub(crate) mod offline_tests {
         };
         let origin = IpcToSerial::Origin {
             ipc_id: 8,
-            turns: [0; LEGS],
+            turns: [0; AXES],
         };
         for later in [
             power(PowerAction::Release),
@@ -1375,13 +1378,13 @@ pub(crate) mod offline_tests {
     /// STATUS, an encode failure, a write failure, and one held after a host silence.
     #[test]
     fn each_target_a_pass_does_not_write_counts_as_dropped() {
-        let q = [0.0; LEGS];
+        let q = [0.0; AXES];
         let mut bad = q;
         bad[2] = f64::NAN; // (a TARGET's q must be finite to encode)
         // (what it is called, the TARGETs queued, [fresh, stop, held, dead], what the pass gives back, (sent, dropped))
         type Case = (
             &'static str,
-            Vec<[f64; LEGS]>,
+            Vec<[f64; AXES]>,
             [bool; 4],
             Result<(), &'static str>,
             (u64, u64),
@@ -1454,10 +1457,10 @@ pub(crate) mod offline_tests {
             encode(&WireMsg::Status(StatusMsg {
                 seq,
                 status: Status {
-                    t: [0.0; LEGS],
-                    q: [0.0; LEGS],
+                    t: [0.0; AXES],
+                    q: [0.0; AXES],
                     state: BoardState::On,
-                    drives: [DriveState::On; LEGS],
+                    drives: [DriveState::On; AXES],
                     fault: None,
                     clearable: false,
                     now: 1.0,
@@ -1503,12 +1506,19 @@ pub(crate) mod offline_tests {
         .unwrap();
         ipc.push(IpcToSerial::QRef {
             ipc_id: 4,
-            q_ref: [Some(f32::NAN); LEGS],
+            q_ref: [Some(f32::NAN); AXES],
         })
         .unwrap();
         ipc.push(IpcToSerial::QRef {
             ipc_id: 5,
-            q_ref: [None, Some((QREF_MAX * 1.01) as f32), None, None, None, None],
+            q_ref: [
+                None,
+                Some((qref_max(1) * 1.01) as f32),
+                None,
+                None,
+                None,
+                None,
+            ],
         })
         .unwrap();
         drain_offline(&mut ch, &mut cfg, "link offline");

@@ -9,7 +9,7 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::wire::{BoardState, DriveState};
 
 use crate::protocol::IpcEvent;
@@ -182,7 +182,7 @@ impl StopOwed {
     }
 
     /// The link is up again. A board that has already stopped releases the stop; otherwise it is due on this connection.
-    pub fn connected(&mut self, board: BoardState, drives: &[DriveState; LEGS]) {
+    pub fn connected(&mut self, board: BoardState, drives: &[DriveState; AXES]) {
         if self.owed && took(board, drives) {
             self.release();
         }
@@ -190,7 +190,7 @@ impl StopOwed {
     }
 
     /// A fresh STATUS. A board that has stopped releases the stop.
-    pub fn observe(&mut self, board: BoardState, drives: &[DriveState; LEGS]) {
+    pub fn observe(&mut self, board: BoardState, drives: &[DriveState; AXES]) {
         if self.owed && took(board, drives) {
             self.release();
         }
@@ -236,7 +236,7 @@ impl StopOwed {
 /// A board has taken a stop once it is Stopped or Off, or once it is not driving: not On or Enabling, with no drive On.
 /// Stopped is the braked, holding state a Stop asks for, and its drives stay On while they hold (fw_power.c, `power_stop`).
 /// A fault still settling into Stopped has a drive On: it has not taken the stop yet (`fw_stop_settle`).
-fn took(board: BoardState, drives: &[DriveState; LEGS]) -> bool {
+fn took(board: BoardState, drives: &[DriveState; AXES]) -> bool {
     if matches!(board, BoardState::Stopped | BoardState::Off) {
         return true;
     }
@@ -247,8 +247,8 @@ fn took(board: BoardState, drives: &[DriveState; LEGS]) -> bool {
 mod tests {
     use super::*;
 
-    const DRIVES_OFF: [DriveState; LEGS] = [DriveState::Off; LEGS];
-    const DRIVES_ON: [DriveState; LEGS] = [DriveState::On; LEGS];
+    const DRIVES_OFF: [DriveState; AXES] = [DriveState::Off; AXES];
+    const DRIVES_ON: [DriveState; AXES] = [DriveState::On; AXES];
 
     #[test]
     fn a_raised_stop_is_due_until_written_and_stays_owed_until_the_board_takes_it() {

@@ -8,7 +8,7 @@
 //! the toy rig, and read the tube's own count and the distance from the host's polyline.
 #![allow(clippy::unwrap_used)]
 
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::engine::tube::{E_MM, Tube, ball_dist, dist_to_segment};
 use sp2_core::engine::{ControlEngine, EngineCmd, TickInput};
 use sp2_core::kin::{CrankIK, ZERO_POSE};
@@ -17,7 +17,7 @@ use sp2_core::wire::BoardState;
 mod common;
 use common::{filter, lerp, make_status, symmetric_ik};
 
-type P = [f64; LEGS];
+type P = [f64; AXES];
 const DT: f64 = 1.0 / 800.0;
 /// The host's stream rate, and the seconds its target takes along each leg of the path: slow (the real rays' pace) and fast (the filter is still
 /// carrying speed across the corner when the chord turns, which is what the tube's turn gate bounds).
@@ -170,7 +170,7 @@ fn fly_stale(ik: &CrankIK, end: &P, frac: f64, use_tube: bool) -> (f64, u64, f64
                 *end
             };
             let x = f.step_with(&aim, DT, ik);
-            let s: f64 = (0..LEGS).map(|i| (x[i] - home[i]) * d[i]).sum::<f64>() / dd;
+            let s: f64 = (0..AXES).map(|i| (x[i] - home[i]) * d[i]).sum::<f64>() / dd;
             braking = s >= frac;
             x
         };
@@ -361,7 +361,7 @@ fn a_chord_is_not_taken_while_the_filter_carries_speed_across_it() {
         tube.aim(&f, DT, &p2, DT)
     };
     // 0.5 mm across 20 mm: p1 is 0.25 mm from the chord home -> p2, inside the chord radius
-    assert_eq!(chain([0.0; LEGS]), p2, "at rest the chord is taken");
+    assert_eq!(chain([0.0; AXES]), p2, "at rest the chord is taken");
     assert_eq!(
         chain([0.0, 40.0, 0.0, 0.0, 0.0, 0.0]),
         p1,
@@ -375,7 +375,7 @@ fn a_chord_is_not_taken_while_the_filter_carries_speed_across_it() {
 #[test]
 fn a_stream_that_reverses_on_its_own_line_is_followed_without_a_stall() {
     let ik = symmetric_ik();
-    for axis in 0..LEGS {
+    for axis in 0..AXES {
         for amp in [4.0, 8.0] {
             for hz in [0.5, 1.0, 2.0] {
                 for rate in [60.0, 120.0, 200.0] {

@@ -1,7 +1,7 @@
 //! Encapsulated trim state (zero-error calibration + backlash ramp + Stop freeze).
 //! Keeps trim invariants in one owner so a Stop freeze never leaks across sessions (#145, #563).
 
-use crate::LEGS;
+use crate::AXES;
 use crate::kin::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, LashIK};
 use crate::safety::{ramp, settle};
 use crate::tag_grid::FILTER_DT_MAX_S;
@@ -9,13 +9,13 @@ use crate::tag_grid::FILTER_DT_MAX_S;
 #[derive(Debug, Clone, Copy)]
 pub struct TrimState {
     rate_hz: f64,
-    pub cal: Option<[f64; LEGS]>,
-    pub cur: Option<[f64; LEGS]>,
-    pub vel: Option<[f64; LEGS]>,
+    pub cal: Option<[f64; AXES]>,
+    pub cur: Option<[f64; AXES]>,
+    pub vel: Option<[f64; AXES]>,
     pub last_t: Option<f64>,
     pub frozen: bool,
-    pub target: Option<[f64; LEGS]>,
-    last_lash: Option<[f64; LEGS]>,
+    pub target: Option<[f64; AXES]>,
+    last_lash: Option<[f64; AXES]>,
     pub dropped: u64,
 }
 
@@ -47,9 +47,9 @@ impl TrimState {
         t: f64,
         is_on: bool,
         lost_pose: bool,
-        setpoint: &[f64; LEGS],
+        setpoint: &[f64; AXES],
         lash: Option<&LashIK>,
-    ) -> [f64; LEGS] {
+    ) -> [f64; AXES] {
         let dt = if !t.is_finite() {
             0.0
         } else {
@@ -92,15 +92,15 @@ impl TrimState {
             let (nt, nv) = settle(self.cur, dt, self.vel);
             self.cur = nt;
             self.vel = nv;
-            return [0.0; LEGS];
+            return [0.0; AXES];
         }
         if self.cur.is_none() && want.is_none() {
             self.vel = None;
-            return [0.0; LEGS];
+            return [0.0; AXES];
         }
         if !is_on || lost_pose {
-            let before = self.cur.unwrap_or([0.0; LEGS]);
-            let after = want.unwrap_or([0.0; LEGS]);
+            let before = self.cur.unwrap_or([0.0; AXES]);
+            let after = want.unwrap_or([0.0; AXES]);
             self.cur = want;
             self.vel = None;
             return core::array::from_fn(|i| after[i] - before[i]);
@@ -108,7 +108,7 @@ impl TrimState {
         let (nt, nv) = ramp(self.cur, want, dt, self.vel);
         self.cur = nt;
         self.vel = nv;
-        [0.0; LEGS]
+        [0.0; AXES]
     }
 
     /// Freeze the trim where it is (a Stop's freeze, or a drop's: `apply`): it settles to rest under
@@ -123,8 +123,8 @@ impl TrimState {
     /// (`cur`). `cur` is the command's offset, moved at most `RAMP` a second so the sent angles do not jump; the motor follows the command,
     /// so while it ramps the plate really moves and `read + cur` stays on the commanded pose. The plate's rotation as the gyro sees it
     /// follows the real angle (`GyroAlarm`).
-    pub fn frame(&self) -> [f64; LEGS] {
-        self.target.unwrap_or([0.0; LEGS])
+    pub fn frame(&self) -> [f64; AXES] {
+        self.target.unwrap_or([0.0; AXES])
     }
 
     /// Apply `-cur` to commanded crank angles and verify FK closure on `sent + target`: where it
@@ -135,20 +135,20 @@ impl TrimState {
     pub fn apply(
         &mut self,
         ik: &CrankIK,
-        q: [f64; LEGS],
-        setpoint: &[f64; LEGS],
+        q: [f64; AXES],
+        setpoint: &[f64; AXES],
         is_on: bool,
         lost_pose: bool,
-    ) -> ([f64; LEGS], bool) {
+    ) -> ([f64; AXES], bool) {
         let Some(trim) = self.cur else {
             return (q, false);
         };
-        let sent: [f64; LEGS] = core::array::from_fn(|i| q[i] - trim[i]);
+        let sent: [f64; AXES] = core::array::from_fn(|i| q[i] - trim[i]);
         if lost_pose || !is_on {
             return (sent, false);
         }
-        let target = self.target.unwrap_or([0.0; LEGS]);
-        let check_q: [f64; LEGS] = core::array::from_fn(|i| sent[i] + target[i]);
+        let target = self.target.unwrap_or([0.0; AXES]);
+        let check_q: [f64; AXES] = core::array::from_fn(|i| sent[i] + target[i]);
         if ik
             .forward(&check_q, setpoint, DEFAULT_FK_TOL, DEFAULT_FK_ITERS)
             .is_err()
@@ -186,21 +186,21 @@ mod tests {
     #[test]
     fn the_frame_is_where_the_ramp_ends_not_where_it_has_got_to() {
         let mut trim = TrimState::new(800.0);
-        trim.cal = Some([0.1; LEGS]);
-        trim.update(0.0, false, false, &[0.0; LEGS], None);
-        assert_eq!(trim.cur, Some([0.1; LEGS]));
-        trim.cal = Some([0.3; LEGS]);
+        trim.cal = Some([0.1; AXES]);
+        trim.update(0.0, false, false, &[0.0; AXES], None);
+        assert_eq!(trim.cur, Some([0.1; AXES]));
+        trim.cal = Some([0.3; AXES]);
         for k in 1..=10 {
-            trim.update(f64::from(k) / 800.0, true, false, &[0.0; LEGS], None);
+            trim.update(f64::from(k) / 800.0, true, false, &[0.0; AXES], None);
         }
         let cur = trim.cur.unwrap();
         assert!(cur[0] > 0.1 && cur[0] < 0.2, "{cur:?}: not mid-ramp");
-        assert_eq!(trim.frame(), [0.3; LEGS]);
+        assert_eq!(trim.frame(), [0.3; AXES]);
     }
 
     #[test]
     fn with_no_trim_the_frame_is_the_reads() {
-        assert_eq!(TrimState::new(800.0).frame(), [0.0; LEGS]);
+        assert_eq!(TrimState::new(800.0).frame(), [0.0; AXES]);
     }
 
     /// A freeze holds the trim where it is: brought to rest, it neither ramps on toward the
@@ -208,11 +208,11 @@ mod tests {
     #[test]
     fn a_freeze_holds_the_trim_where_it_is() {
         let mut trim = TrimState::new(800.0);
-        trim.cal = Some([0.1; LEGS]);
-        trim.update(0.0, false, false, &[0.0; LEGS], None);
-        trim.cal = Some([0.3; LEGS]);
+        trim.cal = Some([0.1; AXES]);
+        trim.update(0.0, false, false, &[0.0; AXES], None);
+        trim.cal = Some([0.3; AXES]);
         for k in 1..=3 {
-            trim.update(f64::from(k) / 800.0, true, false, &[0.0; LEGS], None);
+            trim.update(f64::from(k) / 800.0, true, false, &[0.0; AXES], None);
         }
         let at_freeze = trim.cur.unwrap();
         assert!(
@@ -222,11 +222,11 @@ mod tests {
         trim.freeze();
         assert!(trim.frozen);
         for k in 4..=23 {
-            trim.update(f64::from(k) / 800.0, true, false, &[0.0; LEGS], None);
+            trim.update(f64::from(k) / 800.0, true, false, &[0.0; AXES], None);
         }
         let settled = trim.cur.unwrap();
         for k in 24..=43 {
-            trim.update(f64::from(k) / 800.0, true, false, &[0.0; LEGS], None);
+            trim.update(f64::from(k) / 800.0, true, false, &[0.0; AXES], None);
         }
         assert_eq!(
             trim.cur,

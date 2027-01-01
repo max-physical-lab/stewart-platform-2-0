@@ -3,7 +3,7 @@
 //! invalid q_ref masks, and all 9 HEALTH tail layouts.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::clock::ClockModel;
 use sp2_core::safety::{AccelGuard, SourceLabel, SourceSwitch, check_jump, ramp, settle};
 use sp2_core::wire::*;
@@ -11,7 +11,7 @@ use sp2_core::wire::*;
 #[test]
 fn accel_guard_rejects_nan_timestamp_without_blinding() {
     let mut g = AccelGuard::new();
-    let q0 = [0.0; LEGS];
+    let q0 = [0.0; AXES];
     assert!(g.push(1.0, &q0).is_ok());
     assert!(g.push(f64::NAN, &q0).is_err());
     assert!(g.push(f64::INFINITY, &q0).is_err());
@@ -25,8 +25,8 @@ fn accel_guard_rejects_nan_timestamp_without_blinding() {
 
 #[test]
 fn check_jump_handles_low_and_non_finite_rates_without_panic() {
-    let q = [0.0; LEGS];
-    let reads = [0.0; LEGS];
+    let q = [0.0; AXES];
+    let reads = [0.0; AXES];
     assert!(check_jump(&q, Some((&q, 0.0)), &reads, 0.05, 20.0).is_ok());
     assert!(check_jump(&q, Some((&q, 0.0)), &reads, 0.05, 0.0).is_ok());
     assert!(check_jump(&q, Some((&q, 0.0)), &reads, 0.05, f64::NAN).is_ok());
@@ -35,9 +35,9 @@ fn check_jump_handles_low_and_non_finite_rates_without_panic() {
 
 #[test]
 fn level_ramp_settle_and_switch_ignore_non_finite_dt_or_rate() {
-    let cur = Some([0.1; LEGS]);
-    let want = Some([0.2; LEGS]);
-    let vel = Some([0.05; LEGS]);
+    let cur = Some([0.1; AXES]);
+    let want = Some([0.2; AXES]);
+    let vel = Some([0.05; AXES]);
 
     assert_eq!(ramp(cur, want, f64::NAN, vel), (cur, vel));
     assert_eq!(ramp(cur, want, 0.0, vel), (cur, vel));
@@ -50,11 +50,11 @@ fn level_ramp_settle_and_switch_ignore_non_finite_dt_or_rate() {
         is_mode: true,
         pose_known: true,
     };
-    let q1 = sw_bad.step([0.1; LEGS], lbl, true, f64::NAN);
+    let q1 = sw_bad.step([0.1; AXES], lbl, true, f64::NAN);
     assert!(q1.iter().all(|v| v.is_finite()));
 
     let mut sw_neg = SourceSwitch::new(-10.0);
-    let q2 = sw_neg.step([0.2; LEGS], lbl, true, 1.0);
+    let q2 = sw_neg.step([0.2; AXES], lbl, true, 1.0);
     assert!(q2.iter().all(|v| v.is_finite()));
 }
 
@@ -74,7 +74,7 @@ fn clock_model_ignores_non_finite_samples_and_pings() {
 fn wire_encode_rejects_timestamp_and_f32_overflow() {
     let huge_tag = WireMsg::Target(Target {
         tag_s: 1e15,
-        q: [0.0; LEGS],
+        q: [0.0; AXES],
     });
     assert!(encode(&huge_tag).is_err());
 
@@ -96,10 +96,10 @@ fn wire_status_pings_back_mask_and_utf8_truncation() {
     let mut st = StatusMsg {
         seq: 7,
         status: Status {
-            t: [1.0; LEGS],
-            q: [0.0; LEGS],
+            t: [1.0; AXES],
+            q: [0.0; AXES],
             state: BoardState::On,
-            drives: [DriveState::On; LEGS],
+            drives: [DriveState::On; AXES],
             fault: Some("中".repeat(100)), // 300 UTF-8 bytes -> must truncate on char boundary <= 200
             clearable: true,
             now: 1.0,
@@ -136,10 +136,10 @@ fn wire_config_rejects_invalid_q_ref_mask() {
     let cmd = ConfigCmd {
         seq: 1,
         addr: [1, 2, 3, 4, 5, 6],
-        sign: [1; LEGS],
-        turns: [0; LEGS],
-        current: [CURRENT_DEFAULT; LEGS],
-        q_ref: Some([Some(0.0); LEGS]),
+        sign: [1; AXES],
+        turns: [0; AXES],
+        current: [CURRENT_DEFAULT; AXES],
+        q_ref: Some([Some(0.0); AXES]),
     };
     let raw = encode(&WireMsg::Config(cmd)).unwrap();
     let mut body = cobs_decode(&raw[..raw.len() - 1]).unwrap();
@@ -165,11 +165,11 @@ fn wire_health_all_ten_additive_tail_lengths_roundtrip() {
         tx_refused: 5,
         tec: [1, 2],
         rec: [3, 4],
-        asks: [10; LEGS],
-        misses: [1; LEGS],
-        skips: [0; LEGS],
-        slips: [0; LEGS],
-        giveups: [0; LEGS],
+        asks: [10; AXES],
+        misses: [1; AXES],
+        skips: [0; AXES],
+        slips: [0; AXES],
+        giveups: [0; AXES],
         reset: None,
         up_ms: None,
         turns: None,

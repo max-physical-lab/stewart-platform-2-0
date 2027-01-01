@@ -5,7 +5,7 @@ use super::*;
 /// The filter goes straight to the target only if all four hold; each case is refused by one of them alone, and next to one that is taken.
 #[test]
 fn the_filter_goes_straight_only_inside_the_region() {
-    const REST: Pose = [0.0; LEGS];
+    const REST: Pose = [0.0; AXES];
     let (lo, hi) = crate::tag_grid::filter_spacing_window(800.0);
     let cone = |cap| TiltRegion::new([0.0, 0.0, 32.5], [0.0, 0.0, 94.925], cap).unwrap();
     let region = cone(20.0);
@@ -135,7 +135,7 @@ fn the_straight_stop_ends_where_it_was_planned_at_every_spacing() {
             let end = f.straight_stop();
             f.tgt = end;
             for dt in spacing.iter().cycle() {
-                let off = dist_to_segment(&f.x, &[0.0; LEGS], &end);
+                let off = dist_to_segment(&f.x, &[0.0; AXES], &end);
                 assert!(off < 1e-5, "{v:?} at {spacing:?}: {off} mm off the line");
                 if f.brake_scaled(*dt, 0.0).1 {
                     break;

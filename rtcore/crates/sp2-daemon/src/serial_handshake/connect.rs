@@ -146,7 +146,7 @@ mod tests {
     #![allow(clippy::expect_used)]
     use std::sync::atomic::Ordering;
 
-    use sp2_core::LEGS;
+    use sp2_core::AXES;
 
     use super::*;
     use crate::serial_handshake::tests::{board, serial};
@@ -161,7 +161,7 @@ mod tests {
         use std::sync::Arc;
         use std::sync::atomic::AtomicUsize;
 
-        let mut cfg = serial([0; LEGS]);
+        let mut cfg = serial([0; AXES]);
         let crc = cfg.expected_crc();
         let pty = crate::serial_port::TestPty::open();
         let (master, path) = (pty.master, pty.path.clone());
@@ -181,7 +181,7 @@ mod tests {
                     let mut s = board(state, DriveState::On, crc);
                     s.seq = seq;
                     if state == BoardState::Off {
-                        s.status.drives = [DriveState::Off; LEGS];
+                        s.status.drives = [DriveState::Off; AXES];
                     }
                     WireMsg::Status(s)
                 };
@@ -294,7 +294,7 @@ mod tests {
     fn a_connect_to_another_firmware_is_refused_before_any_config() {
         use std::sync::Arc;
         const PROBE: u16 = 0x5a5a;
-        let mut cfg = serial([0; LEGS]);
+        let mut cfg = serial([0; AXES]);
         cfg.expected_fw = Some(0xA4D4_3B18);
         let pty = crate::serial_port::TestPty::open();
         let (master, path) = (pty.master, pty.path.clone());
@@ -369,7 +369,7 @@ mod tests {
         use std::sync::Arc;
         use std::sync::atomic::AtomicBool as Flag;
         use std::time::Duration;
-        let mut cfg = serial([0; LEGS]);
+        let mut cfg = serial([0; AXES]);
         let crc = cfg.expected_crc();
         let pty = crate::serial_port::TestPty::open();
         let (master, path) = (pty.master, pty.path.clone());
@@ -396,7 +396,7 @@ mod tests {
                 while !done.load(Ordering::Relaxed) {
                     let mut s = board(BoardState::Off, DriveState::On, crc);
                     s.seq = seq;
-                    s.status.drives = [DriveState::Off; LEGS];
+                    s.status.drives = [DriveState::Off; AXES];
                     write(&WireMsg::Status(s));
                     seq = seq.wrapping_add(1);
                     let mut pfd = libc::pollfd {

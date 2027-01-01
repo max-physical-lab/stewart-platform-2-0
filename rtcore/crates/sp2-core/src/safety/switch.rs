@@ -1,7 +1,7 @@
 //! Continuous command handoff across host source switches (`host/session/switch.py`).
 //! Zero heap allocations on the hot path.
 
-use crate::LEGS;
+use crate::AXES;
 
 use super::level::ramp;
 use crate::tag_grid::FILTER_DT_MAX_S;
@@ -20,7 +20,7 @@ pub struct SwitchEvent {
     pub t: f64,
     pub from: Option<SourceLabel>,
     pub to: SourceLabel,
-    pub d_deg: [f64; LEGS],
+    pub d_deg: [f64; AXES],
     pub taken: bool,
 }
 
@@ -28,10 +28,10 @@ pub struct SwitchEvent {
 pub struct SourceSwitch {
     rate: f64,
     label: Option<SourceLabel>,
-    last: Option<[f64; LEGS]>,
+    last: Option<[f64; AXES]>,
     t: Option<f64>,
-    off: Option<[f64; LEGS]>,
-    v: Option<[f64; LEGS]>,
+    off: Option<[f64; AXES]>,
+    v: Option<[f64; AXES]>,
     pub switches: u64,
     pub seen: Option<SwitchEvent>,
 }
@@ -58,7 +58,7 @@ impl SourceSwitch {
         self.v = None;
     }
 
-    pub fn step(&mut self, q: [f64; LEGS], label: SourceLabel, on: bool, t: f64) -> [f64; LEGS] {
+    pub fn step(&mut self, q: [f64; AXES], label: SourceLabel, on: bool, t: f64) -> [f64; AXES] {
         if !on {
             self.reset();
             return q;
@@ -82,9 +82,9 @@ impl SourceSwitch {
             return q;
         };
         if self.label != Some(label) {
-            let mut d = [0.0; LEGS];
+            let mut d = [0.0; AXES];
             let mut max_d = 0.0f64;
-            for i in 0..LEGS {
+            for i in 0..AXES {
                 d[i] = last[i] - q[i];
                 let a = d[i].abs();
                 if a > max_d || a.is_nan() {
@@ -95,8 +95,8 @@ impl SourceSwitch {
             self.off = taken.then_some(d);
             // An offset still on its way out keeps the speed it has: dropped, the cranks would lose it in one tick (#2010).
             self.v = self.v.filter(|_| taken);
-            let mut d_deg = [0.0; LEGS];
-            for i in 0..LEGS {
+            let mut d_deg = [0.0; AXES];
+            for i in 0..AXES {
                 d_deg[i] = d[i].to_degrees();
             }
             self.switches += 1;
@@ -117,8 +117,8 @@ impl SourceSwitch {
         let sent = match self.off {
             None => q,
             Some(off) => {
-                let mut s = [0.0; LEGS];
-                for i in 0..LEGS {
+                let mut s = [0.0; AXES];
+                for i in 0..AXES {
                     s[i] = q[i] + off[i];
                 }
                 s

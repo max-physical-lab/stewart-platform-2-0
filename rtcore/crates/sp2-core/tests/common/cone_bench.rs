@@ -2,7 +2,7 @@
 //! board can show, and what the board may read on any of them.
 #![allow(clippy::unwrap_used)]
 
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::engine::tube::ball_dist;
 use sp2_core::engine::{ControlEngine, EngineCmd, TickInput, TickOutput, TiltRegion};
 use sp2_core::kin::rot::rpy_matrix;
@@ -13,7 +13,7 @@ use sp2_core::wire::BoardState;
 
 use super::make_status;
 
-pub type P = [f64; LEGS];
+pub type P = [f64; AXES];
 pub const DT: f64 = 1.0 / 800.0;
 /// The host's stream rate.
 pub const STREAM_HZ: f64 = 120.0;

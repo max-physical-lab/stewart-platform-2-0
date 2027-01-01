@@ -29,7 +29,7 @@
 //! `crank_check.rs` `check`). That stop is the same path at any spacing, so on the next tick, however late, it is still there to be taken. A target off
 //! the cone, or a filter that cannot stop in it, is aimed along the chain as any stream.
 
-use crate::LEGS;
+use crate::AXES;
 use crate::kin::rot::{DEG, rpy_matrix};
 use crate::tag_grid::FILTER_DT_MAX_S;
 
@@ -54,7 +54,7 @@ pub const CHAIN_CAP: usize = 256;
 /// A target this near (ball metric, mm) the last but one replaces the last: a stream held or crawling adds no vertices.
 const SAME_MM: f64 = 0.01;
 
-type Pose = [f64; LEGS];
+type Pose = [f64; AXES];
 
 /// The ball metric between two poses: `|d xyz| + RHO angle(R_a, R_b)`.
 pub fn ball_dist(a: &Pose, b: &Pose) -> f64 {
@@ -72,7 +72,7 @@ pub(super) fn ball_dist_at(a: &Pose, b: &Pose, rho: f64) -> f64 {
     dc + rho * ang
 }
 
-fn scale(rho: f64) -> [f64; LEGS] {
+fn scale(rho: f64) -> [f64; AXES] {
     let k = rho * DEG;
     [1.0, 1.0, 1.0, k, k, k]
 }
@@ -87,7 +87,7 @@ pub fn dist_to_segment(x: &Pose, a: &Pose, b: &Pose) -> f64 {
 fn dist_to_segment_at(x: &Pose, a: &Pose, b: &Pose, rho: f64) -> f64 {
     let k = scale(rho);
     let (mut dd, mut xd) = (0.0, 0.0);
-    for i in 0..LEGS {
+    for i in 0..AXES {
         let d = (b[i] - a[i]) * k[i];
         dd += d * d;
         xd += d * (x[i] - a[i]) * k[i];
@@ -106,7 +106,7 @@ fn dist_to_segment_at(x: &Pose, a: &Pose, b: &Pose, rho: f64) -> f64 {
 fn can_stop_at(f: &PoseFilter, tgt: &Pose, dt: f64) -> bool {
     let dt = dt.min(FILTER_DT_MAX_S);
     let dt_min = f.dt_min(dt);
-    let stops: [(f64, bool); LEGS] = std::array::from_fn(|i| f.stop(i, tgt[i], dt_min));
+    let stops: [(f64, bool); AXES] = std::array::from_fn(|i| f.stop(i, tgt[i], dt_min));
     stops.iter().all(|s| s.1)
         && f.crank_accel_est(&stops.map(|s| s.0)) <= f.limits.budget * (1.0 + BUDGET_EQUALITY)
 }
@@ -153,7 +153,7 @@ impl Default for Tube {
 impl Tube {
     pub fn new() -> Self {
         Self {
-            pts: [[0.0; LEGS]; CHAIN_CAP],
+            pts: [[0.0; AXES]; CHAIN_CAP],
             rx_s: [f64::NAN; CHAIN_CAP],
             len: 0,
             aim_idx: 1,
@@ -350,7 +350,7 @@ impl Tube {
         } else {
             0.0
         };
-        let across2: f64 = (0..LEGS).map(|i| (vs[i] - along * c[i]).powi(2)).sum();
+        let across2: f64 = (0..AXES).map(|i| (vs[i] - along * c[i]).powi(2)).sum();
         if across2 <= 1e-12 || cc <= 1e-24 {
             return true;
         }
@@ -477,9 +477,9 @@ mod tests {
     fn targets_dropped_for_want_of_room_are_counted() {
         let f = PoseFilter::new();
         let mut tube = Tube::new();
-        tube.reset(&[0.0; LEGS]);
+        tube.reset(&[0.0; AXES]);
         for i in 1..=(CHAIN_CAP + 44) as u32 {
-            let mut target = [0.0; LEGS];
+            let mut target = [0.0; AXES];
             target[0] = f64::from(i) * 10.0;
             tube.aim(&f, 1.0 / 800.0, &target, 0.0);
         }
@@ -500,9 +500,9 @@ mod tests {
         assert_eq!(Tube::new().margin, 1.0);
         let (lo, hi) = crate::tag_grid::filter_spacing_window(800.0);
         let mut f = PoseFilter::with_spacing_window(lo, hi);
-        f.reset([0.0; LEGS]);
+        f.reset([0.0; AXES]);
         let mut tube = Tube::new();
-        tube.reset(&[0.0; LEGS]);
+        tube.reset(&[0.0; AXES]);
         tube.push(&[0.0, 40.0, 0.0, 0.0, 0.0, 0.0], 0.0);
         f.v = [0.5, 0.0, 0.0, 0.0, 0.0, 0.0];
         assert!(
@@ -548,12 +548,12 @@ mod tests {
             ),
         ];
         for (what, v, apex, back) in cases {
-            for (v, len) in [(v, 3), ([0.0; LEGS], 2)] {
+            for (v, len) in [(v, 3), ([0.0; AXES], 2)] {
                 let mut f = PoseFilter::with_spacing_window(lo, hi);
-                f.reset([0.0; LEGS]);
+                f.reset([0.0; AXES]);
                 f.v = v;
                 let mut tube = Tube::new();
-                tube.reset(&[0.0; LEGS]);
+                tube.reset(&[0.0; AXES]);
                 tube.push(&apex, 0.0);
                 tube.push(&back, 0.0);
                 tube.rejoin(&f, 1.0 / 800.0);
@@ -576,9 +576,9 @@ mod tests {
                 (1.05, false),
             ];
             for (share, payable) in payable {
-                let mut to = [0.0; LEGS];
+                let mut to = [0.0; AXES];
                 for axis in [3, 4] {
-                    let mut unit = [0.0; LEGS];
+                    let mut unit = [0.0; AXES];
                     unit[axis] = 1.0;
                     let a = 0.5 * share * f.limits.budget / f.crank_accel_est(&unit);
                     f.v[axis] = 30.0;

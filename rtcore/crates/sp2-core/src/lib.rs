@@ -17,8 +17,8 @@ pub mod safety;
 pub mod tag_grid;
 pub mod wire;
 
-/// Number of Stewart platform legs.
-pub const LEGS: usize = 6;
+/// Drives the machine has: the length of every per-axis array (`FW_N`).
+pub const AXES: usize = fw_cfg::AXES;
 
 /// Nominal host-to-G474 tick rate in Hz.
 pub const HOST_HZ: f64 = 800.0;
@@ -32,7 +32,6 @@ mod tests {
 
     #[test]
     fn constants_match_platform_topology() {
-        assert_eq!(LEGS, 6);
         assert_eq!(HOST_HZ, 800.0);
         assert_eq!(IPC_PROTOCOL_VERSION, 1);
     }

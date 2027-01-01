@@ -5,11 +5,13 @@
 
 use std::f64::consts::TAU;
 
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::engine::*;
 use sp2_core::kin::{CrankIK, LegGeom, ZERO_POSE};
 use sp2_core::safety::GuardTrip;
-use sp2_core::safety::turnjump::TURN_RAD;
+use sp2_core::safety::turnjump::turn_rad;
+
+const TURN_RAD: f64 = turn_rad(0);
 use sp2_core::wire::{BoardState, DriveState, QOK_ALL};
 
 const DT: f64 = 1.0 / 800.0;
@@ -29,7 +31,7 @@ fn symmetric_ik() -> CrankIK {
         w: [0.0, 1.0, 0.0],
         c: crank,
         rod: 180.0,
-    }; LEGS];
+    }; AXES];
 
     for (i, slot) in legs.iter_mut().enumerate() {
         let pair = (i / 2) as f64;
@@ -67,7 +69,7 @@ struct Rig {
     eng: ControlEngine,
     t: f64,
     seq: u16,
-    plant: [f64; LEGS],
+    plant: [f64; AXES],
     /// Added to the G474 stamps: a jump in them with the loop clock steady is a stretch the engine did not see.
     stamp_skew: f64,
     /// A leg whose answer stopped coming: the board reports its last read (angle and stamp) while the
@@ -105,11 +107,11 @@ impl Rig {
                 DriveState::On
             } else {
                 DriveState::Off
-            }; LEGS],
+            }; AXES],
             clearable: false,
             now_s: self.t,
             off_s: 0.0,
-            t_s: [self.t + self.stamp_skew; LEGS],
+            t_s: [self.t + self.stamp_skew; AXES],
             q_rad: self.plant,
             qok: QOK_ALL,
             tgt: self.seq,
@@ -205,7 +207,7 @@ fn every_relabel_is_counted_per_leg_with_the_drives_off_and_on_and_the_count_sta
     for _ in 0..=SETTLE_TICKS {
         r.frame(BoardState::Off);
     }
-    assert_eq!(r.frame(BoardState::Off).relabels, [0; LEGS]);
+    assert_eq!(r.frame(BoardState::Off).relabels, [0; AXES]);
     r.plant[2] += TURN_RAD;
     let off = r.frame(BoardState::Off);
     assert_eq!((off.relabels, off.trips), ([0, 0, 1, 0, 0, 0], 0));
@@ -333,15 +335,15 @@ fn a_relabel_on_the_first_on_frame_after_a_trip_is_a_new_trip_before_the_host_cl
 }
 
 /// A STATUS frame the board reports On, every leg read at `q` at stamp `t` on the G474's clock.
-fn on_frame(seq: u16, t: f64, q: [f64; LEGS]) -> StatusSnapshot {
+fn on_frame(seq: u16, t: f64, q: [f64; AXES]) -> StatusSnapshot {
     StatusSnapshot {
         seq,
         board_state: BoardState::On,
-        drives: [DriveState::On; LEGS],
+        drives: [DriveState::On; AXES],
         clearable: false,
         now_s: t,
         off_s: 0.0,
-        t_s: [t; LEGS],
+        t_s: [t; AXES],
         q_rad: q,
         qok: QOK_ALL,
         tgt: seq,
@@ -385,7 +387,7 @@ fn a_fast_move_with_one_answer_missing_for_150_ms_trips_nothing() {
     // and the drives are on: the step is judged by what the crank could make in the gap between its reads.
     let mut r = Rig::new();
     r.bring_on();
-    let poses: Vec<[f64; LEGS]> = (0..=60)
+    let poses: Vec<[f64; AXES]> = (0..=60)
         .map(|k| {
             let u = k as f64 / 60.0;
             [
@@ -430,7 +432,7 @@ fn a_fast_move_with_one_answer_missing_for_150_ms_trips_nothing() {
         out.tripped
     );
     assert!(!out.power_stop);
-    assert_eq!(out.relabels, [0; LEGS]);
+    assert_eq!(out.relabels, [0; AXES]);
     assert!(out.send_q.is_some());
     for _ in 0..120 {
         let out = r.frame(BoardState::On);
@@ -452,7 +454,7 @@ fn silence_cell(silence_ms: f64, turns: f64, kind: &str) {
     };
     if kind != "still" {
         let steps = if kind.starts_with("slow") { 300 } else { 60 };
-        let poses: Vec<[f64; LEGS]> = (0..=steps)
+        let poses: Vec<[f64; AXES]> = (0..=steps)
             .map(|k| {
                 let u = k as f64 / steps as f64;
                 [
@@ -505,7 +507,7 @@ fn silence_cell(silence_ms: f64, turns: f64, kind: &str) {
             "{kind} {silence_ms} ms, {turns} turns: net step {} deg",
             net.to_degrees()
         );
-        assert_eq!(out.relabels, [0; LEGS]);
+        assert_eq!(out.relabels, [0; AXES]);
         assert!(out.send_q.is_some());
     }
 }

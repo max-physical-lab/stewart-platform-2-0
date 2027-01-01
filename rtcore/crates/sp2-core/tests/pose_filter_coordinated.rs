@@ -8,7 +8,7 @@
 //! checked by `Space.first_stop`, are in the commit of #1521).
 #![allow(clippy::unwrap_used)]
 
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::engine::PoseFilter;
 use sp2_core::safety::accel::AccelGuard;
 
@@ -24,7 +24,7 @@ const CARROT_S: f64 = 0.2;
 const E: f64 = 1.5;
 const RHO: f64 = 150.0;
 /// A pose axis in mm-equivalent: positions as they are, angles (deg) as `RHO` mm per rad.
-const SCALE: [f64; LEGS] = [
+const SCALE: [f64; AXES] = [
     1.0,
     1.0,
     1.0,
@@ -35,16 +35,16 @@ const SCALE: [f64; LEGS] = [
 
 /// The ball metric of `x` from the segment `0 -> end`: the nearest point of the segment in the mm-equivalent space, then the mm of the position plus
 /// the mm-equivalent of the angles.
-fn off_segment(x: &[f64; LEGS], end: &[f64; LEGS]) -> f64 {
+fn off_segment(x: &[f64; AXES], end: &[f64; AXES]) -> f64 {
     let (mut dd, mut xd) = (0.0, 0.0);
-    for i in 0..LEGS {
+    for i in 0..AXES {
         let (d, p) = (end[i] * SCALE[i], x[i] * SCALE[i]);
         dd += d * d;
         xd += d * p;
     }
     let t = (xd / dd).clamp(0.0, 1.0);
     let (mut pos, mut ang) = (0.0, 0.0);
-    for i in 0..LEGS {
+    for i in 0..AXES {
         let r = (x[i] - t * end[i]) * SCALE[i];
         if i < 3 {
             pos += r * r;
@@ -68,20 +68,20 @@ struct Flight {
     left: u32,
     /// The farthest an axis went past its end, toward the side it travelled (mm, deg).
     past: f64,
-    end: [f64; LEGS],
+    end: [f64; AXES],
     settled: bool,
 }
 
 /// Streams `target_at(k)` (`ticks` ticks at 800 Hz, from the zero pose) toward `end` through the board's guard, as `pose_filter_cranks` does, and
 /// reads where the filter is against the segment `0 -> end`.
-fn fly(end: [f64; LEGS], ticks: usize, target_at: impl Fn(usize) -> [f64; LEGS]) -> Flight {
+fn fly(end: [f64; AXES], ticks: usize, target_at: impl Fn(usize) -> [f64; AXES]) -> Flight {
     let ik = symmetric_ik();
     let mut f = PoseFilter::new();
     let mut g = AccelGuard::new();
-    let mut q = ik.reach(&[0.0; LEGS], None, None).0;
+    let mut q = ik.reach(&[0.0; AXES], None, None).0;
     let (mut off, mut spread, mut past, mut tripped, mut left, mut last_x) =
-        (0.0_f64, 0.0_f64, f64::MIN, false, 0, [0.0; LEGS]);
-    let mut x = [0.0; LEGS];
+        (0.0_f64, 0.0_f64, f64::MIN, false, 0, [0.0; AXES]);
+    let mut x = [0.0; AXES];
     for k in 0..ticks {
         x = f.step_with(&target_at(k), DT, &ik);
         let (nq, ok) = ik.reach(&x, Some(&q), None);
@@ -93,12 +93,12 @@ fn fly(end: [f64; LEGS], ticks: usize, target_at: impl Fn(usize) -> [f64; LEGS])
         }
         tripped |= g.push((k as f64 + 1.0) * DT, &q).is_err();
         off = off.max(off_segment(&x, &end));
-        for i in 0..LEGS {
+        for i in 0..AXES {
             if end[i] != 0.0 {
                 past = past.max((x[i] - end[i]) * end[i].signum());
             }
         }
-        let frac: Vec<f64> = (0..LEGS)
+        let frac: Vec<f64> = (0..AXES)
             .filter(|&i| end[i].abs() > 1e-9)
             .map(|i| x[i] / end[i])
             .collect();
@@ -109,7 +109,7 @@ fn fly(end: [f64; LEGS], ticks: usize, target_at: impl Fn(usize) -> [f64; LEGS])
             spread = spread.max(hi - lo);
         }
     }
-    let settled = (0..LEGS).all(|i| (x[i] - end[i]).abs() < 1e-3);
+    let settled = (0..AXES).all(|i| (x[i] - end[i]).abs() < 1e-3);
     Flight {
         off,
         spread,
@@ -124,7 +124,7 @@ fn fly(end: [f64; LEGS], ticks: usize, target_at: impl Fn(usize) -> [f64; LEGS])
 }
 
 /// Poses whose axes need very different times on their own (a long x, a short pitch, a mid yaw...), all inside the toy rig's reach.
-fn targets() -> Vec<(&'static str, [f64; LEGS])> {
+fn targets() -> Vec<(&'static str, [f64; AXES])> {
     vec![
         ("x long, rest short", [24.0, -3.0, 4.0, 1.0, -0.5, 2.0]),
         ("all six", [18.0, -12.0, 10.0, 6.0, -4.0, 8.0]),

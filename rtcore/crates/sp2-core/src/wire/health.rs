@@ -1,18 +1,20 @@
 //! HEALTH frame payload codec with additive tails.
 //! Matches `host/link/wirehealth.py` and `firmware/g474/core/fw_wire.c`.
 
-use crate::LEGS;
+use crate::AXES;
+use crate::fw_cfg::{ESP, FAN, SUPPLY_SWITCH};
 
 use super::framing::WireError;
 use super::msg::{BUSES, FAN_LEVEL_MAX, FanState, HealthMsg, MpwrState, RESET_COUNT};
 
-const BASE_LEN: usize = 2 + 5 * 4 + 30 * 4 + 4;
+// (a tail of something the machine's board does not carry, `ESP`, `FAN`, `SUPPLY_SWITCH`, is not in its frames)
+const BASE_LEN: usize = 2 + 5 * 4 + 5 * AXES * 4 + 2 * BUSES;
 const TAIL_RESET: usize = BASE_LEN + 5;
-const TAIL_TURNS: usize = TAIL_RESET + 16;
-const TAIL_AUX: usize = TAIL_TURNS + 28;
-const TAIL_FAN: usize = TAIL_AUX + 7;
-const TAIL_MPWR: usize = TAIL_FAN + 7;
-const TAIL_AMB: usize = TAIL_MPWR + 13;
+const TAIL_TURNS: usize = TAIL_RESET + 2 * AXES + 4;
+const TAIL_AUX: usize = TAIL_TURNS + if ESP { 28 } else { 0 };
+const TAIL_FAN: usize = TAIL_AUX + if FAN { 7 } else { 0 };
+const TAIL_MPWR: usize = TAIL_FAN + if SUPPLY_SWITCH { 7 } else { 0 };
+const TAIL_AMB: usize = TAIL_MPWR + 1 + 2 * AXES;
 const TAIL_DOWN: usize = TAIL_AMB + 16;
 const TAIL_QUIET: usize = TAIL_DOWN + 7;
 const TAIL_TGT: usize = TAIL_QUIET + 3 * 4;
@@ -136,20 +138,26 @@ fn encode_tails(msg: &HealthMsg, out: &mut Vec<u8>) -> Result<(), WireError> {
         out.extend_from_slice(&t.to_le_bytes());
     }
     out.extend_from_slice(&turns_crc.to_le_bytes());
-    let Some(aux) = msg.aux else {
-        return Ok(());
-    };
-    for v in aux {
-        out.extend_from_slice(&v.to_le_bytes());
+    if ESP {
+        let Some(aux) = msg.aux else {
+            return Ok(());
+        };
+        for v in aux {
+            out.extend_from_slice(&v.to_le_bytes());
+        }
     }
-    let Some(fan) = msg.fan else {
-        return Ok(());
-    };
-    encode_fan_tail(fan, out)?;
-    let Some(mpwr) = msg.mpwr else {
-        return Ok(());
-    };
-    encode_mpwr_tail(mpwr, out);
+    if FAN {
+        let Some(fan) = msg.fan else {
+            return Ok(());
+        };
+        encode_fan_tail(fan, out)?;
+    }
+    if SUPPLY_SWITCH {
+        let Some(mpwr) = msg.mpwr else {
+            return Ok(());
+        };
+        encode_mpwr_tail(mpwr, out);
+    }
     let Some(amb) = msg.ambiguous else {
         return Ok(());
     };
@@ -197,14 +205,14 @@ pub fn decode_health_body(p: &[u8]) -> Result<HealthMsg, WireError> {
     let stray = read_u32(p, &mut at);
     let bad_crc = read_u32(p, &mut at);
     let tx_refused = read_u32(p, &mut at);
-    let asks = read_u32_arr::<LEGS>(p, &mut at);
-    let misses = read_u32_arr::<LEGS>(p, &mut at);
-    let skips = read_u32_arr::<LEGS>(p, &mut at);
-    let slips = read_u32_arr::<LEGS>(p, &mut at);
-    let giveups = read_u32_arr::<LEGS>(p, &mut at);
-    let tec: [u8; BUSES] = [p[at], p[at + 1]];
-    let rec: [u8; BUSES] = [p[at + 2], p[at + 3]];
-    at += 4;
+    let asks = read_u32_arr::<AXES>(p, &mut at);
+    let misses = read_u32_arr::<AXES>(p, &mut at);
+    let skips = read_u32_arr::<AXES>(p, &mut at);
+    let slips = read_u32_arr::<AXES>(p, &mut at);
+    let giveups = read_u32_arr::<AXES>(p, &mut at);
+    let tec: [u8; BUSES] = core::array::from_fn(|i| p[at + i]);
+    let rec: [u8; BUSES] = core::array::from_fn(|i| p[at + BUSES + i]);
+    at += 2 * BUSES;
 
     let (reset, up_ms) = if p.len() >= TAIL_RESET {
         let r = p[at];
@@ -217,7 +225,7 @@ pub fn decode_health_body(p: &[u8]) -> Result<HealthMsg, WireError> {
         (None, None)
     };
     let (turns, turns_crc) = if p.len() >= TAIL_TURNS {
-        let mut t = [0i16; LEGS];
+        let mut t = [0i16; AXES];
         for x in &mut t {
             *x = read_i16(p, &mut at);
         }
@@ -225,19 +233,19 @@ pub fn decode_health_body(p: &[u8]) -> Result<HealthMsg, WireError> {
     } else {
         (None, None)
     };
-    let aux = if p.len() >= TAIL_AUX {
+    let aux = if ESP && p.len() >= TAIL_AUX {
         Some(read_u32_arr::<7>(p, &mut at))
     } else {
         None
     };
-    let fan = if p.len() >= TAIL_FAN {
+    let fan = if FAN && p.len() >= TAIL_FAN {
         let f = decode_fan_tail(&p[at..at + 7], 0)?;
         at += 7;
         Some(f)
     } else {
         None
     };
-    let mpwr = if p.len() >= TAIL_MPWR {
+    let mpwr = if SUPPLY_SWITCH && p.len() >= TAIL_MPWR {
         let m = decode_mpwr_tail(&p[at..at + 7], 0)?;
         at += 7;
         Some(m)
@@ -247,7 +255,7 @@ pub fn decode_health_body(p: &[u8]) -> Result<HealthMsg, WireError> {
     let ambiguous = if p.len() >= TAIL_AMB {
         let mask = p[at];
         at += 1;
-        let mut amb = [None; LEGS];
+        let mut amb = [None; AXES];
         for (i, slot) in amb.iter_mut().enumerate() {
             let tenths = read_i16(p, &mut at);
             if (mask >> i) & 1 != 0 {

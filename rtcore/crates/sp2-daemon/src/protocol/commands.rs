@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::engine::{Abandoned, BlindNote, EngineCmd, GyroState, ModeKind, TubeExit};
 use sp2_core::safety::GuardTrip;
 
@@ -103,11 +103,11 @@ impl RtEvent {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ConfigPatch {
-    pub addr: [u8; LEGS],
-    pub sign: [i8; LEGS],
-    pub turns: [i16; LEGS],
-    pub current: [u16; LEGS],
-    pub q_ref: Option<[Option<f32>; LEGS]>,
+    pub addr: [u8; AXES],
+    pub sign: [i8; AXES],
+    pub turns: [i16; AXES],
+    pub current: [u16; AXES],
+    pub q_ref: Option<[Option<f32>; AXES]>,
 }
 
 /// A certified tilt cone as the host names it (`kin/tilt.py` TiltCone): the level pose and the pivot (mm), the cap (deg).
@@ -156,7 +156,7 @@ pub enum IpcCommand {
     },
     Origin {
         id: u64,
-        turns: [i16; LEGS],
+        turns: [i16; AXES],
     },
     Config {
         id: u64,
@@ -179,7 +179,7 @@ pub enum IpcCommand {
     /// moves; the daemon stores it and derives nothing from the board's reads (#1513).
     QRef {
         id: u64,
-        q_ref: [Option<f32>; LEGS],
+        q_ref: [Option<f32>; AXES],
     },
     Diag {
         id: u64,
@@ -209,7 +209,7 @@ pub enum IpcCommand {
         dt: f64,
         first: usize,
         of: usize,
-        poses: Vec<[f64; LEGS]>,
+        poses: Vec<[f64; AXES]>,
         #[serde(default)]
         recovery: bool,
     },
@@ -230,7 +230,7 @@ pub enum IpcCommand {
     },
     SetCalZero {
         id: u64,
-        cal: Option<[f64; LEGS]>,
+        cal: Option<[f64; AXES]>,
     },
     Shutdown {
         id: u64,

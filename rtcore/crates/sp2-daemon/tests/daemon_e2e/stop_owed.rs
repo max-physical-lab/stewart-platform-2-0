@@ -1,4 +1,4 @@
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::kin::ZERO_POSE;
 use sp2_core::wire::*;
 use sp2_daemon::os_rt::HubClass;
@@ -60,7 +60,7 @@ impl FakeBoard {
 
 fn spawn_fake_board(
     master_fd: RawFd,
-    q: [f64; LEGS],
+    q: [f64; AXES],
     want_crc: u32,
     board: Arc<FakeBoard>,
 ) -> thread::JoinHandle<()> {
@@ -106,10 +106,10 @@ fn spawn_fake_board(
                 let st = encode(&WireMsg::Status(StatusMsg {
                     seq,
                     status: Status {
-                        t: [stamp; LEGS],
+                        t: [stamp; AXES],
                         q,
                         state: *board.state.lock().unwrap(),
-                        drives: [DriveState::On; LEGS],
+                        drives: [DriveState::On; AXES],
                         fault: None,
                         clearable: false,
                         now: stamp,
@@ -153,8 +153,8 @@ fn a_stop_raised_during_an_outage_reaches_a_faulted_board_on_reconnect() {
         expected_fw: Some(0xDEAD_BEEF),
         addr: [1, 2, 3, 4, 5, 6],
         sign: [1, 1, 1, 1, 1, 1],
-        turns: [0; LEGS],
-        current: [CURRENT_DEFAULT; LEGS],
+        turns: [0; AXES],
+        current: [CURRENT_DEFAULT; AXES],
         q_ref: None,
         adoptable: Vec::new(),
         link_timeout_s: 0.2,

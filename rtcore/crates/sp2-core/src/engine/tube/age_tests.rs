@@ -59,7 +59,7 @@ fn the_age_is_the_newest_targets_in_the_cone_and_out_of_it_the_last_ones_taken_i
     const DT: f64 = 1.0 / 800.0;
     let mut tube = Tube::new();
     tube.enter(
-        &[0.0; LEGS],
+        &[0.0; AXES],
         TiltRegion::new([0.0; 3], [0.0, 0.0, 100.0], 20.0),
     );
     let f = PoseFilter::new(); // (at rest, level)

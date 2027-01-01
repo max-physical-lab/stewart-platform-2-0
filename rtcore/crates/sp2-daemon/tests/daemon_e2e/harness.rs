@@ -8,7 +8,7 @@ use std::fs;
 use std::os::fd::RawFd;
 use std::sync::{Arc, Mutex};
 
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::kin::{CrankIK, LegGeom};
 use sp2_daemon::link_clock::monotonic_s;
 
@@ -39,7 +39,7 @@ pub(super) fn symmetric_ik() -> CrankIK {
 
 /// The rig's platform centre and leg geometry, shared by the in-process
 /// harness and the rig file the binary reads.
-pub(super) fn symmetric_legs() -> ([f64; 3], [LegGeom; LEGS]) {
+pub(super) fn symmetric_legs() -> ([f64; 3], [LegGeom; AXES]) {
     let center = [0.0, 0.0, 180.0];
     let r_base = 135.0;
     let r_plate = 110.0;
@@ -52,7 +52,7 @@ pub(super) fn symmetric_legs() -> ([f64; 3], [LegGeom; LEGS]) {
         w: [0.0, 1.0, 0.0],
         c: crank,
         rod: 180.0,
-    }; LEGS];
+    }; AXES];
     for (i, slot) in legs.iter_mut().enumerate() {
         let pair = (i / 2) as f64;
         let sign = if i % 2 == 0 { 1.0 } else { -1.0 };

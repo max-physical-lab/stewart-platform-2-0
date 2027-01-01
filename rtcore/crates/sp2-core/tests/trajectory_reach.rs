@@ -5,14 +5,14 @@
 //! two of them, and the tick grid is what the engine plays.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::engine::{TrajectoryStore, spline_curvature};
 use sp2_core::kin::ZERO_POSE;
 
 mod common;
 use common::symmetric_ik;
 
-const FAR: [f64; LEGS] = [0.0, 0.0, 500.0, 0.0, 0.0, 0.0];
+const FAR: [f64; AXES] = [0.0, 0.0, 500.0, 0.0, 0.0, 0.0];
 const RATE_HZ: f64 = 800.0;
 const DT: f64 = 0.02;
 
@@ -62,7 +62,7 @@ fn a_reachable_trajectory_is_not_refused() {
 fn a_non_finite_sample_is_left_to_the_store_to_refuse() {
     let ik = symmetric_ik();
     let mut poses = vec![ZERO_POSE; 4];
-    poses[2] = [f64::NAN; LEGS];
+    poses[2] = [f64::NAN; AXES];
     assert_eq!(ik.first_unreachable(&poses), None);
 }
 

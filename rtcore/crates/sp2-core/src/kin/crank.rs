@@ -3,11 +3,11 @@
 
 use std::fmt;
 
-use crate::LEGS;
+use crate::AXES;
 
 use super::rot::{DEG, cross3, dot3, norm3, rpy_matrix, solve_6x6, wrap};
 
-pub const ZERO_POSE: [f64; LEGS] = [0.0; LEGS];
+pub const ZERO_POSE: [f64; AXES] = [0.0; AXES];
 pub const DEFAULT_FK_TOL: f64 = 1e-10;
 pub const DEFAULT_FK_ITERS: usize = 12;
 
@@ -105,8 +105,8 @@ impl LegGeom {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CrankIK {
     pub center: [f64; 3],
-    pub legs: [LegGeom; LEGS],
-    pub branch: [u8; LEGS],
+    pub legs: [LegGeom; AXES],
+    pub branch: [u8; AXES],
 }
 
 #[inline]
@@ -125,29 +125,29 @@ fn rz(s: f64, c: f64, v: [f64; 3]) -> [f64; 3] {
 }
 
 impl CrankIK {
-    pub fn new(center: [f64; 3], legs: [LegGeom; LEGS]) -> Self {
+    pub fn new(center: [f64; 3], legs: [LegGeom; AXES]) -> Self {
         let mut ik = Self {
             center,
             legs,
-            branch: [0; LEGS],
+            branch: [0; AXES],
         };
         let (cand, _) = ik.candidates(&ZERO_POSE);
-        for i in 0..LEGS {
+        for i in 0..AXES {
             ik.branch[i] = u8::from(cand[1][i].abs() < cand[0][i].abs());
         }
         ik
     }
 
     /// Two candidate crank angles `[base - d, base + d]` and reachability per leg.
-    pub fn candidates(&self, pose: &[f64; LEGS]) -> ([[f64; LEGS]; 2], [bool; LEGS]) {
+    pub fn candidates(&self, pose: &[f64; AXES]) -> ([[f64; AXES]; 2], [bool; AXES]) {
         let r = rpy_matrix(pose[3], pose[4], pose[5]);
         let c = self.center;
         let t0 = (c[0] - ((r[0] * c[0] + r[1] * c[1]) + r[2] * c[2])) + pose[0];
         let t1 = (c[1] - ((r[3] * c[0] + r[4] * c[1]) + r[5] * c[2])) + pose[1];
         let t2 = (c[2] - ((r[6] * c[0] + r[7] * c[1]) + r[8] * c[2])) + pose[2];
 
-        let mut cand = [[0.0; LEGS]; 2];
-        let mut ok = [false; LEGS];
+        let mut cand = [[0.0; AXES]; 2];
+        let mut ok = [false; AXES];
         for (i, leg) in self.legs.iter().enumerate() {
             let [w0, w1, w2] = leg.upper;
             let u0 = (w2.mul_add(r[2], w1.mul_add(r[1], w0 * r[0])) + t0) - leg.pivot[0];
@@ -170,14 +170,14 @@ impl CrankIK {
 
     pub fn reach(
         &self,
-        pose: &[f64; LEGS],
-        prev: Option<&[f64; LEGS]>,
-        branch: Option<&[u8; LEGS]>,
-    ) -> ([f64; LEGS], [bool; LEGS]) {
+        pose: &[f64; AXES],
+        prev: Option<&[f64; AXES]>,
+        branch: Option<&[u8; AXES]>,
+    ) -> ([f64; AXES], [bool; AXES]) {
         let sel = branch.unwrap_or(&self.branch);
         let (cand, ok) = self.candidates(pose);
-        let mut q = [f64::NAN; LEGS];
-        for i in 0..LEGS {
+        let mut q = [f64::NAN; AXES];
+        for i in 0..AXES {
             q[i] = if ok[i] {
                 cand[usize::from(sel[i] & 1)][i]
             } else if let Some(p) = prev {
@@ -190,12 +190,12 @@ impl CrankIK {
     }
 
     /// Whether the crank model reaches `pose`: every leg's flag from `reach`, the one the engine's `command_pose` reads.
-    pub fn reachable(&self, pose: &[f64; LEGS]) -> bool {
+    pub fn reachable(&self, pose: &[f64; AXES]) -> bool {
         self.reach(pose, None, None).1.iter().all(|&b| b)
     }
 
     /// The first pose in `poses` the crank model cannot reach. A non-finite pose is not a reach question: it is left to the trajectory store's refusal.
-    pub fn first_unreachable(&self, poses: &[[f64; LEGS]]) -> Option<usize> {
+    pub fn first_unreachable(&self, poses: &[[f64; AXES]]) -> Option<usize> {
         poses
             .iter()
             .position(|p| p.iter().all(|v| v.is_finite()) && !self.reachable(p))
@@ -203,10 +203,10 @@ impl CrankIK {
 
     pub fn solve(
         &self,
-        pose: &[f64; LEGS],
-        prev: Option<&[f64; LEGS]>,
-        branch: Option<&[u8; LEGS]>,
-    ) -> Result<[f64; LEGS], KinError> {
+        pose: &[f64; AXES],
+        prev: Option<&[f64; AXES]>,
+        branch: Option<&[u8; AXES]>,
+    ) -> Result<[f64; AXES], KinError> {
         let (q, ok) = self.reach(pose, prev, branch);
         if ok.iter().all(|&b| b) {
             Ok(q)
@@ -218,9 +218,9 @@ impl CrankIK {
     /// Analytic Jacobian `dq/dx` (6x6, rad per mm/deg).
     pub fn jacobian(
         &self,
-        pose: &[f64; LEGS],
-        branch: Option<&[u8; LEGS]>,
-    ) -> Option<[[f64; LEGS]; LEGS]> {
+        pose: &[f64; AXES],
+        branch: Option<&[u8; AXES]>,
+    ) -> Option<[[f64; AXES]; AXES]> {
         let sel = branch.unwrap_or(&self.branch);
         let (cand, ok) = self.candidates(pose);
         if !ok.iter().all(|&b| b) {
@@ -229,7 +229,7 @@ impl CrankIK {
         let (sr, cr) = (pose[3] * DEG).sin_cos();
         let (sp, cp) = (pose[4] * DEG).sin_cos();
         let (sy, cy) = (pose[5] * DEG).sin_cos();
-        let mut j = [[0.0; LEGS]; LEGS];
+        let mut j = [[0.0; AXES]; AXES];
         for (i, leg) in self.legs.iter().enumerate() {
             let d = [
                 leg.upper[0] - self.center[0],
@@ -277,20 +277,20 @@ impl CrankIK {
 
     pub fn forward(
         &self,
-        q: &[f64; LEGS],
-        guess: &[f64; LEGS],
+        q: &[f64; AXES],
+        guess: &[f64; AXES],
         tol: f64,
         iters: usize,
-    ) -> Result<[f64; LEGS], KinError> {
+    ) -> Result<[f64; AXES], KinError> {
         let mut x = *guess;
         for _ in 0..iters {
             let (cand, ok) = self.candidates(&x);
             if !ok.iter().all(|&b| b) {
                 return Err(KinError("FK iterate left workspace"));
             }
-            let mut err = [0.0; LEGS];
+            let mut err = [0.0; AXES];
             let mut max_err = 0.0f64;
-            for i in 0..LEGS {
+            for i in 0..AXES {
                 err[i] = wrap(q[i] - cand[usize::from(self.branch[i] & 1)][i]);
                 let v = err[i].abs();
                 if v > max_err || v.is_nan() {
@@ -306,7 +306,7 @@ impl CrankIK {
             let Some(dx) = solve_6x6(j, err) else {
                 return Err(KinError("FK linear solve failed"));
             };
-            for i in 0..LEGS {
+            for i in 0..AXES {
                 x[i] += dx[i];
             }
         }

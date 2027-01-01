@@ -71,7 +71,7 @@ def test_every_key_crankik_reads_exists_in_the_rust_structs():
 
 
 def test_every_rust_required_key_exists_in_the_built_rig():
-    m = re.search(r"pub const LEGS: usize = (\d+)", (ROOT / "rtcore/crates/sp2-core/src/lib.rs").read_text())
+    m = re.search(r"#define FW_N (\d+)", (ROOT / "firmware/g474/machines/stewart/machine.h").read_text())
     assert m is not None
     legs_n = int(m.group(1))
     rig = rig_of()

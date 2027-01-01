@@ -36,7 +36,7 @@
 
 use std::cell::Cell;
 
-use crate::LEGS;
+use crate::AXES;
 use crate::kin::CrankIK;
 use crate::safety::accel::guard_reading;
 use crate::tag_grid::{A_G, FILTER_DT_MAX_S};
@@ -46,7 +46,7 @@ use super::tube::AIM_MM;
 
 /// The kinematics the check asks: the crank angles (rad) of a pose. `None`: not reachable.
 pub trait CrankMap {
-    fn cranks(&self, pose: &[f64; LEGS]) -> Option<[f64; LEGS]>;
+    fn cranks(&self, pose: &[f64; AXES]) -> Option<[f64; AXES]>;
 
     /// Whether the work this check may do is spent (`Meter`): a verification that finds it so is not a verification, and its candidate is not taken.
     fn exhausted(&self) -> bool {
@@ -54,13 +54,13 @@ pub trait CrankMap {
     }
 
     /// How far (mm) `x` stands from the region the filter may go anywhere in; `None`: it is certified no more than the way to its target.
-    fn off_region(&self, _x: &[f64; LEGS]) -> Option<f64> {
+    fn off_region(&self, _x: &[f64; AXES]) -> Option<f64> {
         None
     }
 }
 
 impl CrankMap for CrankIK {
-    fn cranks(&self, pose: &[f64; LEGS]) -> Option<[f64; LEGS]> {
+    fn cranks(&self, pose: &[f64; AXES]) -> Option<[f64; AXES]> {
         let (q, ok) = self.reach(pose, None, None);
         (ok.iter().all(|&b| b) && q.iter().all(|v| v.is_finite())).then_some(q)
     }
@@ -158,7 +158,7 @@ impl<'a> Meter<'a> {
 }
 
 impl CrankMap for Meter<'_> {
-    fn cranks(&self, pose: &[f64; LEGS]) -> Option<[f64; LEGS]> {
+    fn cranks(&self, pose: &[f64; AXES]) -> Option<[f64; AXES]> {
         self.spent.set(self.spent.get() + 1);
         self.total.set(self.total.get() + 1);
         self.map.cranks(pose)
@@ -172,7 +172,7 @@ impl CrankMap for Meter<'_> {
         out
     }
 
-    fn off_region(&self, x: &[f64; LEGS]) -> Option<f64> {
+    fn off_region(&self, x: &[f64; AXES]) -> Option<f64> {
         self.map.off_region(x)
     }
 }
@@ -181,12 +181,12 @@ impl CrankMap for Meter<'_> {
 struct Raw<'m, 'a>(&'m Meter<'a>);
 
 impl CrankMap for Raw<'_, '_> {
-    fn cranks(&self, pose: &[f64; LEGS]) -> Option<[f64; LEGS]> {
+    fn cranks(&self, pose: &[f64; AXES]) -> Option<[f64; AXES]> {
         self.0.total.set(self.0.total.get() + 1);
         self.0.map.cranks(pose)
     }
 
-    fn off_region(&self, x: &[f64; LEGS]) -> Option<f64> {
+    fn off_region(&self, x: &[f64; AXES]) -> Option<f64> {
         self.0.map.off_region(x)
     }
 }
@@ -196,24 +196,24 @@ impl CrankMap for Raw<'_, '_> {
 struct Next {
     after: PoseFilter,
     stopped: bool,
-    q: [f64; LEGS],
-    tgt: [f64; LEGS],
+    q: [f64; AXES],
+    tgt: [f64; AXES],
     verified: bool,
 }
 
 /// `Next` as `step_with` takes it: the motion the step ends in, in place of the filter after it.
 struct Tail {
     to: Motion,
-    q: [f64; LEGS],
-    tgt: [f64; LEGS],
+    q: [f64; AXES],
+    tgt: [f64; AXES],
     verified: bool,
 }
 
 /// The last two cranks the check saw (deg): the angles, the speed they were reached at (deg/s) and over which span (s).
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Hist {
-    q_deg: [f64; LEGS],
-    v_deg_s: [f64; LEGS],
+    q_deg: [f64; AXES],
+    v_deg_s: [f64; AXES],
     dt: f64,
 }
 
@@ -231,19 +231,19 @@ const SIGMAS: [f64; 5] = [1.0, 0.5, 0.25, 0.125, 0.0];
 const READING_EQUALITY: f64 = 1e-9;
 
 /// Whether any leg's reading is over `cap` (or not a number).
-fn over(read: &[f64; LEGS], cap: f64) -> bool {
+fn over(read: &[f64; AXES], cap: f64) -> bool {
     read.iter()
         .any(|r| r.is_nan() || *r > cap * (1.0 + READING_EQUALITY))
 }
 
-fn degrees(q: [f64; LEGS]) -> [f64; LEGS] {
+fn degrees(q: [f64; AXES]) -> [f64; AXES] {
     q.map(f64::to_degrees)
 }
 
 /// The cranks (deg) the engine sends for the pose `x`, and whether it holds there: an unreachable pose is not sent; the engine sends the last cranks
 /// again and resets the filter to rest (`ControlEngine::command_pose`), so the board reads that step as a stop dead (`hist`'s speed over the
 /// spacing), and what follows is a filter at rest, which holds.
-fn held_or(map: &dyn CrankMap, x: &[f64; LEGS], hist: &Hist, stopped: bool) -> ([f64; LEGS], bool) {
+fn held_or(map: &dyn CrankMap, x: &[f64; AXES], hist: &Hist, stopped: bool) -> ([f64; AXES], bool) {
     match map.cranks(x) {
         Some(q) => (degrees(q), stopped),
         None => (hist.q_deg, true),
@@ -252,7 +252,7 @@ fn held_or(map: &dyn CrankMap, x: &[f64; LEGS], hist: &Hist, stopped: bool) -> (
 
 /// `from + s (to - from)`: from one place and speed, a motion whose acceleration is that blend of theirs at every instant.
 fn blend(from: &Motion, to: &Motion, s: f64) -> Motion {
-    let of = |a: &[f64; LEGS], b: &[f64; LEGS]| std::array::from_fn(|i| a[i] + s * (b[i] - a[i]));
+    let of = |a: &[f64; AXES], b: &[f64; AXES]| std::array::from_fn(|i| a[i] + s * (b[i] - a[i]));
     Motion {
         x: of(&from.x, &to.x),
         v: of(&from.v, &to.v),
@@ -307,7 +307,7 @@ impl PoseFilter {
 
     /// `step`, with the crank check: the step's acceleration is cut back (toward the plan's next step) as far as the board's reading of the step,
     /// and of the stop after it, needs to stay under the budget.
-    pub fn step_with(&mut self, target: &[f64; LEGS], dt: f64, raw: &dyn CrankMap) -> [f64; LEGS] {
+    pub fn step_with(&mut self, target: &[f64; AXES], dt: f64, raw: &dyn CrankMap) -> [f64; AXES] {
         self.step_within(target, dt, raw, WORK_IK)
     }
 
@@ -315,11 +315,11 @@ impl PoseFilter {
     #[doc(hidden)]
     pub fn step_within(
         &mut self,
-        target: &[f64; LEGS],
+        target: &[f64; AXES],
         dt: f64,
         inner: &dyn CrankMap,
         work_ik: u64,
-    ) -> [f64; LEGS] {
+    ) -> [f64; AXES] {
         let Some(p) = self.propose(target, dt) else {
             return self.x;
         };
@@ -391,7 +391,7 @@ impl PoseFilter {
 
     /// `brake`, with the crank check: it takes the plan's next step (a stop that ends at rest, every step of it read under the budget), which
     /// sheds as hard as the allowance gives where the reading lets it; returns `(pose, stopped)`.
-    pub fn brake_with(&mut self, dt: f64, inner: &dyn CrankMap) -> ([f64; LEGS], bool) {
+    pub fn brake_with(&mut self, dt: f64, inner: &dyn CrankMap) -> ([f64; AXES], bool) {
         let span = dt.min(FILTER_DT_MAX_S);
         let meter = Meter::new(inner, WORK_IK);
         let raw: &dyn CrankMap = &meter.raw();
@@ -450,7 +450,7 @@ impl PoseFilter {
 
     /// The target the verified plan from here is for: the one it was made for, or, at rest (where standing still is a plan whatever the target),
     /// the filter's own.
-    fn plan_start(&self) -> Option<[f64; LEGS]> {
+    fn plan_start(&self) -> Option<[f64; AXES]> {
         self.plan_tgt
             .or_else(|| self.v.iter().all(|&v| v == 0.0).then_some(self.tgt))
     }
@@ -466,7 +466,7 @@ impl PoseFilter {
     fn plan_next(
         &self,
         dt: f64,
-        fallback: Option<&[f64; LEGS]>,
+        fallback: Option<&[f64; AXES]>,
         hist: &Hist,
         raw: &dyn CrankMap,
         map: &dyn CrankMap,
@@ -476,7 +476,7 @@ impl PoseFilter {
         let kept = straight.or_else(|| self.plan_start());
         let fallback = fallback.filter(|_| straight.is_none());
         let at_rest = self.v.iter().all(|&v| v == 0.0);
-        let step = |t: &[f64; LEGS], cap: f64, deep: bool, via: &dyn CrankMap, verified: bool| {
+        let step = |t: &[f64; AXES], cap: f64, deep: bool, via: &dyn CrankMap, verified: bool| {
             let mut c = *self;
             c.tgt = *t;
             c.brake_step(dt, hist, cap, deep, via)
@@ -507,7 +507,7 @@ impl PoseFilter {
     fn tail_step(
         &self,
         dt: f64,
-        tgt: &[f64; LEGS],
+        tgt: &[f64; AXES],
         hist: &Hist,
         raw: &dyn CrankMap,
         map: &dyn CrankMap,
@@ -533,7 +533,7 @@ impl PoseFilter {
         cap: f64,
         deep: bool,
         map: &dyn CrankMap,
-    ) -> Option<(Self, bool, [f64; LEGS])> {
+    ) -> Option<(Self, bool, [f64; AXES])> {
         let span = dt.min(FILTER_DT_MAX_S);
         SIGMAS.iter().find_map(|&sigma| {
             if deep && map.exhausted() {
@@ -542,11 +542,11 @@ impl PoseFilter {
             let mut c = *self;
             let (x, stopped) = c.brake_scaled(dt, sigma);
             let (q, stopped) = held_or(map, &x, hist, stopped);
-            let dq: [f64; LEGS] = std::array::from_fn(|i| q[i] - hist.q_deg[i]);
+            let dq: [f64; AXES] = std::array::from_fn(|i| q[i] - hist.q_deg[i]);
             let vq = dq.map(|d| d / span);
             let read = guard_reading(&dq, span, &hist.v_deg_s, hist.dt);
             // (an axis that stops inside the step moved in it: the tick after, at rest, reads that)
-            let rests = || !over(&guard_reading(&[0.0; LEGS], span, &vq, span), cap);
+            let rests = || !over(&guard_reading(&[0.0; AXES], span, &vq, span), cap);
             let holds = !over(&read, cap)
                 && if stopped {
                     rests()
@@ -560,13 +560,13 @@ impl PoseFilter {
     /// Where the straight stop from here ends: every axis sheds in proportion to its speed, so they come to rest together, on the line the pose moves
     /// along. Its acceleration is the same from here to its end, the whole budget, so it is one path whatever spacings it is sampled at, a brake toward its
     /// end is that stop, and it can be taken from anywhere in a certified cone.
-    pub(super) fn straight_stop(&self) -> [f64; LEGS] {
+    pub(super) fn straight_stop(&self) -> [f64; AXES] {
         let lasts = self.crank_accel_est(&self.v) / self.limits.budget;
         std::array::from_fn(|i| self.x[i] + 0.5 * lasts * self.v[i])
     }
 
     /// The end of the only stop there is in a region, the straight one. `None`: no region.
-    fn stop_in_region(&self, map: &dyn CrankMap) -> Option<[f64; LEGS]> {
+    fn stop_in_region(&self, map: &dyn CrankMap) -> Option<[f64; AXES]> {
         map.off_region(&self.x).map(|_| self.straight_stop())
     }
 
@@ -584,16 +584,16 @@ impl PoseFilter {
         self.hist.or_else(|| {
             map.cranks(&self.x).map(|q| Hist {
                 q_deg: degrees(q),
-                v_deg_s: [0.0; LEGS],
+                v_deg_s: [0.0; AXES],
                 dt,
             })
         })
     }
 
     /// The gentlest step of `dt` that still ends at `tgt`: each moving axis sheds at what its stop owes; the others go on.
-    fn gentlest(&self, tgt: &[f64; LEGS], dt: f64) -> Motion {
+    fn gentlest(&self, tgt: &[f64; AXES], dt: f64) -> Motion {
         let owed = self.planned_stop(tgt, self.dt_min(dt));
-        let to: [(f64, f64); LEGS] = std::array::from_fn(|i| shed(self.v[i], owed[i], dt));
+        let to: [(f64, f64); AXES] = std::array::from_fn(|i| shed(self.v[i], owed[i], dt));
         Motion {
             x: std::array::from_fn(|i| self.x[i] + to[i].0),
             v: to.map(|(_, v)| v),
@@ -603,12 +603,12 @@ impl PoseFilter {
     /// Whether this filter, at the cranks `q` (deg), goes too fast for the longest frame the board can show: every axis going on as it does for that long,
     /// each counted in full, would turn a crank further than `Limits::speed` does. In full, because in a stop one axis may rest before another, and then no
     /// longer takes from a crank what the other adds. (The frame just made tells less: one of 25 ms can end at twice the speed it had on the way.)
-    fn too_fast(&self, q: &[f64; LEGS], map: &dyn CrankMap) -> bool {
+    fn too_fast(&self, q: &[f64; AXES], map: &dyn CrankMap) -> bool {
         if self.limits.speed.is_infinite() {
             return false;
         }
-        let mut turned = [0.0; LEGS];
-        for axis in (0..LEGS).filter(|&axis| self.v[axis] != 0.0) {
+        let mut turned = [0.0; AXES];
+        for axis in (0..AXES).filter(|&axis| self.v[axis] != 0.0) {
             let mut ahead = self.x;
             ahead[axis] += self.v[axis] * FILTER_DT_MAX_S;
             let Some(then) = map.cranks(&ahead).map(degrees) else {
@@ -633,7 +633,7 @@ impl PoseFilter {
         hist: &Hist,
         room: Option<f64>,
         map: &dyn CrankMap,
-    ) -> Option<[f64; LEGS]> {
+    ) -> Option<[f64; AXES]> {
         let mut at = *self;
         at.advance(p, to);
         if let Some(room) = room {
@@ -643,7 +643,7 @@ impl PoseFilter {
             at.tgt = at.straight_stop();
         }
         let q = degrees(map.cranks(&at.x)?);
-        let dq: [f64; LEGS] = std::array::from_fn(|i| q[i] - hist.q_deg[i]);
+        let dq: [f64; AXES] = std::array::from_fn(|i| q[i] - hist.q_deg[i]);
         if dq
             .iter()
             .any(|d| d.abs() > self.limits.speed * FILTER_DT_MAX_S)
@@ -659,7 +659,7 @@ impl PoseFilter {
     /// Whether the stop from here (this filter, as it is) keeps the board's reading under the stream's budget, given the cranks `q` it is at and the
     /// speed `vq` it got there at: braking steps of this tick's spacing `dt`, each the hardest of `SIGMAS` under the budget, till it has stopped (at
     /// rest on every axis, within `PLAN_STEPS`: a stop that does not is no plan).
-    fn stop_holds(&self, q: &[f64; LEGS], vq: &[f64; LEGS], dt: f64, map: &dyn CrankMap) -> bool {
+    fn stop_holds(&self, q: &[f64; AXES], vq: &[f64; AXES], dt: f64, map: &dyn CrankMap) -> bool {
         let h = dt.min(FILTER_DT_MAX_S);
         let mut at = *self;
         let mut hist = Hist {
@@ -686,7 +686,7 @@ impl PoseFilter {
 }
 
 /// The history after a step of `dt` that left the cranks at `q` (deg).
-fn next_hist(prior: &Hist, q: [f64; LEGS], dt: f64) -> Hist {
+fn next_hist(prior: &Hist, q: [f64; AXES], dt: f64) -> Hist {
     Hist {
         q_deg: q,
         v_deg_s: std::array::from_fn(|i| (q[i] - prior.q_deg[i]) / dt),

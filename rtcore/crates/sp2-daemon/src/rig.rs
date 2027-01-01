@@ -4,7 +4,7 @@ use std::fs;
 use std::path::Path;
 
 use serde::Deserialize;
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::kin::{CrankIK, LashIK, LegGeom};
 
 use crate::serial_io::SerialConfig;
@@ -16,15 +16,15 @@ use crate::serial_io::SerialConfig;
 #[derive(Debug, Deserialize)]
 pub struct DaemonConfigFile {
     pub expected_fw: Option<u32>,
-    pub addr: [u8; LEGS],
-    pub sign: [i8; LEGS],
-    pub turns: [i16; LEGS],
-    pub current: [u16; LEGS],
-    pub q_ref: Option<[Option<f32>; LEGS]>,
+    pub addr: [u8; AXES],
+    pub sign: [i8; AXES],
+    pub turns: [i16; AXES],
+    pub current: [u16; AXES],
+    pub q_ref: Option<[Option<f32>; AXES]>,
     #[serde(default)]
     pub adoptable: Vec<u32>,
     pub link_timeout_s: Option<f64>,
-    pub lash_deg: Option<[f64; LEGS]>,
+    pub lash_deg: Option<[f64; AXES]>,
 }
 
 impl DaemonConfigFile {
@@ -111,9 +111,9 @@ pub fn load_rig(path: &Path) -> Result<CrankIK, String> {
 
 pub fn parse_rig_json(text: &str) -> Result<CrankIK, String> {
     let rig: RigFile = serde_json::from_str(text).map_err(|e| format!("parse rig.json: {e}"))?;
-    if rig.legs.len() != LEGS {
+    if rig.legs.len() != AXES {
         return Err(format!(
-            "rig.json has {} legs, expected {LEGS}",
+            "rig.json has {} legs, expected {AXES}",
             rig.legs.len()
         ));
     }
@@ -125,7 +125,7 @@ pub fn parse_rig_json(text: &str) -> Result<CrankIK, String> {
         w: [0.0, 1.0, 0.0],
         c: 1.0,
         rod: 1.0,
-    }; LEGS];
+    }; AXES];
     for (i, lg) in rig.legs.iter().enumerate() {
         let j0 = lg
             .joints
@@ -161,7 +161,7 @@ pub(crate) fn symmetric_ik() -> CrankIK {
         w: [0.0, 1.0, 0.0],
         c: crank,
         rod: 180.0,
-    }; LEGS];
+    }; AXES];
     for (i, slot) in legs.iter_mut().enumerate() {
         let pair = (i / 2) as f64;
         let sign = if i % 2 == 0 { 1.0 } else { -1.0 };

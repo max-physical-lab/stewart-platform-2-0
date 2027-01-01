@@ -13,6 +13,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
+use sp2_core::AXES;
 use sp2_core::wire::CURRENT_DEFAULT;
 use sp2_daemon::diag::warn;
 use sp2_daemon::os_rt::HubClass;
@@ -65,7 +66,7 @@ fn print_version() {
         "sp2-daemon {} (ipc v{}, {} legs @ {:.0} Hz)",
         env!("CARGO_PKG_VERSION"),
         sp2_core::IPC_PROTOCOL_VERSION,
-        sp2_core::LEGS,
+        sp2_core::AXES,
         sp2_core::HOST_HZ,
     );
 }
@@ -220,10 +221,10 @@ fn run(args: &[String]) -> ExitCode {
             SerialConfig {
                 device,
                 expected_fw: None,
-                addr: [1, 2, 3, 4, 5, 6],
-                sign: [1, 1, 1, 1, 1, 1],
-                turns: [0; 6],
-                current: [CURRENT_DEFAULT; 6],
+                addr: core::array::from_fn(|i| i as u8 + 1),
+                sign: [1; AXES],
+                turns: [0; AXES],
+                current: [CURRENT_DEFAULT; AXES],
                 q_ref: None,
                 adoptable: Vec::new(),
                 link_timeout_s,

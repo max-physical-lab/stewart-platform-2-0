@@ -5,7 +5,7 @@
 
 use std::f64::consts::TAU;
 
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::engine::*;
 use sp2_core::kin::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, LegGeom, ZERO_POSE};
 use sp2_core::tag_grid::FILTER_DT_MAX_S;
@@ -26,7 +26,7 @@ fn symmetric_ik() -> CrankIK {
         w: [0.0, 1.0, 0.0],
         c: crank,
         rod: 180.0,
-    }; LEGS];
+    }; AXES];
 
     for (i, slot) in legs.iter_mut().enumerate() {
         let pair = (i / 2) as f64;
@@ -59,7 +59,7 @@ fn symmetric_ik() -> CrankIK {
     CrankIK::new(center, legs)
 }
 
-fn make_status(seq: u16, state: BoardState, t: f64, q: [f64; LEGS]) -> StatusSnapshot {
+fn make_status(seq: u16, state: BoardState, t: f64, q: [f64; AXES]) -> StatusSnapshot {
     StatusSnapshot {
         seq,
         board_state: state,
@@ -67,11 +67,11 @@ fn make_status(seq: u16, state: BoardState, t: f64, q: [f64; LEGS]) -> StatusSna
             DriveState::On
         } else {
             DriveState::Off
-        }; LEGS],
+        }; AXES],
         clearable: false,
         now_s: t,
         off_s: 0.0,
-        t_s: [t; LEGS],
+        t_s: [t; AXES],
         q_rad: q,
         qok: QOK_ALL,
         tgt: seq,
@@ -88,7 +88,7 @@ fn go(
     t: f64,
     link_t: f64,
     seq: &mut u16,
-    q: &mut [f64; LEGS],
+    q: &mut [f64; AXES],
 ) -> TickOutput {
     let status = make_status(*seq, BoardState::On, link_t, *q);
     *seq = seq.wrapping_add(1);
@@ -106,7 +106,7 @@ fn go(
 }
 
 /// The engine on, at the rest pose, with the board's clock and the loop's agreeing at 0 (link time `link0` at protocol time `t0`).
-fn on_at_rest() -> (ControlEngine, [f64; LEGS], u16, f64) {
+fn on_at_rest() -> (ControlEngine, [f64; AXES], u16, f64) {
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
     let mut eng = ControlEngine::new(ik, None, 800.0, 4096);
@@ -171,7 +171,7 @@ fn a_host_stall_is_a_gap_in_link_time() {
     // A trajectory loaded and started: a stall abandons it, no stall keeps it.
     let started = |gap_t: f64, gap_link: f64| {
         let (mut eng, mut q, mut seq, t0) = on_at_rest();
-        let ramp: Vec<[f64; LEGS]> = (0..=400)
+        let ramp: Vec<[f64; AXES]> = (0..=400)
             .map(|k| [0.0, 0.0, 0.01 * f64::from(k) / 400.0, 0.0, 0.0, 0.0])
             .collect();
         assert!(eng.traj.load(1, DT, &ramp, &spline_curvature(&ramp)));
@@ -346,11 +346,11 @@ fn the_jump_limit_does_not_grow_with_a_gap_in_link_time() {
 #[test]
 fn a_measured_pose_is_sampled_at_link_time_and_sent_under_the_tag() {
     const V: f64 = 0.02; // rad per link second, every leg: the plant is moving
-    let first_on = |t3: f64, link3: f64| -> [f64; LEGS] {
+    let first_on = |t3: f64, link3: f64| -> [f64; AXES] {
         let ik = symmetric_ik();
         let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
         let mut eng = ControlEngine::new(ik, None, 800.0, 4096);
-        let plant = |tau: f64| -> [f64; LEGS] { std::array::from_fn(|i| q0[i] + V * tau) };
+        let plant = |tau: f64| -> [f64; AXES] { std::array::from_fn(|i| q0[i] + V * tau) };
         // two samples while OFF give the estimator the velocity, then the board turns on
         for (k, state) in [BoardState::Off, BoardState::Off].into_iter().enumerate() {
             let tau = (k as f64 + 1.0) * DT;
@@ -375,7 +375,7 @@ fn a_measured_pose_is_sampled_at_link_time_and_sent_under_the_tag() {
     let base = first_on(3.0 * DT, 3.0 * DT);
     // the tag moves (a 1 s offset of protocol time alone): the pose does not
     let moved_tag = first_on(3.0 * DT + 1.0, 3.0 * DT);
-    for i in 0..LEGS {
+    for i in 0..AXES {
         assert!(
             (moved_tag[i] - base[i]).abs() < 1e-12,
             "leg {i}: the pose followed the tag"
@@ -386,7 +386,7 @@ fn a_measured_pose_is_sampled_at_link_time_and_sent_under_the_tag() {
     // that rise over the 10 ms plus one tick; the bound is the plant's velocity times that (a thousandth of the 2e-4 rad shift).
     let tol = V * sp2_core::fw_cfg::RISE * (0.01 + DT);
     let later = first_on(3.0 * DT, 3.0 * DT + 0.01);
-    for i in 0..LEGS {
+    for i in 0..AXES {
         let d = later[i] - base[i];
         assert!(
             (d - V * 0.01).abs() < tol,
@@ -398,7 +398,7 @@ fn a_measured_pose_is_sampled_at_link_time_and_sent_under_the_tag() {
 
 /// Command the pose whose cranks are `q` as a Hold (the engine's own FK, then `command_pose` on the next tick): the way these tests put a
 /// chosen crank step in front of the guards now that no mode streams cranks (max-physical-lab/stewart-platform-2-0#1490).
-fn hold_at_q(eng: &mut ControlEngine, q: [f64; LEGS]) {
+fn hold_at_q(eng: &mut ControlEngine, q: [f64; AXES]) {
     let pose = eng
         .ik
         .forward(&q, &ZERO_POSE, DEFAULT_FK_TOL, DEFAULT_FK_ITERS)

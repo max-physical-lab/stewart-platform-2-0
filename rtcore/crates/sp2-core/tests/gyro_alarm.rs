@@ -5,7 +5,7 @@
 mod common;
 
 use common::symmetric_ik;
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::clock::ClockModel;
 use sp2_core::engine::gyro::{
     BIAS_RAD_S, BLIND_TELL_S, Blind, FRAME_STEP_RAD, GYRO_FULL_SCALE_DPS,
@@ -19,7 +19,7 @@ const SAMPLE: f64 = 0.005;
 
 struct Rig {
     ik: CrankIK,
-    q: [f64; LEGS],
+    q: [f64; AXES],
     alarm: GyroAlarm,
     now: f64,
     n: u32,
@@ -65,7 +65,7 @@ impl Rig {
                     );
                 }
                 if reads {
-                    self.alarm.reads(&[self.now - 0.002; LEGS], &self.q);
+                    self.alarm.reads(&[self.now - 0.002; AXES], &self.q);
                 }
             }
             if let Some(trip) = self.alarm.advance(&self.ik, self.now, armed) {
@@ -204,13 +204,13 @@ fn the_esp_restarting_takes_the_confirmed_range_back() {
 fn a_step_of_the_plates_frame_refills_the_window_and_a_drift_does_not() {
     let mut rig = Rig::new();
     rig.range(GYRO_FULL_SCALE_DPS);
-    rig.alarm.frame(&[0.0; LEGS]);
+    rig.alarm.frame(&[0.0; AXES]);
     assert_eq!(rig.run(1.0, true, true, true), None);
     assert_eq!(rig.alarm.state(), GyroState::Watching);
-    rig.alarm.frame(&[0.5 * FRAME_STEP_RAD; LEGS]);
+    rig.alarm.frame(&[0.5 * FRAME_STEP_RAD; AXES]);
     assert_eq!(rig.run(0.05, true, true, true), None);
     assert_eq!(rig.alarm.state(), GyroState::Watching, "a drift refilled");
-    rig.alarm.frame(&[1.6 * FRAME_STEP_RAD; LEGS]);
+    rig.alarm.frame(&[1.6 * FRAME_STEP_RAD; AXES]);
     assert_eq!(rig.run(0.05, true, true, true), None);
     assert_eq!(rig.alarm.state(), GyroState::Blind(Blind::Filling));
     assert_eq!(rig.run(1.0, true, true, true), None);

@@ -1,7 +1,7 @@
 //! What ends the region a balance is certified for (`engine/tick/stream.rs`, #1888, #1903), and what does not.
 #![allow(clippy::unwrap_used)]
 
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::engine::modes::ControlMode;
 use sp2_core::engine::tube::ball_dist;
 use sp2_core::engine::{Abandon, EngineCmd, TiltRegion};
@@ -32,7 +32,7 @@ fn a_region_does_not_outlive_its_stream() {
         }),
         ("a planned move", |b| {
             let stay = [b.eng.setpoint; 8];
-            assert!(b.eng.traj.load(1, DT, &stay, &[[0.0; LEGS]; 8]));
+            assert!(b.eng.traj.load(1, DT, &stay, &[[0.0; AXES]; 8]));
             assert!(b.eng.apply_cmd(EngineCmd::StartTrajectory {
                 id: 1,
                 start_t: b.t

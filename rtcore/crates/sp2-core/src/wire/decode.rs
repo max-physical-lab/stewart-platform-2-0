@@ -1,6 +1,6 @@
 //! Decoder for all PC <-> G474 wire frames (`host/link/wire.py`).
 
-use crate::LEGS;
+use crate::AXES;
 
 use super::diag::decode_diag;
 use super::framing::{MAX_FRAME, WireError, cobs_decode, crc16};
@@ -121,12 +121,12 @@ pub fn decode(raw: &[u8]) -> Result<WireMsg, WireError> {
 }
 
 fn decode_target(p: &[u8]) -> Result<Target, WireError> {
-    if p.len() != 32 {
+    if p.len() != 8 + 4 * AXES {
         return Err(WireError::new("target: wrong length"));
     }
     let mut at = 0;
     let tag_s = from_us(read_i64(p, &mut at)?);
-    let mut q = [0.0f64; LEGS];
+    let mut q = [0.0f64; AXES];
     for slot in &mut q {
         *slot = f64::from(read_f32(p, &mut at)?);
     }
@@ -142,7 +142,7 @@ fn decode_power(p: &[u8]) -> Result<PowerCmd, WireError> {
     let action = PowerAction::from_code(p[at])?;
     at += 1;
     if action == PowerAction::Reboot {
-        if p.len() != 4 || usize::from(p[at]) >= LEGS {
+        if p.len() != 4 || usize::from(p[at]) >= AXES {
             return Err(WireError::new("power reboot: invalid leg"));
         }
         Ok(PowerCmd {
@@ -163,8 +163,8 @@ fn decode_power(p: &[u8]) -> Result<PowerCmd, WireError> {
 }
 
 fn decode_config(p: &[u8]) -> Result<ConfigCmd, WireError> {
-    const BASE: usize = 38;
-    const WITH_REF: usize = BASE + 25;
+    const BASE: usize = 2 + 6 * AXES;
+    const WITH_REF: usize = BASE + 1 + 4 * AXES;
     if p.len() != BASE && p.len() != WITH_REF {
         return Err(WireError::new(format!(
             "config: {} bytes of payload",
@@ -173,29 +173,29 @@ fn decode_config(p: &[u8]) -> Result<ConfigCmd, WireError> {
     }
     let mut at = 0;
     let seq = read_u16(p, &mut at)?;
-    let mut addr = [0u8; LEGS];
-    addr.copy_from_slice(&p[at..at + LEGS]);
-    at += LEGS;
-    let mut sign = [0i8; LEGS];
+    let mut addr = [0u8; AXES];
+    addr.copy_from_slice(&p[at..at + AXES]);
+    at += AXES;
+    let mut sign = [0i8; AXES];
     for slot in &mut sign {
         *slot = p[at] as i8;
         at += 1;
     }
-    let mut turns = [0i16; LEGS];
+    let mut turns = [0i16; AXES];
     for slot in &mut turns {
         *slot = read_i16(p, &mut at)?;
     }
-    let mut current = [0u16; LEGS];
+    let mut current = [0u16; AXES];
     for slot in &mut current {
         *slot = read_u16(p, &mut at)?;
     }
     let q_ref = if p.len() == WITH_REF {
         let mask = p[at];
         at += 1;
-        if mask >> LEGS != 0 {
+        if mask & !QOK_ALL != 0 {
             return Err(WireError::new(format!("config q_ref mask 0x{mask:02x}")));
         }
-        let mut refs = [None; LEGS];
+        let mut refs = [None; AXES];
         for (i, slot) in refs.iter_mut().enumerate() {
             let v = read_f32(p, &mut at)?;
             if (mask >> i) & 1 != 0 {
@@ -221,12 +221,12 @@ fn decode_config(p: &[u8]) -> Result<ConfigCmd, WireError> {
 }
 
 fn decode_origin(p: &[u8]) -> Result<OriginCmd, WireError> {
-    if p.len() != 14 {
+    if p.len() != 2 + 2 * AXES {
         return Err(WireError::new("origin: wrong length"));
     }
     let mut at = 0;
     let seq = read_u16(p, &mut at)?;
-    let mut turns = [0i16; LEGS];
+    let mut turns = [0i16; AXES];
     for slot in &mut turns {
         *slot = read_i16(p, &mut at)?;
     }
@@ -234,7 +234,7 @@ fn decode_origin(p: &[u8]) -> Result<OriginCmd, WireError> {
 }
 
 fn decode_status(p: &[u8]) -> Result<StatusMsg, WireError> {
-    const FIXED: usize = 28 + 83;
+    const FIXED: usize = 28 + 13 * AXES + 5;
     if p.len() < FIXED + 1 {
         return Err(WireError::new("status: truncated"));
     }
@@ -247,15 +247,15 @@ fn decode_status(p: &[u8]) -> Result<StatusMsg, WireError> {
     let cfg = read_u32(p, &mut at)?;
     let now = from_us(read_i64(p, &mut at)?);
     let off = from_us(read_i64(p, &mut at)?);
-    let mut t = [0.0f64; LEGS];
+    let mut t = [0.0f64; AXES];
     for slot in &mut t {
         *slot = from_us(read_i64(p, &mut at)?);
     }
-    let mut q = [0.0f64; LEGS];
+    let mut q = [0.0f64; AXES];
     for slot in &mut q {
         *slot = f64::from(read_f32(p, &mut at)?);
     }
-    let mut drives = [DriveState::Off; LEGS];
+    let mut drives = [DriveState::Off; AXES];
     for slot in &mut drives {
         *slot = DriveState::from_code(p[at])?;
         at += 1;

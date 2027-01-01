@@ -6,7 +6,7 @@
 //! acceleration the crank budget allows the moving axes, and a brake sheds under that same limit, so what it can shed is what it planned to.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::engine::PoseFilter;
 use sp2_core::tag_grid::filter_spacing_window;
 
@@ -21,12 +21,12 @@ fn past(x: f64, target: f64) -> f64 {
 }
 
 /// The largest excess over each axis's target, over a step-only approach and over a brake started after every step of it.
-fn worst(target: [f64; LEGS], ticks: usize) -> (f64, f64) {
+fn worst(target: [f64; AXES], ticks: usize) -> (f64, f64) {
     let mut f = PoseFilter::new();
     let (mut by_step, mut by_brake) = (f64::MIN, f64::MIN);
     for _ in 0..ticks {
         let x = f.step(&target, DT);
-        for i in 0..LEGS {
+        for i in 0..AXES {
             if target[i] != 0.0 {
                 by_step = by_step.max(past(x[i], target[i]));
             }
@@ -34,7 +34,7 @@ fn worst(target: [f64; LEGS], ticks: usize) -> (f64, f64) {
         let mut b = f;
         for _ in 0..4000 {
             let (x, stopped) = b.brake(DT);
-            for i in 0..LEGS {
+            for i in 0..AXES {
                 if target[i] != 0.0 {
                     by_brake = by_brake.max(past(x[i], target[i]));
                 }
@@ -48,7 +48,7 @@ fn worst(target: [f64; LEGS], ticks: usize) -> (f64, f64) {
 }
 
 /// Each shape at amplitudes from a fraction of a millimetre to the full travel, up to speeds where the acceleration limit binds for most of the move.
-fn cases() -> Vec<(String, [f64; LEGS])> {
+fn cases() -> Vec<(String, [f64; AXES])> {
     let mut out = Vec::new();
     for (name, shape) in shapes() {
         for amp in [0.1, 0.25, 0.5, 1.0, 2.5] {
@@ -58,15 +58,15 @@ fn cases() -> Vec<(String, [f64; LEGS])> {
     out
 }
 
-fn shapes() -> Vec<(&'static str, [f64; LEGS])> {
+fn shapes() -> Vec<(&'static str, [f64; AXES])> {
     vec![
         ("z 20 mm", [0.0, 0.0, 20.0, 0.0, 0.0, 0.0]),
         ("roll 5 deg", [0.0, 0.0, 0.0, 5.0, 0.0, 0.0]),
         ("roll+pitch 5 deg", [0.0, 0.0, 0.0, 5.0, 5.0, 0.0]),
         ("xyz 2 mm", [2.0, 2.0, 2.0, 0.0, 0.0, 0.0]),
         ("xyz 20 mm", [20.0, 20.0, 20.0, 0.0, 0.0, 0.0]),
-        ("six axes 2", [2.0; LEGS]),
-        ("six axes 20", [20.0; LEGS]),
+        ("six axes 2", [2.0; AXES]),
+        ("six axes 20", [20.0; AXES]),
         ("mixed signs", [20.0, -20.0, 10.0, -5.0, 3.0, 5.0]),
         ("one linear, one angular", [-20.0, 0.0, 0.0, 0.0, 5.0, 0.0]),
     ]
@@ -101,16 +101,16 @@ fn a_stream_that_keeps_moving_its_target_never_passes_the_last_one_when_it_stops
     // was sent is the one it must not pass, whichever tick the stream stops on.
     for stop in 40..400 {
         let mut f = PoseFilter::new();
-        let mut last = [0.0; LEGS];
+        let mut last = [0.0; AXES];
         for k in 0..stop {
             let s = (k / 5 + 1) as f64;
             last = [0.15 * s, -0.1 * s, 0.1 * s, 0.03 * s, 0.02 * s, -0.01 * s];
             f.step(&last, DT);
         }
-        let mut peak = [f64::MIN; LEGS];
+        let mut peak = [f64::MIN; AXES];
         for _ in 0..4000 {
             let (x, stopped) = f.brake(DT);
-            for i in 0..LEGS {
+            for i in 0..AXES {
                 peak[i] = peak[i].max(past(x[i], last[i]));
             }
             if stopped {
@@ -130,7 +130,7 @@ fn a_stream_that_keeps_moving_its_target_never_passes_the_last_one_when_it_stops
 /// under a deceleration that the newcomers must not take back (#1495). The first tick is swept from the start to well past z's arrival.
 #[test]
 fn an_axis_that_starts_during_another_axes_stop_does_not_take_its_deceleration() {
-    let joiners: [(&str, [f64; LEGS]); 5] = [
+    let joiners: [(&str, [f64; AXES]); 5] = [
         ("roll", [0.0, 0.0, 0.0, 5.0, 0.0, 0.0]),
         ("roll, pitch, yaw", [0.0, 0.0, 0.0, 5.0, 5.0, 5.0]),
         ("x, y", [20.0, 20.0, 0.0, 0.0, 0.0, 0.0]),
@@ -141,19 +141,19 @@ fn an_axis_that_starts_during_another_axes_stop_does_not_take_its_deceleration()
     for (name, join) in joiners {
         for at in 1..200usize {
             let mut f = PoseFilter::new();
-            let mut tgt = [f64::NAN; LEGS];
+            let mut tgt = [f64::NAN; AXES];
             tgt[2] = 20.0;
             let mut worst = f64::MIN;
             for k in 0..600 {
                 if k == at {
-                    for i in 0..LEGS {
+                    for i in 0..AXES {
                         if join[i] != 0.0 {
                             tgt[i] = join[i];
                         }
                     }
                 }
                 let x = f.step(&tgt, DT);
-                for i in 0..LEGS {
+                for i in 0..AXES {
                     if tgt[i].is_finite() && tgt[i] != 0.0 {
                         worst = worst.max(past(x[i], tgt[i]));
                     }
@@ -225,11 +225,11 @@ fn a_spacing_that_changes_within_the_declared_window_during_a_stop_does_not_pass
     for (name, lo_hi, dt_at) in spacing_schedules() {
         for at in 1..600usize {
             let mut f = PoseFilter::with_spacing_window(lo_hi.0, lo_hi.1);
-            let tgt = [20.0; LEGS];
+            let tgt = [20.0; AXES];
             let mut worst = f64::MIN;
             for k in 0..3000 {
                 let x = f.step(&tgt, dt_at(k, at));
-                for i in 0..LEGS {
+                for i in 0..AXES {
                     worst = worst.max(past(x[i], tgt[i]));
                 }
             }
@@ -264,7 +264,7 @@ fn a_spacing_that_changes_within_the_declared_window_during_a_stop_does_not_pass
 /// longest is stepped at the longest, and still counted), in `step`, `brake` and `note_spacing` alike; a steady filter declares none.
 #[test]
 fn the_filter_counts_each_step_outside_its_declared_window() {
-    let tgt = [5.0; LEGS];
+    let tgt = [5.0; AXES];
     let (lo, hi) = (1.25e-3, 5e-3);
     let mut f = PoseFilter::with_spacing_window(lo, hi);
     for dt in [lo, hi, 2e-3, 3e-3] {
@@ -305,7 +305,7 @@ fn the_filter_counts_each_step_outside_its_declared_window() {
 #[test]
 fn a_target_jumped_nearer_than_the_fastest_stop_counts_as_a_shortfall() {
     for (axis, far) in [(0_usize, 400.0_f64), (3, 60.0)] {
-        let mut tgt = [0.0; LEGS];
+        let mut tgt = [0.0; AXES];
         tgt[axis] = far;
         let mut f = PoseFilter::new();
         // up to speed, well short of the target: no shortfall on the way

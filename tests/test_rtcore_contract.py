@@ -575,3 +575,20 @@ def test_every_input_file_is_in_lints_rust_stage_and_in_the_workflow_paths_and_t
         assert posixpath.normpath(f"firmware/g474/core/{name}") in inputs, (
             f"build.rs reads {name}, which deploy/rtcore-inputs.txt does not list"
         )
+
+
+def test_every_header_the_compiler_follows_for_the_build_script_is_a_listed_input() -> None:
+    """build.rs has the C compiler read the firmware headers, and those include others: one that is not listed changes a build the key
+    calls unchanged. Asked of the compiler, for every machine."""
+    core = ROOT / "firmware" / "g474" / "core"
+    build_rs = (ROOT / "rtcore" / "crates" / "sp2-core" / "build.rs").read_text()
+    headers = re.search(r"HEADERS: &\[&str\] = &\[(.*?)\];", build_rs, re.S)
+    assert headers
+    probe = "".join(f'#include "{name}"\n' for name in re.findall(r'"([^"]+)"', headers.group(1)))
+    for machine in sorted((core.parent / "machines").iterdir()):
+        include = [f"-I{core}", f"-I{ROOT / 'firmware' / 'common'}", f"-I{machine}"]
+        ran = subprocess.run(["cc", "-MM", *include, "-xc", "-"], input=probe, capture_output=True, text=True, check=True)
+        read = {Path(word).resolve() for word in ran.stdout.split()[1:] if word.endswith(".h")}
+        assert read, ran.stdout
+        unlisted = {str(path.relative_to(ROOT)) for path in read} - set(build_inputs())
+        assert not unlisted, f"{machine.name}: the build reads {sorted(unlisted)}, which deploy/rtcore-inputs.txt does not list"

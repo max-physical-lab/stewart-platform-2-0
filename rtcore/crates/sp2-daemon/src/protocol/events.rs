@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::wire::{BUSES, FollowDiag, HealthMsg};
 
 /// One HEALTH frame of the G474 (IpcEvent::Health, #1346 A3): the board's counters and tails as the host reads them. The field names are
@@ -15,19 +15,19 @@ pub struct HealthEvent {
     pub tx_refused: u32,
     pub tec: [u8; BUSES],
     pub rec: [u8; BUSES],
-    pub asks: [u32; LEGS],
-    pub misses: [u32; LEGS],
-    pub skips: [u32; LEGS],
-    pub slips: [u32; LEGS],
-    pub giveups: [u32; LEGS],
+    pub asks: [u32; AXES],
+    pub misses: [u32; AXES],
+    pub skips: [u32; AXES],
+    pub slips: [u32; AXES],
+    pub giveups: [u32; AXES],
     pub reset: Option<u8>,
     pub up_ms: Option<u32>,
-    pub turns: Option<[i16; LEGS]>,
+    pub turns: Option<[i16; AXES]>,
     pub turns_crc: Option<u32>,
     pub aux: Option<[u32; 7]>,
     pub fan: Option<FanEvent>,
     pub mpwr: Option<MpwrEvent>,
-    pub ambiguous: Option<[Option<f64>; LEGS]>,
+    pub ambiguous: Option<[Option<f64>; AXES]>,
     pub down: Option<[u32; 4]>,
     pub quiet: Option<(u32, u8, u16)>,
     pub tgt: Option<[u32; 3]>,
@@ -251,7 +251,7 @@ pub enum IpcEvent {
     /// The commanded pose left the tube of certified stream targets (`tube_exit`, #1539): the first tick of an excursion, the pose it stood at and
     /// its distance (mm, the certificate's ball metric) from the chain; the telemetry's `tube_exits` counts every tick outside.
     TubeExit {
-        pose: [f64; LEGS],
+        pose: [f64; AXES],
         dist_mm: f64,
     },
     /// The moving-gyro alarm, driven, has been blind for `blind_s` (since link time `since_link_s`): told once per blind. `state` is the
@@ -375,11 +375,11 @@ mod tests {
             tx_refused: 5,
             tec: [6, 7],
             rec: [8, 9],
-            asks: [10; LEGS],
-            misses: [11; LEGS],
-            skips: [12; LEGS],
-            slips: [13; LEGS],
-            giveups: [14; LEGS],
+            asks: [10; AXES],
+            misses: [11; AXES],
+            skips: [12; AXES],
+            slips: [13; AXES],
+            giveups: [14; AXES],
             reset: Some(3),
             up_ms: Some(500),
             turns: Some([1, -2, 3, 0, 0, 0]),

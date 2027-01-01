@@ -1,4 +1,4 @@
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::engine::MachineState;
 use sp2_core::kin::ZERO_POSE;
 use sp2_core::wire::*;
@@ -39,8 +39,8 @@ fn exercise_daemon(slow_status: bool) {
         expected_fw: Some(0xDEAD_BEEF),
         addr: [1, 2, 3, 4, 5, 6],
         sign: [1, 1, 1, 1, 1, 1],
-        turns: [0; LEGS],
-        current: [CURRENT_DEFAULT; LEGS],
+        turns: [0; AXES],
+        current: [CURRENT_DEFAULT; AXES],
         q_ref: None,
         adoptable: Vec::new(),
         link_timeout_s: 0.2,
@@ -126,14 +126,14 @@ fn exercise_daemon(slow_status: bool) {
             let st = encode(&WireMsg::Status(StatusMsg {
                 seq,
                 status: Status {
-                    t: [stamp; LEGS],
+                    t: [stamp; AXES],
                     q: q_cur,
                     state,
                     drives: [if state == BoardState::On {
                         DriveState::On
                     } else {
                         DriveState::Off
-                    }; LEGS],
+                    }; AXES],
                     fault: None,
                     clearable: false,
                     now: stamp,
@@ -302,8 +302,8 @@ fn enable_is_refused_while_the_board_status_stream_is_behind() {
         expected_fw: Some(0xDEAD_BEEF),
         addr: [1, 2, 3, 4, 5, 6],
         sign: [1, 1, 1, 1, 1, 1],
-        turns: [0; LEGS],
-        current: [CURRENT_DEFAULT; LEGS],
+        turns: [0; AXES],
+        current: [CURRENT_DEFAULT; AXES],
         q_ref: None,
         adoptable: Vec::new(),
         link_timeout_s: 0.2,
@@ -359,10 +359,10 @@ fn enable_is_refused_while_the_board_status_stream_is_behind() {
             let st = encode(&WireMsg::Status(StatusMsg {
                 seq,
                 status: Status {
-                    t: [stamp; LEGS],
+                    t: [stamp; AXES],
                     q: q0,
                     state: BoardState::Off,
-                    drives: [DriveState::Off; LEGS],
+                    drives: [DriveState::Off; AXES],
                     fault: None,
                     clearable: false,
                     now: stamp,

@@ -18,11 +18,11 @@ fn trim_drop_in_crank_hold_keeps_the_sent_command() {
         .solve(&[0.0, 0.0, edge - 5.0, 0.0, 0.0, 0.0], None, None)
         .unwrap();
     let q_zero = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let cur0: [f64; LEGS] = [0.1f64.to_radians(); LEGS];
+    let cur0: [f64; AXES] = [0.1f64.to_radians(); AXES];
     // A cal whose `sent + target` check lands past the FK edge: the drop's premise.
-    let cal_bad: [f64; LEGS] =
+    let cal_bad: [f64; AXES] =
         core::array::from_fn(|i| q_edge[i] - q_zero[i] + (q_edge[i] - q_m5[i]) * 2.0 + cur0[i]);
-    let check_q: [f64; LEGS] = core::array::from_fn(|i| q_zero[i] - cur0[i] + cal_bad[i]);
+    let check_q: [f64; AXES] = core::array::from_fn(|i| q_zero[i] - cur0[i] + cal_bad[i]);
     assert!(
         ik.forward(&check_q, &ZERO_POSE, DEFAULT_FK_TOL, DEFAULT_FK_ITERS)
             .is_err(),
@@ -40,7 +40,7 @@ fn trim_drop_in_crank_hold_keeps_the_sent_command() {
     eng.last_sent = None;
     eng.accel.reset();
     eng.switch.reset();
-    let mut sent_hist: Vec<[f64; LEGS]> = Vec::new();
+    let mut sent_hist: Vec<[f64; AXES]> = Vec::new();
     // One tick with the trim live and the check passing: sent = q - cur.
     let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
     assert!(
@@ -96,7 +96,7 @@ fn trim_drop_in_crank_hold_keeps_the_sent_command() {
     let max_acc = sent_hist
         .windows(3)
         .map(|w| {
-            (0..LEGS)
+            (0..AXES)
                 .map(|i| (((w[2][i] - w[1][i]) - (w[1][i] - w[0][i])) / (DT * DT)).abs())
                 .fold(0.0, f64::max)
                 .to_degrees()
@@ -109,7 +109,7 @@ fn trim_drop_in_crank_hold_keeps_the_sent_command() {
     let dropped_sent = sent_hist[1];
     for (k, q) in sent_hist.iter().enumerate().skip(2) {
         assert!(
-            (0..LEGS).all(|i| q[i].to_bits() == dropped_sent[i].to_bits()),
+            (0..AXES).all(|i| q[i].to_bits() == dropped_sent[i].to_bits()),
             "tick {k} after the drop stepped off the dropped sent cranks"
         );
     }
@@ -131,11 +131,11 @@ fn a_trajectory_started_in_the_trim_drop_window_is_judged_at_the_sent_cranks() {
         .solve(&[0.0, 0.0, edge - 5.0, 0.0, 0.0, 0.0], None, None)
         .unwrap();
     let q_zero = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let cur0: [f64; LEGS] = [0.1f64.to_radians(); LEGS];
+    let cur0: [f64; AXES] = [0.1f64.to_radians(); AXES];
     // A cal whose `sent + target` check lands past the FK edge: the drop's premise.
-    let cal_bad: [f64; LEGS] =
+    let cal_bad: [f64; AXES] =
         core::array::from_fn(|i| q_edge[i] - q_zero[i] + (q_edge[i] - q_m5[i]) * 2.0 + cur0[i]);
-    let check_q: [f64; LEGS] = core::array::from_fn(|i| q_zero[i] - cur0[i] + cal_bad[i]);
+    let check_q: [f64; AXES] = core::array::from_fn(|i| q_zero[i] - cur0[i] + cal_bad[i]);
     assert!(
         ik.forward(&check_q, &ZERO_POSE, DEFAULT_FK_TOL, DEFAULT_FK_ITERS)
             .is_err(),
@@ -221,7 +221,7 @@ fn a_trajectory_started_in_the_trim_drop_window_is_judged_at_the_sent_cranks() {
     let max_acc = hist
         .windows(3)
         .map(|w| {
-            (0..LEGS)
+            (0..AXES)
                 .map(|i| (((w[2][i] - w[1][i]) - (w[1][i] - w[0][i])) / (DT * DT)).abs())
                 .fold(0.0, f64::max)
                 .to_degrees()
@@ -243,7 +243,7 @@ fn a_trajectory_start_from_moving_cranks_is_refused_on_velocity_alone() {
     let q_zero = ik.solve(&ZERO_POSE, None, None).unwrap();
     let mut eng = ControlEngine::new(ik, None, 800.0, 256);
     let (mut t, mut seq, mut q_sim) = bring_on(&mut eng, q_zero);
-    let poses: Vec<[f64; LEGS]> = (0..=200)
+    let poses: Vec<[f64; AXES]> = (0..=200)
         .map(|k| {
             let u = f64::from(k) / 200.0;
             [0.0, 0.0, 20.0 * (u * u * (3.0 - 2.0 * u)), 0.0, 0.0, 0.0]
@@ -336,14 +336,14 @@ fn a_trajectory_start_from_moving_cranks_is_refused_on_velocity_alone() {
 fn a_trajectory_may_start_while_the_trim_is_mid_ramp() {
     let ik = symmetric_ik();
     let q_zero = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let cur_mid: [f64; LEGS] = [0.1f64.to_radians(); LEGS];
-    let target: [f64; LEGS] = [0.2f64.to_radians(); LEGS];
+    let cur_mid: [f64; AXES] = [0.1f64.to_radians(); AXES];
+    let target: [f64; AXES] = [0.2f64.to_radians(); AXES];
     let mut eng = ControlEngine::new(ik, None, 800.0, 16);
     let (mut t, mut seq, mut q_sim) = bring_on(&mut eng, q_zero);
     eng.trim.cur = Some(cur_mid);
     eng.trim.target = Some(target);
     eng.trim.cal = Some(target);
-    eng.trim.vel = Some([0.03; LEGS]);
+    eng.trim.vel = Some([0.03; AXES]);
     eng.last_sent = None;
     eng.accel.reset();
     eng.switch.reset();
@@ -380,7 +380,7 @@ fn a_trajectory_may_start_while_the_trim_is_mid_ramp() {
     let max_acc = hist
         .windows(3)
         .map(|w| {
-            (0..LEGS)
+            (0..AXES)
                 .map(|i| (((w[2][i] - w[1][i]) - (w[1][i] - w[0][i])) / (DT * DT)).abs())
                 .fold(0.0, f64::max)
                 .to_degrees()
@@ -403,7 +403,7 @@ fn a_pose_stream_mid_trajectory_is_refused_until_rest() {
     let q_zero = ik.solve(&ZERO_POSE, None, None).unwrap();
     let mut eng = ControlEngine::new(ik, None, 800.0, 256);
     let (mut t, mut seq, mut q_sim) = bring_on(&mut eng, q_zero);
-    let poses: Vec<[f64; LEGS]> = (0..=200)
+    let poses: Vec<[f64; AXES]> = (0..=200)
         .map(|k| {
             let u = f64::from(k) / 200.0;
             [0.0, 0.0, 20.0 * (u * u * (3.0 - 2.0 * u)), 0.0, 0.0, 0.0]

@@ -5,14 +5,14 @@
 mod common;
 
 use common::symmetric_ik;
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::engine::{
     ControlEngine, EngineCmd, ModeKind, StatusSnapshot, TickInput, spline_curvature,
 };
 use sp2_core::kin::ZERO_POSE;
 use sp2_core::wire::{BoardState, DriveState, QOK_ALL};
 
-fn make_status(seq: u16, state: BoardState, t: f64, q: [f64; LEGS]) -> StatusSnapshot {
+fn make_status(seq: u16, state: BoardState, t: f64, q: [f64; AXES]) -> StatusSnapshot {
     let d = match state {
         BoardState::On => DriveState::On,
         _ => DriveState::Off,
@@ -20,11 +20,11 @@ fn make_status(seq: u16, state: BoardState, t: f64, q: [f64; LEGS]) -> StatusSna
     StatusSnapshot {
         seq,
         board_state: state,
-        drives: [d; LEGS],
+        drives: [d; AXES],
         clearable: true,
         now_s: t,
         off_s: 0.0,
-        t_s: [t; LEGS],
+        t_s: [t; AXES],
         q_rad: q,
         qok: QOK_ALL,
         tgt: seq,
@@ -35,7 +35,7 @@ fn make_status(seq: u16, state: BoardState, t: f64, q: [f64; LEGS]) -> StatusSna
     }
 }
 
-fn bring_on(eng: &mut ControlEngine, q0: [f64; LEGS], t: &mut f64, dt: f64) -> [f64; LEGS] {
+fn bring_on(eng: &mut ControlEngine, q0: [f64; AXES], t: &mut f64, dt: f64) -> [f64; AXES] {
     for k in 0..5u16 {
         *t += dt;
         eng.step(TickInput {
@@ -63,7 +63,7 @@ fn bring_on(eng: &mut ControlEngine, q0: [f64; LEGS], t: &mut f64, dt: f64) -> [
 }
 
 /// A smoothstep along z from `z0` to `z1` over `dur_s`, stored at 5 ms: the shape a host `move` plan has.
-fn z_trajectory(z0: f64, z1: f64, dur_s: f64) -> (Vec<[f64; LEGS]>, f64) {
+fn z_trajectory(z0: f64, z1: f64, dur_s: f64) -> (Vec<[f64; AXES]>, f64) {
     let dt = 0.005;
     let n = (dur_s / dt).round() as usize + 1;
     let poses = (0..n)
@@ -122,7 +122,7 @@ fn hold_mid_trajectory_brakes_without_tripping(stop: bool) {
             out.tripped
         );
         q_sim = out.send_q.unwrap();
-        speed_deg_s = (0..LEGS)
+        speed_deg_s = (0..AXES)
             .map(|i| ((q_sim[i] - last_q[i]) / dt).to_degrees().abs())
             .fold(0.0, f64::max);
         last_q = q_sim;
@@ -160,7 +160,7 @@ fn hold_mid_trajectory_brakes_without_tripping(stop: bool) {
         q_sim = out.send_q.unwrap();
         if k < 3 {
             moved_after = moved_after.max(
-                (0..LEGS)
+                (0..AXES)
                     .map(|i| (q_sim[i] - at_hold[i]).abs())
                     .fold(0.0, f64::max)
                     .to_degrees(),
@@ -175,7 +175,7 @@ fn hold_mid_trajectory_brakes_without_tripping(stop: bool) {
     );
     assert_eq!(eng.mode.kind(), ModeKind::Hold);
     assert!(
-        (0..LEGS).all(|i| (last[i] - prev_last[i]).abs() < 1e-12),
+        (0..AXES).all(|i| (last[i] - prev_last[i]).abs() < 1e-12),
         "not at rest after the brake"
     );
 

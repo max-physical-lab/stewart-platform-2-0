@@ -5,24 +5,24 @@ use crate::tag_grid::{V_G, filter_spacing_window};
 
 const DT: f64 = 1.0 / 800.0;
 /// Crank gains of a cone (deg per mm, deg per deg).
-const CONE: [f64; LEGS] = [0.41, 0.53, 0.67, 2.9, 2.3, 1.3];
+const CONE: [f64; AXES] = [0.41, 0.53, 0.67, 2.9, 2.3, 1.3];
 const ROLL: usize = 3;
 
 /// Cranks that turn `gains` for each unit of an axis, the same everywhere; no pose with a roll past `wall` (deg) is reached. `free`: in a region, the poses
 /// with x 0.
 struct Straight {
-    gains: [f64; LEGS],
+    gains: [f64; AXES],
     wall: f64,
     free: bool,
 }
 
 impl CrankMap for Straight {
-    fn cranks(&self, pose: &[f64; LEGS]) -> Option<[f64; LEGS]> {
+    fn cranks(&self, pose: &[f64; AXES]) -> Option<[f64; AXES]> {
         let turned: f64 = self.gains.iter().zip(pose).map(|(g, x)| g * x).sum();
-        (pose[ROLL] <= self.wall).then_some([turned.to_radians(); LEGS])
+        (pose[ROLL] <= self.wall).then_some([turned.to_radians(); AXES])
     }
 
-    fn off_region(&self, pose: &[f64; LEGS]) -> Option<f64> {
+    fn off_region(&self, pose: &[f64; AXES]) -> Option<f64> {
         self.free.then(|| pose[0].abs())
     }
 }
@@ -44,8 +44,8 @@ fn following() -> PoseFilter {
     f
 }
 
-fn roll(deg: f64) -> [f64; LEGS] {
-    let mut pose = [0.0; LEGS];
+fn roll(deg: f64) -> [f64; AXES] {
+    let mut pose = [0.0; AXES];
     pose[ROLL] = deg;
     pose
 }
@@ -178,7 +178,7 @@ fn a_filter_off_its_region_comes_back() {
         f.v[0] = speed;
         let most = f.off_region(&map).unwrap();
         for _ in 0..800 {
-            f.step_with(&[0.0; LEGS], DT, &map);
+            f.step_with(&[0.0; AXES], DT, &map);
             assert!(f.x[0].abs() <= most + 1e-9, "{} of {most} mm", f.x[0]);
         }
         assert!(f.x[0].abs() < 1e-3, "from {speed} mm/s: {} mm", f.x[0]);
@@ -186,7 +186,7 @@ fn a_filter_off_its_region_comes_back() {
 }
 
 /// A filter in motion at `v` from `x`, and the cranks with it, as `map` turns them.
-fn in_motion(x: [f64; LEGS], v: [f64; LEGS], map: &Straight) -> PoseFilter {
+fn in_motion(x: [f64; AXES], v: [f64; AXES], map: &Straight) -> PoseFilter {
     let mut f = following();
     (f.x, f.v) = (x, v);
     f.hist = Some(Hist {
@@ -228,7 +228,7 @@ fn with_no_stop_within_the_budget_the_straight_one_is_taken_in_a_region() {
     };
     let mut from_rest = following();
     from_rest.v = v;
-    let steep = in_motion([0.0; LEGS], v, &map(1.2));
+    let steep = in_motion([0.0; AXES], v, &map(1.2));
     let far = [0.0, 0.0, 0.0, 50.0, 50.0, 0.0];
     for (map, from, to) in [
         (map(1.0), from_rest, Some(roll(0.5))),
@@ -294,13 +294,13 @@ fn the_stop_a_step_in_a_region_leaves_is_the_straight_one() {
 #[test]
 fn crank_limited_counts_each_cut_step_and_work_max_counts_the_most_solves() {
     let mut still = following();
-    still.step_with(&[0.0; LEGS], DT, &cranks(1.0));
+    still.step_with(&[0.0; AXES], DT, &cranks(1.0));
     assert_eq!(still.crank_limited(), 0);
     for way in [1.0, -1.0] {
         let mut f = following();
         for want in [1, 2] {
-            f.x = [0.0; LEGS];
-            f.v = [0.0; LEGS];
+            f.x = [0.0; AXES];
+            f.v = [0.0; AXES];
             f.v[ROLL] = way * 20.0;
             f.hist = None;
             f.plan_tgt = None;
@@ -332,11 +332,11 @@ fn a_brake_without_a_plan_takes_no_step_over_a_g() {
     ] {
         for k in 1..=2000u32 {
             let map = cranks(0.01 * f64::from(k));
-            let turned = |pose: &[f64; LEGS]| degrees(map.cranks(pose).unwrap());
+            let turned = |pose: &[f64; AXES]| degrees(map.cranks(pose).unwrap());
             let (q0, v0) = (turned(&from), turned(&roll(speed)));
-            let read = |to: &[f64; LEGS]| {
+            let read = |to: &[f64; AXES]| {
                 let q = turned(to);
-                let dq: [f64; LEGS] = std::array::from_fn(|i| q[i] - q0[i]);
+                let dq: [f64; AXES] = std::array::from_fn(|i| q[i] - q0[i]);
                 guard_reading(&dq, DT, &v0, DT)
                     .into_iter()
                     .fold(0.0, f64::max)

@@ -1,4 +1,4 @@
-use sp2_core::LEGS;
+use sp2_core::AXES;
 
 use super::telemetry::read_f64;
 
@@ -6,22 +6,22 @@ use super::telemetry::read_f64;
 #[derive(Debug, Clone, Copy)]
 pub struct TapeSample {
     pub t_s: f64,
-    pub q_cmd: [f32; LEGS],
-    pub q_read: [f32; LEGS],
+    pub q_cmd: [f32; AXES],
+    pub q_read: [f32; AXES],
     pub status_seq: u16,
     pub board_state: u8,
     pub qok: u8,
     /// Each drive's encoder read time in the STATUS `status_seq` names (G474 s; NaN: none), as the telemetry's `t_read` (#1327).
-    pub t_read: [f64; LEGS],
+    pub t_read: [f64; AXES],
     /// The tick's link time, as the telemetry's `link_s` (NaN: unknown).
     pub link_s: f64,
     /// Engine setpoint on this tick (mm, degrees). A later guard can reject sending it.
-    pub pose: [f64; LEGS],
+    pub pose: [f64; AXES],
     /// The age of the command the plate is following on this tick, ms, as the telemetry's `aim_age_ms` (NaN: no pose stream is followed).
     pub aim_age_ms: f32,
 }
 
-pub const TAPE_SAMPLE_BYTES: usize = 8 + 24 + 24 + 4 + 6 * 8 + 8 + 6 * 8 + 4;
+pub const TAPE_SAMPLE_BYTES: usize = 8 + 4 * AXES + 4 * AXES + 4 + 8 * AXES + 8 + 8 * AXES + 4;
 
 impl TapeSample {
     pub fn encode_into(&self, out: &mut Vec<u8>) {
@@ -46,8 +46,8 @@ impl TapeSample {
     }
 }
 
-pub fn decode_fast_target(payload: &[u8]) -> Option<([f64; LEGS], f64)> {
-    if payload.len() != 56 {
+pub fn decode_fast_target(payload: &[u8]) -> Option<([f64; AXES], f64)> {
+    if payload.len() != 8 * AXES + 8 {
         return None;
     }
     let mut at = 0;
@@ -70,23 +70,23 @@ mod tests {
         let mut out = Vec::new();
         TapeSample {
             t_s: 9.0,
-            q_cmd: [0.0; LEGS],
-            q_read: [0.0; LEGS],
+            q_cmd: [0.0; AXES],
+            q_read: [0.0; AXES],
             status_seq: 7,
             board_state: 3,
             qok: 0x3F,
             t_read,
             link_s: 2.25,
-            pose: [3.0; LEGS],
+            pose: [3.0; AXES],
             aim_age_ms: 12.5,
         }
         .encode_into(&mut out);
         assert_eq!(out.len(), TAPE_SAMPLE_BYTES);
         let (words, age) = out[TAPE_SAMPLE_BYTES - 108..].as_chunks::<8>();
         let tail: Vec<f64> = words.iter().map(|b| f64::from_le_bytes(*b)).collect();
-        assert_eq!(tail[..LEGS], t_read);
-        assert_eq!(tail[LEGS], 2.25);
-        assert_eq!(tail[LEGS + 1..], [3.0; LEGS]);
+        assert_eq!(tail[..AXES], t_read);
+        assert_eq!(tail[AXES], 2.25);
+        assert_eq!(tail[AXES + 1..], [3.0; AXES]);
         assert_eq!(age, 12.5f32.to_le_bytes());
     }
 }

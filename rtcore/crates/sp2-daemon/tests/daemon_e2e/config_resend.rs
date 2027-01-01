@@ -1,4 +1,4 @@
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::kin::ZERO_POSE;
 use sp2_core::wire::*;
 use sp2_daemon::os_rt::HubClass;
@@ -28,11 +28,11 @@ struct BoardKnobs {
 }
 
 /// A CONFIG the board read: (seq, when, its q_ref).
-type SentConfig = (u16, Instant, Option<[Option<f32>; LEGS]>);
+type SentConfig = (u16, Instant, Option<[Option<f32>; AXES]>);
 
 impl BoardKnobs {
     /// Counts a CONFIG only once the board is reset. The handshake's CONFIG is sent before `reset` is set, so it is not counted.
-    fn record_config(&self, seq: u16, q_ref: Option<[Option<f32>; LEGS]>) {
+    fn record_config(&self, seq: u16, q_ref: Option<[Option<f32>; AXES]>) {
         if self.reset.load(Ordering::Relaxed) {
             self.configs
                 .lock()
@@ -49,7 +49,7 @@ impl BoardKnobs {
 /// A G474 stand-in that adopts the CONFIG the handshake gives it, then loses it on `reset`. Every CONFIG is answered ok.
 fn spawn_board_that_loses_its_config(
     master_fd: RawFd,
-    q: [f64; LEGS],
+    q: [f64; AXES],
     want_crc: u32,
     knobs: Arc<BoardKnobs>,
 ) -> thread::JoinHandle<()> {
@@ -109,10 +109,10 @@ fn spawn_board_that_loses_its_config(
             let st = encode(&WireMsg::Status(StatusMsg {
                 seq,
                 status: Status {
-                    t: [stamp; LEGS],
+                    t: [stamp; AXES],
                     q,
                     state: BoardState::Off,
-                    drives: [DriveState::Off; LEGS],
+                    drives: [DriveState::Off; AXES],
                     fault: None,
                     clearable: false,
                     now: stamp,
@@ -149,7 +149,7 @@ struct SteadyRig {
 
 impl SteadyRig {
     /// The board reads `q`; the daemon's spawn config names `q_ref`.
-    fn start(name: &str, q: [f64; LEGS], q_ref: Option<[Option<f32>; LEGS]>) -> Self {
+    fn start(name: &str, q: [f64; AXES], q_ref: Option<[Option<f32>; AXES]>) -> Self {
         let ik = symmetric_ik();
         let (master_fd, slave_path) = open_pty();
         let sock_path =
@@ -160,8 +160,8 @@ impl SteadyRig {
             expected_fw: Some(0xDEAD_BEEF),
             addr: [1, 2, 3, 4, 5, 6],
             sign: [1, 1, 1, 1, 1, 1],
-            turns: [0; LEGS],
-            current: [CURRENT_DEFAULT; LEGS],
+            turns: [0; AXES],
+            current: [CURRENT_DEFAULT; AXES],
             q_ref,
             adoptable: Vec::new(),
             link_timeout_s: 0.2,
@@ -323,8 +323,8 @@ fn a_steady_config_is_still_resent_while_the_status_stream_is_stale() {
 fn a_resent_config_names_the_reference_the_host_last_sent_never_the_reads() {
     let _turn = daemon_turn();
     let q0 = symmetric_ik().solve(&ZERO_POSE, None, None).unwrap();
-    let spawn = [Some(0.05_f32); LEGS];
-    let host: [Option<f32>; LEGS] = [
+    let spawn = [Some(0.05_f32); AXES];
+    let host: [Option<f32>; AXES] = [
         Some(0.3),
         Some(-0.3),
         None,
@@ -344,7 +344,7 @@ fn a_resent_config_names_the_reference_the_host_last_sent_never_the_reads() {
         rig.rpc(41, &set(41, host)),
         (true, "q_ref: 5 leg(s)".to_string())
     );
-    let (ok, text) = rig.rpc(42, &set(42, [Some(100.0); LEGS]));
+    let (ok, text) = rig.rpc(42, &set(42, [Some(100.0); AXES]));
     assert!(
         !ok && text.starts_with("q_ref: each entry null or finite"),
         "{ok} {text}"

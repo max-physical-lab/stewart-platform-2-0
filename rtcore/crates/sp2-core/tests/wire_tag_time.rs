@@ -1,13 +1,13 @@
 //! `tag_time` is exactly the time a TARGET's tag reads back as (`host/link/wire.py tag_time`; max-physical-lab/stewart-platform-2-0#1433).
 #![allow(clippy::unwrap_used, clippy::panic)]
 
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::wire::{Target, WireMsg, decode, encode, tag_time};
 
 fn read_back(tag_s: f64) -> f64 {
     let frame = encode(&WireMsg::Target(Target {
         tag_s,
-        q: [0.0; LEGS],
+        q: [0.0; AXES],
     }))
     .unwrap();
     match decode(&frame[..frame.len() - 1]).unwrap() {

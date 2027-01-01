@@ -3,7 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::event_tx::EventTx;
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::engine::ImuFeed;
 use sp2_core::wire::*;
 
@@ -146,7 +146,7 @@ pub(crate) fn enable_refusal(cfg: &SerialConfig, board_cfg: Option<u32>) -> Opti
 
 pub(crate) struct ConnState {
     pub pending: HashMap<u16, (ReplyTo, f64)>,
-    pub pending_origins: HashMap<u16, [i16; LEGS]>,
+    pub pending_origins: HashMap<u16, [i16; AXES]>,
     /// When the last STATUS was read, on the time its silence is judged on (`LinkTime::status_s`, #1531).
     pub last_rx: f64,
     pub last_cfg_sent: f64,
@@ -379,7 +379,7 @@ mod tests {
     #[test]
     fn aux_events_keep_the_serial_link_receipt_or_explicit_unknown() {
         let (mut ch, _, mut events) = crate::serial_io::offline_tests::channels();
-        let mut cfg = serial([0; LEGS]);
+        let mut cfg = serial([0; AXES]);
         let mut st = ConnState {
             pending: HashMap::new(),
             pending_origins: HashMap::new(),
@@ -449,7 +449,7 @@ mod tests {
     #[test]
     fn unrelated_state_with_stop_sequence_cannot_confirm_stop() {
         let (mut ch, _ipc, mut events) = crate::serial_io::offline_tests::channels();
-        let mut cfg = serial([0; LEGS]);
+        let mut cfg = serial([0; AXES]);
         let signal = StopSignal {
             cause: StopCause::Operator,
             token: 42,
@@ -672,26 +672,26 @@ mod tests {
         ));
     }
 
-    pub(super) fn serial(turns: [i16; LEGS]) -> SerialConfig {
+    pub(super) fn serial(turns: [i16; AXES]) -> SerialConfig {
         SerialConfig {
             device: String::new(),
             expected_fw: None,
             addr: [1, 2, 3, 4, 5, 6],
             sign: [1, -1, 1, -1, 1, -1],
             turns,
-            current: [3000; LEGS],
+            current: [3000; AXES],
             q_ref: None,
             adoptable: Vec::new(),
             link_timeout_s: 0.3,
         }
     }
 
-    fn patch(turns: [i16; LEGS]) -> ConfigPatch {
+    fn patch(turns: [i16; AXES]) -> ConfigPatch {
         ConfigPatch {
             addr: [1, 2, 3, 4, 5, 6],
             sign: [1, -1, 1, -1, 1, -1],
             turns,
-            current: [3000; LEGS],
+            current: [3000; AXES],
             q_ref: Some([Some(0.5), None, None, None, None, Some(-0.25)]),
         }
     }
@@ -700,10 +700,10 @@ mod tests {
         StatusMsg {
             seq: 1,
             status: Status {
-                t: [0.0; LEGS],
-                q: [0.0; LEGS],
+                t: [0.0; AXES],
+                q: [0.0; AXES],
                 state,
-                drives: [drive; LEGS],
+                drives: [drive; AXES],
                 fault: None,
                 clearable: false,
                 now: 1.0,
@@ -762,8 +762,8 @@ mod tests {
         assert!(!due(&cfg, BoardState::Off, DriveState::Off, foreign, late));
     }
 
-    const OLD: [i16; LEGS] = [0, 1, -2, 3, 0, 5];
-    const NEW: [i16; LEGS] = [0, 1, -2, 3, 0, 6];
+    const OLD: [i16; AXES] = [0, 1, -2, 3, 0, 5];
+    const NEW: [i16; AXES] = [0, 1, -2, 3, 0, 6];
 
     /// #1331: the board reports the patch's CRC, so the daemon expects the patch whole (turns, q_ref and all); nothing is written.
     #[test]
