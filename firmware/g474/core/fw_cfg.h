@@ -104,9 +104,10 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
  * a drive that answers is "back" (STATUS flags, fw_wire.h): the one place a drive coming back is detected. The host acts on that report and no longer asks by rebooting */
 #define FW_PING_PERIOD 0.5
 #define FW_BACK_WINDOW (FW_PING_PERIOD + FW_NO_REPLY + 0.05) /* s a heard drive stays back: a ping every FW_PING_PERIOD, its answer within FW_NO_REPLY (a drive that went away again is dropped within it) */
-/* the fan's window (machine.h FW_FAN_*), the lamp's level (FW_LIGHT_LEVEL_MAX) and the motor supply
- * switch's off-dwell (FW_MPWR_DWELL_S) are the machine's facts (machine.h); the fan is no safety
- * device: nothing here looks at the machine's state */
+/* the levels on the wire (fw_wire.h FAN, LIGHT). The fan's window (FW_FAN_PM_*, FW_FAN_KICK_*) and the motor supply switch's off-dwell
+ * (FW_MPWR_DWELL_S) are the machine's facts (machine.h). The fan is no safety device: nothing here looks at the machine's state */
+#define FW_FAN_LEVEL_MAX 1000   /* 1000 = the top of the machine's run window */
+#define FW_LIGHT_LEVEL_MAX 1000 /* the lamp's duty per mille of the period */
 /* the drives' power-up after the switch goes on (fw_run.c fw_supply, fw_boot.c). Measured on the bench 2026-12-11 (four power-ups of the six SERVO42Ds, the
  * 800 Hz STATUS and the console's U lines; docs/hardware/controller-g474.md, the motor supply): a drive acknowledges frames from 0.79-0.81 s after the
  * switch, answers 0x3A = 0 from then, says 0x3A = 1 from 1.03 s (first read so 1.032-1.037 s), and ends its power-up 2.475-2.493 s after the switch
@@ -143,16 +144,20 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_BEAT_PATTERNS 0 /* n > 0 = the position beat is n patterns long (a whole number of F5 patterns: every read the same tick of the pattern, no 9..12 ms spread; 3 = 111.6 Hz, 4 = 83.7 Hz), 0 = 1/read_hz */
 #endif
 #define FW_FOLLOW_WIN 0.3 /* s: a drive whose read has not moved (FW_FOLLOW_MOVE) for this long while the F5s sent to it moved FW_FOLLOW_SPAN is not following them: a fault (bench 2026-11-25: a drive silently stops following F5 once in ~100 Enables, reports on and untripped, and only F3 0 then F3 1 brings it back) */
-/* FW_FOLLOW_MOVE/SPAN, the check stroke's numbers (FW_PROVE_*) and the restart jump's tolerance
+/* FW_FOLLOW_MOVE/SPAN, the check stroke's size and time (FW_PROVE_DEG/T/LAG) and the restart jump's tolerance
  * (FW_JUMP_*) are the machine's (machine.h) */
+#define FW_PROVE_TRIES 3 /* legs enabled again in one Enable */
 #define FW_PROVE_CAP (FW_PROVE_T + 1.0) /* s: one stroke may take this long with legs read late */
 #define FW_READ_FRESH 0.1 /* s: a position read older than this is not where the leg is (nothing is zeroed, resumed or judged at rest on it) */
 #define FW_DIAG_CAP 0.08 /* s: how long a follow fault leaves its leg's hold waiting for the diagnosis reads (#341). Six reads, one per read period 1/read_hz (10 ms at 100 Hz, as a position
  * read is), take 60 ms; two periods more cover one read lost to a bus retry. Under FW_READ_FRESH: the hold then still stands on the position read of the fault, which the
  * diagnosis reads displace, and a leg whose read is older than FW_READ_FRESH keeps its command instead of being held. A reply that has not come by then is given up on
  * only after FW_NO_REPLY (150 ms), so the cap, not the C2 give-up, ends the wait */
-/* the boot's provisioning numbers (stall, silence, the F5 fields, the working current's range and
- * default, the work mode and Kp), the TARGET envelope (FW_Q_*), the ratio and the motor-speed cap,
+#define FW_F5_ACC 0 /* the F5 acc field: 0 = the reference jumps to each target */
+#define FW_CURRENT_MA_MIN 100  /* 0x83, the no-save form: each drive's working current comes from the host's CONFIG (host/base/currents.py), within */
+#define FW_CURRENT_MA_MAX 3000 /* the 42D's own range (servo42d/04: max 3000) */
+/* the boot's provisioning numbers (stall, silence, the F5 speed, the default working current, the work
+ * mode and Kp), the TARGET envelope (FW_Q_*), the ratio and the motor-speed cap,
  * and the acceleration ceiling are the machine's (machine.h). The slew below is the host's own
  * certified motor ceiling at the crank, not a limit of ours: a faster step is cut to it, counted. */
 #define FW_REWRITES 3

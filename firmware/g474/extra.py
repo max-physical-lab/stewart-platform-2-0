@@ -3,6 +3,7 @@ newlib-nano's printf has no %f unless asked), and FW_ID = fwid.fw_id: the source
 (the build the board reports)."""
 
 import hashlib
+import re
 import sys
 from pathlib import Path
 
@@ -14,9 +15,11 @@ from fwid import fw_id  # the one implementation of the id (firmware/g474/fwid.p
 
 # the build flags too (drg_st10_beat, ...): two arms of one source are two firmwares, and the host must tell them apart
 flags = list(env.get("CPPDEFINES", [])) + list(env.get("BUILD_FLAGS", []))  # noqa: F821 env is injected by PlatformIO (see line 8)
-_pioenv = str(env.get("PIOENV", env.subst("$PIOENV")))  # noqa: F821
-_machine = "machines/gimbal/machine.h" if "canable2" in _pioenv else "machines/stewart/machine.h"  # the build's own machine header is part of its identity
-crc = fw_id(here, flags, extra=(_machine,))
+# the header that is hashed is the one the include path compiles
+_machines = re.findall(r"-I\s*machines/(\w+)", " ".join(str(f) for f in env.get("BUILD_FLAGS", [])))  # noqa: F821
+if len(_machines) != 1:
+    sys.exit("extra.py: a build names exactly one machine with -Imachines/<name>, got %r" % _machines)
+crc = fw_id(here, flags, extra=("machines/%s/machine.h" % _machines[0],))
 print("FW_ID 0x%08X (%d build flags)" % (crc, len(flags)))
 
 

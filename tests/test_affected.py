@@ -217,6 +217,7 @@ MACHINE = {
     "rtcore/crates/sp2-core/tests/tube.rs": "\n",
     "firmware/g474/core/fw_cfg.h": "\n",
     "firmware/g474/core/fw_reads.c": "\n",
+    "firmware/g474/machines/stewart/machine.h": "\n",
     "firmware/g474/test/ut_reads.c": "\n",
     "firmware/g474/src/main.c": "\n",
     "host/emu/lib.py": "\n",
@@ -238,6 +239,7 @@ OPENS = ["test_opens.py", "test_opens_through_a_box.py"]
         ("firmware/g474/core/fw_reads.c", ["test_core.py", *OPENS]),
         ("firmware/g474/core/fw_cfg.h", ["test_core.py", *OPENS]),  # (both builds read it)
         ("rtcore/crates/sp2-core/tests/tube.rs", []),  # (in no binary)
+        ("firmware/g474/machines/stewart/machine.h", ["test_core.py", *OPENS]),
         ("firmware/g474/test/ut_reads.c", []),
         ("firmware/g474/src/main.c", []),  # (the board's HAL: no emulated machine runs it)
     ],

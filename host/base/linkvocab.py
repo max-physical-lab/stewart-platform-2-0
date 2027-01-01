@@ -43,7 +43,7 @@ T_AUX, T_AUXLINE = _WT["aux"], _WT["auxline"]  # the ESP32-C3 tunnel: a line dow
 T_FAN, T_FANST = _WT["fan"], _WT["fanst"]  # the cooling fan: a level down, the board's state up
 FAN_LEVEL_MAX = int(
     const("FAN_LEVEL_MAX")
-)  # a FAN's level is 0-FAN_LEVEL_MAX per mille of the fan's run window (the window itself is the firmware's: fw_cfg.h FW_FAN_*)
+)  # a FAN's level is 0-FAN_LEVEL_MAX per mille of the fan's run window (the window itself is the machine's: machine.h FW_FAN_*)
 FAN_QUERY = 0xFFFF  # a FAN with this level only asks (fw_fan.h FW_FAN_QUERY)
 T_LIGHT, T_LIGHTST = _WT["light"], _WT["lightst"]  # the lamp: a duty down, the board's duty up
 LIGHT_LEVEL_MAX = int(const("LIGHT_LEVEL_MAX"))  # a LIGHT's level is its duty per mille
@@ -80,7 +80,7 @@ AUX_TEXT = int(
 )  # an AUX / AUXLINE line body's bytes at most (fw_wire.h FW_AUX_TEXT)  # HEALTH aux age_ms: no good ESP32-C3 line since boot (fw_aux.h)
 MAX_TURNS = int(
     const("MAX_TURNS")
-)  # |whole turns| a CONFIG or ORIGIN may name (fw_cfg.h FW_MAX_TURNS; host/cal/calib.py re-exports it)
+)  # |whole turns| a CONFIG or ORIGIN may name (machine.h FW_MAX_TURNS; host/cal/calib.py re-exports it)
 RATIO = 16  # the gearbox's ratio (rig JSON gearbox.ratio, built by twin/gearbox.py; tests/test_calib.py pins it to the rig). The host reads no build product at import
 QREF_MAX = (
     (MAX_TURNS + 1) * 2 * math.pi / RATIO

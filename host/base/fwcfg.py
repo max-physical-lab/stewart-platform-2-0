@@ -33,8 +33,11 @@ def _defines(path: Path) -> dict[str, str]:
 
 @functools.cache
 def _merged() -> dict[str, str]:
-    """The machine header's and fw_cfg.h's defines merged (each name lives in one of them; fw_cfg.h wins a clash)."""
-    return {**_defines(MACHINE), **_defines(CFG)}
+    """The machine header's and fw_cfg.h's defines merged (each name lives in one of them; KeyError: one in both)."""
+    machine, cfg = _defines(MACHINE), _defines(CFG)
+    if both := machine.keys() & cfg.keys():
+        raise KeyError(f"defined in both {MACHINE.name} and {CFG.name}: {sorted(both)}")
+    return {**machine, **cfg}
 
 
 def const(name: str, path: Path | None = None) -> float:

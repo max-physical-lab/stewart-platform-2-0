@@ -30,12 +30,12 @@ def _build() -> Path:
     """The core's shared library, built once (pytest workers one at a time). A build flag from the environment (`CFLAGS=-DFW_FLAG_EVERY=5`: the
     firmware's A/B arms, firmware/g474/platformio.ini) builds in a directory of its own, so two arms never share objects."""
     flags = os.environ.get("CFLAGS", "")
-    sub = f"build/cf-{hashlib.md5(flags.encode()).hexdigest()[:8]}" if flags else "build"
+    sub = f"build/stewart/cf-{hashlib.md5(flags.encode()).hexdigest()[:8]}" if flags else "build/stewart"
     (FW / sub).mkdir(parents=True, exist_ok=True)
     with open(FW / sub / ".lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         done = subprocess.run(
-            ["make", "-C", str(FW), "-s", f"B={sub}", f"{sub}/libg474sim.{EXT}"], capture_output=True, text=True
+            ["make", "-C", str(FW), "-s", "MACHINE=stewart", f"B={sub}", f"{sub}/libg474sim.{EXT}"], capture_output=True, text=True
         )
         if done.returncode:
             raise RuntimeError(f"building the core ({flags!r}): {done.stderr[-1500:]}")
