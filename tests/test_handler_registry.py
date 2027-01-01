@@ -120,7 +120,8 @@ def test_admission_refuses_out_of_bounds_and_not_on_kind_in_one_shape():
     assert admission.admit_common(live, bad, 1, "real") is False
     assert live.out[-1]["re"] == "calrun" and live.out[-1]["message"].startswith("ma 100..3000, not 3001")
     assert (
-        admission.admit_common(Live(AbsentMachine("no_board")),
+        admission.admit_common(
+            Live(AbsentMachine("no_board")),
             {"type": "mode", "mode": "idle"},
             1,
             "real",
@@ -129,10 +130,7 @@ def test_admission_refuses_out_of_bounds_and_not_on_kind_in_one_shape():
         is False
     )
     gone = Live()
-    assert (
-        admission.admit_common(gone, {"type": "sim", "action": "pause", "on": True}, 1, "real")
-        is False
-    )
+    assert admission.admit_common(gone, {"type": "sim", "action": "pause", "on": True}, 1, "real") is False
     assert gone.out[-1]["code"] == "not_on_kind"
 
 

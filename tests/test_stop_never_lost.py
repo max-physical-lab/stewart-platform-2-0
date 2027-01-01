@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from typing import Any
 
 
-from host.served import realcmd, reallive
+from host.served import realcmd
 from tests.livestub import double_live, session_stub
 
 STOP = {"type": "power", "action": "stop"}
@@ -33,7 +33,7 @@ def _served(monkeypatch, emit=None, body=None, stop=None):
         drives=frozenset(),
         stop_now=frozenset({"stop-key"}),
     )
-    live.inbox = SimpleNamespace(put=lambda page, msg: [], empty=lambda: True)
+    live.inbox = SimpleNamespace(put=lambda page, msg: [], full=lambda page, msg: None, empty=lambda: True)
     live.session = session_stub(host=SimpleNamespace(trim_frozen=False), machine=None)
     return live, frames, sent
 
