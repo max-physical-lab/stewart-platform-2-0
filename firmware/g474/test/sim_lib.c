@@ -22,14 +22,14 @@ static bool port_tx(void *ctx, int bus, const fw_frame *fr) {
 
 static void port_report(void *ctx) { ((sl_fw *)ctx)->reports++; }
 
-/* cfg: ratio (0: the machine's), rpm, acc, read_hz, pattern, tim_period, tim_phase, isr_margin, sign[6], f5n (0: the default) */
+/* cfg: ratio, rpm (0: the machine's), acc, read_hz, pattern, tim_period, tim_phase, isr_margin, sign[6], f5n (0: the default) */
 sl_fw *sl_fw_new(const double *c, double now) {
     sl_fw *s = calloc(1, sizeof *s);
     s->ring = calloc(SL_RING, sizeof(sl_out));
     fw_cfg_t cfg;
     fw_cfg_default(&cfg);
     for (int i = 0; i < FW_N && c[0] > 0; i++) cfg.ratio[i] = c[0];
-    cfg.rpm = (int)c[1]; cfg.acc = (int)c[2]; cfg.read_hz = c[3]; cfg.pattern = (int)c[4];
+    if (c[1] > 0) cfg.rpm = (int)c[1]; cfg.acc = (int)c[2]; cfg.read_hz = c[3]; cfg.pattern = (int)c[4];
     cfg.tim_period = c[5]; cfg.tim_phase = c[6]; cfg.isr_margin = c[7];
     for (int i = 0; i < FW_N; i++) cfg.sign[i] = c[8 + i];
     cfg.f5n = (int)c[8 + FW_N];
@@ -38,11 +38,18 @@ sl_fw *sl_fw_new(const double *c, double now) {
     fw_init(&s->fw, &cfg, &p, now);
     return s;
 }
+/* the machine this library is built for: v = FW_N, FW_PER_BUS, each drive's ratio */
+void sl_machine(double *v) {
+    v[0] = FW_N;
+    v[1] = FW_PER_BUS;
+    for (int i = 0; i < FW_N; i++) v[2 + i] = FW_RATIO_OF(i);
+}
 void sl_fw_set_cal(sl_fw *s, const double *a, const double *l) { fw_set_cal(&s->fw, a, l); }
 void sl_fw_force_state(sl_fw *s, int state) { s->fw.state = (fw_state)state; } /* tests only: the state a command meets (tests/test_powerrules.py) */
 void sl_fw_run(sl_fw *s, double now) { fw_run(&s->fw, now); }
 void sl_fw_usb(sl_fw *s, double now, const double *q, double tag, int tagged) { fw_usb(&s->fw, now, q, tag, tagged != 0); }
 int sl_fw_power(sl_fw *s, double now, int action) { return fw_power(&s->fw, now, action); }
+int sl_fw_reboot(sl_fw *s, double now, int leg) { return fw_reboot(&s->fw, now, leg); }
 void sl_fw_can_rx(sl_fw *s, double now, int leg, const uint8_t *d, int dlc, double t_end) {
     fw_can_rx(&s->fw, now, leg, d, (uint8_t)dlc, t_end);
 }

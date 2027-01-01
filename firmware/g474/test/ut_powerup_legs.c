@@ -1,6 +1,9 @@
 /* One leg's own power-up and the wiring the host tells while the drives power up (ut_powerup_fix.c is the drives): a leg whose drive
  * never answers, a fault of one leg, a leg that falls silent in its boot, a reboot of a leg after its wait, the wiring told during a
  * wait, a config that comes while the switch is off. The boot after the switch (the waits, the switch off and on) is ut_powerup.c. */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_N == 6
 #include <math.h>
 #include <string.h>
 
@@ -236,3 +239,6 @@ void ut_powerup_legs(void) {
     a_switch_on_before_the_wiring_is_known_boots_when_the_config_comes();
     a_config_that_comes_while_the_switch_is_off_boots_nothing();
 }
+#else
+UT_NOT_RUN(ut_powerup_legs, "six legs (the Stewart's numbers)")
+#endif

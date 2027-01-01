@@ -2,6 +2,9 @@
  * off-dwell (FW_MPWR_DWELL_S) from the moment it went off (or the boot), ON idempotent, a refused level or ON within the dwell changes nothing and is a REPLY ok=0;
  * an OFF that switches the supply off is the no-reply fault (qok cleared, the crank angle kept as q_ref); the pin is given the state when the core says so, and
  * the answer (MPWRST) carries the state, the ms since it changed and the dwell left. */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_SUPPLY_SWITCH
 #include <math.h>
 #include <string.h>
 
@@ -262,3 +265,6 @@ void ut_mpwr(void) {
     an_on_is_refused_while_the_core_holds_a_drive_with_the_switch_off();
     a_switched_supply_starts_the_core_dark_and_says_so();
 }
+#else
+UT_NOT_RUN(ut_mpwr, "a supply switch")
+#endif

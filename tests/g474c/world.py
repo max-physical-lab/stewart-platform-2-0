@@ -11,6 +11,8 @@ from typing import NamedTuple
 
 import numpy as np
 
+from host.emu import lib as c
+
 N = 6
 
 
@@ -21,10 +23,11 @@ class Calibration(NamedTuple):
     land: np.ndarray
 
 
-def cal_and_start(clocks, rng):
+def cal_and_start(clocks, rng, machine: str = "stewart"):
     """(abs0, calibration, theta0): the magnets' angles, what the factory measured (landing within the
     window), the shafts' start (lying at their landing)."""
-    abs0 = np.linspace(0.3, 5.9, N)
-    land_true = rng.uniform(-0.08, -0.02, N)
-    cal = Calibration(abs0, land_true + rng.uniform(-0.08, 0.08, N))
-    return abs0, cal, 16.0 * land_true
+    m = c.machine(machine)
+    abs0 = np.linspace(0.3, 5.9, m.n)
+    land_true = rng.uniform(-0.08, -0.02, m.n)
+    cal = Calibration(abs0, land_true + rng.uniform(-0.08, 0.08, m.n))
+    return abs0, cal, np.array(m.ratio) * land_true

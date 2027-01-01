@@ -7,6 +7,12 @@
 
 static uw w; /* (big: static) */
 
+#if FW_N == 6
+#define LEGS "0, 1, 2, 3, 4, 5"
+#else
+#define LEGS "0, 1"
+#endif
+
 static void silent_until_wired(void) {
     uw_init(&w);
     uw_run(&w, 0.5);
@@ -24,9 +30,9 @@ static void boot_asks_every_address(void) {
         fw_frame want;
         can42d_cmd(&want, w.fr[i].id, 0x3A); /* the boot's first step: ask 0x3A before any write that could move it */
         if (w.fr[i].dlc == want.dlc && memcmp(w.fr[i].d, want.d, want.dlc) == 0) seen |= 1 << (w.fr[i].id - 1);
-        CHECK(w.bus[i] == (w.fr[i].id - 1) / 3);
+        CHECK(w.bus[i] == (w.fr[i].id - 1) / FW_PER_BUS);
     }
-    CHECK(seen == 63);
+    CHECK(seen == (int)FW_ALL_LEGS);
 }
 
 static void a_silent_bus_faults_the_machine_in_the_words_the_python_uses(void) {
@@ -34,7 +40,7 @@ static void a_silent_bus_faults_the_machine_in_the_words_the_python_uses(void) {
     uw_identity_cal(&w);
     uw_run(&w, 1.0);
     CHECK(w.f.state == FW_FAULT && w.f.has_fault);
-    CHECK(strstr(w.f.fault, "legs [0, 1, 2, 3, 4, 5]: no reply 3\xc3\x97 150 ms (\xc2\xa7" "6)") != NULL); /* one cause names all six, each on its own schedule (#679) */
+    CHECK(strstr(w.f.fault, "legs [" LEGS "]: no reply 3\xc3\x97 150 ms (\xc2\xa7" "6)") != NULL); /* one cause names all six, each on its own schedule (#679) */
     CHECK(!fw_power(&w.f, w.now, FW_POWER_ENABLE) && strstr(w.f.err, "have no origin (the boot failed)") != NULL); /* a fault is resumed by Enable (#953), but not one with no origins */
     CHECK(!fw_power(&w.f, w.now, FW_POWER_RELEASE) && strstr(w.f.err, "the boot failed") != NULL); /* no origins: power-cycle */
 }

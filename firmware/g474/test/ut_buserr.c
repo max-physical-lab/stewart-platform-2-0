@@ -7,6 +7,7 @@
 
 static uw w;
 
+#if FW_NB == 2
 static void one_bus_off_quiets_the_bus_only(void) {
     uw_init(&w);
     fw_bus_off(&w.f, 1.0, 1);
@@ -62,6 +63,7 @@ static void a_lost_stop_goes_again_a_lost_zero_is_a_fault_the_rest_is_checked_el
     fw_tx_lost(&w.f, 1.0, 0, &fr); /* an address that is not on that bus: nothing to resend */
     CHECK(w.n == n0);
 }
+#endif
 
 static void a_full_table_of_timed_steps_is_a_fault_not_a_step_forgotten(void) {
     uw_init(&w);
@@ -98,9 +100,13 @@ static void an_error_storm_on_both_buses_says_a_bounded_number_of_lines(void) {
 
 void ut_buserr(void) {
     an_error_storm_on_both_buses_says_a_bounded_number_of_lines();
-    a_lost_stop_goes_again_a_lost_zero_is_a_fault_the_rest_is_checked_elsewhere();
     a_full_table_of_timed_steps_is_a_fault_not_a_step_forgotten();
+#if FW_NB == 2
+    a_lost_stop_goes_again_a_lost_zero_is_a_fault_the_rest_is_checked_elsewhere();
     one_bus_off_quiets_the_bus_only();
     three_in_ten_seconds_fault_the_machine_slower_ones_do_not();
     a_cancelled_frame_frees_the_wire();
+#else
+    printf("ut_buserr: the two-bus cases not run: this machine has one bus\n");
+#endif
 }

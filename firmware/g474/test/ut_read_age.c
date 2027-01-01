@@ -2,6 +2,9 @@
  * whatever the port does to its requests. The case that broke it (bench 2026-11-26, legs 2 and 5 stalled 70-240 ms, ~6 a 100 s): a drive not
  * locked reads on the timer's slot, every `every` ticks, always at the same phase of the F5 pattern, and that phase is where the port's TX
  * FIFO is full: refused each time, the next try a whole `every` later, refused again. The test refuses the port at exactly that phase. */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_N == 6
 #include "ut.h"
 #include "ut_drive.h"
 
@@ -157,3 +160,6 @@ void ut_read_age(void) {
     a_silent_leg_does_not_starve_its_bus();
     a_muted_acquiring_leg_does_not_stagger_its_bus();
 }
+#else
+UT_NOT_RUN(ut_read_age, "six legs (the Stewart's numbers)")
+#endif

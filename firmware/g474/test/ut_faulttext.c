@@ -1,5 +1,8 @@
 /* The texts the core writes for a power-up and for a fault: the console's `U` line (fw_log_up: ms after the switch-on, a long's whole range) and
  * the fault text, which keeps its newest causes and an ambiguous leg when it is full (fw_say). Split from ut_powerup.c (#544). */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_N == 6
 #include <string.h>
 
 #include "fw_log.h"
@@ -56,3 +59,6 @@ void ut_faulttext(void) {
     a_full_fault_text_drops_its_oldest_causes_and_keeps_an_ambiguous_leg_and_the_newest();
     legs_that_fail_for_one_reason_are_one_cause_that_names_all_of_them();
 }
+#else
+UT_NOT_RUN(ut_faulttext, "six legs (the Stewart's numbers)")
+#endif

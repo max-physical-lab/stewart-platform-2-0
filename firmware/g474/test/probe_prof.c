@@ -1,6 +1,9 @@
 /* #939: the HAL_PROF build of the core (`make probe`): the same stalled scenario as firmware/g474/test/ut_probe.c with the hooks in, implemented here as hal_prof.c does (the arithmetic is firmware/g474/include/hal_skip.h's),
  * so the probe is shown to fill the two timing fields and to leave what the core sends as it was. */
 #include <stdio.h>
+#include "fw_cfg.h"
+#if FW_N == 6
+#include <stdio.h>
 
 #include "hal_skip.h"
 
@@ -49,3 +52,9 @@ int main(void) {
     printf("%d checks, %d failed\n", ut_checks, ut_failures);
     return ut_failures ? 1 : 0;
 }
+#else
+int main(void) {
+    puts("probe: not run on this machine: needs six legs");
+    return 0;
+}
+#endif

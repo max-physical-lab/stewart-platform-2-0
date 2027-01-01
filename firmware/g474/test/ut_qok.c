@@ -1,6 +1,9 @@
 /* B3, a leg whose crank angle is unknown (qok bit 0: its drive was found enabled at power-up, its q is relative to that pose):
  * STATUS reports no pose for it, Enable is refused from off and from stopped without a frame leaving, and a TARGET is not a
  * crank angle for it (a fault, the targets held). */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_N == 6
 #include <string.h>
 
 #include "ut.h"
@@ -76,3 +79,6 @@ void ut_qok(void) {
     enable_is_refused_while_a_leg_has_no_crank_angle();
     a_target_is_a_fault_when_a_leg_has_no_angle();
 }
+#else
+UT_NOT_RUN(ut_qok, "six legs (the Stewart's numbers)")
+#endif

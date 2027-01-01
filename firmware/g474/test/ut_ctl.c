@@ -3,6 +3,9 @@
  * F7s (one per drive), the third filled the 16-frame queue, and "internal: the control-frame queue is full" latched a fault that
  * no Clear could undo. Now one F7 waits per drive, a full queue sheds F5 heartbeats before anything else, and a Stop is never
  * refused for room. */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_N == 6
 #include <string.h>
 
 #include "ut.h"
@@ -86,3 +89,6 @@ void ut_ctl(void) {
     a_full_queue_sheds_heartbeats_and_takes_the_stop();
     a_queue_of_only_commands_is_the_last_resort_fault();
 }
+#else
+UT_NOT_RUN(ut_ctl, "six legs (the Stewart's numbers)")
+#endif

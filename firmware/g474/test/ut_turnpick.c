@@ -2,6 +2,9 @@
  * (never reset); 0x31 counts from the shaft at the drive's last 0x92, and from where the shaft stood when the drive restarted (its supply
  * cut: 0x31 at 0 again while the core's c is the old one). Signs -1 and +1, a q_ref below the window, the quarter-turn ambiguity band, a
  * reply between give-ups that is already the restarted 0x31, two no-reply faults in a row, and what a leg with no angle may not do. */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_N == 6
 #include <math.h>
 #include <string.h>
 
@@ -402,3 +405,6 @@ void ut_turnpick(void) {
     static const double FRACS[] = {0.0, 0.2, -0.2, 0.24, -0.24, 0.26, -0.26, 0.3, -0.3, 0.49, -0.49, 0.51, -0.51};
     for (size_t k = 0; k < sizeof FRACS / sizeof FRACS[0]; k++) the_quarter_turn_band(FRACS[k]);
 }
+#else
+UT_NOT_RUN(ut_turnpick, "six legs (the Stewart's numbers)")
+#endif

@@ -3,6 +3,9 @@
  * landing, read their landing). So silence takes the angles away (qok 0) and keeps the last q as the reference; the POWER reboot that finds them
  * again takes the 0x35 residue and picks its whole turn by continuity with that reference, not from the CONFIG window (right only near the pose
  * it was made at: leg 3 at q = +1.4 deg reads a whole turn low in the window [-22.5, 0)). A boot with no reference is still the window. */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_N == 6
 #include <math.h>
 #include <string.h>
 
@@ -142,3 +145,6 @@ void ut_continuity(void) {
     the_reboot_that_takes_the_angles_again_picks_the_turn_by_continuity();
     a_leg_that_never_had_an_angle_has_no_reference();
 }
+#else
+UT_NOT_RUN(ut_continuity, "six legs (the Stewart's numbers)")
+#endif

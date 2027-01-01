@@ -1,6 +1,9 @@
 /* LOG! (firmware/g474/core/fw_diag.c) with the largest counters the fields hold (ten digits) and six legs. Every buffer is malloc'd at exactly the size
  * given, so AddressSanitizer (CFLAGS=-fsanitize=address,undefined make test) reports any byte written past it. At every size the text stays
  * inside the buffer and the terminator "LOG end\n" ends it; at the board's size all six legs are whole. */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_N == 6
 #include <stdlib.h>
 #include <string.h>
 
@@ -275,3 +278,6 @@ void ut_diag(void) {
     the_averages_are_right_past_2_32_cycles();
     a_text_longer_than_the_queue_is_not_lost_when_it_goes_out_by_pieces();
 }
+#else
+UT_NOT_RUN(ut_diag, "six legs (the Stewart's numbers)")
+#endif

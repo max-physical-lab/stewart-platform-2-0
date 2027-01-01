@@ -22,7 +22,7 @@ from hw.can import buses
 from . import lib as c
 from host.base.linkvocab import ACTIONS, POWER_STATES
 from .drivelink import Q, DriveLink, Supply
-from .plants import N, CrudePlant, Plant
+from .plants import CrudePlant, Plant
 from .record import Record, record
 
 FAULTS = ("mute", "frozen_f5")  # the attributes of DriveLink; `trip` and `lose_enable` are acts
@@ -43,6 +43,9 @@ UP_END_RANGE = (
     UP_ENABLE[0] + UP_GAP[0],
     UP_ENABLE[1] + UP_GAP[1],
 )  # s from the supply: the span in which a power-up ends (what a test waits past)
+# by machine: UP_ANSWER, UP_ENABLE, UP_GAP. The gimbal's, measured on the real machine 2027-01-02: silent until 0.90 s after its
+# supply, 0x3A first says 1 at 1.07 s, the power-up ends at 2.75-2.76 s.
+UP = {"stewart": (UP_ANSWER, UP_ENABLE, UP_GAP), "gimbal": ((0.89, 0.91), (1.06, 1.08), (1.68, 1.69))}
 UP_SEED = 0x5057  # (their draws are their own stream: the reply lateness's draws do not move)
 # A frame nobody acknowledges (no drive on its bus has its supply: the first 0.79 s after the switch goes on, #522) is retransmitted by the
 # controller and holds the FIFO behind it; the port cancels a FIFO stuck this long (firmware/g474/machines/stewart/board.h BOARD_TX_STUCK_S, hal_can_irq.c).
@@ -129,12 +132,14 @@ class World:
         None: every one). refuse: {(leg, code)}: that drive answers the write of that code with status 0. regs: per leg, the settings
         registers a drive starts from (default: FACTORY, as shipped; a caller may give one a previous boot wrote, shared across worlds)."""
         self.log: Record = record(keep) if log is None else log
-        self.p = plant(self.log) if plant else CrudePlant(abs0, clocks, theta0, self.log)
+        self.m: c.Machine = getattr(fw, "machine", None) or c.machine()
+        self.p = plant(self.log) if plant else CrudePlant(abs0, clocks, theta0, self.log, ratio=np.array(self.m.ratio))
         self.buses = buses()
         self.wlog: Record = record(keep)
         tap(self.buses, self.wlog)
-        self.addr = list(addr) if addr else list(range(1, N + 1))
+        self.addr = list(addr) if addr else list(range(1, self.m.n + 1))
         self.believed = list(believed) if believed else list(self.addr)
+        self.asked: np.ndarray | None = None  # the last frame a caller's stream sent (rad by drive)
         self.sent: Record = record(keep)  # (bus, address, command byte) of every frame the firmware sent
         self.fw = fw
         if cal is not None:
@@ -154,9 +159,9 @@ class World:
             self._pin_now()
         )  # the motor supply's pin as the firmware last drove it (None: a firmware with no pin, the bare core)
         self.refuse = set(refuse)
-        self.regs = regs if regs is not None else [dict(FACTORY) for _ in range(N)]
-        self.unsolicited = [0] * N  # frames a drive sent that no request of the firmware asked for
-        self.writes = [0] * N  # settings written, by leg
+        self.regs = regs if regs is not None else [dict(FACTORY) for _ in range(self.m.n)]
+        self.unsolicited = [0] * self.m.n  # frames a drive sent that no request of the firmware asked for
+        self.writes = [0] * self.m.n  # settings written, by leg
 
     # ---- the buses: what the firmware sent reaches the drive; what it answers goes back ----
     def emit(self) -> None:
@@ -180,7 +185,9 @@ class World:
 
     def _acked(self, bus: int) -> bool:
         """A drive on `bus` has its supply: its controller acknowledges every frame, whoever it is addressed to."""
-        return any(self.p.drives[leg].supply is not Supply.DARK for leg in range(N) if (self.addr[leg] - 1) // 3 == bus)
+        return any(
+            self.p.drives[leg].supply is not Supply.DARK for leg in range(self.m.n) if (self.addr[leg] - 1) // self.m.per_bus == bus
+        )
 
     def _set_tec(self, bus: int, tec: int) -> None:
         self.tec[bus] = tec
@@ -227,7 +234,7 @@ class World:
         return float(self.rng.uniform(2e-4, 1e-3) if self.rng.random() < tail else abs(self.rng.normal(0.0, sigma)))
 
     def reply(self, leg: int, payload: bytes | Callable[[], bytes]):
-        bus = self.buses[(self.addr[leg] - 1) // 3]
+        bus = self.buses[(self.addr[leg] - 1) // self.m.per_bus]
 
         def served(ts):
             body = payload() if callable(payload) else payload
@@ -364,15 +371,16 @@ class World:
         off again meanwhile ends the power-ups under way."""
         self._supply += 1
         gen = self._supply
+        up_answer, up_enable, up_gap = UP[self.m.name]
         for dv in self.p.drives:
             dv.cut()
             if not on:
                 continue
             t = self.p.t
-            t_enabled = t + self._up.uniform(*UP_ENABLE)
-            dv._at(t + self._up.uniform(*UP_ANSWER), lambda th, dv=dv: gen == self._supply and dv.answers())
+            t_enabled = t + self._up.uniform(*up_enable)
+            dv._at(t + self._up.uniform(*up_answer), lambda th, dv=dv: gen == self._supply and dv.answers())
             dv._at(t_enabled, lambda th, dv=dv: gen == self._supply and dv.found_enabled(th))
-            dv._at(t_enabled + self._up.uniform(*UP_GAP), lambda th, dv=dv: gen == self._supply and dv.powered(th))
+            dv._at(t_enabled + self._up.uniform(*up_gap), lambda th, dv=dv: gen == self._supply and dv.powered(th))
 
     def step(self):
         t = self.now = self.p.t
@@ -404,7 +412,7 @@ class World:
     def snap(self) -> dict:
         fw, g = self.fw, self.fw.get
         st = fw.status(self.p.t)
-        rng = range(N)
+        rng = range(self.m.n)
         return {
             "state": POWER_STATES[st["state"]],
             "fault": st["fault"] if st["has_fault"] else "",

@@ -4,6 +4,9 @@
  * its quiet time, then 0x92+F5 for a resync to stopped or F3 0 for a return to off), and after: the STATUS
  * state, each leg's drive on it, clearable and the fault text. The scripted drives answer what is asked;
  * a leg that re-enables after its 0x3D is flipped enabled at FW_REENABLE, as a real drive's 1.28-1.38 s does. */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_N == 6
 #include <math.h>
 #include <string.h>
 
@@ -220,3 +223,6 @@ void ut_clear(void) {
     RUN(the_clear_table);
     RUN(a_clear_while_clearing_is_refused);
 }
+#else
+UT_NOT_RUN(ut_clear, "six legs (the Stewart's numbers)")
+#endif

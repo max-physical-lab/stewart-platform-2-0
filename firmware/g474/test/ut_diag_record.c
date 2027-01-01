@@ -1,5 +1,8 @@
 /* The record of a follow fault's diagnosis (#1866; fw_core.h fw_diagrec, filled by fw_boot.c): what each register read, when it was asked and answered, how it
  * ended and what became of the leg; then fw_app.c's sending of it (FDIAG). When the reads go out and what the hold does is ut_follow_diag.c's. */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_N == 6
 #include <math.h>
 #include <string.h>
 
@@ -291,3 +294,6 @@ void ut_diag_record(void) {
     a_diagnosis_after_a_config_goes_up_like_any_other();
     a_diagnosis_still_to_go_up_outlives_a_config();
 }
+#else
+UT_NOT_RUN(ut_diag_record, "six legs (the Stewart's numbers)")
+#endif

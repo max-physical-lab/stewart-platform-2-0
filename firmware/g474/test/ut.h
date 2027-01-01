@@ -4,7 +4,14 @@
 #define UT_H
 #include <stdio.h>
 
-extern int ut_failures, ut_checks;
+extern int ut_failures, ut_checks, ut_not_run;
+
+/* a suite whose condition on the machine does not hold: counted and said, never silently absent */
+#define UT_NOT_RUN(fn, needs) \
+    void fn(void) { \
+        ut_not_run++; \
+        printf("%s: not run on this machine: needs " needs "\n", #fn); \
+    }
 
 #define CHECK(cond) \
     do { \
@@ -17,6 +24,7 @@ extern int ut_failures, ut_checks;
 
 #define CHECK_BYTES(a, b, n) CHECK(memcmp((a), (b), (n)) == 0)
 
+void ut_boards(void);
 void ut_codec(void);
 void ut_wire(void);
 void ut_config(void);

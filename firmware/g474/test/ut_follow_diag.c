@@ -2,6 +2,9 @@
  * (0x39 first, then 0x35, 0x32, 0x3E, 0x34, 0x90) are in or FW_DIAG_CAP has passed, so the 0x39 position error shows the lag the drive had (a hold F5 at its read position
  * first made it ~0 by construction). The scripted drive 2 stays where it reads whatever it is told (frozen), and answers the reads with the values set below.
  * The way out is an Enable that re-enables that leg alone (F3 0, F3 1, 0x92, F5 here) while the others hold; any other fault is resumed as before. */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_N == 6
 #include <stdlib.h>
 #include <string.h>
 
@@ -622,3 +625,6 @@ void ut_follow_diag(void) {
     RUN(enable_refuses_a_leg_the_core_does_not_hold);
     RUN(a_stale_enable_check_leaves_the_next_enable_alone);
 }
+#else
+UT_NOT_RUN(ut_follow_diag, "six legs (the Stewart's numbers)")
+#endif

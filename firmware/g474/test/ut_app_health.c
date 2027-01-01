@@ -1,5 +1,8 @@
 /* The HEALTH frame's tests (fw_app.c fw_app_report, fw_wire.c fw_wire_health): its counters and uptime, the ESP link's counts, the
  * ambiguity tail (the legs the host names) and the downlink drops a bad CRC leaves (#519). The rig is ut_app_fix.c. */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_N == 6
 #include <string.h>
 
 #include "fw_app.h"
@@ -149,3 +152,6 @@ void ut_app_health(void) {
     an_ambiguous_leg_is_named_in_the_health_field_the_host_reads();
     an_ambiguous_leg_is_named_after_the_fault_text_is_full_of_no_reply_causes();
 }
+#else
+typedef int ut_app_health_is_for_another_machine;
+#endif

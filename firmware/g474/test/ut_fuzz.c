@@ -1,6 +1,9 @@
 /* The leg lifecycle under random events (the port's side at the CAN exit: power commands, a drive that goes mute, frozen, tripped or
  * disabled, bus-off, a stuck frame, a USB silence). Every tick the invariants below are checked; a violation fails the unit test with
  * its seed and tick. Pure C, no bench: the drives are the scripted ones of ut_drive.h. */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_N == 6
 #include <stdio.h>
 
 #include "ut.h"
@@ -70,3 +73,6 @@ void ut_fuzz(void) {
     CHECK(bad == 0);
     CHECK(capped == 0); /* no run ended at the frame log's cap: every seed was looked at to its end */
 }
+#else
+UT_NOT_RUN(ut_fuzz, "six legs (the Stewart's numbers)")
+#endif

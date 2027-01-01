@@ -1,5 +1,8 @@
 /* #939: the skip probe only measures. Without HAL_PROF the hooks are empty; this runs the stalled scenario (firmware/g474/test/probe_scn.h) and checks the digest of every frame sent and
  * the skips against the values the HAL_PROF build must give as well (firmware/g474/test/probe_prof.c, `make probe`), and the arithmetic of the two timing fields (firmware/g474/include/hal_skip.h). */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_N == 6
 #include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -41,3 +44,6 @@ void ut_probe(void) {
     the_stalled_machine_is_what_the_probe_build_gives_too();
     the_two_timings_are_plain_differences();
 }
+#else
+UT_NOT_RUN(ut_probe, "six legs (the Stewart's numbers)")
+#endif
