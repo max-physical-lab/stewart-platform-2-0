@@ -4,7 +4,8 @@ from typing import Any, cast
 
 import pytest
 
-from host.client import cli, envelope
+from host.client import cli
+from hwc.client import envelope
 
 
 def test_a_ball_lying_on_a_held_plate_is_at_rest_though_its_contact_jitters_up_and_down():

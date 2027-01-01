@@ -168,7 +168,7 @@ def test_a_stop_is_answered_by_stopped_or_by_nothing_left_to_stop():
     """A Stop the hub took on a machine with nothing driven (released, or the motor supply off) is over at once: the board refuses it there and
     the state never becomes `stopped`; it used to wait out its whole timeout (30 s) and say the board did not stop. A driven or faulted machine
     still waits for `stopped`. Mutant: only `stopped` answers (the supply-off frame waits)."""
-    from host.client.powerwait import stop_answered
+    from hwc.client.powerwait import stop_answered
 
     assert stop_answered(frame("stopped", None))
     assert stop_answered(frame("off", None))

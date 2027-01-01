@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from host.client import keeper
+from hwc.client import keeper as hwc_keeper
 
 
 from firmware.g474 import target
@@ -583,8 +583,8 @@ def test_a_flash_under_way_when_a_person_takes_over_is_written_to_the_end(keep, 
     env, log, pending = _rig(tmp_path, f'echo "flash start" >> LOG\n{waits}\necho "flash done" >> LOG\n')
     for name, value in env.items():
         monkeypatch.setenv(name, value)
-    monkeypatch.setattr(keeper, "RENEW_S", 0.2)
-    monkeypatch.setattr(keeper, "END_S", 0.5)
+    monkeypatch.setattr(hwc_keeper, "RENEW_S", 0.2)
+    monkeypatch.setattr(hwc_keeper, "END_S", 0.5)
     hub = Hub(lost=lambda: "flash start" in _calls(log))
     image = _firmware_image(tmp_path / "fw.bin")
     assert keep(hub, "--", "sh", str(ROOT / "tools/fw-flash.sh"), str(image)) == REFUSED

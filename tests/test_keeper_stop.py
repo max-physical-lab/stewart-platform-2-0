@@ -10,6 +10,7 @@ import time
 import pytest
 
 from host.client import keeper
+from hwc.client import keeper as hwc_keeper
 
 
 def test_a_second_term_during_the_release_does_not_cut_it_short(monkeypatch):
@@ -23,7 +24,7 @@ def test_a_second_term_during_the_release_does_not_cut_it_short(monkeypatch):
     monkeypatch.setattr(keeper.Keeper, "take", lambda self, wait_s: None)
     monkeypatch.setattr(keeper.Keeper, "renew", lambda self: True)
     monkeypatch.setattr(keeper.Keeper, "release", release)
-    monkeypatch.setattr(keeper, "RENEW_S", 0.02)
+    monkeypatch.setattr(hwc_keeper, "RENEW_S", 0.02)
     monkeypatch.setenv(holding.env, "outer")  # (main sets it: put back after)
     before = signal.getsignal(signal.SIGTERM)
     threading.Timer(0.2, os.kill, (os.getpid(), signal.SIGTERM)).start()  # the first: the task is cancelled

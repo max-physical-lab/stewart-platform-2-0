@@ -2,6 +2,7 @@
 unless the command line says so. A fake Client: no server."""
 
 import json
+import time
 from typing import cast
 
 import pytest
@@ -9,7 +10,7 @@ import pytest
 from host.base.rigdata import rig_of_hello
 from host.client import cli
 from host.client.api import Client
-from host.client.envelope import Fail
+from hwc.client.envelope import Fail
 from space.scene import home_pose
 
 
@@ -265,7 +266,7 @@ def test_enable_waits_for_a_platform_still_settling():
 
 def test_watch_prints_digests_that_name_the_home_the_hub_told(fake, capsys, monkeypatch):
     """cli watch: each line is the digest read against the hub's own home (97e576c72), as `status` and a command's state say."""
-    monkeypatch.setattr(cli.time, "sleep", lambda s: None)
+    monkeypatch.setattr(time, "sleep", lambda s: None)
     home = home_pose().tolist()  # the hub's hello home is the built home pose (space/scene.py), not a copy of it
     monkeypatch.setattr(
         fake, "hello", lambda self: {"machine": "emu", "build": "0123456789abcdef", "rig": "platform", "home": home}

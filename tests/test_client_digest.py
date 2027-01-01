@@ -6,7 +6,8 @@ from typing import cast
 
 import pytest
 
-from host.client import cli, envelope
+from host.client import cli
+from hwc.client import envelope
 from host.client.api import Client
 from host.client.digest import PARK_THEN, STOPPED, digest
 from host.safety.boardstate import STATES

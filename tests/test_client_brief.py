@@ -3,9 +3,10 @@
 import json
 from typing import Any
 
-from host.client import envelope
-from host.client.brief import short
+from hwc.client import envelope
+from host.client.brief import BRIEF
 
+short = BRIEF.short
 LOOP = {"ticks": 1766, "overruns": 0, "max_ms": 0.9, "load1": 15.02, "valid": True, "why": None}
 READ = {
     "limit_ms": 100.0,
@@ -204,10 +205,10 @@ def test_a_compile_keeps_the_verdict_and_each_segments_error_and_the_advice_only
 
 def test_full_prints_the_whole_document(capsys):
     doc = {"ok": True, "verb": "status", "state": QUIET}
-    envelope.begin()
+    envelope.begin(short)
     envelope.keep_full(True)
     envelope.emit(doc)
     assert json.loads(capsys.readouterr().out) == doc
-    envelope.begin()
+    envelope.begin(short)
     envelope.emit(doc)
     assert "driver" not in json.loads(capsys.readouterr().out)["state"]

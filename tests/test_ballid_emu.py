@@ -15,7 +15,7 @@ from bench import inputs
 from control import ballid
 from evals.ballid import card_from_hub
 from host import client as hc
-from host.client.envelope import Fail
+from hwc.client.envelope import Fail
 from host.client.trials import run_trial
 
 from tests import built
