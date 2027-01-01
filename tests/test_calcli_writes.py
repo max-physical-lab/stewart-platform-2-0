@@ -48,7 +48,7 @@ def state(tmp_path, monkeypatch):
 
 def _hub_holds_the_port(path, pid: int | None = None) -> None:
     """Another live process (this one's parent, or `pid`) is the hub for `path`: its marker beside the calibration names it."""
-    CalStore(path).held_path().write_text(
+    CalStore(path).port.held_path().write_text(
         json.dumps(
             {
                 "pid": os.getppid() if pid is None else pid,
@@ -291,7 +291,7 @@ def test_the_relink_claims_before_each_open_and_releases_a_refused_try(tmp_path,
         assert live.session is fresh and live.spec.device == "/dev/cu.usbmodem9"
     finally:
         if live.port.serial_token is not None:
-            CalStore(path).release_serial(live.port.serial_token)
+            CalStore(path).port.release(live.port.serial_token)
 
 
 def test_a_store_opened_before_the_claim_is_refused_by_a_later_write(tmp_path):
@@ -331,7 +331,7 @@ def test_a_write_holding_the_lock_lands_before_the_hub_claim(tmp_path):
 
     def hub() -> None:
         try:
-            tokens.append(CalStore(path, lock_timeout=5).claim_serial("/dev/x", "host.server real:/dev/x"))
+            tokens.append(CalStore(path, lock_timeout=5).port.claim("/dev/x", "host.server real:/dev/x"))
             claimed.append(owner.read())
         except BaseException as e:
             errors.append(e)
@@ -358,7 +358,7 @@ def test_a_write_holding_the_lock_lands_before_the_hub_claim(tmp_path):
         ]  # the write landed, not refused
     finally:
         for tok in tokens:
-            CalStore(path).release_serial(tok)
+            CalStore(path).port.release(tok)
 
 
 def test_the_hub_claim_waits_for_a_write_that_holds_the_lock(tmp_path):
@@ -369,7 +369,7 @@ def test_the_hub_claim_waits_for_a_write_that_holds_the_lock(tmp_path):
     lock = CalStore(path).lock_path
     with flock(lock, 1.0, "a write in progress"):
         with pytest.raises(Conflict) as e:
-            CalStore(path, lock_timeout=0.05).claim_serial("/dev/x", "host.server real:/dev/x")
+            CalStore(path, lock_timeout=0.05).port.claim("/dev/x", "host.server real:/dev/x")
     assert e.value.kind == "locked" and owner.read() is None
 
     holding = threading.Event()
@@ -386,7 +386,7 @@ def test_the_hub_claim_waits_for_a_write_that_holds_the_lock(tmp_path):
     assert holding.wait(5)
     token = None
     try:
-        token = CalStore(path, lock_timeout=5).claim_serial("/dev/x", "host.server real:/dev/x")
+        token = CalStore(path, lock_timeout=5).port.claim("/dev/x", "host.server real:/dev/x")
         returned = time.monotonic()
         assert (
             released and returned >= released[0]
@@ -396,20 +396,20 @@ def test_the_hub_claim_waits_for_a_write_that_holds_the_lock(tmp_path):
     finally:
         t.join(5)
         if token is not None:
-            CalStore(path).release_serial(token)
+            CalStore(path).port.release(token)
 
 
 def test_the_hubs_own_writes_go_through_while_it_holds_the_port(tmp_path):
     path = tmp_path / "cal.json"
     seed_cal(calmodel.validate(GOOD), path)  # rev 1
-    token = CalStore(path).claim_serial(
+    token = CalStore(path).port.claim(
         "/dev/x", "host.server real:/dev/x"
     )  # this process is the hub: the note's pid is its own
     try:
         CalStore(path).update("host:rezero", "the hub's own", lambda d: d.update(turns=[0, 1, -2, 0, 0, 4]))
         assert CalStore(path).read()["rev"] == 2
     finally:
-        CalStore(path).release_serial(token)
+        CalStore(path).port.release(token)
 
 
 def test_the_fit_writers_are_refused_while_a_hub_holds_the_port(tmp_path):
@@ -468,7 +468,7 @@ def test_the_guard_does_not_depend_on_the_writers_environment(tmp_path):
     is refused there, and a different file with no marker passes."""
     path = tmp_path / "cal.json"
     seed_cal(calmodel.validate(GOOD), path)  # rev 1
-    token = CalStore(path).claim_serial("/dev/x", "host.server real:/dev/x")  # the hub: its marker names this process
+    token = CalStore(path).port.claim("/dev/x", "host.server real:/dev/x")  # the hub: its marker names this process
     other = tmp_path / "sim" / "calibration.json"
     seed_cal(calmodel.validate(GOOD), other)  # rev 1
     bare = {k: v for k, v in os.environ.items() if k not in ("SP2_STATE_DIR", "SP2_CALIBRATION")}
@@ -489,7 +489,7 @@ def test_the_guard_does_not_depend_on_the_writers_environment(tmp_path):
         assert CalStore(path).rev() == 1  # nothing landed on the hub's file
         assert calcli_restore(other).returncode == 0 and CalStore(other).rev() == 2
     finally:
-        CalStore(path).release_serial(token)
+        CalStore(path).port.release(token)
 
 
 def test_fwpin_refuses_live_hub_then_writes_after_release(tmp_path):
@@ -508,7 +508,7 @@ def test_fwpin_refuses_live_hub_then_writes_after_release(tmp_path):
     assert result.returncode == 1 and "NOT pinned" in result.stderr
     assert path.read_bytes() == before
     assert history() == original_history
-    store.held_path().unlink()
+    store.port.held_path().unlink()
     result = subprocess.run(command, cwd=paths.ROOT, capture_output=True, text=True, timeout=120)
     assert result.returncode == 0, result.stderr
     assert store.read()["meta"]["fw"] == "0x00001234"

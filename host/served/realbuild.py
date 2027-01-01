@@ -186,20 +186,21 @@ def _build(spec: machsel.MachineSpec, opening: Opening, emit, lease, twin: Twin)
     rig = rig_of()
     realwarm.models(rig, HOST_HZ)  # before the link opens: its tick starts with it
     progress.step(progress.OPEN)
-    # The port is claimed BEFORE Session.opened reads the calibration, under the calibration store's lock (CalStore.claim_serial): every write
+    # The port is claimed BEFORE Session.opened reads the calibration, under the calibration store's lock (PortClaim.claim): every write
     # is checked under that same lock (CalStore._refuse_if_held), so one either landed before the claim (this open reads it) or is refused.
     # Released on any failure.
-    token = None  # the claim's token (CalStore.claim_serial): the live session holds it, and whoever lets the port go passes it
+    # the claim's token (PortClaim.claim): the live session holds it, and whoever lets the port go passes it
+    token = None
     if spec.device is not None:
         try:
-            token = CalStore().claim_serial(spec.device, f"host.server {spec}")
+            token = CalStore().port.claim(spec.device, f"host.server {spec}")
         except Conflict as e:  # the calibration's lock stayed taken (a write under way): refused for now, the page retries as for a busy port
             raise machsel.MachineRefused(f"the calibration is being written; try again: {e}") from e
     try:
         s = Session.opened(spec, opening, twin)
     except BaseException as e:
         if token is not None:
-            CalStore().release_serial(token)
+            CalStore().port.release(token)
         if isinstance(
             e, LinkError
         ):  # the G474 is there but not ready (motor power off: no encoder reads): served absent with why, and
@@ -219,6 +220,6 @@ def _build(spec: machsel.MachineSpec, opening: Opening, emit, lease, twin: Twin)
             s.close()
         finally:
             if token is not None:
-                CalStore().release_serial(token)
+                CalStore().port.release(token)
         raise
     return live

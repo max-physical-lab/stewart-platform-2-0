@@ -8,7 +8,8 @@ from typing import Any, cast
 
 import pytest
 
-from host.cal.calstore import CalStore, Conflict
+from host.cal.calstore import Conflict
+from host.cal.heldmarker import PortClaim
 from host.served.livestate import LastWrites, PortClaimState, RecordingState, TrialState
 from host.served.reallive import RealLive
 from host.served.realsession import Session
@@ -43,7 +44,7 @@ def test_port_claim_state_queues_refused_release_and_retries_once(monkeypatch):
         if len(attempts) == 2:
             raise OSError("transient io")
 
-    monkeypatch.setattr(CalStore, "release_serial", flaky_release)
+    monkeypatch.setattr(PortClaim, "release", flaky_release)
     state.serial_token = "tok-1"
     state.let_go()
     assert state.serial_token is None

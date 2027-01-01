@@ -13,6 +13,7 @@ from typing import Any, cast
 import pytest
 
 from host.cal.calstore import CalStore, Conflict
+from host.cal.heldmarker import PortClaim
 from host.served import relink as relink_mod
 from host.served.reallive import RealLive
 from host.served.realsession import Session
@@ -102,7 +103,7 @@ def test_a_shutdown_during_a_demote_halts_the_relink_the_demote_makes(monkeypatc
     after the demote returns."""
     live = make_live()
     live.thread = cast(Any, SimpleNamespace(is_alive=lambda: True))  # the frames run: the demote would start its relink
-    live.port.serial_token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
+    live.port.serial_token = CalStore().port.claim("/dev/cu.usbmodem9", "host.server real:D6B0C1")
     opened: list = []
     monkeypatch.setattr(Session, "opened", classmethod(lambda cls, spec, opening, twin=None: opened.append(spec)))
     real_relink = relink_mod.Relink
@@ -149,14 +150,14 @@ def test_a_stop_during_the_claim_opens_nothing_and_the_claim_goes(monkeypatch):
     relink = relink_mod.Relink(live, live.spec, first=0.0)
     opened: list = []
     monkeypatch.setattr(Session, "opened", classmethod(lambda cls, spec, opening, twin=None: opened.append(spec)))
-    real_claim = CalStore.claim_serial
+    real_claim = PortClaim.claim
 
     def claim_then_halt(self, device, label):
         token = real_claim(self, device, label)
         relink.request_stop()  # stop() arrives during the claim
         return token
 
-    monkeypatch.setattr(CalStore, "claim_serial", claim_then_halt)
+    monkeypatch.setattr(PortClaim, "claim", claim_then_halt)
     relink.run()  # synchronous: the try runs here, and returns at its halt check
     assert opened == []  # nothing was opened
     assert live.absent and port_is_unmarked()
@@ -183,7 +184,7 @@ def test_a_shutdown_whose_close_raises_still_lets_the_port_go(caplog):
     log: list = []
     live = make_live()
     live.session = cast(Any, Fake(log, close_raises=True))  # a connected session, holding the port
-    live.port.serial_token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
+    live.port.serial_token = CalStore().port.claim("/dev/cu.usbmodem9", "host.server real:D6B0C1")
     live.end.shutdown()
     assert any(
         "closing the session failed: RuntimeError: close failed" in r.getMessage() for r in caplog.records
@@ -196,7 +197,7 @@ def test_a_demote_whose_close_raises_still_lets_the_port_go():
     log: list = []
     live = make_live()
     live.session = cast(Any, Fake(log, close_raises=True))
-    live.port.serial_token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
+    live.port.serial_token = CalStore().port.claim("/dev/cu.usbmodem9", "host.server real:D6B0C1")
     with pytest.raises(RuntimeError, match="close failed"):
         live.demote("the cable is pulled")
     assert log == ["closed"] and live.absent and live.port.serial_token is None
@@ -208,9 +209,9 @@ def test_a_release_the_store_cannot_make_stays_pending_and_a_retry_clears_it(mon
     pending (not lost, not raised), and a retry clears the marker and the note."""
     live = make_live()
     live.thread = cast(Any, SimpleNamespace(is_alive=lambda: True))
-    token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
+    token = CalStore().port.claim("/dev/cu.usbmodem9", "host.server real:D6B0C1")
     live.port.serial_token = token
-    real_release = CalStore.release_serial
+    real_release = PortClaim.release
     calls: list = []
 
     def first_refused(self, tok):
@@ -219,12 +220,12 @@ def test_a_release_the_store_cannot_make_stays_pending_and_a_retry_clears_it(mon
             raise Conflict("calibration busy: the lock stayed taken", "locked")
         return real_release(self, tok)
 
-    monkeypatch.setattr(CalStore, "release_serial", first_refused)
+    monkeypatch.setattr(PortClaim, "release", first_refused)
     live.demote("the cable is pulled", first=3600.0)  # must not raise; the relink's first try is an hour off
     relinks = [c for c in live.companions if isinstance(c, relink_mod.Relink)]
     assert len(relinks) == 1 and relinks[0].is_alive()  # started, and waiting
     assert live.absent and live.port.serial_token is None and live.port.pending_release == [token]
-    assert CalStore().held_path().exists()  # the marker is still there: the release is pending
+    assert CalStore().port.held_path().exists()  # the marker is still there: the release is pending
     live.retry_pending_release()
     assert live.port.pending_release == [] and port_is_unmarked()
     relinks[0].stop()
@@ -234,9 +235,9 @@ def test_two_retries_at_once_release_each_pending_claim_once(monkeypatch):
     """An old relink's retry (still running after its join timed out) can run beside the shutdown's retry. The second waits at the retry lock
     for the first, finds nothing left to release, and raises nothing: each pending claim is released once."""
     live = make_live()
-    token = CalStore().claim_serial("/dev/cu.usbmodem9", "host.server real:D6B0C1")
+    token = CalStore().port.claim("/dev/cu.usbmodem9", "host.server real:D6B0C1")
     live.port.pending_release.append(token)
-    real_release = CalStore.release_serial
+    real_release = PortClaim.release
     calls: list = []
     entered, proceed, reached = threading.Event(), threading.Event(), threading.Event()
     errors: list = []
@@ -254,7 +255,7 @@ def test_two_retries_at_once_release_each_pending_claim_once(monkeypatch):
         except BaseException as e:  # (a raise here is the failure this test is for)
             errors.append(e)
 
-    monkeypatch.setattr(CalStore, "release_serial", gated)
+    monkeypatch.setattr(PortClaim, "release", gated)
     live.port.retry_lock = cast(
         Any, SignalLock(reached, "retry-second")
     )  # (the second retry signals that it is at the lock)

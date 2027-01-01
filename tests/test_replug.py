@@ -134,11 +134,11 @@ def test_a_demoted_hub_lets_the_port_go_so_a_calibration_write_passes(tmp_path, 
     seed_cal(calmodel.validate(GOOD), path)  # rev 1
     closed: list = []
     live = connected_live(FakeMachine(), closed)
-    live.port.serial_token = CalStore(path).claim_serial(
+    live.port.serial_token = CalStore(path).port.claim(
         "/dev/cu.usbmodem11301", "host.server real:D6B0C1"
     )  # the hub's claim, as realbuild makes it
     assert _calcli_restore(path).returncode == 2  # held while connected
-    assert owner.read() is not None and CalStore(path).held_path().exists()
+    assert owner.read() is not None and CalStore(path).port.held_path().exists()
 
     live.session.machine.lost = "no status for 300 ms"
     monkeypatch.setattr(relink_mod.machsel, "resolve", resolves_to("/dev/cu.usbmodem11301"))
@@ -152,7 +152,7 @@ def test_a_demoted_hub_lets_the_port_go_so_a_calibration_write_passes(tmp_path, 
     assert relink_mod.Unplug(live).check() is True and live.absent
     assert closed == [("old", True)]
     assert (
-        owner.read() is None and not CalStore(path).held_path().exists()
+        owner.read() is None and not CalStore(path).port.held_path().exists()
     )  # the note and the marker went with the session
 
     done = _calcli_restore(path)
@@ -182,7 +182,7 @@ def test_a_stop_during_the_open_closes_the_session_and_lets_the_port_go(tmp_path
     relink.run()
     assert closed == [("fresh", True)]  # closed
     assert live.session is not fresh and live.spec.device == "/dev/cu.usbmodem11301"  # not adopted
-    assert owner.read() is None and not CalStore(path).held_path().exists()  # the claim went
+    assert owner.read() is None and not CalStore(path).port.held_path().exists()  # the claim went
 
 
 def test_a_link_down_whose_serial_resolves_to_another_port_is_taken_down_as_a_missing_device(monkeypatch):
