@@ -6,6 +6,8 @@ import { makePlan, modeNames, phoneGroups } from 'hwc/control/plan.js';
 import { ENABLING, OFF, ON, stateOf } from 'hwc/control/gate/powerstate.js';
 import { setPlainWords } from 'hwc/control/plain.js';
 import { setConfirmTable } from 'hwc/control/proto/confirm.js';
+import { setEndedWords } from 'hwc/control/routinefacts.js';
+import './poseaxes.js';
 
 const SOURCE = {
   // the Machine window: its state, what is wrong with it, the page's one E-stop: never off the desk
@@ -130,4 +132,6 @@ export { HELP_TEXT };
 
 // Every page of this machine imports this module, so both tables are in place before its first command or refusal.
 setPlainWords(PLAIN_WORDS);
+setEndedWords({ words: { 'still rolling': 'Finished, ball still rolling' },
+  broke: /^(because the machine left `on`|guard trip|the G474 holds|the daemon dropped|the camera stopped)/ });
 setConfirmTable(CONFIRM_TABLE);

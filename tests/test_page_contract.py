@@ -303,11 +303,11 @@ def test_every_page_read_of_a_hello_or_frame_key_is_in_the_contract(page_reads):
     ("file", "path"),
     [
         (
-            "web/control/power.js",
+            "hwc/control/power.js",
             "host.power.fault",
         ),  # web/control/page.js hands the frame to the card, which binds its power block (#811)
-        ("web/control/power/motor.js", "host.power.motor"),  # and on to another file's function
-        ("web/control/scriptcard.js", "host.script.elapsed"),  # a name bound to a nullable block
+        ("hwc/control/power/motor.js", "host.power.motor"),  # and on to another file's function
+        ("hwc/control/scriptcard.js", "host.script.elapsed"),  # a name bound to a nullable block
     ],
 )
 def test_the_scan_follows_an_alias_across_bindings_and_calls(page_reads, file, path):

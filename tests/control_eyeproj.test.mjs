@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { holdDraws, lensPx, ndcOf, pixelDir } from '../web/control/eyeproj.js';
+import { holdDraws, lensPx, ndcOf, pixelDir } from 'hwc/control/eyeproj.js';
 
 const cam = { resolution: [320, 240], fov_v_deg: 40, position: [0, -320, 140], up: [0, 0, 1], dir: [0, 0.36, -0.93], right: [1, 0, 0] };
 // a non-normalized dir and an up that is not perpendicular to it: three orthonormalizes both, pixelDir and ndcOf must agree with it

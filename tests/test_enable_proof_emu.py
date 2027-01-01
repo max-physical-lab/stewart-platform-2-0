@@ -89,6 +89,6 @@ def test_the_words_say_how_far_the_plate_goes():
     said = [
         next(v.summary for v in VERBS if v.name == "power.enable"),
         STATES["enabling"]["means"],
-        (ROOT / "web/control/power.js").read_text(),
+        (ROOT / "web/control/page.js").read_text(),
     ]
     assert [set(re.findall(r"(\d+) mm", x)) for x in said] == [{str(far)}] * 3, far

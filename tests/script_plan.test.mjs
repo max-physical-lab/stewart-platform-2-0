@@ -1,11 +1,12 @@
 // The routines page's compile loop (web/control/script/compileloop.js): an edit is compiled once the hands rest, only the newest ask's answer is shown, a
 // superseded ask ends nothing, an interrupted one is asked again once, a refused one is an answer with its reason, and an answer to a form that has since
 // been edited is not the form's. The clock is the test's: no timer runs.
+import '../web/control/poseaxes.js'; // this machine's pose axes (hwc/control/axes.js)
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { useVerbRows } from './control_rows.mjs';
 import { noAsk } from './wire_ask.mjs';
-import { makePlan } from '../web/control/script/compileloop.js';
+import { makePlan } from 'hwc/control/script/compileloop.js';
 import { inflight } from 'hwc/control/proto/inflight.js';
 
 useVerbRows();

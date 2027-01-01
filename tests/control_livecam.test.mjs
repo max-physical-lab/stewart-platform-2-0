@@ -10,7 +10,7 @@ globalThis.MutationObserver ??= class { observe() {} }; // hwc's token() watches
 const drawn = [];
 const proto = document.createElement('canvas').constructor.prototype;
 proto.getContext = function getContext() { return new Proxy({}, { get: (_, k) => (k === 'drawImage' ? (...a) => drawn.push(a) : () => {}), set: () => true }); };
-const { liveCam } = await import('../web/control/panels/livecam.js');
+const { liveCam } = await import('hwc/control/panels/livecam.js');
 const { policy } = await import('hwc/control/policy.js');
 
 const enc = new TextEncoder();

@@ -1,13 +1,9 @@
-// The target pose as a translucent second machine: every part that moves
-// with the platform (plate, mounts, legs; not the frame or the gearbox
-// internals), one see-through material in the --stage-ghost token color, no
-// shadows. The real model shows where the simulated platform is; the ghost
-// shows where it is told to go. A pure renderer: what to show is decided
-// elsewhere, and there is no IK here (CLAUDE.md rule 6).
+// The target pose as a ghost (hwc/control/ghost.js): every part that moves with the platform (plate, mounts, legs; not the frame or
+// the gearbox internals). What to show is decided elsewhere, and there is no IK here (CLAUDE.md rule 6).
 //   show({plate, legs}): the plate and its bolted mounts at a pose
 //     (placement.js bolted: a function of the pose alone), the legs (crank …
 //     fork) on the host's joints, or none (null). The Target sliders' ghost
-//     (web/control/target.js decides what: the legs the host answered, or the
+//     (hwc/web/control/target.js decides what: the legs the host answered, or the
 //     last that closed while a sure pose is being asked, or none).
 //   place(pose, joints): the host's target with its joints (frames'
 //     host.targetJoints, a run's setpoint_joints); the same again draws nothing.
@@ -16,33 +12,17 @@
 // One mesh per rigid body (the plate, each leg's crank … mount: 37 draw calls
 // instead of 145), since the parts of a body share one placement (checked
 // when the ghost is built).
-import { token } from 'hwc/shared/tokens.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { ghostBodies } from 'hwc/control/ghost.js';
 import { bolted, chain, jointState } from '../shared/kin/placement.js';
 import { JOINTS_PER_LEG, POSE_DOF } from './common.js';
 
-const OPACITY = 0.28;
-
-export function makeGhost(app, { token: tok = '--stage-ghost', name = 'ghost', order = 2 } = {}) {
-  const { v, rig, parts } = app, { THREE } = v;
+export function makeGhost(app, options) {
+  const { v, rig, parts } = app;
   const MOUNT = rig.bodies.length - 1; // the last chain body, bolted to the plate
   if (rig.bodies[MOUNT] !== 'mount')
     throw new Error(`ghost: the chain's last body is ${rig.bodies[MOUNT]}, not the mount`);
-  const bodies = [{ ids: rig.platform.ids }, ...rig.legs.flatMap((g, i) => rig.bodies.map((b, k) => ({ ids: g.bodies[b], i, k })))];
-  // the parts' geometry (CAD coordinates) merged: position, normal, index
-  const merged = (ids) => {
-    const g = mergeGeometries(ids.map((id) => {
-      const src = parts.byId.get(id).geometry, out = new THREE.BufferGeometry();
-      if (!src.index || !src.attributes.normal)
-        throw new Error(`ghost: part ${id} has no index or normals`);
-      out.setAttribute('position', src.attributes.position);
-      out.setAttribute('normal', src.attributes.normal);
-      return out.setIndex(src.index);
-    }));
-    if (!g)
-      throw new Error(`ghost: parts ${ids} cannot be merged`);
-    return g; // the display model's geometry as it is: a coarser copy here cost a simplifier pass at every page load (#488)
-  };
+  const bodies = [{ ids: rig.platform.ids }, ...rig.legs.flatMap((g, i) => rig.bodies.map((b, k) =>
+    ({ ids: g.bodies[b], group: k < MOUNT ? 'legs' : undefined, i, k })))]; // legs: crank … fork, the host's joints
   // a body drawn as one mesh must move as one: every part on its first part's placement
   const { place: home } = jointState(rig, new Array(POSE_DOF).fill(0), rig.legs.map(() => new Array(JOINTS_PER_LEG).fill(0)));
   for (const { ids } of bodies) {
@@ -50,43 +30,17 @@ export function makeGhost(app, { token: tok = '--stage-ghost', name = 'ghost', o
     if (odd !== undefined)
       throw new Error(`ghost: part ${odd} does not move with part ${ids[0]}`);
   }
-  const material = new THREE.MeshStandardMaterial({ color: token(tok), roughness: 0.4, metalness: 0,
-    transparent: true, opacity: OPACITY, depthWrite: false });
-  const root = new THREE.Group(), legs = new THREE.Group(); // legs: crank … fork, the host's joints
-  root.name = name;
-  legs.name = `${name}-legs`;
-  root.add(legs);
-  let plate = null;
-  const mounts = [], links = []; // links[i][k]: leg i's chain body k < MOUNT
-  for (const b of bodies) {
-    const m = new THREE.Mesh(merged(b.ids), material);
-    m.matrixAutoUpdate = false;
-    m.renderOrder = order; // after the opaque model
-    if (b.i === undefined)
-      plate = m;
-    else if (b.k === MOUNT)
-      mounts[b.i] = m;
-    else (links[b.i] ??= [])[b.k] = m;
-    (b.i === undefined || b.k === MOUNT ? root : legs).add(m);
-  }
-  v.scene.add(root);
-  v.stage.watchTheme(() => {
-    material.color.set(token(tok));
-    v.render();
-  });
+  const ghost = ghostBodies(v, parts, bodies, options);
+  const mesh = (i, k) => 1 + i * rig.bodies.length + k; // the index in bodies of leg i's chain body k
 
-  const put = (m, { R, t }) => {
-    m.matrix.set(R[0], R[1], R[2], t[0], R[3], R[4], R[5], t[1], R[6], R[7], R[8], t[2], 0, 0, 0, 1);
-    m.matrixWorldNeedsUpdate = true;
-  };
   function drawPlate(pose) {
     const b = bolted(rig, pose);
-    put(plate, b.plate);
-    b.mounts.forEach((T, i) => put(mounts[i], T));
+    ghost.put(0, b.plate);
+    b.mounts.forEach((T, i) => ghost.put(mesh(i, MOUNT), T));
   }
   const drawLegs = (joints) => rig.legs.forEach((g, i) => chain(g, joints[i]).forEach((T, k) => {
     if (k < MOUNT)
-      put(links[i][k], T);
+      ghost.put(mesh(i, k), T);
   }));
   const same = (a, b) => !!a && b.length === a.length && b.every((x, k) => x === a[k]);
 
@@ -95,7 +49,7 @@ export function makeGhost(app, { token: tok = '--stage-ghost', name = 'ghost', o
     drawPlate(plate);
     if (joints)
       drawLegs(joints);
-    legs.visible = !!joints;
+    ghost.groups.legs.visible = !!joints;
     v.render();
   }
   // The host's target with its joints (6×6 rad; null: it does not close, the
@@ -108,9 +62,5 @@ export function makeGhost(app, { token: tok = '--stage-ghost', name = 'ghost', o
     placed = { pose: [...pose], joints };
   }
 
-  const visible = (on) => {
-    root.visible = on;
-    v.render();
-  };
-  return { show, place, visible, shown: () => root.visible };
+  return { show, place, visible: ghost.visible, shown: ghost.shown };
 }

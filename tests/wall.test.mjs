@@ -1,7 +1,7 @@
 // A slider pose sure to close without asking the host (web/control/wall.js).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { inWall } from '../web/control/wall.js';
+import { inWall } from 'hwc/control/wall.js';
 
 const walls = { pose: [0, 0, 10, 0, 0, 0], lo: [-20, -15, -5, -8, -8, -30], hi: [25, 15, 40, 8, 8, 30] };
 

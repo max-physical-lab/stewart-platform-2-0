@@ -17,24 +17,25 @@
 // console fixed at the top right (console.js: the machine, who drives, E-stop, modes, a sim's time and world): controls (light cards: Machine, Target, Script, Pitcher, Disturb),
 // instruments (dark panels: Pose · Cranks, Drives, Tracking, Ball, Camera); every time chart reads one feed (chart/timechart.js).
 import { makeBall } from '../shared/ball.js';
+import { GHOST } from '../shared/inspect.js';
 import { makeConsole } from 'hwc/control/console.js';
 import { frameIn, orbit } from 'hwc/operator/camera.js';
 import { makeCatch } from './catch/view.js';
 import { makeFeed } from 'hwc/control/chart/timechart.js';
 import { makeDisturb } from './disturb/view.js';
-import { attachDrag } from './drag.js';
+import { attachDrag } from 'hwc/control/drag.js';
 import { makeGhost } from './ghost.js';
 import { hubSwitch } from 'hwc/control/hubswitch.js';
 import { ask } from '../shared/inspect.js';
-import { showParts } from './showparts.js';
+import { showParts } from 'hwc/control/showparts.js';
 import { makeLease } from 'hwc/control/lease.js';
 import { machinePill } from 'hwc/control/machinepill.js';
 import { adoptHello, lockModes, modeList, newer } from 'hwc/control/modebar.js';
 import { createGate, gateFacts } from 'hwc/control/gate/gate.js';
 import { ON, UNKNOWN, machineOn, stateOf, stateValue } from 'hwc/control/gate/powerstate.js';
 import { modeSwitch } from 'hwc/control/modeswitch.js';
-import { poseControl } from './posecontrol.js';
-import { movePanel } from './move.js';
+import { poseControl } from 'hwc/control/posecontrol.js';
+import { movePanel } from 'hwc/control/move.js';
 import { followPanel } from 'hwc/control/follow.js';
 import { pauseControl } from 'hwc/control/pause.js';
 import { consoleRefusal, makeRefusals } from 'hwc/control/refusals.js';
@@ -47,10 +48,10 @@ import { BUS, layoutOf } from './plan.js';
 import { byLeg } from './frameq.js';
 import { instrumentsPanel } from './panels/instruments.js';
 import { library, libraryMenu } from 'hwc/control/library.js';
-import { palette } from './palette.js';
-import { attachPick } from './pick.js';
+import { palette } from 'hwc/control/palette.js';
+import { attachPick } from 'hwc/control/pick.js';
 import { makeRouter } from 'hwc/control/pointer.js';
-import { posePanel } from './pose.js';
+import { posePanel } from 'hwc/control/pose.js';
 import { show } from 'hwc/ui/format.js';
 import { heldWords, setWords, words } from 'hwc/control/hostwords.js';
 import { errorWords, log } from 'hwc/control/plain.js';
@@ -58,7 +59,7 @@ import { calibrateButton, calibrating, dismissButton, failureOf, holdOf, lost, o
 import { icon } from './disturb/gicons.js';
 import { THEME_KEY } from '../shared/theme-key.js';
 import { powerCard } from 'hwc/control/power.js';
-import { scriptCard } from './scriptcard.js';
+import { scriptCard } from 'hwc/control/scriptcard.js';
 import { askRanges, goalOf } from 'hwc/control/sync.js';
 import { createModeController, isSlider } from 'hwc/control/state/modeController.js';
 import { createTargetController } from 'hwc/control/state/targetController.js';
@@ -68,9 +69,9 @@ import { has, targetHint } from './status.js';
 import { viewCube } from 'hwc/operator/viewcube.js';
 import { makeDesk } from 'hwc/control/win/desk.js';
 import { phoneShell } from 'hwc/control/win/phone.js';
-import { fanPanel } from './panels/fan.js';
-import { recorderPanel } from './panels/recorder.js';
-import { makePlayback, replaying } from './playback/index.js';
+import { fanPanel } from 'hwc/control/panels/fan.js';
+import { recorderPanel } from 'hwc/control/panels/recorder.js';
+import { makePlayback, replaying } from 'hwc/control/playback/index.js';
 import { hubTarget } from 'hwc/control/hubtarget.js';
 import { busFrom } from 'hwc/control/bus.js';
 import { createPageState } from 'hwc/control/state/pageState.js';
@@ -136,7 +137,9 @@ export function build(app, link, first) {
     why: () => (slider(modeOf()) ? sendWhy() : 'Drag edits the target in Stream or Move mode'), say: (m) => bar?.say(m) });
   router.onCancel(() => W.get('target').cancel()); // Escape: a pending Go is dropped, never sent (the target window's cancel)
   let pick = null; // build()'s own, late-bound: attachPick needs partView.show (showparts.js), whose callback reads pick only after it is attached
-  const partView = showParts(app, { onShow: () => pick?.sync() });
+  const partView = showParts(app, { ghost: GHOST, onShow: () => pick?.sync(), options: [
+    ...app.rig.legs.map((_, i) => [`legs/leg_${i}`, `leg ${i}`]), ['platform', 'moving plate'],
+    ['frame', 'frame'], ['legs/*/drive', 'drives (motor + gearbox)']] });
   const script = scriptCard(link.send, gate, targetReason.lane(2, { visible: () => modeOf() === 'script' }), (n) => playback.enter(n));
   const sw = modeSwitch({ modes: has('mode') ? modeList(first) : [], onMode: (m) => setMode(m) }); // the host's modes, at the top of Pose control; none on a rig without the mode row
   const sim = (action, values = {}) => cmd.run(link.send, 'sim', action, values, (r) => refusals.refused(r)); // the simulated world's
@@ -149,7 +152,7 @@ export function build(app, link, first) {
   document.addEventListener('keydown', pal.shortcut);
   const { timeline, drives, camera: camPanel, sample } = instrumentsPanel(desk, app, feed, first, { machine: power, disturbs, catcher }); // panels/instruments.js
   pick = attachPick(app, router, { show: partView.show, shown: partView.shown });
-  attachDrag(app, camera, router, { active: () => slider(modeOf()) && !sendWhy(), streaming: () => modeOf() === 'stream', pose: () => pose.pose(),
+  attachDrag(app, camera, router, { part: app.rig.platform, active: () => slider(modeOf()) && !sendWhy(), streaming: () => modeOf() === 'stream', pose: () => pose.pose(),
     // the drag streams every pointer pose itself, then follow(p, sent): sent, the host has it (target.js streams it
     // no more); not sent (paused), the page leads and a resume tells it; the walk along the wall is the host's
     onDrag: (p) => {
@@ -388,7 +391,7 @@ export function build(app, link, first) {
   };
   const bus = busFrom(BUS, steps); // the order and stages: BUS (window/registry.js)
   // a recording played in place (web/control/playback/): its frames go through the bus's view steps; the plate, the ball and the ghost are the recording's meanwhile
-  playback = makePlayback({ bus, store, feed, origin: () => hubTarget.origin(), say: (t) => power.alert(t),
+  playback = makePlayback({ bus, store, feed, schema: 'sp2.playframes/1', origin: () => hubTarget.origin(), say: (t) => power.alert(t),
     hooks: { enter: () => {
       ghost.visible(false);
       ball?.set(null);

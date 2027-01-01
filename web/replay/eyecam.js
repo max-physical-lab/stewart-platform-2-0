@@ -5,7 +5,7 @@
 // is open are remembered in this browser (a convenience: it works without).
 // The control page puts the same picture in a window of its desk instead
 // (web/control/panels/camera.js).
-import { eyeView } from '../control/eyeview.js';
+import { eyeView } from 'hwc/control/eyeview.js';
 import { el, settled, shut } from 'hwc/control/ui.js';
 import { store } from 'hwc/ui/dom.js';
 

@@ -15,7 +15,7 @@ window.matchMedia ??= () => ({ matches: false, addEventListener() {} });
 let seen = null; // the panel's IntersectionObserver callback and its target
 globalThis.IntersectionObserver = class { constructor(fn) { seen = { fn }; } observe(node) { seen.node = node; } unobserve(node) { if (seen.node === node) seen.node = null; } };
 
-const { cameraPanel } = await import('../web/control/panels/camera.js');
+const { cameraPanel } = await import('hwc/control/panels/camera.js');
 
 const cam = { model: 'DECXIN', resolution: [320, 240], fov_v_deg: 40, position: [0, -320, 140], up: [0, 0, 1], dir: [0, 0.36, -0.93], right: [1, 0, 0] };
 function app() {

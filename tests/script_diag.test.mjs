@@ -1,8 +1,9 @@
 // What the page says of a compiled routine (web/control/script/diag.js): within limits, too fast (a routine is never slowed: a Run would refuse it, and
 // the scale of its amplitudes that fits is named), and leaving the motion space.
+import '../web/control/poseaxes.js'; // this machine's pose axes (hwc/control/axes.js)
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { facts, verdict } from '../web/control/script/diag.js';
+import { facts, verdict } from 'hwc/control/script/diag.js';
 
 const base = { duration: 12, n: 1201, dt_us: 10_000, peak: [5, 0, 3, 0, 0, 0], roundtrip: 0.0004, plot: null,
   check: { bad: null, peak: 120, cap: 300, k: 1, accel: 2000, accelCap: 4943, ampMax: 1 } };

@@ -7,7 +7,7 @@ import { install } from 'hwc/test-dom.mjs';
 
 install();
 const { modeSwitch } = await import('hwc/control/modeswitch.js');
-const { poseControl } = await import('../web/control/posecontrol.js');
+const { poseControl } = await import('hwc/control/posecontrol.js');
 const { reasonSlot } = await import('hwc/control/notice/index.js');
 const { setPlainWords } = await import('hwc/control/plain.js');
 const { PLAIN_WORDS } = await import('../web/control/plan.js');

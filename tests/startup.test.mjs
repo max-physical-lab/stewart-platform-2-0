@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { decodedTotal, fetchBytes, makeTally, parseJson } from 'hwc/shared/fetchbytes.js';
-import { makeStartup } from '../web/control/startup.js';
+import { makeStartup } from 'hwc/control/startup.js';
 
 const STAGES = [['a', 'A', 1], ['b', 'B', 3]];
 const clock = () => { const c = { t: 0, now: () => c.t }; return c; };

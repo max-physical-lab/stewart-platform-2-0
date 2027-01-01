@@ -1,3 +1,4 @@
+import '../web/control/poseaxes.js'; // this machine's pose axes (hwc/control/axes.js)
 import { reasonSlot } from 'hwc/control/notice/index.js';
 const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); // was tests/control_lane.mjs
 // The Move card's lines (web/control/move.js) on happy-dom: Go and what it waits for, the plan, the job's row (its planning, then the
@@ -13,7 +14,7 @@ import { beforeEach } from 'node:test';
 install();
 useVerbRows(); // the page's rows: Go is built from its row (cmd.run), as the page sends it
 beforeEach(() => inflight.clear()); // each test is a fresh page
-const { movePanel } = await import('../web/control/move.js');
+const { movePanel } = await import('hwc/control/move.js');
 
 function card({ up = true } = {}) {
   const sent = [], asked = [], line = { words: '', tone: '' };

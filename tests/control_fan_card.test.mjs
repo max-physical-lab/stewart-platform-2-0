@@ -10,7 +10,7 @@ install();
 let painted = []; // what waits for the next animation frame
 globalThis.requestAnimationFrame = (fn) => painted.push(fn);
 const frame = () => { const was = painted; painted = []; for (const fn of was) fn(); };
-const { fanPanel } = await import('../web/control/panels/fan.js');
+const { fanPanel } = await import('hwc/control/panels/fan.js');
 const { createGate } = await import('hwc/control/gate/gate.js');
 const { setVerbs, rowOf } = await import('hwc/control/verbmsg.js');
 const { cmd } = await import('hwc/control/proto/cmd.js');

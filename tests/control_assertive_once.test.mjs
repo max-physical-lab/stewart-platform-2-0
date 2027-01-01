@@ -11,7 +11,7 @@ import { mustSayOnce, assertiveIn } from './control_assertive.mjs';
 useVerbRows();
 install();
 const { powerCard, ARM_MS } = await import('hwc/control/power.js');
-const { scriptCard } = await import('../web/control/scriptcard.js');
+const { scriptCard } = await import('hwc/control/scriptcard.js');
 const { reasonSlot } = await import('hwc/control/notice/index.js');
 const { createGate } = await import('hwc/control/gate/gate.js');
 const { rowOf } = await import('hwc/control/verbmsg.js');

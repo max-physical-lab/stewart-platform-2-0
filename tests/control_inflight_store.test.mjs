@@ -1,3 +1,4 @@
+import '../web/control/poseaxes.js'; // this machine's pose axes (hwc/control/axes.js)
 import { reasonSlot } from 'hwc/control/notice/index.js';
 const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); // was tests/control_lane.mjs
 // The in-flight store's rules that the commands lean on (web/control/proto/inflight.js), on fake clocks: a frame confirms only what it
@@ -18,8 +19,8 @@ useVerbRows();
 const CLK = fakeClock();
 inflight.useClock(CLK);
 beforeEach(() => inflight.clear());
-const { scriptCard } = await import('../web/control/scriptcard.js');
-const { movePanel } = await import('../web/control/move.js');
+const { scriptCard } = await import('hwc/control/scriptcard.js');
+const { movePanel } = await import('hwc/control/move.js');
 const { pauseControl } = await import('hwc/control/pause.js');
 const { arrivalStamped } = await import('hwc/control/link.js');
 const click = (b) => b.dispatchEvent(new Event('click'));

@@ -15,7 +15,7 @@ globalThis.ResizeObserver = class { observe() {} };
 globalThis.MutationObserver = class { observe() {} }; // the tokens cache watches the theme (hwc tokens.js)
 window.matchMedia ??= () => ({ matches: false, addEventListener() {} });
 
-const { eyeView } = await import('../web/control/eyeview.js');
+const { eyeView } = await import('hwc/control/eyeview.js');
 
 // rig JSON's camera shape: a 4:3 sensor, fixed to the frame, looking down the plate
 const cam = { resolution: [320, 240], fov_v_deg: 40, position: [0, -320, 140], up: [0, 0, 1], dir: [0, 0.36, -0.93],

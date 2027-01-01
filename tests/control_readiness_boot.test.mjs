@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test, { mock } from 'node:test';
-import { importsOf } from './control_window_api.mjs'; // first: it installs the DOM the page's modules read at load
+import './control_window_api.mjs'; // first: it installs the DOM the page's modules read at load
 import { FIRST, makeApp, RIG } from './control_window_env.mjs';
 import { FakeSocket, sockets } from './control_fakes.mjs';
 import { readinessRouter } from 'hwc/control/earlyready.js';
@@ -88,10 +88,8 @@ test('after a reconnect a hello with a lower rev replaces the stale document (ad
 
 // start.js, run with the real page (page.js build) and the real line on a fake socket; only the 3D model, which needs WebGL, is handed in
 async function starter(boot) {
-  const src = readFileSync(new URL('../web/control/start.js', import.meta.url), 'utf8');
-  const names = { ...(await importsOf(src)), boot };
-  const text = src.slice(src.indexOf('export async function start(')).replace('export ', '');
-  return new Function(...Object.keys(names), `${text}\nreturn start;`)(...Object.values(names));
+  const { start } = await import('hwc/control/start.js');
+  return (build) => start(build, { boot });
 }
 const ready = (rev, missing = null) => ({ rev, modes: { idle: { ok: true, missing: [] }, balance: { ok: !missing, missing: missing ? [{ code: missing }] : [] } } });
 const hello = (readiness) => ({ ...FIRST, type: 'hello', you: 1, power: 'on', verbs: VERB_ROWS, readiness,

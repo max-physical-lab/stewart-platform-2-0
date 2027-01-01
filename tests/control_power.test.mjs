@@ -108,7 +108,7 @@ test('the page\'s power, lease and script messages are the ones tests/test_playg
   l.hello({ you: 3, leaseRenewS: 1 });
   l.frame({ lease: { holder: 3, who: 'playground', ttl: 5 } });
   assert.deepEqual(claims.map(withoutAsk), want((m) => m.type === 'claim'));
-  const { scriptCard } = await import('../web/control/scriptcard.js');
+  const { scriptCard } = await import('hwc/control/scriptcard.js');
   const s = [], sc = scriptCard((m) => s.push(withoutAsk(m)), undefined, laneFor());
   sc.routines([{ name: 'sway', duration_us: 5e6 }]);
   byLabel(sc.root, 'Stop').dispatchEvent(new Event('click'));
@@ -150,7 +150,7 @@ test('silent-dead socket: the E-stop is sent (the send says true), nothing answe
 test('silent-dead socket: a Stop on the script card is said after the ask wait (no busy label)', async () => {
   const fk = fakeClock(), restore = inflight.useClock(fk);
   try {
-  const { scriptCard } = await import('../web/control/scriptcard.js');
+  const { scriptCard } = await import('hwc/control/scriptcard.js');
   const sent = [];
   const { c: cueArea } = card(); // the Power window says the cue (stopcue.js)
   const sc = scriptCard((m) => { sent.push(withoutAsk(m)); return true; }, createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf })), laneFor());
@@ -221,7 +221,7 @@ test('E-stop: a frame received before the press confirms nothing (its stamp is n
 });
 
 test('Stop on the script card: a frame showing nothing running and nothing certifying confirms it (no cue); a dead socket is said in its own assertive node', async () => {
-  const { scriptCard } = await import('../web/control/scriptcard.js');
+  const { scriptCard } = await import('hwc/control/scriptcard.js');
   const fk = fakeClock(), restore = inflight.useClock(fk);
   try {
     const { c: cueArea } = card(); // the Power window: the stop cues are said there (stopcue.js), whatever mode the script card is in
@@ -243,7 +243,7 @@ test('Stop on the script card: a frame showing nothing running and nothing certi
 });
 
 test('Stop during planning: a frame still showing the cancelled certification keeps the Stop waiting (no cue at the ask wait); the frame with the certification gone confirms it', async () => {
-  const { scriptCard } = await import('../web/control/scriptcard.js');
+  const { scriptCard } = await import('hwc/control/scriptcard.js');
   const fk = fakeClock(), restore = inflight.useClock(fk);
   try {
     const { c: cueArea } = card(); // the Power window: the stop cues are said there (stopcue.js), whatever mode the script card is in
@@ -267,7 +267,7 @@ test('Stop during planning: a frame still showing the cancelled certification ke
 });
 
 test('Stop during planning that never clears: the cue shows at the planning wait, not at the ask wait', async () => {
-  const { scriptCard } = await import('../web/control/scriptcard.js');
+  const { scriptCard } = await import('hwc/control/scriptcard.js');
   const fk = fakeClock(), restore = inflight.useClock(fk);
   try {
     const { c: cueArea } = card(); // the Power window: the stop cues are said there (stopcue.js), whatever mode the script card is in
@@ -306,7 +306,7 @@ test('Calibrate is locked by the gate while another page has control, and sends 
 });
 
 test('Stop on the script card: the dead-socket cue clears when a frame shows the script gone after the lapse (a late confirmation)', async () => {
-  const { scriptCard } = await import('../web/control/scriptcard.js');
+  const { scriptCard } = await import('hwc/control/scriptcard.js');
   const fk = fakeClock(), restore = inflight.useClock(fk);
   try {
     const { c: cueArea } = card(); // the Power window: the stop cues are said there (stopcue.js), whatever mode the script card is in
@@ -362,7 +362,7 @@ test('E-stop: timeout then re-press keeps the cue until that press receives its 
 });
 
 test('B1 script card: a Stop unanswered past its wait, then a re-press: the cue stays; a shown Stop clears it', async () => {
-  const { scriptCard } = await import('../web/control/scriptcard.js');
+  const { scriptCard } = await import('hwc/control/scriptcard.js');
   const fk = fakeClock(), restore = inflight.useClock(fk);
   try {
     const { c: cueArea } = card(); // the Power window: the stop cues are said there (stopcue.js), whatever mode the script card is in
@@ -386,7 +386,7 @@ test('B1 script card: a Stop unanswered past its wait, then a re-press: the cue 
 // Round 3: every unanswered Stop is said in one place, the Power window's cue area, from one store keyed by the stop kind (stopcue.js).
 // A Script-mode Stop cue survives a mode switch (the script card hides; no card owns the cue) and a shown answer clears it.
 test('stop cues: one store keyed by stop kind; a Script-mode Stop cue survives a mode switch and a confirmed answer clears it', async () => {
-  const { scriptCard } = await import('../web/control/scriptcard.js');
+  const { scriptCard } = await import('hwc/control/scriptcard.js');
   const fk = fakeClock(), restore = inflight.useClock(fk);
   try {
     const { c: pw } = card();

@@ -1,5 +1,5 @@
 // The replay page's kinds (web/replay/kinds.js): the kind of a run, the generic fallback that never throws,
-const { endedWord } = await import('../web/control/routinefacts.js');
+const { endedWord } = await import('hwc/control/routinefacts.js');
 // a known kind's own failure said on the facts line, the script kind without metrics, and the tape-legs kind's six legs.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

@@ -65,7 +65,7 @@ test('the loader redraw: one per policy.loader.poll (500 ms), started when the m
   const bar = document.createElement('div');
   bar.querySelector = (sel) => ({ '.ld-bar i': fill, '.ld-now': line })[sel] ?? null;
   document.getElementById = () => bar;
-  const { startup, finish } = await import('../web/control/loader.js');
+  const { startup, finish } = await import('hwc/control/loader.js');
   t.after(() => finish());
   let views = 0;
   const view = startup.view;

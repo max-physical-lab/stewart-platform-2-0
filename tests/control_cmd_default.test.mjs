@@ -19,7 +19,7 @@ const route = (re, action, widget) => routeIn(ownerIndex(WINDOWS), re, action, w
 import { setVerbs } from 'hwc/control/verbmsg.js';
 
 install();
-const { scriptCard } = await import('../web/control/scriptcard.js');
+const { scriptCard } = await import('hwc/control/scriptcard.js');
 const CONTROL = fileURLToPath(new URL('../web/control/', import.meta.url));
 const HWC_CONTROL = `${process.env.HWC_WEB}/control`; // the page's shared modules now live in hwc (tools/node-test.sh sets HWC_WEB)
 const without = (type, action = null) => VERB_ROWS.filter((r) => !(r.type === type && (r.action ?? null) === action));

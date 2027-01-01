@@ -1,3 +1,4 @@
+import '../web/control/poseaxes.js'; // this machine's pose axes (hwc/control/axes.js)
 import { reasonSlot } from 'hwc/control/notice/index.js';
 const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); // was tests/control_lane.mjs
 // Every refusal on the page is a live region (Phase 3c), checked on the cards as the page builds them: a card's refused line is role=alert
@@ -11,8 +12,8 @@ import { inflight } from 'hwc/control/proto/inflight.js';
 install();
 useVerbRows();
 beforeEach(() => inflight.clear());
-const { movePanel } = await import('../web/control/move.js');
-const { scriptCard } = await import('../web/control/scriptcard.js');
+const { movePanel } = await import('hwc/control/move.js');
+const { scriptCard } = await import('hwc/control/scriptcard.js');
 const { powerCard } = await import('hwc/control/power.js');
 
 // the desk stub: each window is a section holding its head, body and end (as the desk lays them out)
