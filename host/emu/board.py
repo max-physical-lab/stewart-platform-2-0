@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
@@ -100,7 +101,8 @@ def _plant(m: c.Machine, plant: str, mjcf: str | None, abs0, clocks, log, rng, b
     if plant != "mujoco":
         raise ValueError(f"plant {plant!r}: mujoco or crude")
     if mjcf is not None:
-        return MjcfPlant(mjcf, abs0, clocks, log, m.ratio), np.zeros(m.n)
+        joints = Path(__file__).with_name(f"{m.name}.toml")
+        return MjcfPlant(mjcf, abs0, clocks, log, m.ratio, joints), np.zeros(m.n)
     mp = MujocoPlant(abs0, clocks, log, ball, mech=mech, lash=lash)
     mp.run_to(round(LANDING / mp.dt))
     return mp, mp.plant.encoder0

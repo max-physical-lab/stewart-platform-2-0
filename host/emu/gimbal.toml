@@ -1,0 +1,10 @@
+# What the gimbal's MJCF does not carry, set on its joints by the emulator (host/emu/plants.py MjcfPlant). ESTIMATES, by leg (pan, tilt),
+# to be replaced by an identification from a real release.
+#
+# friction_nm: Coulomb, at the output = gear x motor detent + bearings and gear mesh.
+#   motor detent 0.015..0.022 N m: catalogue figures of 42x42x40 mm NEMA17 motors (JK42HS40-1204AF-02 and 17HS4401: 0.022; MT-1703HS0406A:
+#   0.015); the SERVO42D kit's own motor has no published figure. Bearings and mesh 0.005..0.035 N m: assumed.
+#   Range: pan (6:1) 0.095..0.167, tilt (4:1) 0.065..0.123; the middle is used.
+# damping_nms: viscous, at the output = gear^2 x the motor's 0..3e-4 N m s/rad: assumed. Range: pan 0..0.011, tilt 0..0.005.
+friction_nm = [0.131, 0.094]
+damping_nms = [0.0036, 0.0016]
