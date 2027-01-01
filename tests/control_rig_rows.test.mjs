@@ -78,7 +78,7 @@ test('the page shows the absent reason nowhere as a lock: the console line, the 
 
 // a notice line bound to a row this rig lacks shows no reason: the absent reason is no lock, a present one is the line (behaviour, not source)
 test('a reason line bound to an absent row shows nothing; a present reason shows', async () => {
-  const { bindReason } = await import('hwc/control/notice/reason.js');
+  const { bindReason } = await import('hwc/control/notice.js');
   const shown = [];
   const line = { set: (w) => shown.push(w) };
   let why = WHY.absent;

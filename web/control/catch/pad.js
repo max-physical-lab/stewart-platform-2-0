@@ -4,7 +4,7 @@
 // A pointer that outruns the pad keeps its grab (the pad captures it). Nothing here sends a command.
 import { svg } from 'hwc/ui/dom.js';
 import { DEG_PER_RAD, RAD_PER_DEG } from 'hwc/shared/units.js';
-import { stateWord } from 'hwc/control/notice/index.js';
+import { stateWord } from 'hwc/control/notice.js';
 import { tag } from 'hwc/control/ui.js';
 
 // Keep (x, y) within R: the axis being moved gives way.

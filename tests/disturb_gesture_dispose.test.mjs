@@ -1,5 +1,5 @@
 // gesture.js's dispose() takes back everything attachGesture added: its owner in the router (the press's claim) and its Escape
-// step (pointer.js's ladder). Escape is the shared registry, so the test drives it with pressEscape(); a lost remove keeps
+// step (escape.js's ladder). Escape is the shared registry, so the test drives it with pressEscape(); a lost remove keeps
 // the owner or the step alive and fails here.
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -12,7 +12,7 @@ globalThis.requestAnimationFrame ??= () => 0;
 globalThis.cancelAnimationFrame ??= () => {};
 globalThis.document.addEventListener ??= () => {};
 const { attachGesture } = await import('../web/control/disturb/gesture.js');
-const { pressEscape } = await import('hwc/control/pointer.js');
+const { pressEscape } = await import('hwc/control/escape.js');
 
 // a router that keeps its owners as pointer.js's does (add sorts by prio; remove takes out every owner of a name) and the tools asked of it
 function fakeRouter() {

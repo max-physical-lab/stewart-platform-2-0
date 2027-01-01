@@ -313,7 +313,7 @@ def test_every_page_read_of_a_hello_or_frame_key_is_in_the_contract(page_reads):
             "hwc/control/power.js",
             "host.power.fault",
         ),  # web/control/page.js hands the frame to the card, which binds its power block (#811)
-        ("hwc/control/power/motor.js", "host.power.motor"),  # and on to another file's function
+        ("hwc/control/power.js", "host.power.motor"),  # and on to the motor switch's own function
         ("hwc/control/scriptcard.js", "host.script.elapsed"),  # a name bound to a nullable block
     ],
 )

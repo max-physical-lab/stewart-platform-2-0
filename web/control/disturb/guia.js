@@ -5,7 +5,7 @@ import { setVar } from 'hwc/control/style.js';
 import { icon } from './gicons.js';
 import { ACTIONS } from './gmodel.js';
 import { el, put, seg, svgFrom, tag, toggle } from 'hwc/control/ui.js';
-import { reasonLine } from 'hwc/control/notice/index.js';
+import { reasonLine } from 'hwc/control/notice.js';
 
 const TIP = { drag: 'Press and drag on the plate or the ball: a force along your hand, while you hold it',
   rotate: 'Press on the plate and sweep around its centre: a torque, while you hold it',

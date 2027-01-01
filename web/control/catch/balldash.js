@@ -6,7 +6,7 @@ import { plot } from 'hwc/control/chart/plot.js';
 import { num } from 'hwc/ui/format.js';
 import { token } from 'hwc/shared/tokens.js';
 import { el, key, put } from 'hwc/control/ui.js';
-import { stateWord } from 'hwc/control/notice/index.js';
+import { stateWord } from 'hwc/control/notice.js';
 
 const MAP_PX = 148;
 const TARGET_RING_MM = 20;

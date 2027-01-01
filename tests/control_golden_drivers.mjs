@@ -1,5 +1,5 @@
 import '../web/control/poseaxes.js'; // this machine's pose axes (hwc/control/axes.js)
-import { reasonSlot } from 'hwc/control/notice/index.js';
+import { reasonSlot } from 'hwc/control/notice.js';
 const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); // was tests/control_lane.mjs
 // The drivers of the golden table (control_golden_messages.mjs): each runs one control through its own module, with the link's real
 // wire (web/control/link.js over a fake socket: the messages the host would receive are what the socket was sent). Keyed by row id; each returns the

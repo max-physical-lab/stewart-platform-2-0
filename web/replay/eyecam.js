@@ -7,7 +7,7 @@
 // (web/control/panels/camera.js).
 import { eyeView } from 'hwc/control/eyeview.js';
 import { el, settled, shut } from 'hwc/control/ui.js';
-import { store } from 'hwc/ui/dom.js';
+import { store } from 'hwc/ui/store.js';
 
 const KEY = 'stewart.eyecam';
 const MARGIN = 8; // px: the panel stays this far inside the window

@@ -12,7 +12,7 @@ import { makePacer } from './gpacer.js';
 import { makeHand } from './ghand.js';
 import { handLevel } from './glevel.js';
 import { TARGETS, hitMsg, startMsg } from './gtarget.js';
-import { ESC, onEscape } from 'hwc/control/pointer.js';
+import { ESC, onEscape } from 'hwc/control/escape.js';
 import { sigText } from 'hwc/control/units.js';
 
 const WORD = { drag: 'DRAG', rotate: 'ROTATE', hit: 'HIT' }; // the words of a press by action

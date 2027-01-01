@@ -2,7 +2,7 @@ import { POWER_RIG } from './control_rows.mjs';
 // What of the Machine window is this machine's: the messages the emulated hub is sent, and the Calibrate button (power/recovery.js).
 // The card's own rules are tested in hw-console.
 import { HELLO, ON, P, byLabel, card, desk, liveFrame, locked, powerCard, withoutAsk } from './control_power_card.mjs';
-import { reasonSlot } from 'hwc/control/notice/index.js';
+import { reasonSlot } from 'hwc/control/notice.js';
 const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true });
 import assert from 'node:assert/strict';
 import test from 'node:test';

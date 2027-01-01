@@ -7,7 +7,7 @@ import { install } from 'hwc/test-dom.mjs';
 
 install();
 const { movePanel } = await import('hwc/control/move.js');
-const { reasonSlot } = await import('hwc/control/notice/index.js');
+const { reasonSlot } = await import('hwc/control/notice.js');
 
 test('a Go that ended short says the distance in mm and the turn in degrees', () => {
   const told = [];

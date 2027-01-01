@@ -4,7 +4,7 @@
 // a tick) shows with a live reading that has a share of the cap.
 import { setVar } from 'hwc/control/style.js';
 import { el } from 'hwc/control/ui.js';
-import { inlineNote } from 'hwc/control/notice/index.js';
+import { inlineNote } from 'hwc/control/notice.js';
 
 const TONES = ['live', 'ok', 'bad'];
 // the words a result reads in plain English: view.js and model.js say 'settled X s' and 'not settled'; the line says at rest
