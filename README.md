@@ -36,7 +36,7 @@ npm run serve              # 本機 hub（emu）；啟動行印出網址，操�
 | 頂板重新設計、1:16 皮帶齒輪箱、SERVO42D 擬合模型 | [`mechanics.md`](docs/mechanics.md) |
 | 馬達 → 平台完整模擬（主機 → USB → G474 → 伺服 → 齒輪箱 → MuJoCo） | 800 Hz tick 在 `sp2-daemon`（見 [`architecture.md`](docs/architecture.md)〈主機端時間〉） |
 | 物理接觸：每個接觸代理都和其他所有代理碰撞，只排除有證明的對（`plant/through.py`）；斷電拖動腿不再互穿 | 236 次放開＋12 次拖動，最深 1.44 mm；指令軌跡零代理互碰（守衛測試）；代價 RTF ≥ 2.17×；MJX 待 phase 3（31 248 對） |
-| 相機延遲（隱藏真值的模擬驗證） | ≤ 0.03 ms；`ident/latency.py`、[`bringup.md`](docs/bringup.md) |
+| 相機延遲（隱藏真值的模擬驗證） | ≤ 0.03 ms（從運動估計的量測，已退役）；[`bringup.md`](docs/bringup.md) |
 | 過程影像紀錄 | [`docs/process/`](docs/process/README.md) |
 
 | 待使用者決定 |

@@ -20,9 +20,9 @@ from host.emu.board import FW_ID
 from host.tapes.runlog import RunLog
 from host.session.host import Follow, Hold
 from host.session.scriptrun import ScriptRun
-from ident.sim import World, stream
 
 from tests.helpers import routine_cmd
+from tests.simworld import stream
 from tests.realws import away, claimed_ws, emu_server, enable_on, frame_where, home_on, next_msg, run, until
 from tests.test_real_client import client_url, enable_when_allowed, move_home, off_loop
 
@@ -31,9 +31,8 @@ def test_excite_is_one_trajectory_and_the_simulated_machine_runs_it_offline():
     s = excite.build({"secs": 3.0, "taper": 1.0, "scale": 1.0})
     assert np.allclose(s.trajectory(0.0), 0) and np.allclose(s.trajectory(3.0), 0)  # from home, back to home
     assert np.abs(s.trajectory(1.2)).max() > 0.2
-    w = World()
     log = stream(
-        w, Follow(lambda t: HOME + s.trajectory(t), s.duration).f, 3.5
+        Follow(lambda t: HOME + s.trajectory(t), s.duration).f, 3.5
     )  # the host's Follow on the simulated machine
     t = log.tick_t - log.tick_t[0]
     assert np.abs(log.setpoint - (HOME + np.array([s.trajectory(min(x, 3.0)) for x in t]))).max() < 1e-6

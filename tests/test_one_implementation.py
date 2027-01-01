@@ -103,7 +103,6 @@ SIMULATED = {
     "host/session/simtrial.py",
     "host/session/delivery.py",
     "host/tools/busload.py",
-    "ident/sim.py",
 }
 
 

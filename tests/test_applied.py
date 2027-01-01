@@ -180,11 +180,11 @@ def test_a_flat_store_gives_the_cameras_stamp_lag(tmp_path):
     assert Applied.load(path).tau is None
 
 
-def test_the_hubs_and_ident_share_the_bench_ball_and_the_unmeasured_latency():
+def test_a_hub_and_the_sim_camera_share_the_bench_ball_and_the_unmeasured_latency():
     """#816: one owner each, so a SIM run predicts the REAL one."""
     from host.rules.opening import Opening
-    from ident.sim import World
+    from hw.camera import CameraSpec
 
-    assert Opening().ball == World().ball == BENCH
-    assert Applied().latency == World().camera.latency == TAU_NOMINAL
+    assert Opening().ball == BENCH
+    assert Applied().latency == CameraSpec().latency == TAU_NOMINAL
     assert Applied(tau=0.0).latency == 0.0
