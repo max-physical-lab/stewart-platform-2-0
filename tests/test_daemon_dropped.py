@@ -13,6 +13,7 @@ import pytest
 
 from host.base.eventlog import EventLog
 from host.base.linkvocab import Status
+from host.rtclient.turnsproof import TurnsProof
 from host.served import realmove, realwatch
 from host.served.realwatch import daemon_dropped
 from host.session.basicmodes import Hold
@@ -55,7 +56,10 @@ def _runner(go: realmove.Go):
 def test_a_dropped_trajectory_ends_its_move_dropped_with_the_daemons_reason():
     go = _go()
     machine = _machine("Trajectory")
+    machine.turns_proof = TurnsProof()
+    machine.turns_proof.proven, go.recovery_epoch = True, 0
     assert daemon_dropped(machine, _runner(go), go) == f"the daemon dropped the motion: {REASON}"
+    assert not machine.turns_proof.proven, "a dropped recovery move leaves its whole-turn proof standing"
     assert [(e["why"], e["mode"], e["traj_id"]) for e in machine.log.events("motion_abandoned")] == [
         (REASON, "Trajectory", LOADED)
     ]
