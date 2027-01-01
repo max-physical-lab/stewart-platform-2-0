@@ -10,9 +10,10 @@ import weakref
 
 import pytest
 
+from host.served import sessionopen
 from host.base import heap
 from host.rules.opening import Opening
-from host.served import realsession, realtwin, rtrun
+from host.served import realtwin, rtrun
 from host.session import machsel
 from host.session.ready import NotReady
 from tests.emufix import SCALE, dark_start
@@ -62,10 +63,10 @@ def test_failed_opens_leave_nothing_alive(monkeypatch):
     def refuse(s, timeout):
         raise NotReady("the G474 is silent (test)", [0, 1, 2, 3, 4, 5], link="silent")
 
-    monkeypatch.setattr(realsession, "await_ready", refuse)
+    monkeypatch.setattr(sessionopen, "await_ready", refuse)
     for _ in range(2):  # the first open settles the heap; the second is the hub's next relink try
         with pytest.raises(NotReady):
-            realsession.Session.opened(machsel.parse("emu"), Opening(scale=SCALE))
+            sessionopen.opened_session(machsel.parse("emu"), Opening(scale=SCALE))
         assert heap.settled() and refs and _alive(refs) == []
         refs.clear()
 
@@ -74,7 +75,7 @@ def test_failed_opens_leave_nothing_alive(monkeypatch):
 def test_a_closed_session_leaves_nothing_alive(monkeypatch):
     refs, _ = _spied(monkeypatch)
     with dark_start():
-        s = realsession.Session.opened(machsel.parse("emu"), Opening(scale=SCALE))
+        s = sessionopen.opened_session(machsel.parse("emu"), Opening(scale=SCALE))
     refs["session"] = weakref.ref(s)
     s.close()
     del s
@@ -87,25 +88,25 @@ def test_failed_opens_on_the_hubs_twin_build_it_once_and_leave_nothing_else_aliv
     nothing (the ~17 s and the wall's process were the cost of each try, #398), a failed session leaves nothing alive, and the session's close
     leaves the hub's twin standing."""
     refs, built = _spied(monkeypatch)
-    ready, failing = realsession.await_ready, [True]
+    ready, failing = sessionopen.await_ready, [True]
 
     def refuse(s, timeout):
         if failing[0]:
             raise NotReady("the G474 is silent (test)", [0, 1, 2, 3, 4, 5], link="silent")
         ready(s, timeout)
 
-    monkeypatch.setattr(realsession, "await_ready", refuse)
+    monkeypatch.setattr(sessionopen, "await_ready", refuse)
     twin = realtwin.Twin("golf")
     for _ in range(3):
         with pytest.raises(NotReady):
-            realsession.Session.opened(machsel.parse("emu"), Opening(scale=SCALE), twin)
+            sessionopen.opened_session(machsel.parse("emu"), Opening(scale=SCALE), twin)
         assert (
             _alive({k: v for k, v in refs.items() if k != "plant"}) == []
         )  # (the twin's plant is the hub's: it stays)
     assert built == ["golf"] and twin.built is not None
     failing[0] = False
     with dark_start():
-        s = realsession.Session.opened(machsel.parse("emu"), Opening(scale=SCALE), twin)
+        s = sessionopen.opened_session(machsel.parse("emu"), Opening(scale=SCALE), twin)
     s.close()
     assert twin.built is not None  # (a session leaves a hub's twin to its owner)
     twin.close()

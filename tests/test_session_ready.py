@@ -1,4 +1,4 @@
-"""Session.open's readiness (host/session/ready.py) and Session.drive_power's release retry on the emulated G474 (host/emu/emulator.py, through the real link:
+"""open_session's readiness (host/session/ready.py) and Session.drive_power's release retry on the emulated G474 (host/emu/emulator.py, through the real link:
 host/rtclient/machine.py over a pty). Link time runs at SCALE of wall time; every time below is link seconds. A test's own gate
 (`Late`) answers the status with legs not yet valid or the clock not fitted, as the real G474 does before its first host frames."""
 
@@ -9,13 +9,13 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from host.served import sessionopen
 from host.session import machsel, ready
 from host.session.host import Reading
 from tests.emufix import SCALE, cold_fixture, powered
 from host.served import realsession
 from host.base.linkvocab import LinkError, Status
 from host.rules.opening import Opening
-from host.served.realsession import Session
 from host.session.ready import NotReady, await_ready
 from tests.livestub import host_stub, resting_machine, session_stub
 
@@ -45,7 +45,7 @@ class Late:
 
 @pytest.fixture
 def gated(monkeypatch):
-    """`gate(**kw)`: the next Session.open's machine is wrapped in Late(**kw); returns the wrapper once it is built."""
+    """`gate(**kw)`: the next open_session's machine is wrapped in Late(**kw); returns the wrapper once it is built."""
     real = machsel.open_machine
     box = {}
 
@@ -55,7 +55,7 @@ def gated(monkeypatch):
             box["m"] = Late(m, clock, **kw)
             return m, e
 
-        monkeypatch.setattr(realsession.machsel, "open_machine", open_machine)
+        monkeypatch.setattr(sessionopen.machsel, "open_machine", open_machine)
         return box
 
     return gate
@@ -66,7 +66,7 @@ def _valid(st) -> bool:
 
 
 def test_open_returns_when_every_leg_reads_and_the_clock_is_mapped():
-    s = Session.open(machsel.parse("emu"), scale=SCALE, prepare=False, emu=powered({}))
+    s = sessionopen.open_session(machsel.parse("emu"), scale=SCALE, prepare=False, emu=powered({}))
     try:
         st = s.status()
         assert _valid(st), (st.q, st.t)
@@ -78,7 +78,7 @@ def test_open_returns_when_every_leg_reads_and_the_clock_is_mapped():
 
 def test_a_first_status_that_is_not_ready_makes_open_wait(gated):
     box = gated(delay=2.0)
-    s = Session.open(machsel.parse("emu"), scale=SCALE, prepare=False, emu=powered({}))
+    s = sessionopen.open_session(machsel.parse("emu"), scale=SCALE, prepare=False, emu=powered({}))
     try:
         late = box["m"]
         assert late.early > 0  # open saw statuses that were not ready, and waited through them
@@ -103,7 +103,7 @@ def test_a_platform_read_once_is_not_ready_until_its_second_read_says_it_stands(
 def test_open_names_the_legs_that_never_read(gated):
     gated(never=(2,))
     with pytest.raises(LinkError, match=r"not ready after 1 s: missing legs \[2\]"):
-        Session.open(machsel.parse("emu"), scale=SCALE, prepare=False, emu=powered({}), ready_timeout=1.0)
+        sessionopen.open_session(machsel.parse("emu"), scale=SCALE, prepare=False, emu=powered({}), ready_timeout=1.0)
 
 
 TIMEOUT = 15.0  # link s
@@ -186,8 +186,8 @@ def test_a_hub_on_a_dark_machine_is_up_without_waiting_for_reads_that_cannot_com
         finally:
             waits.append(s.clock.now() - began)
 
-    monkeypatch.setattr(realsession, "await_ready", timed)
-    s = Session.opened(machsel.parse("emu"), Opening(scale=SCALE))
+    monkeypatch.setattr(sessionopen, "await_ready", timed)
+    s = sessionopen.opened_session(machsel.parse("emu"), Opening(scale=SCALE))
     try:
         assert s.waiting is not None and s.waiting.legs == list(range(6)) and "the motor supply is off" in s.waiting.why
         assert waits[0] < 5.0, f"the open waited {waits[0]:.1f} link s"
@@ -218,7 +218,6 @@ cold = cold_fixture("cold")
 def refusing(cold, monkeypatch):
     """The machine refuses `refusals` releases; the host's rules pass (host/safety/powerrules.py would refuse a release while this cold
     emulator is off, "not while off", before the machine is asked): what is tested is the release's retry over the machine's refusals."""
-    from host.served import realsession
 
     monkeypatch.setattr(realsession.powerrules, "check", lambda *a, **k: None)
     real = cold.machine.power
@@ -261,7 +260,6 @@ def test_a_release_the_machine_finds_off_is_done_without_a_second_ask(cold, refu
 
 def test_a_release_the_rules_refuse_while_the_platform_moves_is_asked_again(cold, refusing, monkeypatch):
     from hwc.serve.refused import Refused
-    from host.served import realsession
 
     r = refusing(refusals=0)
     told = []
@@ -278,7 +276,6 @@ def test_a_release_the_rules_refuse_while_the_platform_moves_is_asked_again(cold
 
 def test_a_release_the_rules_refuse_for_another_reason_is_raised_at_once(cold, refusing, monkeypatch):
     from hwc.serve.refused import Refused
-    from host.served import realsession
 
     r = refusing(refusals=0)
     told = []

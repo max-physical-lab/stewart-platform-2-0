@@ -9,6 +9,7 @@ from contextlib import contextmanager
 
 import pytest
 
+from host.served import sessionopen
 from host.calrun import rezero
 from host.link.calmodel import TURN
 from host.machine.machine import check_enable  # one whole turn of a drive's count, in crank rad (the single definition)
@@ -26,7 +27,7 @@ SEED_TRUTH_LEG3 = math.radians(1.4)
 def _opened(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
-    s = Session.opened(machsel.parse("emu"), Opening(scale=SCALE, powered=True))
+    s = sessionopen.opened_session(machsel.parse("emu"), Opening(scale=SCALE, powered=True))
     try:
         yield s
     finally:

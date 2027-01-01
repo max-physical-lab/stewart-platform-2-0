@@ -226,7 +226,7 @@ def open_machine(
 
 def require_rtcore() -> None:
     """A REAL machine runs on the rtcore daemon or does not start (#1346 A2, #1429): the one gate for a REAL open. realbuild.build calls it
-    first (fail-fast: a refused start opens nothing), and _open_link calls it before any machine is built, so the relink (Session.opened)
+    first (fail-fast: a refused start opens nothing), and _open_link calls it before any machine is built, so the relink (opened_session)
     cannot reach a runner other than rtcore. The runner decision and the refusal's wording live in env.py (rtenv.real_refusal)."""
     why = rtenv.real_refusal()
     if why is not None:

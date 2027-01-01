@@ -9,12 +9,12 @@ import time
 
 import pytest
 
+from host.served import sessionopen
 from host.emu import emutime
 from host.session import machsel
 from host.contract.verbtable import VERBS as verbs
 from host.served import emuadmit
 from host.base.clock import MAX_K, Clock
-from host.served.realsession import Session
 from tests.emufix import powered
 from tests.livestub import live_stub
 
@@ -60,7 +60,7 @@ def test_the_row_is_on_the_emulator_and_not_on_the_real_machine():
 
 
 def test_the_emulators_world_stops_with_the_hosts_clock():
-    s = Session.open(machsel.parse("emu"), scale=0.5, emu=powered({"booted": True, "seed": 3}))
+    s = sessionopen.open_session(machsel.parse("emu"), scale=0.5, emu=powered({"booted": True, "seed": 3}))
     try:
         assert s.wait("stopped", 60), s.status()
         s.clock.sleep(0.5)

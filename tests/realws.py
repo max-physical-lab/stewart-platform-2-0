@@ -15,13 +15,13 @@ import aiohttp
 import numpy as np
 from aiohttp.test_utils import TestClient, TestServer
 
+from host.served import sessionopen
 from host.base.refused import PASSING
 from hwc.serve.refused import Refused
 from host.base.rigdata import HOME_TOL
 from host.session import machsel
 from host.served import reallive, realbuild
 from host.rules.opening import Opening
-from host.served.realsession import Session
 from host.server import make_app
 from hwc.serve.app import HUB
 
@@ -278,7 +278,7 @@ async def emu_server(
     the start, as the bench's is (#511). `hello_s`: how long the first page may wait for the build. `ball`: the one on its plate
     (hw/ballsample.py's spec), when it is not the one the host believes in."""
     app = make_app(prewarm=True, machine=machsel.parse("emu"), opening=Opening(scale))
-    real = Session.open.__func__
+    real = sessionopen.open_session
     extra: dict = {
         "emu": {"booted": True, "seed": 3} if booted else {} if dark else powered({})
     }  # (a cold machine is fed: the bench's dark start, #511, is for the tests of the power-up)
@@ -288,7 +288,7 @@ async def emu_server(
         extra["emu"]["ball"] = ball
     if camera:
         extra["camera"] = camera
-    Session.open = classmethod(lambda cls, *a, **k: real(cls, *a, **{**k, **extra}))  # pyright: ignore[reportAttributeAccessIssue] -- a test patch of the classmethod
+    sessionopen.open_session = lambda *a, **k: real(*a, **{**k, **extra})
     # No idle slowdown (#589) in a test's hub: a test waits on the machine holding no lease, and past 60 wall s (a slow node) every
     # link-s wait then took 20 wall s (#902). tests/test_emurate.py tests the governor itself.
     governor = realbuild.RateGovernor
@@ -297,7 +297,7 @@ async def emu_server(
         async with _served(app, dark, hello_s) as got:
             yield got
     finally:
-        Session.open = classmethod(real)  # pyright: ignore[reportAttributeAccessIssue] -- the patch undone
+        sessionopen.open_session = real
         realbuild.RateGovernor = governor
 
 

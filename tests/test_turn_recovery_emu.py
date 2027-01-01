@@ -4,12 +4,12 @@ reference keeper must leave Enable held for the remaining legs (#935, #1555). Ca
 import numpy as np
 import pytest
 
+from host.served import sessionopen
 from hwc.serve.refused import Refused
 from host.cal import zerogate
 from host.calrun import rezero
 from host.calrun.rezero import TURN
 from host.safety.powerrules import HELD_HINTS
-from host.served.realsession import Session
 from host.session import machsel
 from tests.calfixtures import verify_zeros
 from tests.emufix import SCALE, powered, restart_keeper
@@ -19,7 +19,9 @@ from tests.emufix import SCALE, powered, restart_keeper
 def emu(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
-    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"seed": 3}), prepare=False, continuity=True)
+    s = sessionopen.open_session(
+        machsel.parse("emu"), scale=SCALE, emu=powered({"seed": 3}), prepare=False, continuity=True
+    )
     try:
         yield s
     finally:

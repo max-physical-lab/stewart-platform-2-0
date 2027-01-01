@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from host.served import sessionopen
 from tests.poses import HOME
 from host.rules.excite import FULL, excite
 from host.served.realsession import Session
@@ -57,7 +58,7 @@ def _hang(s: Session) -> str:
 
 
 def _open(log: Path) -> Session:
-    return Session.open(
+    return sessionopen.open_session(
         machsel.parse("emu"), scale=SCALE, log_path=str(log), emu=powered({"booted": True, "seed": 5}), prepare=False
     )
 

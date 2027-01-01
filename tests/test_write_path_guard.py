@@ -159,12 +159,12 @@ PENDING = {  # key: (reason, ((path, unit, token), ...)). The test below confirm
         (
             ("host/calrun/rezero.py", "rezero", "_hold(m, store"),
             ("host/calrun/reconcile.py", "reconcile", "_hold(machine, store"),
-            ("host/served/realsession.py", "open", "reconcile.reconcile("),
+            ("host/served/sessionopen.py", "open_session", "reconcile.reconcile("),
         ),
     ),
     ("host/calrun/reconcile.py", "reconcile"): (
-        "startup recovery: realsession.py:112 runs it before anything else may move the machine",
-        (("host/served/realsession.py", "open", "reconcile.reconcile("),),
+        "startup recovery: sessionopen.py open_session runs it before anything else may move the machine",
+        (("host/served/sessionopen.py", "open_session", "reconcile.reconcile("),),
     ),
     ("host/cal/calib.py", "store_write"): (
         "the store helper: its host/ callers are the guarded working-current writer",

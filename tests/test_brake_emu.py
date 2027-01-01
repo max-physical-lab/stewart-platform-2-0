@@ -12,8 +12,8 @@ import math
 import numpy as np
 import pytest
 
+from host.served import sessionopen
 from host.safety.accel import A_LIM
-from host.served.realsession import Session
 from host.session import machsel
 from host.session.brake import Brake, stop_mode
 from host.session.host import Follow, Hold
@@ -25,7 +25,7 @@ from tests.livestub import started
 def emu(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
-    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"seed": 3}), prepare=False)
+    s = sessionopen.open_session(machsel.parse("emu"), scale=SCALE, emu=powered({"seed": 3}), prepare=False)
     try:
         yield s
     finally:

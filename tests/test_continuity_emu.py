@@ -11,12 +11,12 @@ import os
 import numpy as np
 import pytest
 
+from host.served import sessionopen
 from hwc.serve.refused import Refused
 from host.machine.machine import check_enable
 from host.safety import continuity as c
 from host.session import hostframe, machsel
 from host.calrun import rezero
-from host.served.realsession import Session
 from host.calrun.rezero import TURN
 from tests.calfixtures import board_calibrated, verify_zeros
 from tests.emufix import SCALE, powered, restart_keeper, wait_booted
@@ -30,7 +30,7 @@ SEED_TRUTH_LEG3 = math.radians(1.4)  # the leg the bench read at +1.4 deg, the c
 def emu(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
-    s = Session.open(
+    s = sessionopen.open_session(
         machsel.parse("emu"), scale=SCALE, emu=powered({"plant": "crude", "seed": 3}), prepare=False, continuity=True
     )
     try:

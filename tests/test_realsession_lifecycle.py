@@ -1,18 +1,20 @@
-"""Session.open and Session.close (host/served/realsession.py) when a step fails: the machine is let go in every case, and close() still
+"""open_session and Session.close (host/served/realsession.py) when a step fails: the machine is let go in every case, and close() still
 stops the machine when the steps before it raise. The machine is a stub; open() gets a stub for its link."""
 
 import errno
 import os
+from types import SimpleNamespace
 from typing import Any, cast
 
 import numpy as np
 import pytest
 
+from host.served import sessionopen
 from host.link.calmodel import IDENTITY
 from host.base.clock import Clock
 from host.base.eventlog import EventLog
 from host.base.linkvocab import Status
-from host.served import realsession, realtwin
+from host.served import realtwin
 from host.served.realsession import Session
 from host.session import machsel
 from tests.machinestub import MachineStub
@@ -69,10 +71,10 @@ def test_open_closes_the_machine_when_a_step_after_it_opened_fails(monkeypatch):
     def calibration_unreadable(*a, **k):
         raise RuntimeError("calibration unreadable")
 
-    monkeypatch.setattr(realsession.Applied, "load", staticmethod(calibration_unreadable))
+    monkeypatch.setattr(sessionopen.Applied, "load", staticmethod(calibration_unreadable))
 
     with pytest.raises(RuntimeError, match="calibration unreadable"):
-        Session.open(machsel.MachineSpec("sim"), prepare=False)
+        sessionopen.open_session(machsel.MachineSpec("sim"), prepare=False)
     assert m.closed and m.stop_on_close is True
 
 
@@ -94,21 +96,21 @@ def built(monkeypatch):
     seen: dict = {"safety": StubSafety(), "clock": [], "pipe": []}
     monkeypatch.setattr(realtwin, "twin_of", lambda ball: (None, seen["safety"]))
     monkeypatch.setattr(machsel, "gate", lambda *a, **k: IDENTITY)
-    real_shared = realsession.shared_clock
+    real_shared = sessionopen.shared_clock
 
     def shared():
         seen["clock"].append(real_shared())
         return seen["clock"][-1]
 
-    monkeypatch.setattr(realsession, "shared_clock", shared)
-    real_pipe = realsession.os.pipe
+    monkeypatch.setattr(sessionopen, "shared_clock", shared)
+    real_pipe = sessionopen.os.pipe
 
     def pipe():
         r, w = real_pipe()
         seen["pipe"].append((r, os.fstat(r), w, os.fstat(w)))
         return r, w
 
-    monkeypatch.setattr(realsession.os, "pipe", pipe)
+    monkeypatch.setattr(sessionopen.os, "pipe", pipe)
     return seen
 
 
@@ -149,7 +151,7 @@ def test_a_machine_that_fails_to_open_leaves_no_part_behind(monkeypatch, built):
 
     monkeypatch.setattr(machsel, "open_machine", port_held)
     with pytest.raises(LinkError, match="already open"):
-        Session.open(machsel.MachineSpec("emu"), camera="emu")
+        sessionopen.open_session(machsel.MachineSpec("emu"), camera="emu")
 
     assert built["safety"].closed == 1  # the twin's wall process
     assert built["clock"] and not os.path.exists(built["clock"][0])  # the shared clock's file
@@ -163,9 +165,9 @@ def test_a_failure_after_the_session_is_built_closes_it_once(monkeypatch, built)
     def calibration_unreadable(*a, **k):
         raise RuntimeError("calibration unreadable")
 
-    monkeypatch.setattr(realsession.Applied, "load", staticmethod(calibration_unreadable))
+    monkeypatch.setattr(sessionopen.Applied, "load", staticmethod(calibration_unreadable))
     with pytest.raises(RuntimeError, match="calibration unreadable"):
-        Session.open(machsel.MachineSpec("emu"), camera="emu")
+        sessionopen.open_session(machsel.MachineSpec("emu"), camera="emu")
 
     assert m.closed and built["safety"].closed == 1  # by the session's close, once (not again by the open's own undo)
     assert not os.path.exists(built["clock"][0])
@@ -176,7 +178,7 @@ def test_a_failure_after_the_session_is_built_closes_it_once(monkeypatch, built)
 def test_a_scale_the_clock_refuses_leaves_no_clock_file(built, scale):
 
     with pytest.raises(ValueError, match="clock scale"):
-        Session.open(machsel.MachineSpec("emu"), scale=scale)
+        sessionopen.open_session(machsel.MachineSpec("emu"), scale=scale)
     assert built["clock"] and not os.path.exists(built["clock"][0])
 
 
@@ -184,7 +186,7 @@ def test_a_log_that_cannot_be_created_leaves_no_clock_file(tmp_path, built):
     (tmp_path / "file").write_text("")  # (a file where the log's directory would be: the log's first part fails)
 
     with pytest.raises(OSError):
-        Session.open(machsel.MachineSpec("emu"), log_path=str(tmp_path / "file" / "log.jsonl"))
+        sessionopen.open_session(machsel.MachineSpec("emu"), log_path=str(tmp_path / "file" / "log.jsonl"))
     assert built["clock"] and not os.path.exists(built["clock"][0])
 
 
@@ -203,9 +205,9 @@ def test_an_undo_that_raises_masks_neither_the_failure_nor_the_other_undos(monke
     def calibration_unreadable(*a, **k):
         raise RuntimeError("calibration unreadable")
 
-    monkeypatch.setattr(realsession.Applied, "load", staticmethod(calibration_unreadable))
+    monkeypatch.setattr(sessionopen.Applied, "load", staticmethod(calibration_unreadable))
     with pytest.raises(RuntimeError, match="calibration unreadable"):  # the open's own failure, not the close's OSError
-        Session.open(machsel.MachineSpec("emu"), camera="emu")
+        sessionopen.open_session(machsel.MachineSpec("emu"), camera="emu")
     assert m.closed
     _assert_pipe_closed(built["pipe"][0])
 
@@ -229,3 +231,26 @@ def test_an_emulator_whose_machine_cannot_be_built_is_closed(monkeypatch):
     with pytest.raises(TypeError, match="bad link"):
         machsel.open_machine(machsel.MachineSpec("emu"), IDENTITY, Clock())
     assert closed == [1]
+
+
+@pytest.mark.parametrize(("held", "left"), [(None, set()), ("cal_pending: x", {7})])
+def test_a_real_open_forgets_the_journals_crcs_only_when_nothing_holds_enable(monkeypatch, held, left):
+    machine = SimpleNamespace(hold_enable=held, adoptable=frozenset({7}), close=lambda: None)
+
+    class Built(Exception):
+        pass
+
+    def built(*_a):
+        raise Built
+
+    monkeypatch.setattr(sessionopen, "rig_of", lambda: None)
+    monkeypatch.setattr(sessionopen.machsel, "resolve", lambda spec: spec)
+    monkeypatch.setattr(sessionopen.machsel, "gate", lambda *a, **k: SimpleNamespace(rev=1))
+    monkeypatch.setattr(sessionopen.machsel, "open_machine", lambda *a: (machine, None))
+    monkeypatch.setattr(sessionopen.reconcile, "journal_crcs", lambda *a: frozenset({7}))
+    monkeypatch.setattr(sessionopen.reconcile, "reconcile", lambda m, store, calib, log: calib)
+    monkeypatch.setattr(sessionopen.zerocheck, "restore_flags", lambda *a: None)
+    monkeypatch.setattr(sessionopen, "Session", built)
+    with pytest.raises(Built):
+        sessionopen.open_session(machsel.MachineSpec("real", "/dev/null"), prepare=False)
+    assert machine.adoptable == left

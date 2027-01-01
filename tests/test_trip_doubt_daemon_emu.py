@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from host.served import sessionopen
 from host.rtclient.machine import RtMachine
 from host.served.realsession import Session
 from host.served.rtrun import RtRunner
@@ -30,7 +31,9 @@ def _tripped(
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
     sp2_daemon_binary()
-    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), prepare=False)
+    s = sessionopen.open_session(
+        machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), prepare=False
+    )
     try:
         runner = s.runner
         assert isinstance(s.machine, RtMachine) and isinstance(runner, RtRunner)

@@ -8,11 +8,11 @@ import re
 import numpy as np
 import pytest
 
+from host.served import sessionopen
 from core.paths import ASSETS, ROOT
 from host.base.fwcfg import const
 from host.contract.verbtable import VERBS
 from host.safety.boardstate import STATES
-from host.served.realsession import Session
 from host.session import machsel
 from kin.crank import CrankIK
 from tests.emufix import SCALE, powered, wait_booted
@@ -22,7 +22,7 @@ LEG = 4
 
 @pytest.fixture
 def cold():
-    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"seed": 3}), prepare=False)
+    s = sessionopen.open_session(machsel.parse("emu"), scale=SCALE, emu=powered({"seed": 3}), prepare=False)
     wait_booted(s)
     yield s
     s.close()

@@ -192,7 +192,7 @@ def test_a_reboot_the_g474_does_not_answer_is_the_legs_unread_not_a_dead_link():
     assert e.value.legs == list(range(6)) and "no reply to command 3" in str(e.value)
     assert (
         cause_of(e.value) == "no_answer"
-    )  # (Session.opened keeps such a session connected and waiting: tests/test_realpowerup.py)
+    )  # (opened_session keeps such a session connected and waiting: tests/test_realpowerup.py)
 
 
 def test_a_reboot_failed_otherwise_stays_a_link_error():

@@ -1,4 +1,4 @@
-"""host/served/realbuild.py build: a G474 that is plugged in but not ready (the motor power off: no encoder reads, Session.opened's
+"""host/served/realbuild.py build: a G474 that is plugged in but not ready (the motor power off: no encoder reads, opened_session's
 LinkError) is served absent with the reason, and its port claim is let go, so host/served/relink.py opens it again until it is ready (#379).
 Any other refusal still raises. Pure: the open is a fake."""
 
@@ -6,11 +6,11 @@ from __future__ import annotations
 
 import pytest
 
+from host.served import sessionopen
 from core import owner
 from host.base.linkvocab import LinkError
 from host.rules.opening import Opening
 from host.served import realbuild
-from host.served.realsession import Session
 from host.session import machsel
 
 REAL = machsel.MachineSpec("real", "/dev/cu.usbmodem9", "D6B0C1")
@@ -28,11 +28,11 @@ def fakes(tmp_path, monkeypatch):
 
 
 def _opens_with(monkeypatch, err):
-    def refuse(cls, *a, **kw):
+    def refuse(*a, **kw):
         assert owner.read() is not None  # the port is claimed during the open
         raise err
 
-    monkeypatch.setattr(Session, "open", classmethod(refuse))
+    monkeypatch.setattr(sessionopen, "open_session", refuse)
 
 
 @pytest.mark.usefixtures("real_start_check_off")

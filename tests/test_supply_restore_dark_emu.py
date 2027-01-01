@@ -10,9 +10,9 @@ import time
 
 import pytest
 
+from host.served import sessionopen
 from host.session import powerverb
 from host.rules.opening import Opening
-from host.served.realsession import Session
 from host.session import machsel
 from tests.emufix import SCALE, dark_start
 
@@ -23,7 +23,7 @@ def _open_dark(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
     with dark_start():
-        s = Session.opened(machsel.parse("emu"), Opening(scale=SCALE))
+        s = sessionopen.opened_session(machsel.parse("emu"), Opening(scale=SCALE))
     assert s.waiting is not None
     return s
 

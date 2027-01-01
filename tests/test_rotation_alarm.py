@@ -10,6 +10,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from host.served import sessionopen
 from host.base.fwcfg import QOK_ALL
 from host.base.linkvocab import LinkError, Status
 from host.cal import zerogate
@@ -18,7 +19,6 @@ from host.safety import continuity as c
 from host.safety.lastpose import ROTATION_ALARM, Keeper
 from host.safety.powerrules import Ctx, View, next_steps
 from host.served import realhold
-from host.served.realsession import Session
 from host.session import machsel
 from tests.emufix import SCALE, powered
 from tests.livestub import resting_machine
@@ -331,7 +331,7 @@ def test_a_machine_turned_by_hand_stops_warns_and_drives_again_after_the_dismiss
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
     sp2_daemon_binary()
-    s = Session.open(
+    s = sessionopen.open_session(
         machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), prepare=False, continuity=True
     )
     try:

@@ -5,9 +5,9 @@ import json
 
 import pytest
 
+from host.served import sessionopen
 from core import paths
 from host.session import machsel
-from host.served.realsession import Session
 from ident import wiring_motion as WM
 from tests.emufix import SCALE, powered
 from tests.realws import emu_server, enable_on, home_on, next_msg, run, until
@@ -19,7 +19,7 @@ pytestmark = (
 
 
 def _identity_calibration(path):
-    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}))
+    s = sessionopen.open_session(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}))
     try:
         calib = s.calib
     finally:

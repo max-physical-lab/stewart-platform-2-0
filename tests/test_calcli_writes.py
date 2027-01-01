@@ -2,6 +2,7 @@
 every calibration write (CalStore, under its lock) is refused while another live process holds the serial port (core/owner.py), except
 the hub's own and its jobs' (SP2_CAL_HUB); the boardcal lens write is conditioned on the rev read before its fit."""
 
+from host.served import sessionopen
 from hwc.ops.filelock import flock
 import json
 import os
@@ -221,7 +222,7 @@ def test_a_calcli_write_during_the_hubs_session_open_is_refused_and_the_claim_is
     seed_cal(calmodel.validate(GOOD), path)  # rev 1
     seen: dict = {}
 
-    def open_refuses(cls, spec, *a, **kw):  # Session.open: the gate has read the calibration, the port is not open yet
+    def open_refuses(spec, *a, **kw):  # open_session: the gate has read the calibration, the port is not open yet
         seen["calcli"] = _calcli_in_another_process(path, *RESTORE)
         seen["note"] = owner.read()
         raise machsel.MachineRefused("no calibration for this rig")
@@ -232,7 +233,7 @@ def test_a_calcli_write_during_the_hubs_session_open_is_refused_and_the_claim_is
         claims.append(device)
         real_claim(device, label, draft)
 
-    monkeypatch.setattr(Session, "open", classmethod(open_refuses))
+    monkeypatch.setattr(sessionopen, "open_session", open_refuses)
     monkeypatch.setattr(owner, "claim", counted)
     monkeypatch.setattr(machsel, "resolve", lambda spec, ports=None: REAL)
     monkeypatch.setattr(realbuild, "rig_of", lambda: {})
@@ -259,7 +260,7 @@ def test_the_relink_claims_before_each_open_and_releases_a_refused_try(tmp_path,
     )
     refused: list = []
 
-    def open_then_ready(cls, spec, *a, **kw):  # the first try is refused, the second opens
+    def open_then_ready(spec, *a, **kw):  # the first try is refused, the second opens
         refused.append(_calcli_in_another_process(path, *RESTORE).returncode)
         if len(refused) == 1:
             raise machsel.MachineRefused("the G474 is not ready")
@@ -271,7 +272,7 @@ def test_the_relink_claims_before_each_open_and_releases_a_refused_try(tmp_path,
         owner, "claim", lambda device, label, draft=None: (claims.append(device), real_claim(device, label, draft))
     )
     monkeypatch.setattr(owner, "release", lambda token=None: (releases.append(1), real_release(token)))
-    monkeypatch.setattr(Session, "open", classmethod(open_then_ready))
+    monkeypatch.setattr(sessionopen, "open_session", open_then_ready)
     monkeypatch.setattr(machsel, "resolve", lambda spec, ports=None: REAL)
     monkeypatch.setattr(relink_mod, "LOOK", 0.01)
     monkeypatch.setattr(RealLive, "hold", lambda self, why=None, label="idle": None)  # (the fake session has no runner)

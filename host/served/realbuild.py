@@ -21,6 +21,7 @@ from .realpowerup import Powerup
 from host.rules.opening import Opening
 from host.base.rate import HOST_HZ
 from . import tickwarm
+from . import sessionopen
 from .realsession import Session
 from .realtwin import Twin, shared
 from host.base.worker import Worker
@@ -150,7 +151,7 @@ def settle() -> None:
 
 def build(spec: machsel.MachineSpec, opening: Opening, emit, lease):
     """The session, not started: the calibration gate and the link (MachineRefused / LinkError say why not), the twin's facts the
-    frames and Balance need, the drive's ratio; Session.open returns once the G474 is ready (its reads valid, its clock fitted: not
+    frames and Balance need, the drive's ratio; open_session returns once the G474 is ready (its reads valid, its clock fitted: not
     ready within its ready_timeout: refused). Slow (seconds): hwc.serve runs it in an executor. The twin is the hub's: made here, handed to
     every session the hub opens (a relink's too), and closed with the hub (RealLive.twin; a build that fails closes it). The runner check
     (machsel.require_rtcore, the gate _open_link applies too) comes first for a REAL spec: a refused start opens nothing. An emu spec is not
@@ -186,7 +187,7 @@ def _build(spec: machsel.MachineSpec, opening: Opening, emit, lease, twin: Twin)
     rig = rig_of()
     realwarm.models(rig, HOST_HZ)  # before the link opens: its tick starts with it
     progress.step(progress.OPEN)
-    # The port is claimed BEFORE Session.opened reads the calibration, under the calibration store's lock (PortClaim.claim): every write
+    # The port is claimed BEFORE opened_session reads the calibration, under the calibration store's lock (PortClaim.claim): every write
     # is checked under that same lock (CalStore._refuse_if_held), so one either landed before the claim (this open reads it) or is refused.
     # Released on any failure.
     # the claim's token (PortClaim.claim): the live session holds it, and whoever lets the port go passes it
@@ -197,7 +198,7 @@ def _build(spec: machsel.MachineSpec, opening: Opening, emit, lease, twin: Twin)
         except Conflict as e:  # the calibration's lock stayed taken (a write under way): refused for now, the page retries as for a busy port
             raise machsel.MachineRefused(f"the calibration is being written; try again: {e}") from e
     try:
-        s = Session.opened(spec, opening, twin)
+        s = sessionopen.opened_session(spec, opening, twin)
     except BaseException as e:
         if token is not None:
             CalStore().port.release(token)

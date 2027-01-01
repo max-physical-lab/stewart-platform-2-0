@@ -21,7 +21,7 @@ from host.machine.absent import AbsentMachine
 from core import owner
 from ..cal.calstore import CalStore, Conflict
 from host.base.linkvocab import LinkError, PortOpenError
-from .realsession import Session
+from . import sessionopen
 
 _LOG = logging.getLogger("host.served.relink")
 
@@ -115,7 +115,7 @@ class Relink:
                     self._let_go(token)
                     return
                 try:
-                    session = Session.opened(spec, self.live.opening, self.live.twin)
+                    session = sessionopen.opened_session(spec, self.live.opening, self.live.twin)
                 except BaseException:
                     self._let_go(token)
                     raise

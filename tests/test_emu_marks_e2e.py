@@ -6,14 +6,16 @@ import time
 
 import numpy as np
 
+from host.served import sessionopen
 from host.sense.marker import N_IDS, USABLE
 from host.session import machsel
-from host.served.realsession import Session
 from tests.emufix import SCALE, powered
 
 
 def test_the_emulators_camera_sees_the_board_corners(monkeypatch):
-    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), camera="emu-marks")
+    s = sessionopen.open_session(
+        machsel.parse("emu"), scale=SCALE, emu=powered({"booted": True, "seed": 3}), camera="emu-marks"
+    )
     try:
         assert s.runner is not None and s.runner.sensor is not None
         inner = s.runner.sensor.sensor

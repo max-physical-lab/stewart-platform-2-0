@@ -7,12 +7,12 @@ import json
 import numpy as np
 import pytest
 
+from host.served import sessionopen
 from host.link import calgeom
 from host.cal import calib
 from host.calrun import rezero
 from host.session import machsel
 from host.cal.calstore import CalStore
-from host.served.realsession import Session
 from tests.emufix import SCALE, powered
 from core.rig import rig_of
 
@@ -86,7 +86,9 @@ def test_geom_detects_crank_rest_deg(tmp_path):
 
 def test_rezero_stamps_geom(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_CALIBRATION", str(tmp_path / "cal.json"))
-    s = Session.open(machsel.parse("emu"), scale=SCALE, emu=powered({"plant": "crude", "seed": 3}), prepare=False)
+    s = sessionopen.open_session(
+        machsel.parse("emu"), scale=SCALE, emu=powered({"plant": "crude", "seed": 3}), prepare=False
+    )
     try:
         s.clock.sleep(5.0)  # booted: off
         s.geom = calgeom.geom_of(rig_of())
