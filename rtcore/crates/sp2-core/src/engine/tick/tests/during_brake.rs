@@ -4,12 +4,12 @@ use super::common::*;
 
 /// A moving trajectory braked by a Hold: the engine mid-plan, `raw_vel` past one guard tick,
 /// then braked into `CrankBrake`. Returns the engine still braking.
-fn braking_from_trajectory() -> (ControlEngine, f64, u16, [f64; LEGS]) {
+fn braking_from_trajectory() -> (ControlEngine, f64, u16, [f64; AXES]) {
     let ik = symmetric_ik();
     let q_zero = ik.solve(&ZERO_POSE, None, None).unwrap();
     let mut eng = ControlEngine::new(ik, None, 800.0, 256);
     let (mut t, mut seq, mut q_sim) = bring_on(&mut eng, q_zero);
-    let poses: Vec<[f64; LEGS]> = (0..=200)
+    let poses: Vec<[f64; AXES]> = (0..=200)
         .map(|k| {
             let u = f64::from(k) / 200.0;
             [0.0, 0.0, 20.0 * (u * u * (3.0 - 2.0 * u)), 0.0, 0.0, 0.0]
@@ -44,7 +44,7 @@ fn braking_from_trajectory() -> (ControlEngine, f64, u16, [f64; LEGS]) {
 }
 
 /// Runs the brake to its `CrankHold` end, asserting no tick trips.
-fn run_brake_to_hold(eng: &mut ControlEngine, t: &mut f64, seq: &mut u16, q_sim: &mut [f64; LEGS]) {
+fn run_brake_to_hold(eng: &mut ControlEngine, t: &mut f64, seq: &mut u16, q_sim: &mut [f64; AXES]) {
     for _ in 0..600 {
         if matches!(eng.mode, ControlMode::CrankHold { .. }) {
             return;

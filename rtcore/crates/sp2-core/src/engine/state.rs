@@ -3,7 +3,7 @@
 
 use super::gyro::{BlindNote, GyroState};
 use super::tube::TubeExit;
-use crate::LEGS;
+use crate::AXES;
 use crate::kin::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, ZERO_POSE};
 use crate::safety::GuardTrip;
 use crate::wire::{BoardState, DriveState, QOK_ALL};
@@ -11,7 +11,7 @@ use crate::wire::{BoardState, DriveState, QOK_ALL};
 use super::modes::ModeKind;
 
 pub const FAR_S: f64 = 0.25;
-pub const FK_SEEDS: [[f64; LEGS]; 4] = [
+pub const FK_SEEDS: [[f64; AXES]; 4] = [
     [0.0, 0.0, 40.0, 0.0, 0.0, 0.0],
     [0.0, 0.0, 80.0, 0.0, 0.0, 0.0],
     [0.0, 0.0, 120.0, 0.0, 0.0, 0.0],
@@ -22,10 +22,10 @@ pub const FK_SEEDS: [[f64; LEGS]; 4] = [
 pub fn solve_fk_seeded(
     ik: &CrankIK,
     t: f64,
-    q: &[f64; LEGS],
-    fk_guess: &mut [f64; LEGS],
+    q: &[f64; AXES],
+    fk_guess: &mut [f64; AXES],
     far_t: &mut f64,
-) -> Option<[f64; LEGS]> {
+) -> Option<[f64; AXES]> {
     if !q.iter().all(|v| v.is_finite()) {
         return None;
     }
@@ -156,12 +156,12 @@ impl MachineState {
 pub struct StatusSnapshot {
     pub seq: u16,
     pub board_state: BoardState,
-    pub drives: [DriveState; LEGS],
+    pub drives: [DriveState; AXES],
     pub clearable: bool,
     pub now_s: f64,
     pub off_s: f64,
-    pub t_s: [f64; LEGS],
-    pub q_rad: [f64; LEGS],
+    pub t_s: [f64; AXES],
+    pub q_rad: [f64; AXES],
     pub qok: u8,
     pub tgt: u16,
     pub ack: u16,
@@ -179,9 +179,9 @@ impl StatusSnapshot {
 /// Per-drive encoder angle and velocity estimator (`host/session/host.py Reading`).
 #[derive(Debug, Clone, Copy)]
 pub struct EncoderReading {
-    pub t: [f64; LEGS],
-    pub q: [f64; LEGS],
-    pub qd: [f64; LEGS],
+    pub t: [f64; AXES],
+    pub q: [f64; AXES],
+    pub qd: [f64; AXES],
     pub initialized: bool,
 }
 
@@ -194,22 +194,22 @@ impl Default for EncoderReading {
 impl EncoderReading {
     pub fn new() -> Self {
         Self {
-            t: [f64::NAN; LEGS],
-            q: [f64::NAN; LEGS],
-            qd: [0.0; LEGS],
+            t: [f64::NAN; AXES],
+            q: [f64::NAN; AXES],
+            qd: [0.0; AXES],
             initialized: false,
         }
     }
 
-    pub fn update(&mut self, t: &[f64; LEGS], q: &[f64; LEGS]) {
+    pub fn update(&mut self, t: &[f64; AXES], q: &[f64; AXES]) {
         if !self.initialized {
             self.t = *t;
             self.q = *q;
-            self.qd = [0.0; LEGS];
+            self.qd = [0.0; AXES];
             self.initialized = true;
             return;
         }
-        for i in 0..LEGS {
+        for i in 0..AXES {
             if t[i].is_finite() && (!self.t[i].is_finite() || t[i] > self.t[i]) {
                 self.qd[i] = if self.t[i].is_finite() {
                     (q[i] - self.q[i]) / (t[i] - self.t[i])
@@ -223,9 +223,9 @@ impl EncoderReading {
     }
 
     /// Extrapolate crank angles to device time `dev_t`, clamped to `[0, AGE_MAX_S]`.
-    pub fn at(&self, dev_t: f64) -> [f64; LEGS] {
-        let mut out = [f64::NAN; LEGS];
-        for i in 0..LEGS {
+    pub fn at(&self, dev_t: f64) -> [f64; AXES] {
+        let mut out = [f64::NAN; AXES];
+        for i in 0..AXES {
             let dt = (dev_t - self.t[i]).clamp(0.0, AGE_MAX_S);
             out[i] = self.q[i] + self.qd[i] * dt;
         }
@@ -233,7 +233,7 @@ impl EncoderReading {
     }
 
     /// The last measured crank angles, unextrapolated (the re-seat after a host stall).
-    pub fn last_measured(&self) -> [f64; LEGS] {
+    pub fn last_measured(&self) -> [f64; AXES] {
         self.q
     }
 }
@@ -253,13 +253,13 @@ pub struct TickInput {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct TickOutput {
-    pub send_q: Option<[f64; LEGS]>,
+    pub send_q: Option<[f64; AXES]>,
     pub power_stop: bool,
     pub state: MachineState,
     pub mode_kind: ModeKind,
-    pub pose: [f64; LEGS],
-    pub q_cmd: [f64; LEGS],
-    pub q_read: [f64; LEGS],
+    pub pose: [f64; AXES],
+    pub q_cmd: [f64; AXES],
+    pub q_read: [f64; AXES],
     pub unreachable: bool,
     pub lost_pose: bool,
     /// The motion in hand is a pose stream whose last target outlived its TTL: braked, and holding where the brake ended.
@@ -276,7 +276,7 @@ pub struct TickOutput {
     /// run whose tags keep the loop's grid; a count here is the stream breaking what the filter's bound is proved for.
     pub spacing_violations: u64,
     /// Each leg's whole-turn relabels since the engine was made, in every board state (`ControlEngine::relabels`, #1507).
-    pub relabels: [u32; LEGS],
+    pub relabels: [u32; AXES],
     /// The pose filter's crank-check counts (#1515), so the host sees a step the check could not prove (#1325): steps taken although the
     /// gentlest stop failed the check too (`PoseFilter::crank_shortfalls`), steps on a plan not verified at their own spacing
     /// (`crank_unverified`, #1518), and ticks whose verification ran out of its work budget (`crank_budget_out`).

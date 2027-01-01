@@ -2,7 +2,7 @@
 //! spacing grows, and no more, wherever its target goes (#1954).
 #![allow(clippy::unwrap_used)]
 
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::engine::{EngineCmd, TrimState};
 use sp2_core::safety::accel::A_TRIM;
 use sp2_core::safety::{SWITCH_MAX, SourceLabel, SourceSwitch, ramp};
@@ -19,7 +19,7 @@ use common::draws;
 fn the_ramp_keeps_to_its_acceleration_wherever_its_target_jumps() {
     let (least, longest) = filter_spacing_window(800.0);
     let mut draw = draws(1);
-    let (mut trim, mut speed, mut want) = ([0.0; LEGS], [0.0; LEGS], [0.0; LEGS]);
+    let (mut trim, mut speed, mut want) = ([0.0; AXES], [0.0; AXES], [0.0; AXES]);
     for k in 0..200_000 {
         if draw() < 0.02 {
             want = std::array::from_fn(|i| {
@@ -33,7 +33,7 @@ fn the_ramp_keeps_to_its_acceleration_wherever_its_target_jumps() {
         let dt = least * (longest / least).powf(draw());
         let (to, v) = ramp(Some(trim), Some(want), dt, Some(speed));
         let (to, v) = (to.unwrap(), v.unwrap());
-        for i in 0..LEGS {
+        for i in 0..AXES {
             let went = (to[i] - trim[i]) / dt;
             assert!(
                 (went - v[i]).abs() < 1e-9,
@@ -50,7 +50,7 @@ fn the_ramp_keeps_to_its_acceleration_wherever_its_target_jumps() {
         let (to, v) = ramp(Some(trim), Some(want), dt, Some(speed));
         (trim, speed) = (to.unwrap(), v.unwrap());
     }
-    assert_eq!((trim, speed), (want, [0.0; LEGS]), "at rest on its target");
+    assert_eq!((trim, speed), (want, [0.0; AXES]), "at rest on its target");
 }
 
 /// From rest to a target that stays, the ramp never passes it, whatever the distance and the spacing.
@@ -62,8 +62,8 @@ fn the_ramp_does_not_pass_a_target_that_stays() {
             let want = 1.7e-7 * f64::from(far).powi(2);
             let (mut trim, mut speed) = (None, None);
             let mut ticks = 0;
-            while trim != Some([want; LEGS]) || speed != Some([0.0; LEGS]) {
-                (trim, speed) = ramp(trim, Some([want; LEGS]), dt, speed);
+            while trim != Some([want; AXES]) || speed != Some([0.0; AXES]) {
+                (trim, speed) = ramp(trim, Some([want; AXES]), dt, speed);
                 let at = trim.unwrap()[0];
                 assert!(at <= want, "{at} of {want} rad at {dt} s");
                 ticks += 1;
@@ -94,17 +94,17 @@ fn keeps_to_its_share(what: &str, from: f64, mut add: impl FnMut(f64) -> f64) {
 
 /// A trim that starts for a new zero at 0 s, and a switch between two sources there and to a third at `again`: where each puts a crank (rad) at a time (s).
 fn on_their_ramps(again: f64) -> (impl FnMut(f64) -> f64, impl FnMut(f64) -> f64) {
-    let still = [0.0; LEGS];
+    let still = [0.0; AXES];
     let mut trim = TrimState::new(800.0);
     trim.cal = Some(still);
     trim.update(0.0, false, false, &still, None);
-    trim.cal = Some([0.02; LEGS]);
+    trim.cal = Some([0.02; AXES]);
     let source = |is_mode| SourceLabel {
         is_mode,
         pose_known: true,
     };
     let mut switch = SourceSwitch::new(800.0);
-    switch.step([SWITCH_MAX; LEGS], source(false), true, 0.0);
+    switch.step([SWITCH_MAX; AXES], source(false), true, 0.0);
     let trimmed = move |t| {
         trim.update(t, true, false, &still, None);
         trim.cur.unwrap()[0]
@@ -112,7 +112,7 @@ fn on_their_ramps(again: f64) -> (impl FnMut(f64) -> f64, impl FnMut(f64) -> f64
     (trimmed, move |t| {
         let third = t >= again;
         let at = if third { SWITCH_MAX / 3.0 } else { 0.0 };
-        switch.step([at; LEGS], source(!third), true, t)[0]
+        switch.step([at; AXES], source(!third), true, t)[0]
     })
 }
 

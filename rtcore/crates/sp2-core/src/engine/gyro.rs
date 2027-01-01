@@ -16,7 +16,7 @@
 //!
 //! Where its numbers come from: `design/imu/2026-12-21-gyro-residual/result.json`, the one source (`tests/gyro_constants.rs` pins them to it).
 
-use crate::LEGS;
+use crate::AXES;
 use crate::clock::ClockModel;
 use crate::imu::{ImuLine, STAMP_WRAP_S};
 use crate::kin::{CrankIK, DEG};
@@ -369,13 +369,13 @@ pub struct GyroAlarm {
     stamp: Option<(f64, f64, f64)>,
     range_dps: Option<u32>,
     last_rx: f64,
-    reads: [LegReads; LEGS],
-    frame: Option<[f64; LEGS]>,
+    reads: [LegReads; AXES],
+    frame: Option<[f64; AXES]>,
     pending: [Pending; PENDING],
     pending_head: usize,
     pending_len: usize,
     det: Detector,
-    fk_guess: [f64; LEGS],
+    fk_guess: [f64; AXES],
     far_t: f64,
     state: GyroState,
     /// The blind the machine has been in while driven: since when (link time), the last cause but a refill, and whether it has been told.
@@ -392,7 +392,7 @@ impl GyroAlarm {
             stamp: None,
             range_dps: None,
             last_rx: f64::NEG_INFINITY,
-            reads: [LegReads::new(); LEGS],
+            reads: [LegReads::new(); AXES],
             frame: None,
             pending: [Pending {
                 t: 0.0,
@@ -474,7 +474,7 @@ impl GyroAlarm {
 
     /// The offset from the encoders' read to the plate's crank angle, once a tick: a step of it (a new zero error taken in while driven) is no
     /// rotation of the plate, so the detector refills instead of summing it.
-    pub fn frame(&mut self, offset: &[f64; LEGS]) {
+    pub fn frame(&mut self, offset: &[f64; AXES]) {
         if let Some(prev) = self.frame
             && prev
                 .iter()
@@ -488,8 +488,8 @@ impl GyroAlarm {
     }
 
     /// The encoders' reads (link time of each, crank angle rad): each leg's new ones.
-    pub fn reads(&mut self, t: &[f64; LEGS], q: &[f64; LEGS]) {
-        for i in 0..LEGS {
+    pub fn reads(&mut self, t: &[f64; AXES], q: &[f64; AXES]) {
+        for i in 0..AXES {
             self.reads[i].push(t[i], q[i]);
         }
     }
@@ -514,7 +514,7 @@ impl GyroAlarm {
         let mut trip = None;
         while self.pending_len > 0 && trip.is_none() {
             let head = self.pending[self.pending_head];
-            let mut q = [0.0; LEGS];
+            let mut q = [0.0; AXES];
             let mut wait = false;
             let mut stale = false;
             for (leg, slot) in self.reads.iter().zip(q.iter_mut()) {

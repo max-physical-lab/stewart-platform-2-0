@@ -1,7 +1,9 @@
 #[cfg(test)]
 use super::super::*;
 use super::common::*;
-use crate::safety::turnjump::TURN_RAD;
+use crate::safety::turnjump::{turn_rad, v_max_rad_s};
+
+const TURN_RAD: f64 = turn_rad(0);
 
 /// A brake whose tail leaves the FK-solvable set must command the brake curve every
 /// tick regardless: FK is pose bookkeeping here, and freezing at the first unsolvable
@@ -16,25 +18,25 @@ fn brake_past_the_fk_edge_keeps_commanding_the_brake_curve() {
     let q_m5 = ik
         .solve(&[0.0, 0.0, edge - 5.0, 0.0, 0.0, 0.0], None, None)
         .unwrap();
-    let dq: [f64; LEGS] = core::array::from_fn(|i| q_edge[i] - q_m5[i]);
+    let dq: [f64; AXES] = core::array::from_fn(|i| q_edge[i] - q_m5[i]);
     // Two 5 mm steps past the edge: outside the FK branch image altogether, so no
     // seed solves it (the premise) — not even the tracked previous pose.
-    let q_end: [f64; LEGS] = core::array::from_fn(|i| q_edge[i] + dq[i] * 2.0);
+    let q_end: [f64; AXES] = core::array::from_fn(|i| q_edge[i] + dq[i] * 2.0);
     let (mut guess, mut far) = (ZERO_POSE, f64::NEG_INFINITY);
     assert!(
         solve_fk_seeded(&ik, 0.0, &q_end, &mut guess, &mut far).is_none(),
         "premise: the brake tail must be FK-unsolvable"
     );
-    let v0: [f64; LEGS] = core::array::from_fn(|i| dq[i] * 40.0);
+    let v0: [f64; AXES] = core::array::from_fn(|i| dq[i] * 40.0);
     let vmax_deg = v0.iter().map(|v| v.abs()).fold(0.0, f64::max).to_degrees();
     let dur = vmax_deg / 2000.0;
-    let q0: [f64; LEGS] = core::array::from_fn(|i| q_end[i] - v0[i] * dur / 2.0);
+    let q0: [f64; AXES] = core::array::from_fn(|i| q_end[i] - v0[i] * dur / 2.0);
 
     let mut eng = ControlEngine::new(ik, None, 800.0, 16);
     let (mut t, mut seq, mut q_sim) = on_at(&mut eng, q0);
     let t0 = t;
     eng.mode = ControlMode::CrankBrake { q0, v0, t0, dur };
-    let mut hist: Vec<[f64; LEGS]> = Vec::new();
+    let mut hist: Vec<[f64; AXES]> = Vec::new();
     let mut unreachable_ticks = 0u32;
     let mut frozen_unreachable = 0u32;
     for k in 0..((dur / DT).ceil() as u32 + 10) {
@@ -67,7 +69,7 @@ fn brake_past_the_fk_edge_keeps_commanding_the_brake_curve() {
     let max_acc = hist
         .windows(3)
         .map(|w| {
-            (0..LEGS)
+            (0..AXES)
                 .map(|i| (((w[2][i] - w[1][i]) - (w[1][i] - w[0][i])) / (DT * DT)).abs())
                 .fold(0.0, f64::max)
                 .to_degrees()
@@ -90,15 +92,15 @@ fn brake_end_holds_the_final_crank_bits() {
     let q_15 = ik
         .solve(&[0.0, 0.0, 15.0, 0.0, 0.0, 0.0], None, None)
         .unwrap();
-    let v0: [f64; LEGS] = core::array::from_fn(|i| (q_end[i] - q_15[i]) * 8.0);
+    let v0: [f64; AXES] = core::array::from_fn(|i| (q_end[i] - q_15[i]) * 8.0);
     let dur = 0.08;
-    let q0: [f64; LEGS] = core::array::from_fn(|i| q_end[i] - v0[i] * dur / 2.0);
+    let q0: [f64; AXES] = core::array::from_fn(|i| q_end[i] - v0[i] * dur / 2.0);
 
     let mut eng = ControlEngine::new(ik, None, 800.0, 16);
     let (mut t, mut seq, mut q_sim) = on_at(&mut eng, q0);
     let t0 = t;
     eng.mode = ControlMode::CrankBrake { q0, v0, t0, dur };
-    let mut sent: Vec<[f64; LEGS]> = Vec::new();
+    let mut sent: Vec<[f64; AXES]> = Vec::new();
     let mut end_tick = None;
     for k in 0..((dur / DT).ceil() as usize + 6) {
         let out = tick(&mut eng, &mut t, &mut seq, BoardState::On, q_sim);
@@ -117,7 +119,7 @@ fn brake_end_holds_the_final_crank_bits() {
     let q_final = sent[end];
     for (k, q) in sent.iter().enumerate().skip(end + 1) {
         assert!(
-            (0..LEGS).all(|i| q[i].to_bits() == q_final[i].to_bits()),
+            (0..AXES).all(|i| q[i].to_bits() == q_final[i].to_bits()),
             "tick {k} after the brake end stepped off the final cranks: {q:?} vs {q_final:?}"
         );
     }
@@ -142,7 +144,7 @@ fn a_relabel_resets_the_raw_velocity_tracker() {
         "premise: the jump must judge a driven relabel and trip"
     );
     assert!(
-        eng.last_raw_t.is_nan() && eng.raw_vel == [0.0; LEGS],
+        eng.last_raw_t.is_nan() && eng.raw_vel == [0.0; AXES],
         "the relabel tick left a stale raw-velocity tracker behind"
     );
 }
@@ -163,7 +165,7 @@ fn a_non_finite_tick_resets_the_raw_velocity_tracker() {
     });
     assert!(out.tripped.is_some(), "premise: a non-finite tick trips");
     assert!(
-        eng.last_raw_t.is_nan() && eng.raw_vel == [0.0; LEGS],
+        eng.last_raw_t.is_nan() && eng.raw_vel == [0.0; AXES],
         "the non-finite tick left a stale raw-velocity tracker behind"
     );
 }
@@ -181,7 +183,7 @@ fn brake_velocity_from_a_jumped_reading_is_clamped() {
         len: 1,
         id: 7,
     };
-    eng.raw_vel = [100.0; LEGS];
+    eng.raw_vel = [100.0; AXES];
     eng.last_raw_q = eng.q;
     eng.last_raw_t = t;
     assert!(eng.apply_cmd(EngineCmd::Hold));
@@ -192,10 +194,10 @@ fn brake_velocity_from_a_jumped_reading_is_clamped() {
         );
     };
     assert!(
-        v0.iter().all(|v| v.abs() <= V_MAX_RAD_S + 1e-12),
+        v0.iter().all(|v| v.abs() <= v_max_rad_s(0) + 1e-12),
         "brake velocity past the crank ceiling: {v0:?}"
     );
-    let dur_max = V_MAX_RAD_S.to_degrees() / (A_G / 2.0);
+    let dur_max = v_max_rad_s(0).to_degrees() / (A_G / 2.0);
     assert!(
         dur <= dur_max + 1e-9,
         "brake duration {dur} s past the clamped bound {dur_max} s"
@@ -218,7 +220,7 @@ fn a_brake_at_a_wide_spacing_window_plans_at_the_spacing_ratio_cap() {
         id: 7,
     };
     let v_deg: f64 = 200.0;
-    eng.raw_vel = [v_deg.to_radians(); LEGS];
+    eng.raw_vel = [v_deg.to_radians(); AXES];
     eng.last_raw_q = eng.q;
     eng.last_raw_t = t;
     assert!(eng.apply_cmd(EngineCmd::Hold));
@@ -257,7 +259,7 @@ fn an_emergency_stop_resets_the_raw_velocity_tracker() {
         tick(&mut eng, &mut t, &mut seq, BoardState::On, q_zero);
     }
     assert!(eng.last_raw_t.is_finite(), "premise: tracker was live");
-    eng.raw_vel = [1.0; LEGS];
+    eng.raw_vel = [1.0; AXES];
     t += DT;
     let out = eng.step(TickInput {
         t,
@@ -271,7 +273,7 @@ fn an_emergency_stop_resets_the_raw_velocity_tracker() {
         "premise: the emergency tick stops the board"
     );
     assert!(
-        eng.last_raw_t.is_nan() && eng.raw_vel == [0.0; LEGS],
+        eng.last_raw_t.is_nan() && eng.raw_vel == [0.0; AXES],
         "the emergency-stop tick left a stale raw-velocity tracker behind"
     );
 }
@@ -289,7 +291,7 @@ fn a_non_finite_link_time_resets_the_raw_velocity_tracker_before_abandoning() {
         len: 1,
         id: 7,
     };
-    eng.raw_vel = [1.0; LEGS];
+    eng.raw_vel = [1.0; AXES];
     eng.last_raw_q = eng.q;
     eng.last_raw_t = t;
     t += DT;
@@ -305,7 +307,7 @@ fn a_non_finite_link_time_resets_the_raw_velocity_tracker_before_abandoning() {
         "premise: a link-clock tick drives nothing"
     );
     assert!(
-        eng.last_raw_t.is_nan() && eng.raw_vel == [0.0; LEGS],
+        eng.last_raw_t.is_nan() && eng.raw_vel == [0.0; AXES],
         "the link-clock tick left a stale raw-velocity tracker behind"
     );
     assert!(

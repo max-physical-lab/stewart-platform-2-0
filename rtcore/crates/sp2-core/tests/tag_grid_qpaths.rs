@@ -12,14 +12,14 @@
 //! cells: `tests/trajectory_reading.rs`, and the ramps' acceleration `RAMP_ACC` is a term of `A_G` itself.
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::engine::PoseFilter;
 use sp2_core::tag_grid::A_G;
 
 /// The worst-case crank row: deg of crank per mm and per deg of pose.
-const GAIN: [f64; LEGS] = [0.50, 0.50, 0.50, 2.60, 2.60, 2.60];
+const GAIN: [f64; AXES] = [0.50, 0.50, 0.50, 2.60, 2.60, 2.60];
 
-fn crank_deg(pose: &[f64; LEGS]) -> f64 {
+fn crank_deg(pose: &[f64; AXES]) -> f64 {
     pose.iter().zip(GAIN).map(|(p, g)| p * g).sum()
 }
 
@@ -53,11 +53,11 @@ fn read(q: &[f64], s: &[f64], from: usize) -> Reading {
 const US: f64 = 1e-6;
 /// Every axis at its limit at once: the distances in the proportion of the axes' accelerations (`STREAM_A_MAX`, 4500 mm/s^2 against 900 deg/s^2),
 /// since the filter takes the axes to their targets together (#1521): with angles farther than that they hold the linear axes below their limits.
-const TARGET: [f64; LEGS] = [400.0, 400.0, 400.0, 80.0, 80.0, 80.0];
+const TARGET: [f64; AXES] = [400.0, 400.0, 400.0, 80.0, 80.0, 80.0];
 /// The old worst case, angles farther than the limits' proportion: the coordinated filter holds the linear axes at 80 % of their limit (lim/e 9 s on
 /// the angular axes against 11.25 s), the axes are cut by different shares, and the terms of the crank acceleration that cancelled with every axis at
 /// its limit no longer do: the case the budget checks must still hold (#1521).
-const TARGET_UNEQUAL: [f64; LEGS] = [400.0, 400.0, 400.0, 100.0, 100.0, 100.0];
+const TARGET_UNEQUAL: [f64; AXES] = [400.0, 400.0, 400.0, 100.0, 100.0, 100.0];
 const WARM: usize = 8;
 
 /// A spacing sequence: `WARM` tags at its first spacing (the board's reference), then the sequence.
@@ -77,7 +77,7 @@ fn step_reading(spacings: &[f64]) -> Reading {
 }
 
 /// `step_reading` toward `target`.
-fn step_reading_to(target: &[f64; LEGS], spacings: &[f64]) -> Reading {
+fn step_reading_to(target: &[f64; AXES], spacings: &[f64]) -> Reading {
     let s = with_warmup(spacings);
     let mut f = PoseFilter::new();
     let mut q = vec![crank_deg(&f.x)];
@@ -96,7 +96,7 @@ fn brake_reading(spacings: &[f64]) -> Reading {
 }
 
 /// `brake_reading` from the speed reached toward `target`.
-fn brake_reading_to(target: &[f64; LEGS], spacings: &[f64]) -> Reading {
+fn brake_reading_to(target: &[f64; AXES], spacings: &[f64]) -> Reading {
     let mut f = PoseFilter::new();
     let mut s = repeat(1250.0 * US, 300);
     let mut q = vec![crank_deg(&f.x)];
@@ -231,7 +231,7 @@ fn the_first_step_after_a_held_stretch_reads_within_the_budget() {
     let mut s = repeat(1250.0 * US, WARM);
     let mut q = vec![crank_deg(&f.x)];
     for &dt in &s {
-        q.push(crank_deg(&f.step(&[0.0; LEGS], dt)));
+        q.push(crank_deg(&f.step(&[0.0; AXES], dt)));
     }
     // a stretch the engine held (`note_spacing`, no step), at the least spacing, then the stream restarts at the longest
     for _ in 0..4 {

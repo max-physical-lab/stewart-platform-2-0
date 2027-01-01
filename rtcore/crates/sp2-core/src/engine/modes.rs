@@ -2,7 +2,7 @@
 
 use std::ops::Range;
 
-use crate::LEGS;
+use crate::AXES;
 use crate::kin::CrankIK;
 use crate::tag_grid::{FILTER_DT_MAX_S, PD_SUBSTEP_S};
 
@@ -24,7 +24,7 @@ pub enum ModeKind {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum ControlMode {
     Hold {
-        pose: [f64; LEGS],
+        pose: [f64; AXES],
     },
     PoseBrake,
     Trajectory {
@@ -34,7 +34,7 @@ pub enum ControlMode {
         id: u64,
     },
     PoseStream {
-        target: [f64; LEGS],
+        target: [f64; AXES],
         expires_at: f64,
     },
     /// Braking a trajectory in crank space (`tick.rs`): a trajectory has no pose-filter velocity to brake
@@ -42,8 +42,8 @@ pub enum ControlMode {
     /// accel guard read v/dt on the stop itself (#1684). From `q0` at `t0` along `v0` (rad/s), decelerating
     /// linearly to rest over `dur`, then `CrankHold` at the final cranks.
     CrankBrake {
-        q0: [f64; LEGS],
-        v0: [f64; LEGS],
+        q0: [f64; AXES],
+        v0: [f64; AXES],
         t0: f64,
         dur: f64,
     },
@@ -52,7 +52,7 @@ pub enum ControlMode {
     /// so the end state is this mode instead — counted as a Hold everywhere a Hold is required, and new
     /// motion is accepted from it (unlike the still-running `CrankBrake`).
     CrankHold {
-        q: [f64; LEGS],
+        q: [f64; AXES],
     },
 }
 
@@ -72,10 +72,10 @@ impl ControlMode {
 /// Pre-allocated trajectory sample store (loaded outside the hot path, read zero-alloc).
 #[derive(Debug, Clone)]
 pub struct TrajectoryStore {
-    samples: Vec<[f64; LEGS]>,
+    samples: Vec<[f64; AXES]>,
     /// The second derivatives of the spline through `samples`, per sample interval squared (`spline_curvature`, solved off the real-time
     /// thread and handed to `load`; `eval` reads them).
-    curv: Vec<[f64; LEGS]>,
+    curv: Vec<[f64; AXES]>,
     len: usize,
     dt: f64,
     id: u64,
@@ -84,8 +84,8 @@ pub struct TrajectoryStore {
 impl TrajectoryStore {
     pub fn with_capacity(cap: usize) -> Self {
         Self {
-            samples: vec![[0.0; LEGS]; cap],
-            curv: vec![[0.0; LEGS]; cap],
+            samples: vec![[0.0; AXES]; cap],
+            curv: vec![[0.0; AXES]; cap],
             len: 0,
             dt: 1.0 / 800.0,
             id: 0,
@@ -94,7 +94,7 @@ impl TrajectoryStore {
 
     /// Load a compiled trajectory into the pre-allocated buffer (returns `false` if invalid/too large). `curv` is `spline_curvature(poses)`,
     /// computed by the caller off the real-time thread: this call only copies, so a load costs the tick no more than a copy of the samples.
-    pub fn load(&mut self, id: u64, dt: f64, poses: &[[f64; LEGS]], curv: &[[f64; LEGS]]) -> bool {
+    pub fn load(&mut self, id: u64, dt: f64, poses: &[[f64; AXES]], curv: &[[f64; AXES]]) -> bool {
         if poses.is_empty()
             || poses.len() > self.samples.len()
             || curv.len() != poses.len()
@@ -143,9 +143,9 @@ impl TrajectoryStore {
     /// acceleration for a 75 s plan stored at 5 ms and ticked at 1.25 ms, 6.4x for a 120 s plan (`tests/trajectory_reading.rs`,
     /// max-physical-lab/stewart-platform-2-0#1488). A curve with only a continuous slope (Catmull-Rom) still reads up to 19 % over a smooth
     /// plan at a quarter of the stored spacing; the spline reads the plan's own acceleration at any spacing.
-    pub fn eval(&self, elapsed_s: f64) -> ([f64; LEGS], bool) {
+    pub fn eval(&self, elapsed_s: f64) -> ([f64; AXES], bool) {
         if self.len == 0 {
-            return ([0.0; LEGS], true);
+            return ([0.0; AXES], true);
         }
         if !elapsed_s.is_finite() {
             return (self.samples[0], true);
@@ -168,8 +168,8 @@ impl TrajectoryStore {
             &self.curv[i + 1],
         );
         let (cu, cv) = ((u * u * u - u) / 6.0, (v * v * v - v) / 6.0);
-        let mut out = [0.0; LEGS];
-        for k in 0..LEGS {
+        let mut out = [0.0; AXES];
+        for k in 0..AXES {
             out[k] = v * p0[k] + u * p1[k] + cu * m1[k] + cv * m0[k];
         }
         (out, false)
@@ -209,15 +209,15 @@ impl TrajectoryStore {
 /// In sample units the interior rows are `M[i-1] + 4 M[i] + M[i+1] = 6 (p[i-1] - 2 p[i] + p[i+1])`; the end conditions
 /// `M[0] = 2 M[1] - M[2]` and `M[n-1] = 2 M[n-2] - M[n-3]` make `M[1]` and `M[n-2]` alone in their rows, and the rest is a tridiagonal solve
 /// (about 1e6 flops for a 15,001-sample plan: it allocates and runs where the plan is staged, never on the real-time tick).
-pub fn spline_curvature(p: &[[f64; LEGS]]) -> Vec<[f64; LEGS]> {
+pub fn spline_curvature(p: &[[f64; AXES]]) -> Vec<[f64; AXES]> {
     let n = p.len();
-    let mut m = vec![[0.0; LEGS]; n];
+    let mut m = vec![[0.0; AXES]; n];
     if n < 3 {
         return m;
     }
     let d = |i: usize, k: usize| 6.0 * (p[i - 1][k] - 2.0 * p[i][k] + p[i + 1][k]);
     if n == 3 {
-        for k in 0..LEGS {
+        for k in 0..AXES {
             let second = d(1, k) / 6.0;
             for row in &mut m {
                 row[k] = second;
@@ -226,7 +226,7 @@ pub fn spline_curvature(p: &[[f64; LEGS]]) -> Vec<[f64; LEGS]> {
         return m;
     }
     let mut fac = vec![0.0; n];
-    for k in 0..LEGS {
+    for k in 0..AXES {
         m[1][k] = d(1, k) / 6.0;
         m[n - 2][k] = d(n - 2, k) / 6.0;
         // The unknowns M[2..=n-3]: forward elimination (the diagonal is 4, the off-diagonals 1), then back substitution.
@@ -270,10 +270,10 @@ pub fn spline_curvature(p: &[[f64; LEGS]]) -> Vec<[f64; LEGS]> {
 /// acceleration between its frames, never reads more than was planned (`tag_grid`).
 #[derive(Debug, Clone, Copy)]
 pub struct PoseFilter {
-    pub x: [f64; LEGS],
-    pub v: [f64; LEGS],
+    pub x: [f64; AXES],
+    pub v: [f64; AXES],
     /// The target of the last `step` (NaN: none): what `brake` stops short of.
-    pub(super) tgt: [f64; LEGS],
+    pub(super) tgt: [f64; AXES],
     /// The spacings the tick stream declares it keeps within, `(least, greatest)` seconds (`with_spacing_window`); `None`: a steady stream, every
     /// tick the spacing of the last. An axis that must stop within one step sheds what the least of them could ask (`need`), and where the gains are only
     /// an estimate the budget is what their ratio leaves of it (`tag_grid::a_cap_at`).
@@ -289,7 +289,7 @@ pub struct PoseFilter {
     pub(super) crank_limited: u64,
     /// The target the stop plan that holds from here was made for (`crank_check`): the plan is the filter's own braking steps toward it, ending at
     /// rest. `None`: no verified plan (the filter has not been checked, or took a shortfall); at rest a plan holds whatever this is.
-    pub(super) plan_tgt: Option<[f64; LEGS]>,
+    pub(super) plan_tgt: Option<[f64; AXES]>,
     /// The spacing (s, clamped to `FILTER_DT_MAX_S`) that plan was verified at: its next step is the verified one only at that spacing.
     pub(super) plan_dt: f64,
     /// The ticks a verification was refused for the work budget, and the steps taken on a plan not verified at their own spacing (`crank_check`).
@@ -308,15 +308,15 @@ pub struct PoseFilter {
 /// Where each axis stands and how fast it goes.
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Motion {
-    pub x: [f64; LEGS],
-    pub v: [f64; LEGS],
+    pub x: [f64; AXES],
+    pub v: [f64; AXES],
 }
 
 /// One step of `PoseFilter` as `propose` plans it: the target of each axis after this step (`tgt`), the span `dt` it is taken over (clamped to
 /// `FILTER_DT_MAX_S`) and the motion it ends in (`to`).
 #[derive(Debug, Clone, Copy)]
 pub(super) struct Proposal {
-    pub tgt: [f64; LEGS],
+    pub tgt: [f64; AXES],
     pub dt: f64,
     pub to: Motion,
 }
@@ -345,9 +345,9 @@ impl PoseFilter {
     /// A filter for a steady tick stream: every tick is the spacing of the one before (a window of one spacing, whatever it is).
     pub fn new() -> Self {
         Self {
-            x: [0.0; LEGS],
-            v: [0.0; LEGS],
-            tgt: [f64::NAN; LEGS],
+            x: [0.0; AXES],
+            v: [0.0; AXES],
+            tgt: [f64::NAN; AXES],
             window: None,
             spacing_violations: 0,
             shortfalls: 0,
@@ -406,16 +406,16 @@ impl PoseFilter {
         }
     }
 
-    pub fn reset(&mut self, pose: [f64; LEGS]) {
+    pub fn reset(&mut self, pose: [f64; AXES]) {
         self.x = pose;
-        self.v = [0.0; LEGS];
-        self.tgt = [f64::NAN; LEGS];
+        self.v = [0.0; AXES];
+        self.tgt = [f64::NAN; AXES];
         self.hist = None;
         self.plan_tgt = None;
     }
 
     /// The crank gains of the stream that starts, those of the cone it is certified in; `None`: of a stream with no region.
-    pub(super) fn follow_with(&mut self, gains: Option<[f64; LEGS]>) {
+    pub(super) fn follow_with(&mut self, gains: Option<[f64; AXES]>) {
         self.limits = gains.map_or(Limits::near_home(self.rho_max()), Limits::of_cone);
     }
 
@@ -423,7 +423,7 @@ impl PoseFilter {
         self.v.iter().any(|&v| v.abs() > 1e-3)
     }
 
-    pub fn step(&mut self, target: &[f64; LEGS], dt: f64) -> [f64; LEGS] {
+    pub fn step(&mut self, target: &[f64; AXES], dt: f64) -> [f64; AXES] {
         let Some(p) = self.propose(target, dt) else {
             return self.x;
         };
@@ -432,15 +432,15 @@ impl PoseFilter {
 
     /// What a step would do under the budget the gains share: the targets, and the motion of each axis at the end of it. (Counts the spacing and
     /// the shortfalls, as the step itself does.) `None`: the step is not taken.
-    pub(super) fn propose(&mut self, target: &[f64; LEGS], dt: f64) -> Option<Proposal> {
+    pub(super) fn propose(&mut self, target: &[f64; AXES], dt: f64) -> Option<Proposal> {
         if !dt.is_finite() || dt <= 0.0 {
             return None;
         }
         self.count_spacing(dt);
         let dt = dt.min(FILTER_DT_MAX_S);
         let mut tgt = self.tgt;
-        let mut active = [false; LEGS];
-        for i in 0..LEGS {
+        let mut active = [false; AXES];
+        for i in 0..AXES {
             if target[i].is_finite() {
                 tgt[i] = target[i];
                 active[i] =
@@ -454,7 +454,7 @@ impl PoseFilter {
             x: self.x,
             v: self.v,
         };
-        for i in 0..LEGS {
+        for i in 0..AXES {
             if !target[i].is_finite() {
                 to.x[i] += self.v[i] * dt;
                 continue;
@@ -509,13 +509,13 @@ impl PoseFilter {
     /// of a different size on each axis can raise where terms that cancelled no longer do, is what `crank_check` verifies on every step.
     fn coordinated(
         &self,
-        tgt: &[f64; LEGS],
-        active: &[bool; LEGS],
-        lim: &[f64; LEGS],
+        tgt: &[f64; AXES],
+        active: &[bool; AXES],
+        lim: &[f64; AXES],
         dt_min: f64,
-    ) -> [f64; LEGS] {
+    ) -> [f64; AXES] {
         let mut ratio = f64::INFINITY;
-        for i in 0..LEGS {
+        for i in 0..AXES {
             let e = (tgt[i] - self.x[i]).abs();
             if active[i] && e > ACTIVE_EPS {
                 ratio = ratio.min(lim[i] / e);
@@ -542,13 +542,13 @@ impl PoseFilter {
     /// (`need`: the stop at the target) and never above what the budget allowed, as in `coordinated`.
     fn coordinated_brake(
         &self,
-        tgt: &[f64; LEGS],
-        active: &[bool; LEGS],
-        lim: &[f64; LEGS],
+        tgt: &[f64; AXES],
+        active: &[bool; AXES],
+        lim: &[f64; AXES],
         dt_min: f64,
-    ) -> [f64; LEGS] {
+    ) -> [f64; AXES] {
         let mut ratio = f64::INFINITY;
-        for i in 0..LEGS {
+        for i in 0..AXES {
             if active[i] {
                 ratio = ratio.min(lim[i] / self.v[i].abs());
             }
@@ -567,7 +567,7 @@ impl PoseFilter {
     }
 
     /// Takes the step `p`, to the motion `to`.
-    pub(super) fn advance(&mut self, p: &Proposal, to: &Motion) -> [f64; LEGS] {
+    pub(super) fn advance(&mut self, p: &Proposal, to: &Motion) -> [f64; AXES] {
         (self.x, self.v) = (to.x, to.v);
         self.tgt = p.tgt;
         self.x
@@ -575,34 +575,34 @@ impl PoseFilter {
 
     /// Smoothly decelerate velocity to zero, each axis at least at the deceleration its stop short of the last target was planned with, and the
     /// moving axes together at the budget; returns `(pose, stopped)`.
-    pub fn brake(&mut self, dt: f64) -> ([f64; LEGS], bool) {
+    pub fn brake(&mut self, dt: f64) -> ([f64; AXES], bool) {
         self.brake_scaled(dt, 1.0)
     }
 
     /// `brake`, shedding at what the stop planned owes (`need`) and `sigma` of what the allowance gives above it: 1 is the brake, 0 the gentlest
     /// stop that still ends at the target (`crank_check`).
-    pub(super) fn brake_scaled(&mut self, dt: f64, sigma: f64) -> ([f64; LEGS], bool) {
+    pub(super) fn brake_scaled(&mut self, dt: f64, sigma: f64) -> ([f64; AXES], bool) {
         if !dt.is_finite() || dt <= 0.0 {
             return (self.x, !self.is_moving());
         }
         self.count_spacing(dt);
         let dt = dt.min(FILTER_DT_MAX_S);
-        let mut active = [false; LEGS];
-        for i in 0..LEGS {
+        let mut active = [false; AXES];
+        for i in 0..AXES {
             active[i] = self.v[i].abs() > ACTIVE_EPS;
         }
         let dt_min = self.dt_min(dt);
         let tgt = self.tgt;
         let mut lim = self.allowances(&tgt, &active, dt_min);
         if sigma < 1.0 {
-            for i in 0..LEGS {
+            for i in 0..AXES {
                 let need = self.need(i, tgt[i], dt_min).min(lim[i]);
                 lim[i] = need + sigma * (lim[i] - need);
             }
         }
         let lim = self.coordinated_brake(&tgt, &active, &lim, dt_min);
         let mut moving = false;
-        for i in 0..LEGS {
+        for i in 0..AXES {
             let (by, v) = shed(self.v[i], lim[i], dt);
             self.x[i] += by;
             if v.abs() <= STOPPED_V {
@@ -644,8 +644,8 @@ impl PoseFilter {
     /// The crank acceleration (deg/s^2) a pose acceleration `acc` (mm/s^2 for the three linear axes, deg/s^2 for the three angular) is estimated to
     /// ask of any one crank: the gains times `|acc|`, summed. An estimate of the first-order term; the board's own reading, which holds the gain
     /// where the pose is and the curvature too, is what `crank_check` verifies.
-    pub(super) fn crank_accel_est(&self, acc: &[f64; LEGS]) -> f64 {
-        (0..LEGS).map(|j| self.limits.gains[j] * acc[j].abs()).sum()
+    pub(super) fn crank_accel_est(&self, acc: &[f64; AXES]) -> f64 {
+        (0..AXES).map(|j| self.limits.gains[j] * acc[j].abs()).sum()
     }
 
     /// How long, at most, a speed across the segment to `tgt` goes on moving the pose off it (s): the time the filter takes to cover the distance to
@@ -656,23 +656,23 @@ impl PoseFilter {
     /// and the unit direction of the segment in the scaled space of the ball metric (`scale`), `v_along` the speed along it.
     pub(super) fn traverse_time(
         &self,
-        tgt: &[f64; LEGS],
+        tgt: &[f64; AXES],
         dt: f64,
-        scale: &[f64; LEGS],
+        scale: &[f64; AXES],
         dist: f64,
-        dir: &[f64; LEGS],
+        dir: &[f64; AXES],
         v_along: f64,
     ) -> f64 {
         let dt = dt.min(FILTER_DT_MAX_S);
         let dt_min = self.dt_min(dt);
-        let mut active = [false; LEGS];
-        for i in 0..LEGS {
+        let mut active = [false; AXES];
+        for i in 0..AXES {
             active[i] = self.v[i].abs() > ACTIVE_EPS || (tgt[i] - self.x[i]).abs() > ACTIVE_EPS;
         }
         let lim = self.allowed(tgt, &active, dt_min);
         // the acceleration along `dir` the allowances give: axis `i` takes `a |dir_i| / scale_i`
         let mut a = f64::INFINITY;
-        for i in 0..LEGS {
+        for i in 0..AXES {
             if active[i] && dir[i].abs() > 1e-12 {
                 a = a.min(lim[i] * scale[i] / dir[i].abs());
             }
@@ -687,7 +687,7 @@ impl PoseFilter {
     }
 
     /// The deceleration of each axis in the gentlest stop that still ends at the last target (`need`; for an axis with no target, the one step's stop).
-    pub(super) fn planned_stop(&self, tgt: &[f64; LEGS], dt_min: f64) -> [f64; LEGS] {
+    pub(super) fn planned_stop(&self, tgt: &[f64; AXES], dt_min: f64) -> [f64; AXES] {
         std::array::from_fn(|i| {
             if tgt[i].is_finite() {
                 self.need(i, tgt[i], dt_min)
@@ -700,9 +700,9 @@ impl PoseFilter {
     /// Per-axis acceleration allowances (mm/s^2, deg/s^2) such that, with each axis allowed at least its `need`, the `active` axes together stay
     /// within the crank-acceleration budget: the rest of the budget is shared by the active axes in one proportion of what they could use above
     /// their need. An axis that starts or speeds up gets only that; one that is braking is never taken below what it owes.
-    fn allowances(&mut self, tgt: &[f64; LEGS], active: &[bool; LEGS], dt_min: f64) -> [f64; LEGS] {
+    fn allowances(&mut self, tgt: &[f64; AXES], active: &[bool; AXES], dt_min: f64) -> [f64; AXES] {
         let lim = self.allowed(tgt, active, dt_min);
-        for i in 0..LEGS {
+        for i in 0..AXES {
             if active[i] {
                 let (need, feasible) = self.stop(i, tgt[i], dt_min);
                 if lim[i] < need || !feasible {
@@ -713,10 +713,10 @@ impl PoseFilter {
         lim
     }
 
-    fn allowed(&self, tgt: &[f64; LEGS], active: &[bool; LEGS], dt_min: f64) -> [f64; LEGS] {
-        let mut need = [0.0; LEGS];
-        let mut room = [0.0; LEGS];
-        for i in 0..LEGS {
+    fn allowed(&self, tgt: &[f64; AXES], active: &[bool; AXES], dt_min: f64) -> [f64; AXES] {
+        let mut need = [0.0; AXES];
+        let mut room = [0.0; AXES];
+        for i in 0..AXES {
             if active[i] {
                 need[i] = self.need(i, tgt[i], dt_min);
                 room[i] = self.limits.a_max[i] - need[i];
@@ -741,8 +741,8 @@ impl PoseFilter {
         };
         // (an axis that is not `active` is at its target and still: it is allowed nothing, so the budget the active axes share is the whole of it
         // that is spent; an allowance outside the sum is a deceleration the next tick owes that nothing paid for, #1495)
-        let mut lim = [0.0; LEGS];
-        for i in 0..LEGS {
+        let mut lim = [0.0; AXES];
+        for i in 0..AXES {
             if active[i] {
                 lim[i] = need[i] + s * (self.limits.a_max[i] - need[i]);
             }

@@ -6,7 +6,7 @@
 
 use std::f64::consts::{PI, TAU};
 
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::engine::*;
 use sp2_core::kin::{CrankIK, LegGeom, ZERO_POSE};
 use sp2_core::wire::{BoardState, DriveState, QOK_ALL};
@@ -26,7 +26,7 @@ fn symmetric_ik() -> CrankIK {
         w: [0.0, 1.0, 0.0],
         c: crank,
         rod: 180.0,
-    }; LEGS];
+    }; AXES];
 
     for (i, slot) in legs.iter_mut().enumerate() {
         let pair = (i / 2) as f64;
@@ -59,7 +59,7 @@ fn symmetric_ik() -> CrankIK {
     CrankIK::new(center, legs)
 }
 
-fn make_status(seq: u16, state: BoardState, t: f64, q: [f64; LEGS]) -> StatusSnapshot {
+fn make_status(seq: u16, state: BoardState, t: f64, q: [f64; AXES]) -> StatusSnapshot {
     StatusSnapshot {
         seq,
         board_state: state,
@@ -67,11 +67,11 @@ fn make_status(seq: u16, state: BoardState, t: f64, q: [f64; LEGS]) -> StatusSna
             DriveState::On
         } else {
             DriveState::Off
-        }; LEGS],
+        }; AXES],
         clearable: false,
         now_s: t,
         off_s: 0.0,
-        t_s: [t; LEGS],
+        t_s: [t; AXES],
         q_rad: q,
         qok: QOK_ALL,
         tgt: seq,
@@ -116,7 +116,7 @@ impl Print {
 }
 
 /// One tick at `t`, fed the status the board would hold at the last command.
-fn go(eng: &mut ControlEngine, p: &mut Print, t: f64, seq: &mut u16, q: &mut [f64; LEGS]) {
+fn go(eng: &mut ControlEngine, p: &mut Print, t: f64, seq: &mut u16, q: &mut [f64; AXES]) {
     let status = make_status(*seq, BoardState::On, t, *q);
     *seq = seq.wrapping_add(1);
     let out = eng.step(TickInput {
@@ -143,7 +143,7 @@ fn with_link_time_equal_to_tick_time_the_engine_gives_what_it_gave_before() {
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
     let mut eng = ControlEngine::new(ik, None, 800.0, 4096);
-    let ramp: Vec<[f64; LEGS]> = (0..=400)
+    let ramp: Vec<[f64; AXES]> = (0..=400)
         .map(|k| {
             let s = k as f64 / 400.0;
             [0.0, 0.0, 2.0 * (1.0 - (PI * s).cos()), 0.0, 0.0, 0.0]

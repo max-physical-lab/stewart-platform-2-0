@@ -1,7 +1,8 @@
 //! One tick of the loop (`super`) as the host gets it: the 800 Hz tape sample and the telemetry snapshot.
 
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::engine::{ControlEngine, StatusSnapshot, TickOutput};
+use sp2_core::wire::{DriveState, QOK_ALL};
 
 use crate::link_stats::LinkCounts;
 use crate::protocol::{TapeSample, TelemetrySnapshot, board_state_code, pack_drives};
@@ -61,10 +62,10 @@ pub(super) fn telemetry(
         mode_kind: out.mode_kind,
         qok: status.map_or(0, |s| s.qok),
         flags,
-        drives_packed: status.map_or(0x0555, |s| pack_drives(s.drives)),
+        drives_packed: pack_drives(status.map_or([DriveState::Off; AXES], |s| s.drives)),
         back_byte: status
             .and_then(|s| s.back_mask)
-            .map_or(0, |m| 0x80 | (m & 0x3F)),
+            .map_or(0, |m| 0x80 | (m & QOK_ALL)),
         pose: out.pose,
         q_cmd: out.q_cmd,
         q_read: out.q_read,
@@ -100,8 +101,8 @@ pub(super) fn telemetry(
 
 /// The board's clock in the latest STATUS, as the telemetry and the tape carry it: each drive's encoder read time, the STATUS's `now` and `off`
 /// (G474 s; NaN with no STATUS). Raw: the host masks the legs qok does not set (#1327: the host once stamped every drive with the tick's time).
-fn board_clock(st: Option<&StatusSnapshot>) -> ([f64; LEGS], f64, f64) {
-    st.map_or(([f64::NAN; LEGS], f64::NAN, f64::NAN), |s| {
+fn board_clock(st: Option<&StatusSnapshot>) -> ([f64; AXES], f64, f64) {
+    st.map_or(([f64::NAN; AXES], f64::NAN, f64::NAN), |s| {
         (s.t_s, s.now_s, s.off_s)
     })
 }
@@ -118,7 +119,7 @@ mod tests {
     #[test]
     fn the_board_clock_is_each_drives_read_time_and_the_statuss_now_and_off_and_nan_with_no_status()
     {
-        let mut st = status(3, BoardState::On, 2.0, [0.0; LEGS]);
+        let mut st = status(3, BoardState::On, 2.0, [0.0; AXES]);
         st.t_s = [1.0, 1.5, 1.25, 1.75, 1.125, 1.875]; // (each drive read at its own time, none at `now`)
         st.qok = 0b11_1110; // (raw: leg 0's is the host's to mask)
         st.off_s = -0.25;

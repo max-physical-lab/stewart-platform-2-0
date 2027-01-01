@@ -13,9 +13,10 @@
 //! kinematics' own curvature (`Jdot qdot`) as a fourth term. `PoseFilter` shares `A_G` among the pose axes by Jacobian gains (`engine/modes.rs`), which
 //! are an estimate, not a bound (#1515); `engine/crank_check.rs` takes the board's own reading of the cranks before each step.
 
-use crate::fw_cfg::{PLAY_DT, Q_HI_EVEN, Q_LO_EVEN};
+use crate::AXES;
+use crate::fw_cfg::{ACCEL_LIM, PLAY_DT, Q_HI, Q_LO};
 use crate::safety::RAMP;
-use crate::safety::accel::{A_LIM, A_TRIM, JUMP_PER_TICK_RAD};
+use crate::safety::accel::{A_TRIM, JUMP_PER_TICK_RAD};
 
 /// The longest span the pose filter steps in one tick (`PoseFilter::step`, `brake`), the top of the spacing window `filter_spacing_window`
 /// gives it: a longer gap is stepped this much and counted (`PoseFilter::spacing_violations`). A stop costs nothing for it (`PoseFilter::need`); the
@@ -53,30 +54,49 @@ pub fn filter_spacing_window(rate_hz: f64) -> (f64, f64) {
 /// rounds (`tag_us`), the divided difference's own f64.
 pub const MARGIN_DEG_S2: f64 = 50.0;
 
-/// The largest crank angle the board accepts (`FW_Q_LO_EVEN`, `FW_Q_HI_EVEN` of `firmware/g474/core/fw_cfg.h`, the odd legs mirror them).
-const Q_MAX_RAD: f64 = if -Q_LO_EVEN > Q_HI_EVEN {
-    -Q_LO_EVEN
-} else {
-    Q_HI_EVEN
-};
+/// The largest crank angle axis `i` may be commanded: its envelope's.
+const fn q_max_rad(i: usize) -> f64 {
+    if -Q_LO[i] > Q_HI[i] {
+        -Q_LO[i]
+    } else {
+        Q_HI[i]
+    }
+}
 
-/// One unit in the last place of an f32 at `Q_MAX_RAD`: a crank angle goes to the board as an f32 (`wire`), and an f32 rounds to the nearest,
+/// One unit in the last place of an f32 at `q` rad: a crank angle goes to the board as an f32 (`wire`), and an f32 rounds to the nearest,
 /// so the rounding error is at most half of it, alternating in sign from one frame to the next in the worst case.
-const Q_ULP_RAD: f64 = {
-    let bits = (Q_MAX_RAD as f32).to_bits();
+const fn f32_ulp(q: f64) -> f64 {
+    let bits = (q as f32).to_bits();
     (f32::from_bits(bits + 1) - f32::from_bits(bits)) as f64
-};
+}
 
 /// The board's reading of an f32 rounding error of `+-ulp/2` alternating, at the least spacing the board's extrapolation divides by
 /// (`FW_PLAY_DT`): a second difference of `2 ulp`, over `s^2`, in deg/s^2.
-pub const F32_WORST_DEG_S2: f64 =
-    2.0 * Q_ULP_RAD / (PLAY_DT * PLAY_DT) * (180.0 / std::f64::consts::PI);
+pub const fn f32_worst_deg_s2(q_max: f64) -> f64 {
+    2.0 * f32_ulp(q_max) / (PLAY_DT * PLAY_DT) * (180.0 / std::f64::consts::PI)
+}
 
-/// The crank acceleration the filter may plan, deg/s^2: the guard less two ramps (trim and switch, `RAMP_ACC` = 1 rad/s^2 each, `A_TRIM` in deg/s^2;
-/// they step their velocity on top of the filter at the same sign), less the f32 rounding at the least spacing, less `MARGIN_DEG_S2`. The board
-/// then reads, at a ratio `rho`, at most
+/// The crank acceleration an axis under the guard `a_lim`, commanded to `q_max` rad at the most, may be planned at, deg/s^2: the guard less two
+/// ramps (trim and switch, `RAMP_ACC` = 1 rad/s^2 each, `A_TRIM` in deg/s^2; they step their velocity on top of the filter at the same sign),
+/// less the f32 rounding at the least spacing, less `MARGIN_DEG_S2`.
+pub const fn a_budget(a_lim: f64, q_max: f64) -> f64 {
+    a_lim - 2.0 * A_TRIM - f32_worst_deg_s2(q_max) - MARGIN_DEG_S2
+}
+
+/// `a_budget` of the axis with the least. On the Stewart the board then reads, at a ratio `rho`, at most
 /// `A_G + 2 A_TRIM 2rho/(1+rho) + F32/rho`: largest at `rho = 1` for `rho >= 1` (4950 deg/s^2) and 4627 as `rho` grows, under the guard's 5000.
-pub const A_G: f64 = A_LIM - 2.0 * A_TRIM - F32_WORST_DEG_S2 - MARGIN_DEG_S2;
+pub const A_G: f64 = {
+    let mut least = a_budget(ACCEL_LIM[0], q_max_rad(0));
+    let mut i = 1;
+    while i < AXES {
+        let of = a_budget(ACCEL_LIM[i], q_max_rad(i));
+        if of < least {
+            least = of;
+        }
+        i += 1;
+    }
+    least
+};
 
 /// The fastest a crank may turn (deg/s) for no frame to be a jump, whatever its spacing: the engine's own guard gives every frame `JUMP_PER_TICK_RAD`, the
 /// longest is `FILTER_DT_MAX_S`, and the trim and the switch turn it on top of the filter at up to `RAMP` each. 74.3 deg/s.
@@ -93,25 +113,17 @@ pub fn a_cap_at(rho: f64) -> f64 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::fw_cfg::ACCEL_LIM;
     use crate::safety::accel::check_jump;
-
-    /// The guard's number is the header's: `A_LIM` in `safety/accel.rs` is `fw_cfg::ACCEL_LIM`, generated from
-    /// `FW_ACCEL_LIM` by `build.rs`; this guards the alias itself, so a wrong generated name fails here.
-    #[test]
-    fn the_guard_is_the_firmwares() {
-        assert_eq!(A_LIM, ACCEL_LIM);
-    }
 
     /// `A_G` against the derivation written out the way `ut_accel_spacing.c` writes it: the ulp of 2.37 rad is 2^-22 (2.37 is in [2, 4)),
     /// `2 ulp / FW_PLAY_DT^2` rad/s^2, two ramps of 57.2958 deg/s^2, margin 50: 4398.2, the number the firmware test holds from 4390 to 4400.
     #[test]
     fn a_g_is_the_firmwares_derivation() {
-        assert!((2.0..4.0).contains(&Q_MAX_RAD), "{Q_MAX_RAD}");
+        assert!((2.0..4.0).contains(&q_max_rad(0)), "{}", q_max_rad(0));
         let ulp = 2.0_f64.powi(-22);
-        assert_eq!(Q_ULP_RAD, ulp);
+        assert_eq!(f32_ulp(q_max_rad(0)), ulp);
         let f32_worst = 2.0 * ulp / (0.25e-3 * 0.25e-3) * 180.0 / std::f64::consts::PI;
-        let a_g = ACCEL_LIM - 2.0 * 180.0 / std::f64::consts::PI - f32_worst - 50.0;
+        let a_g = ACCEL_LIM[0] - 2.0 * 180.0 / std::f64::consts::PI - f32_worst - 50.0;
         assert!((A_G - a_g).abs() < 1e-9, "{A_G} {a_g}");
         const { assert!(A_G > 4390.0 && A_G < 4400.0) };
     }
@@ -136,11 +148,11 @@ mod tests {
     fn a_crank_at_the_greatest_speed_is_no_jump_at_any_spacing() {
         let (least, greatest) = filter_spacing_window(800.0);
         let step = |v: f64, dt: f64| {
-            let q = [(v.to_radians() + 2.0 * RAMP) * dt; crate::LEGS];
+            let q = [(v.to_radians() + 2.0 * RAMP) * dt; crate::AXES];
             check_jump(
                 &q,
-                Some((&[0.0; crate::LEGS], 0.0)),
-                &[0.0; crate::LEGS],
+                Some((&[0.0; crate::AXES], 0.0)),
+                &[0.0; crate::AXES],
                 dt,
                 800.0,
             )

@@ -8,7 +8,7 @@ use crate::tag_grid::{A_G, a_cap_at, filter_spacing_window};
 #[test]
 fn load_only_copies_and_refuses_a_plan_without_its_solve() {
     let mut store = TrajectoryStore::with_capacity(MAX_TRAJ_SAMPLES);
-    let pts: Vec<[f64; LEGS]> = (0..MAX_TRAJ_SAMPLES)
+    let pts: Vec<[f64; AXES]> = (0..MAX_TRAJ_SAMPLES)
         .map(|k| [0.001 * k as f64, 0.0, 0.0, 0.0, 0.0, 0.0])
         .collect();
     let curv = spline_curvature(&pts);
@@ -25,7 +25,7 @@ fn load_only_copies_and_refuses_a_plan_without_its_solve() {
 #[test]
 fn trajectory_store_interpolates_and_completes() {
     let mut store = TrajectoryStore::with_capacity(16);
-    let pts = [[0.0; LEGS], [10.0, 0.0, 0.0, 0.0, 0.0, 0.0]];
+    let pts = [[0.0; AXES], [10.0, 0.0, 0.0, 0.0, 0.0, 0.0]];
     assert!(store.load(1, 0.01, &pts, &spline_curvature(&pts)));
     let (mid, done) = store.eval(0.005);
     assert!(!done);
@@ -37,10 +37,10 @@ fn trajectory_store_interpolates_and_completes() {
 
 const DT: f64 = 1.0 / 800.0;
 /// Crank gains of a cone, no two alike (deg per mm, deg per deg).
-const CONE: [f64; LEGS] = [0.41, 0.53, 0.67, 2.9, 2.3, 1.3];
+const CONE: [f64; AXES] = [0.41, 0.53, 0.67, 2.9, 2.3, 1.3];
 
 /// The engine's filter at 800 Hz, on a stream of the cone `CONE` (or, `None`, of no region), at rest at the origin.
-fn following(gains: Option<[f64; LEGS]>) -> PoseFilter {
+fn following(gains: Option<[f64; AXES]>) -> PoseFilter {
     let (least, greatest) = filter_spacing_window(800.0);
     let mut f = PoseFilter::with_spacing_window(least, greatest);
     f.follow_with(gains);
@@ -62,14 +62,14 @@ fn a_step_from_rest_takes_the_whole_budget_of_its_stream() {
         (None, GAINS_NEAR_HOME, STREAM_A_MAX, halved),
     ];
     for (said, gains, a_max, budget) in streams {
-        let step = |to: [f64; LEGS]| {
+        let step = |to: [f64; AXES]| {
             let mut f = following(said);
             f.step(&to, DT);
             f.v.map(|v| v / DT)
         };
-        for axis in 0..LEGS {
+        for axis in 0..AXES {
             for way in [1.0, -1.0] {
-                let mut to = [0.0; LEGS];
+                let mut to = [0.0; AXES];
                 to[axis] = way * 1000.0;
                 let (a, most) = (step(to)[axis], a_max[axis].min(budget / gains[axis]));
                 assert!(near(a, way * most), "axis {axis} alone: {a} of {most}");
@@ -108,7 +108,7 @@ fn the_stop_an_axis_owes_ends_at_its_target_or_in_one_step() {
         }
         let mut f = following(said);
         f.v[3] = -2.0 * a * dt_min;
-        let mut to = [0.0; LEGS];
+        let mut to = [0.0; AXES];
         to[3] = f64::NAN;
         assert_eq!(f.planned_stop(&to, dt_min)[3], a, "no target, fast");
         f.v[3] = -0.5;
@@ -125,7 +125,7 @@ fn stops_that_owe_more_than_the_budget_get_the_budget() {
     for (share, steps) in [(0.525, 40.0), (0.8, 40.0), (0.9, 0.96)] {
         for way in [1.0, -1.0] {
             let mut f = following(Some(CONE));
-            let mut to = [0.0; LEGS];
+            let mut to = [0.0; AXES];
             for axis in [i, j] {
                 let a = share * A_G / CONE[axis];
                 f.v[axis] = way * a * steps * DT;
@@ -142,9 +142,9 @@ fn stops_that_owe_more_than_the_budget_get_the_budget() {
     let a = A_G / CONE[i] * (1.0 + 0.5 * BUDGET_EQUALITY);
     f.limits.a_max[i] *= 2.0;
     f.v[i] = 30.0;
-    let mut to = [0.0; LEGS];
+    let mut to = [0.0; AXES];
     to[i] = f.v[i].powi(2) / (2.0 * a) - AT_TARGET;
-    let mut active = [false; LEGS];
+    let mut active = [false; AXES];
     active[i] = true;
     let need = f.need(i, to[i], DT);
     assert!(CONE[i] * need > A_G, "premise: over by rounding");
@@ -160,7 +160,7 @@ fn a_stop_that_ends_inside_a_step_ends_at_the_target() {
             // a stop at 0.9 of the most, `part` of a step long
             let a = 0.9 * A_G / CONE[3];
             f.v[3] = way * a * part * DT;
-            let mut to = [0.0; LEGS];
+            let mut to = [0.0; AXES];
             to[3] = way * 0.5 * a * (part * DT).powi(2);
             f.step(&to, DT);
             assert!(
@@ -183,7 +183,7 @@ fn the_fastest_way_in_is_the_one_that_can_still_stop() {
             let mut f = following(Some(CONE));
             let v = 100.0;
             f.v[3] = way * v;
-            let mut to = [0.0; LEGS];
+            let mut to = [0.0; AXES];
             let e = v * v / (2.0 * a) + 0.7 * v * dt;
             to[3] = way * e;
             f.step(&to, dt);
@@ -200,7 +200,7 @@ fn an_axis_without_a_target_goes_on_and_dust_at_the_target_does_not() {
     let mut f = following(Some(CONE));
     f.v[0] = 7.0;
     f.v[3] = 0.5 * ACTIVE_EPS;
-    let mut to = [0.0; LEGS];
+    let mut to = [0.0; AXES];
     to[0] = f64::NAN;
     f.step(&to, DT);
     assert_eq!((f.x[0], f.v[0]), (7.0 * DT, 7.0));
@@ -214,7 +214,7 @@ fn an_axis_leaving_its_target_slows_down() {
         let mut f = following(Some(CONE));
         let (v, e) = (0.5, 1e-4);
         f.v[3] = -way * v;
-        let mut to = [0.0; LEGS];
+        let mut to = [0.0; AXES];
         to[3] = way * e;
         f.step(&to, DT);
         let shed = (STREAM_OMEGA * STREAM_OMEGA * e + 2.0 * STREAM_OMEGA * v) * DT;
@@ -237,16 +237,16 @@ fn dt_min_is_the_least_of_the_window_and_the_step() {
 /// nothing), at the allowance along the way, counting a speed already along it; or `1 / omega` where that is longer (#2015).
 #[test]
 fn traverse_time_is_the_covering_time_at_the_allowance_along_the_way() {
-    let scale: [f64; LEGS] = [1.0; LEGS];
+    let scale: [f64; AXES] = [1.0; AXES];
     let cases: [(f64, f64); 3] = [(-30.0, 30.0), (0.0, 0.0), (30.0, -30.0)];
     for (v, v_along) in cases {
         let mut f = following(Some(CONE));
         f.v[3] = v;
-        let mut tgt = [0.0; LEGS];
+        let mut tgt = [0.0; AXES];
         tgt[3] = -40.0;
-        let mut dir: [f64; LEGS] = [0.0; LEGS];
+        let mut dir: [f64; AXES] = [0.0; AXES];
         dir[3] = -1.0;
-        let active: [bool; LEGS] = std::array::from_fn(|i| {
+        let active: [bool; AXES] = std::array::from_fn(|i| {
             f.v[i].abs() > ACTIVE_EPS || (tgt[i] - f.x[i]).abs() > ACTIVE_EPS
         });
         let lim = f.allowed(&tgt, &active, f.dt_min(DT));

@@ -7,7 +7,7 @@
 
 use std::f64::consts::{PI, TAU};
 
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::engine::*;
 use sp2_core::kin::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, LegGeom, ZERO_POSE};
 use sp2_core::safety::GuardTrip;
@@ -32,7 +32,7 @@ fn symmetric_ik() -> CrankIK {
         w: [0.0, 1.0, 0.0],
         c: crank,
         rod: 180.0,
-    }; LEGS];
+    }; AXES];
 
     for (i, slot) in legs.iter_mut().enumerate() {
         let pair = (i / 2) as f64;
@@ -65,7 +65,7 @@ fn symmetric_ik() -> CrankIK {
     CrankIK::new(center, legs)
 }
 
-fn make_status(seq: u16, state: BoardState, t: f64, q: [f64; LEGS]) -> StatusSnapshot {
+fn make_status(seq: u16, state: BoardState, t: f64, q: [f64; AXES]) -> StatusSnapshot {
     StatusSnapshot {
         seq,
         board_state: state,
@@ -73,11 +73,11 @@ fn make_status(seq: u16, state: BoardState, t: f64, q: [f64; LEGS]) -> StatusSna
             DriveState::On
         } else {
             DriveState::Off
-        }; LEGS],
+        }; AXES],
         clearable: false,
         now_s: t,
         off_s: 0.0,
-        t_s: [t; LEGS],
+        t_s: [t; AXES],
         q_rad: q,
         qok: QOK_ALL,
         tgt: seq,
@@ -103,7 +103,7 @@ fn tick(
     })
 }
 
-fn bring_on(eng: &mut ControlEngine, q0: [f64; LEGS], t: &mut f64) -> [f64; LEGS] {
+fn bring_on(eng: &mut ControlEngine, q0: [f64; AXES], t: &mut f64) -> [f64; AXES] {
     let mut q_sim = q0;
     for k in 0..4u16 {
         *t += DT;
@@ -121,11 +121,11 @@ fn bring_on(eng: &mut ControlEngine, q0: [f64; LEGS], t: &mut f64) -> [f64; LEGS
     q_sim
 }
 
-fn max_leg(v: &[f64; LEGS]) -> f64 {
+fn max_leg(v: &[f64; AXES]) -> f64 {
     v.iter().fold(0.0_f64, |m, x| m.max(x.abs()))
 }
 
-fn diff(a: &[f64; LEGS], b: &[f64; LEGS]) -> [f64; LEGS] {
+fn diff(a: &[f64; AXES], b: &[f64; AXES]) -> [f64; AXES] {
     std::array::from_fn(|i| a[i] - b[i])
 }
 
@@ -137,19 +137,19 @@ struct Ramp {
     /// Sequence number of the last pre-stall status; the stall reuses it.
     status_seq: u16,
     /// The measured pose the engine was fed on the last pre-stall tick.
-    pose: [f64; LEGS],
+    pose: [f64; AXES],
     /// The command of the last pre-stall tick.
-    cmd: [f64; LEGS],
+    cmd: [f64; AXES],
     /// The largest commanded step per tick before the stall (rad, max leg).
     step: f64,
     /// Sequence number for the next fresh status.
     seq: u16,
     /// The trajectory endpoint.
-    q_end: [f64; LEGS],
+    q_end: [f64; AXES],
 }
 
 /// The 0.66 s cosine ramp from z 0 to 6 mm, one sample per tick.
-fn ramp_samples() -> Vec<[f64; LEGS]> {
+fn ramp_samples() -> Vec<[f64; AXES]> {
     (0..=RAMP_TICKS)
         .map(|k| {
             let s = k as f64 / RAMP_TICKS as f64;
@@ -318,7 +318,7 @@ fn a_short_stall_keeps_the_trajectory() {
 
 /// Command the pose whose cranks are `q` as a Hold (the engine's own FK, then `command_pose` on the next tick): the way these tests put a
 /// chosen crank step in front of the guards now that no mode streams cranks (max-physical-lab/stewart-platform-2-0#1490).
-fn hold_at_q(eng: &mut ControlEngine, q: [f64; LEGS]) {
+fn hold_at_q(eng: &mut ControlEngine, q: [f64; AXES]) {
     let pose = eng
         .ik
         .forward(&q, &ZERO_POSE, DEFAULT_FK_TOL, DEFAULT_FK_ITERS)
@@ -327,7 +327,7 @@ fn hold_at_q(eng: &mut ControlEngine, q: [f64; LEGS]) {
 }
 
 /// Hold the pose `deg` degrees from `q_hold` on leg 0.
-fn step_leg0(eng: &mut ControlEngine, q_hold: [f64; LEGS], deg: f64) {
+fn step_leg0(eng: &mut ControlEngine, q_hold: [f64; AXES], deg: f64) {
     let mut q = q_hold;
     q[0] += deg.to_radians();
     hold_at_q(eng, q);
@@ -517,9 +517,9 @@ fn a_fresh_sample_on_the_stall_tick_is_re_seated_not_extrapolated() {
     let mut r = ramp();
     let t_stall = r.t + 1.0;
     // Fresh (a new sequence number), measured at the last pre-stall tick, received after the stall.
-    let fresh_q: [f64; LEGS] = std::array::from_fn(|i| r.pose[i] + 1e-3 * (i as f64 + 1.0));
+    let fresh_q: [f64; AXES] = std::array::from_fn(|i| r.pose[i] + 1e-3 * (i as f64 + 1.0));
     let fresh = StatusSnapshot {
-        t_s: [r.t; LEGS],
+        t_s: [r.t; AXES],
         ..make_status(r.seq, BoardState::On, t_stall, fresh_q)
     };
     let gap = tick(&mut r.eng, t_stall, Some(fresh), true);
@@ -534,7 +534,7 @@ fn an_unsolvable_sample_on_a_stall_holds_without_extrapolation() {
     let mut q_bad = q_home;
     q_bad[0] += 1.57;
     // A velocity whose 0.1 s extrapolation from q_bad lands on the home pose, which forward kinematics solves.
-    let q_prev: [f64; LEGS] =
+    let q_prev: [f64; AXES] =
         std::array::from_fn(|i| q_bad[i] + 10.0 * DT * (q_bad[i] - q_home[i]));
     let mut eng = bare_engine();
     let mut t = 0.0;
@@ -551,7 +551,7 @@ fn an_unsolvable_sample_on_a_stall_holds_without_extrapolation() {
     // The stall: the unsolvable sample arrives 0.3 s later, measured one tick after the previous sample.
     let t_stall = t + 0.3;
     let bad = StatusSnapshot {
-        t_s: [t + DT; LEGS],
+        t_s: [t + DT; AXES],
         ..make_status(21, BoardState::On, t_stall, q_bad)
     };
     let stall = tick(&mut eng, t_stall, Some(bad), true);

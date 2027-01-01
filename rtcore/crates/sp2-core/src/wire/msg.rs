@@ -3,7 +3,7 @@
 
 use std::f64::consts::TAU;
 
-use crate::LEGS;
+use crate::AXES;
 
 use super::framing::{WireError, crc32};
 
@@ -11,11 +11,13 @@ pub const BUSES: usize = crate::fw_cfg::BUSES;
 pub const NONE_US: i64 = crate::fw_cfg::NONE_US;
 pub const MAX_TEXT: usize = crate::fw_cfg::MAX_TEXT;
 pub const AUX_TEXT: usize = crate::fw_cfg::AUX_TEXT;
-pub const QOK_ALL: u8 = (1u8 << LEGS) - 1;
+pub const QOK_ALL: u8 = (1u8 << AXES) - 1;
 pub const NO_TURN: i16 = crate::fw_cfg::NO_TURN;
 pub const MAX_TURNS: i16 = crate::fw_cfg::MAX_TURNS;
-pub const GEAR_RATIO: f64 = crate::fw_cfg::GEAR_RATIO;
-pub const QREF_MAX: f64 = (MAX_TURNS as f64 + 1.0) * TAU / GEAR_RATIO;
+/// The most a CONFIG's q_ref may be for axis `i` (crank rad): what `FW_MAX_TURNS` motor turns are at its gear.
+pub const fn qref_max(i: usize) -> f64 {
+    (MAX_TURNS as f64 + 1.0) * TAU / crate::fw_cfg::RATIO[i]
+}
 
 pub const CURRENT_DEFAULT: u16 = crate::fw_cfg::CURRENT_DEFAULT;
 
@@ -194,7 +196,7 @@ impl PowerAction {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Target {
     pub tag_s: f64,
-    pub q: [f64; LEGS],
+    pub q: [f64; AXES],
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -207,11 +209,11 @@ pub struct PowerCmd {
 #[derive(Debug, Clone, PartialEq)]
 pub struct ConfigCmd {
     pub seq: u16,
-    pub addr: [u8; LEGS],
-    pub sign: [i8; LEGS],
-    pub turns: [i16; LEGS],
-    pub current: [u16; LEGS],
-    pub q_ref: Option<[Option<f32>; LEGS]>,
+    pub addr: [u8; AXES],
+    pub sign: [i8; AXES],
+    pub turns: [i16; AXES],
+    pub current: [u16; AXES],
+    pub q_ref: Option<[Option<f32>; AXES]>,
 }
 
 impl ConfigCmd {
@@ -221,25 +223,26 @@ impl ConfigCmd {
 }
 
 pub fn config_crc(
-    addr: &[u8; LEGS],
-    sign: &[i8; LEGS],
-    turns: &[i16; LEGS],
-    current: &[u16; LEGS],
+    addr: &[u8; AXES],
+    sign: &[i8; AXES],
+    turns: &[i16; AXES],
+    current: &[u16; AXES],
 ) -> u32 {
-    let mut buf = [0u8; 36];
-    buf[0..6].copy_from_slice(addr);
-    for (dst, &s) in buf[6..12].iter_mut().zip(sign) {
+    // `<{N}B{N}b{N}h{N}H`
+    let mut buf = [0u8; 6 * AXES];
+    buf[..AXES].copy_from_slice(addr);
+    for (dst, &s) in buf[AXES..2 * AXES].iter_mut().zip(sign) {
         *dst = s as u8;
     }
     for (i, &t) in turns.iter().enumerate() {
         let b = t.to_le_bytes();
-        buf[12 + 2 * i] = b[0];
-        buf[13 + 2 * i] = b[1];
+        buf[2 * AXES + 2 * i] = b[0];
+        buf[2 * AXES + 2 * i + 1] = b[1];
     }
     for (i, &c) in current.iter().enumerate() {
         let b = c.to_le_bytes();
-        buf[24 + 2 * i] = b[0];
-        buf[25 + 2 * i] = b[1];
+        buf[4 * AXES + 2 * i] = b[0];
+        buf[4 * AXES + 2 * i + 1] = b[1];
     }
     crc32(&buf)
 }
@@ -247,7 +250,7 @@ pub fn config_crc(
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OriginCmd {
     pub seq: u16,
-    pub turns: [i16; LEGS],
+    pub turns: [i16; AXES],
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -322,10 +325,10 @@ pub struct MpwrState {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Status {
-    pub t: [f64; LEGS],
-    pub q: [f64; LEGS],
+    pub t: [f64; AXES],
+    pub q: [f64; AXES],
     pub state: BoardState,
-    pub drives: [DriveState; LEGS],
+    pub drives: [DriveState; AXES],
     pub fault: Option<String>,
     pub clearable: bool,
     pub now: f64,
@@ -362,20 +365,20 @@ pub struct HealthMsg {
     pub tx_refused: u32,
     pub tec: [u8; BUSES],
     pub rec: [u8; BUSES],
-    pub asks: [u32; LEGS],
-    pub misses: [u32; LEGS],
-    pub skips: [u32; LEGS],
-    pub slips: [u32; LEGS],
-    pub giveups: [u32; LEGS],
+    pub asks: [u32; AXES],
+    pub misses: [u32; AXES],
+    pub skips: [u32; AXES],
+    pub slips: [u32; AXES],
+    pub giveups: [u32; AXES],
     pub reset: Option<u8>,
     pub up_ms: Option<u32>,
-    pub turns: Option<[i16; LEGS]>,
+    pub turns: Option<[i16; AXES]>,
     pub turns_crc: Option<u32>,
     pub aux: Option<[u32; 7]>,
     pub fan: Option<FanState>,
     pub mpwr: Option<MpwrState>,
     /// Per-leg ambiguity delta in tenths of a degree (`None` if bit clear).
-    pub ambiguous: Option<[Option<i16>; LEGS]>,
+    pub ambiguous: Option<[Option<i16>; AXES]>,
     pub down: Option<[u32; 4]>,
     pub quiet: Option<(u32, u8, u16)>,
     /// TARGET counts: late, rejected, slew-limited.

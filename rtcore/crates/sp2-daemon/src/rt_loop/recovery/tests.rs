@@ -5,7 +5,7 @@ use crate::protocol::{RtAction, RtEvent};
 use crate::rig::symmetric_ik;
 use crate::rt_loop::StagedTrajectory;
 use crate::rt_loop::tests::{Bench, DT, status};
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::engine::{ControlEngine, ControlMode, EngineCmd};
 use sp2_core::kin::ZERO_POSE;
 use sp2_core::wire::BoardState;
@@ -17,7 +17,7 @@ fn reply_code(replies: &[RtEvent], id: u64) -> Option<(bool, &'static str)> {
     })
 }
 
-fn bench_on_zero() -> (Bench, f64, [f64; LEGS]) {
+fn bench_on_zero() -> (Bench, f64, [f64; AXES]) {
     let ik = symmetric_ik();
     let q = ik.solve(&ZERO_POSE, None, None).unwrap();
     let mut bench = Bench::new(ControlEngine::new(ik, None, 800.0, 4096));
@@ -66,7 +66,7 @@ fn start_recovery_from_crank_hold_at_rest_is_accepted() {
 #[test]
 fn start_recovery_refusal_names_a_discontinuous_first_point() {
     let (mut bench, mut t, q) = bench_on_zero();
-    let poses: Vec<[f64; LEGS]> = (0..=64).map(|_| [0.0, 0.0, 20.0, 0.0, 0.0, 0.0]).collect();
+    let poses: Vec<[f64; AXES]> = (0..=64).map(|_| [0.0, 0.0, 20.0, 0.0, 0.0, 0.0]).collect();
     assert!(
         bench
             .trajs
@@ -121,7 +121,7 @@ fn start_recovery_with_no_staged_trajectory_says_empty() {
 #[test]
 fn a_discontinuous_trajectory_start_names_its_refusal() {
     let (mut bench, mut t, q) = bench_on_zero();
-    let poses: Vec<[f64; LEGS]> = (0..=64).map(|_| [0.0, 0.0, 20.0, 0.0, 0.0, 0.0]).collect();
+    let poses: Vec<[f64; AXES]> = (0..=64).map(|_| [0.0, 0.0, 20.0, 0.0, 0.0, 0.0]).collect();
     assert!(
         bench
             .trajs

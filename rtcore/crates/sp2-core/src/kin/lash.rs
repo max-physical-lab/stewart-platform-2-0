@@ -1,6 +1,6 @@
 //! Gravity-loaded backlash model (`kin/lash.py`).
 
-use crate::LEGS;
+use crate::AXES;
 
 use super::crank::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, KinError};
 use super::rot::{cross3, dot3, norm3, rpy_matrix, solve_6x6};
@@ -8,14 +8,14 @@ use super::rot::{cross3, dot3, norm3, rpy_matrix, solve_6x6};
 pub const BAND: f64 = 2.0;
 pub const FK_PASSES: usize = 3;
 pub const FK_TOL: f64 = 1e-8;
-const DOWN: [f64; LEGS] = [0.0, 0.0, -1.0, 0.0, 0.0, 0.0];
+const DOWN: [f64; AXES] = [0.0, 0.0, -1.0, 0.0, 0.0, 0.0];
 
 /// Static crank torque holding a unit downward force at plate center.
 pub fn static_load(
     ik: &CrankIK,
-    pose: &[f64; LEGS],
-    q: Option<&[f64; LEGS]>,
-) -> Result<[f64; LEGS], KinError> {
+    pose: &[f64; AXES],
+    q: Option<&[f64; AXES]>,
+) -> Result<[f64; AXES], KinError> {
     let q_val = match q {
         Some(v) => *v,
         None => ik.solve(pose, None, None)?,
@@ -26,9 +26,9 @@ pub fn static_load(
         ik.center[1] + pose[1],
         ik.center[2] + pose[2],
     ];
-    let mut mat = [[0.0; LEGS]; LEGS];
-    let mut n_arr = [[0.0; 3]; LEGS];
-    let mut arm_arr = [[0.0; 3]; LEGS];
+    let mut mat = [[0.0; AXES]; AXES];
+    let mut n_arr = [[0.0; 3]; AXES];
+    let mut arm_arr = [[0.0; 3]; AXES];
     for (i, leg) in ik.legs.iter().enumerate() {
         let d = [
             leg.upper[0] - ik.center[0],
@@ -70,8 +70,8 @@ pub fn static_load(
     let Some(s) = solve_6x6(mat, DOWN) else {
         return Err(KinError("singular pose in static load"));
     };
-    let mut out = [0.0; LEGS];
-    for i in 0..LEGS {
+    let mut out = [0.0; AXES];
+    for i in 0..AXES {
         out[i] = s[i] * dot3(n_arr[i], cross3(ik.legs[i].w, arm_arr[i]));
     }
     Ok(out)
@@ -80,22 +80,22 @@ pub fn static_load(
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LashIK {
     pub geo: CrankIK,
-    pub beta: [f64; LEGS],
+    pub beta: [f64; AXES],
 }
 
 impl LashIK {
-    pub fn new(geo: CrankIK, beta: [f64; LEGS]) -> Self {
+    pub fn new(geo: CrankIK, beta: [f64; AXES]) -> Self {
         Self { geo, beta }
     }
 
     pub fn offset(
         &self,
-        pose: &[f64; LEGS],
-        q: Option<&[f64; LEGS]>,
-    ) -> Result<[f64; LEGS], KinError> {
+        pose: &[f64; AXES],
+        q: Option<&[f64; AXES]>,
+    ) -> Result<[f64; AXES], KinError> {
         let ld = static_load(&self.geo, pose, q)?;
-        let mut off = [0.0; LEGS];
-        for i in 0..LEGS {
+        let mut off = [0.0; AXES];
+        for i in 0..AXES {
             off[i] = 0.5 * self.beta[i] * (ld[i] / BAND).tanh();
         }
         Ok(off)
@@ -103,32 +103,32 @@ impl LashIK {
 
     pub fn reach(
         &self,
-        pose: &[f64; LEGS],
-        prev: Option<&[f64; LEGS]>,
-        branch: Option<&[u8; LEGS]>,
-    ) -> ([f64; LEGS], [bool; LEGS]) {
+        pose: &[f64; AXES],
+        prev: Option<&[f64; AXES]>,
+        branch: Option<&[u8; AXES]>,
+    ) -> ([f64; AXES], [bool; AXES]) {
         let (q, ok) = self.geo.reach(pose, prev, branch);
         if !ok.iter().all(|&b| b) {
-            return (q, [false; LEGS]);
+            return (q, [false; AXES]);
         }
         match self.offset(pose, Some(&q)) {
             Ok(off) => {
-                let mut enc = [0.0; LEGS];
-                for i in 0..LEGS {
+                let mut enc = [0.0; AXES];
+                for i in 0..AXES {
                     enc[i] = q[i] - off[i];
                 }
                 (enc, ok)
             }
-            Err(_) => (q, [false; LEGS]),
+            Err(_) => (q, [false; AXES]),
         }
     }
 
-    pub fn forward(&self, q: &[f64; LEGS], guess: &[f64; LEGS]) -> Result<[f64; LEGS], KinError> {
+    pub fn forward(&self, q: &[f64; AXES], guess: &[f64; AXES]) -> Result<[f64; AXES], KinError> {
         let mut x = *guess;
         for _ in 0..FK_PASSES {
             let off = self.offset(&x, None)?;
-            let mut q_crank = [0.0; LEGS];
-            for i in 0..LEGS {
+            let mut q_crank = [0.0; AXES];
+            for i in 0..AXES {
                 q_crank[i] = q[i] + off[i];
             }
             x = self
@@ -140,7 +140,7 @@ impl LashIK {
             return Err(KinError("backlash FK pose unreachable"));
         }
         let mut worst = 0.0f64;
-        for i in 0..LEGS {
+        for i in 0..AXES {
             let e = (enc[i] - q[i]).abs();
             if e > worst || e.is_nan() {
                 worst = e;

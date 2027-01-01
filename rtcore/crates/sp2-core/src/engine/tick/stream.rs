@@ -63,9 +63,9 @@ impl ControlEngine {
     pub(super) fn follow_stream(
         &mut self,
         link_t: f64,
-        target: &[f64; LEGS],
+        target: &[f64; AXES],
         expires_at: f64,
-    ) -> [f64; LEGS] {
+    ) -> [f64; AXES] {
         if !expires_at.is_finite() || link_t > expires_at {
             self.stream.expiries += u64::from(!self.stream.expired);
             self.stream.expired = true;
@@ -92,7 +92,7 @@ impl ControlEngine {
     }
 
     /// Commands the filter's `x`; where it is out of reach the filter starts again, at rest, from the pose still held.
-    pub(super) fn command_filtered(&mut self, x: &[f64; LEGS]) -> [f64; LEGS] {
+    pub(super) fn command_filtered(&mut self, x: &[f64; AXES]) -> [f64; AXES] {
         let q = self.command_pose(self.tube.pose(x));
         if self.unreachable {
             self.pose_filter.reset(self.tube.coords(&self.setpoint));

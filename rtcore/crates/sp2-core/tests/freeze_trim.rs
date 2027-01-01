@@ -6,7 +6,7 @@
 mod common;
 
 use common::symmetric_ik;
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::engine::trim::TrimState;
 use sp2_core::engine::{ControlEngine, EngineCmd};
 
@@ -40,13 +40,13 @@ fn freeze_trim_freezes_the_trim_and_answers_true() {
 fn a_stop_freeze_suppresses_a_trim_drop() {
     let ik = symmetric_ik();
     let mut trim = TrimState::new(800.0);
-    trim.cal = Some([10.0; LEGS]); // FK(sent + target) cannot close at this target
-    trim.update(0.0, false, false, &[0.0; LEGS], None);
+    trim.cal = Some([10.0; AXES]); // FK(sent + target) cannot close at this target
+    trim.update(0.0, false, false, &[0.0; AXES], None);
     assert!(trim.cur.is_some(), "premise: the trim is live");
     trim.freeze();
-    let (sent, dropped_now) = trim.apply(&ik, [10.0; LEGS], &[0.0; LEGS], true, false);
+    let (sent, dropped_now) = trim.apply(&ik, [10.0; AXES], &[0.0; AXES], true, false);
     assert!(!dropped_now, "a frozen trim dropped");
-    assert_eq!(sent, [0.0; LEGS], "the frozen trim's cur changed");
+    assert_eq!(sent, [0.0; AXES], "the frozen trim's cur changed");
     assert!(
         trim.cur.is_some() && trim.cal.is_some() && trim.dropped == 0,
         "the unsolvable target disturbed a frozen trim: cur={:?} cal={:?} dropped={}",
@@ -55,15 +55,15 @@ fn a_stop_freeze_suppresses_a_trim_drop() {
         trim.dropped
     );
     let mut unfrozen = TrimState::new(800.0);
-    unfrozen.cal = Some([10.0; LEGS]);
-    unfrozen.update(0.0, false, false, &[0.0; LEGS], None);
-    unfrozen.vel = Some([0.01; LEGS]); // (on its way: the next ramp starts from rest)
-    let (_, dropped_now) = unfrozen.apply(&ik, [10.0; LEGS], &[0.0; LEGS], true, false);
+    unfrozen.cal = Some([10.0; AXES]);
+    unfrozen.update(0.0, false, false, &[0.0; AXES], None);
+    unfrozen.vel = Some([0.01; AXES]); // (on its way: the next ramp starts from rest)
+    let (_, dropped_now) = unfrozen.apply(&ik, [10.0; AXES], &[0.0; AXES], true, false);
     assert!(dropped_now, "premise: this cal target must drop unfrozen");
     assert!(
         unfrozen.frozen
             && (unfrozen.cur, unfrozen.vel) == (None, None)
-            && unfrozen.cal == Some([10.0; LEGS]),
+            && unfrozen.cal == Some([10.0; AXES]),
         "the drop left {unfrozen:?}"
     );
 }

@@ -8,7 +8,7 @@ use std::f64::consts::TAU;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::engine::*;
 use sp2_core::kin::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, LashIK, LegGeom, ZERO_POSE};
 use sp2_core::safety::GuardTrip;
@@ -53,7 +53,7 @@ fn symmetric_ik() -> CrankIK {
         w: [0.0, 1.0, 0.0],
         c: crank,
         rod: 180.0,
-    }; LEGS];
+    }; AXES];
 
     for (i, slot) in legs.iter_mut().enumerate() {
         let pair = (i / 2) as f64;
@@ -86,7 +86,7 @@ fn symmetric_ik() -> CrankIK {
     CrankIK::new(center, legs)
 }
 
-fn make_status(seq: u16, state: BoardState, t: f64, q: [f64; LEGS], qok: u8) -> StatusSnapshot {
+fn make_status(seq: u16, state: BoardState, t: f64, q: [f64; AXES], qok: u8) -> StatusSnapshot {
     StatusSnapshot {
         seq,
         board_state: state,
@@ -94,11 +94,11 @@ fn make_status(seq: u16, state: BoardState, t: f64, q: [f64; LEGS], qok: u8) -> 
             DriveState::On
         } else {
             DriveState::Off
-        }; LEGS],
+        }; AXES],
         clearable: false,
         now_s: t,
         off_s: 0.0,
-        t_s: [t; LEGS],
+        t_s: [t; AXES],
         q_rad: q,
         qok,
         tgt: seq,
@@ -109,7 +109,7 @@ fn make_status(seq: u16, state: BoardState, t: f64, q: [f64; LEGS], qok: u8) -> 
     }
 }
 
-fn bring_on(eng: &mut ControlEngine, q0: [f64; LEGS], t: &mut f64, dt: f64) -> [f64; LEGS] {
+fn bring_on(eng: &mut ControlEngine, q0: [f64; AXES], t: &mut f64, dt: f64) -> [f64; AXES] {
     let mut q_sim = q0;
     for k in 0..4u16 {
         *t += dt;
@@ -137,12 +137,12 @@ fn bring_on(eng: &mut ControlEngine, q0: [f64; LEGS], t: &mut f64, dt: f64) -> [
 fn hot_path_80000_ticks_with_lash_trim_and_lost_pose_zero_alloc() {
     let _guard = TEST_SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     let ik = symmetric_ik();
-    let lash = LashIK::new(ik, [0.002; LEGS]);
+    let lash = LashIK::new(ik, [0.002; AXES]);
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
     let mut eng = ControlEngine::new(ik, Some(lash), 800.0, 4096);
 
     let dt = 1.0 / 800.0;
-    assert!(eng.apply_cmd(EngineCmd::SetCalZero(Some([0.001; LEGS]))));
+    assert!(eng.apply_cmd(EngineCmd::SetCalZero(Some([0.001; AXES]))));
 
     let mut t = 0.0;
     let mut q_sim = bring_on(&mut eng, q0, &mut t, dt);
@@ -150,7 +150,7 @@ fn hot_path_80000_ticks_with_lash_trim_and_lost_pose_zero_alloc() {
     // lash trim live, the raw cranks the engine holds are the fed reads plus the trim, so
     // a first point at the zero pose would step the sent command by the trim.
     let start = eng.setpoint;
-    let samples: Vec<[f64; LEGS]> = (0..1600)
+    let samples: Vec<[f64; AXES]> = (0..1600)
         .map(|k| {
             let phase = (k as f64 / 1599.0) * TAU;
             let z = 5.0 * (1.0 - phase.cos()) * 0.5;
@@ -171,7 +171,7 @@ fn hot_path_80000_ticks_with_lash_trim_and_lost_pose_zero_alloc() {
         t += dt;
         // Inject 50 ticks of unsolvable encoder reading mid-run to exercise FK error paths too.
         let q_obs = if (79_900..79_950).contains(&k) {
-            [3.0; LEGS]
+            [3.0; AXES]
         } else {
             q_sim
         };
@@ -341,7 +341,7 @@ fn non_finite_commands_and_ticks_are_rejected_without_panic() {
         id: 42,
         start_t: f64::NAN
     }));
-    assert!(!eng.apply_cmd(EngineCmd::SetCalZero(Some([f64::NAN; LEGS]))));
+    assert!(!eng.apply_cmd(EngineCmd::SetCalZero(Some([f64::NAN; AXES]))));
 
     let bad_tick = eng.step(TickInput {
         t: f64::NAN,
@@ -375,7 +375,7 @@ fn trim_freeze_on_stop_unfreeze_on_motion_and_offline_cal_zero() {
         status: Some(make_status(30, BoardState::Off, t, q_sim, QOK_ALL)),
         emergency_stop: false,
     });
-    assert!(eng.apply_cmd(EngineCmd::SetCalZero(Some([0.005; LEGS]))));
+    assert!(eng.apply_cmd(EngineCmd::SetCalZero(Some([0.005; AXES]))));
     t += dt;
     eng.step(TickInput {
         t,
@@ -384,7 +384,7 @@ fn trim_freeze_on_stop_unfreeze_on_motion_and_offline_cal_zero() {
         status: Some(make_status(31, BoardState::Off, t, q_sim, QOK_ALL)),
         emergency_stop: false,
     });
-    assert_eq!(eng.trim.cur, Some([0.005; LEGS]));
+    assert_eq!(eng.trim.cur, Some([0.005; AXES]));
 
     // Motion command unfreezes trim.
     let _ = bring_on(&mut eng, q_sim, &mut t, dt);
@@ -453,7 +453,7 @@ fn pose_stream_120hz_staircase_tracks_smoothly_without_tripping_accel_guard() {
 
 /// Command the pose whose cranks are `q` as a Hold (the engine's own FK, then `command_pose` on the next tick): the way these tests put a
 /// chosen crank step in front of the guards now that no mode streams cranks (max-physical-lab/stewart-platform-2-0#1490).
-fn hold_at_q(eng: &mut ControlEngine, q: [f64; LEGS]) {
+fn hold_at_q(eng: &mut ControlEngine, q: [f64; AXES]) {
     let pose = eng
         .ik
         .forward(&q, &ZERO_POSE, DEFAULT_FK_TOL, DEFAULT_FK_ITERS)
@@ -466,8 +466,8 @@ fn stop_freezes_a_moving_trim_with_bounded_deceleration() {
     let _guard = TEST_SERIAL.lock().unwrap_or_else(|e| e.into_inner());
     let dt = 1.0 / 800.0;
     let mut trim = TrimState::new(800.0);
-    trim.cur = Some([0.0; LEGS]);
-    trim.cal = Some([0.3; LEGS]);
+    trim.cur = Some([0.0; AXES]);
+    trim.cal = Some([0.3; AXES]);
     for k in 0..160 {
         trim.update((k + 1) as f64 * dt, true, false, &ZERO_POSE, None);
     }
@@ -478,9 +478,9 @@ fn stop_freezes_a_moving_trim_with_bounded_deceleration() {
     for k in 160..400 {
         let previous = trim.cur.expect("trim is present");
         trim.update((k + 1) as f64 * dt, true, false, &ZERO_POSE, None);
-        let velocity = trim.vel.unwrap_or([0.0; LEGS]);
+        let velocity = trim.vel.unwrap_or([0.0; AXES]);
         let current = trim.cur.expect("trim is present");
-        for i in 0..LEGS {
+        for i in 0..AXES {
             assert!(
                 (velocity[i] - previous_velocity[i]).abs() / dt
                     <= sp2_core::safety::RAMP_ACC + 1e-9

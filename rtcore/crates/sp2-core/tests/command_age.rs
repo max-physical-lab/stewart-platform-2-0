@@ -2,7 +2,7 @@
 //! along the chain of its targets, and straight to the newest one in a balance's certified cone.
 #![allow(clippy::unwrap_used)]
 
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::engine::tube::Tube;
 use sp2_core::engine::*;
 use sp2_core::kin::ZERO_POSE;
@@ -11,7 +11,7 @@ use sp2_core::wire::BoardState;
 mod common;
 use common::{make_status, symmetric_ik};
 
-type P = [f64; LEGS];
+type P = [f64; AXES];
 const DT: f64 = 1.0 / 800.0;
 const TTL: f64 = 0.05;
 
@@ -142,7 +142,7 @@ fn the_followed_commands_age_counts_on_past_the_streams_ttl_until_another_comman
             }
             assert_eq!((out.stream_expired, out.stream_expiries), (true, ran_out));
             let stay = [rig.eng.setpoint; 8];
-            assert!(rig.eng.traj.load(1, DT, &stay, &[[0.0; LEGS]; 8]));
+            assert!(rig.eng.traj.load(1, DT, &stay, &[[0.0; AXES]; 8]));
             assert!(rig.eng.apply_cmd(if planned {
                 EngineCmd::StartTrajectory {
                     id: 1,

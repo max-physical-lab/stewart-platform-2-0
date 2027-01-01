@@ -7,7 +7,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use serde_json::Value;
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::safety::accel::{AccelGuard, GuardTrip};
 
 fn load_fixture() -> Value {
@@ -31,7 +31,7 @@ fn accel_guard_matches_the_shared_vectors() {
         for (push, want) in pushes.iter().zip(expect) {
             let t = push[0].as_f64().unwrap();
             let qdeg = push[1].as_array().unwrap();
-            let q_rad: [f64; LEGS] =
+            let q_rad: [f64; AXES] =
                 core::array::from_fn(|i| qdeg[i].as_f64().unwrap().to_radians());
             if want == "ok" {
                 assert!(

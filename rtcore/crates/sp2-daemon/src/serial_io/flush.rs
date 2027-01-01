@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Instant;
 
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::clock::ClockModel;
 use sp2_core::wire::*;
 
@@ -42,7 +42,7 @@ pub(super) fn flush_outbound(
     link: &mut LinkTime,
     stop: &mut StopOwed,
 ) -> Result<(), String> {
-    let mut latest_target: Option<(f64, [f64; LEGS])> = None;
+    let mut latest_target: Option<(f64, [f64; AXES])> = None;
     let mut requested = StopSignal::from_word(power_stop_pending.swap(0, Ordering::AcqRel));
     let mut targets: u64 = 0;
     while let Ok(item) = ch.rt_rx.pop() {

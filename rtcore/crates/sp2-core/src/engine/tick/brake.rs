@@ -18,7 +18,7 @@ impl ControlEngine {
 
     /// The cranks the last tick sent (raw `q` less the live trim): what a new command must
     /// continue from, and what the measured cranks of a resting machine agree with.
-    fn sent_cranks_now(&self) -> [f64; LEGS] {
+    fn sent_cranks_now(&self) -> [f64; AXES] {
         match self.trim.cur {
             Some(cur) => core::array::from_fn(|i| self.q[i] - cur[i]),
             None => self.q,
@@ -39,12 +39,12 @@ impl ControlEngine {
             return false;
         };
         let sent = self.sent_cranks_now();
-        let first_sent: [f64; LEGS] = match self.trim.cur {
+        let first_sent: [f64; AXES] = match self.trim.cur {
             Some(cur) => core::array::from_fn(|i| q_first[i] - cur[i]),
             None => q_first,
         };
         let tol = A_G.to_radians() / (self.rate_hz * self.rate_hz);
-        (0..LEGS).all(|i| wrap(first_sent[i] - sent[i]).abs() <= tol)
+        (0..AXES).all(|i| wrap(first_sent[i] - sent[i]).abs() <= tol)
     }
 
     /// Whether the held cranks have no platform pose: in `CrankHold` the last tick's FK
@@ -94,8 +94,8 @@ impl ControlEngine {
     /// encoder jump measured across a short gap reads far past any speed a trajectory can command, and
     /// unclamped it would stretch the brake far past the motion it stops.
     fn enter_crank_brake(&mut self) -> bool {
-        let v0: [f64; LEGS] =
-            core::array::from_fn(|i| self.raw_vel[i].clamp(-V_MAX_RAD_S, V_MAX_RAD_S));
+        let v0: [f64; AXES] =
+            core::array::from_fn(|i| self.raw_vel[i].clamp(-v_max_rad_s(i), v_max_rad_s(i)));
         let vmax_deg = v0.iter().map(|v| v.abs().to_degrees()).fold(0.0, f64::max);
         if !vmax_deg.is_finite() || vmax_deg <= STILL_DEG_S || !self.last_raw_t.is_finite() {
             return false;
@@ -123,8 +123,8 @@ impl ControlEngine {
     /// `|cur|` away from what was sent, and the encoder's next rate would read a spike of
     /// `cur/dt`. The freeze arms keep the pre-drop frame (the trim stays subtracted), so they
     /// do not shift.
-    pub(super) fn reseat_after_trim_drop(&mut self, t: f64, sent: [f64; LEGS], cur: [f64; LEGS]) {
-        let step: [f64; LEGS] = core::array::from_fn(|i| -cur[i]);
+    pub(super) fn reseat_after_trim_drop(&mut self, t: f64, sent: [f64; AXES], cur: [f64; AXES]) {
+        let step: [f64; AXES] = core::array::from_fn(|i| -cur[i]);
         match self.mode {
             ControlMode::CrankHold { .. } => {
                 self.shift_frame(&step);
@@ -175,24 +175,24 @@ impl ControlEngine {
     /// in `reseat_after_trim_drop` — so no kept angle is left standing in the old frame and no
     /// rate formed later reads the jump as motion (#2048). Rates and poses need no shift: a
     /// constant offset does not change them, and `setpoint` is a pose.
-    pub(super) fn shift_frame(&mut self, step: &[f64; LEGS]) {
+    pub(super) fn shift_frame(&mut self, step: &[f64; AXES]) {
         if self.enc.initialized {
-            for i in 0..LEGS {
+            for i in 0..AXES {
                 self.enc.q[i] += step[i];
             }
         }
-        for i in 0..LEGS {
+        for i in 0..AXES {
             self.last_raw_q[i] += step[i];
             self.q[i] += step[i];
         }
         match &mut self.mode {
             ControlMode::CrankBrake { q0, .. } => {
-                for i in 0..LEGS {
+                for i in 0..AXES {
                     q0[i] += step[i];
                 }
             }
             ControlMode::CrankHold { q } => {
-                for i in 0..LEGS {
+                for i in 0..AXES {
                     q[i] += step[i];
                 }
             }
@@ -205,7 +205,7 @@ impl ControlEngine {
     /// next motion command clears `frozen`. `q` goes back to the raw cranks (`sent + cur`):
     /// the drop tick left it in sent space, and `sent_cranks_now` would subtract `cur` twice
     /// in the intake window before the next tick overwrites it.
-    fn freeze_trim_at(&mut self, cur: [f64; LEGS], sent: [f64; LEGS]) {
+    fn freeze_trim_at(&mut self, cur: [f64; AXES], sent: [f64; AXES]) {
         self.q = core::array::from_fn(|i| sent[i] + cur[i]);
         self.trim.cur = Some(cur);
     }
@@ -218,14 +218,14 @@ impl ControlEngine {
     pub(super) fn brake_crank(
         &mut self,
         t: f64,
-        q0: [f64; LEGS],
-        v0: [f64; LEGS],
+        q0: [f64; AXES],
+        v0: [f64; AXES],
         t0: f64,
         dur: f64,
-    ) -> [f64; LEGS] {
+    ) -> [f64; AXES] {
         self.pose_filter.note_spacing(self.filter_dt());
         let s = (t - t0).clamp(0.0, dur);
-        let q_brake: [f64; LEGS] =
+        let q_brake: [f64; AXES] =
             core::array::from_fn(|i| q0[i] + v0[i] * (s - s * s / (2.0 * dur)));
         self.q = q_brake;
         match self.solve_fk(t, &q_brake) {
@@ -243,7 +243,7 @@ impl ControlEngine {
         q_brake
     }
 
-    pub(super) fn brake_pose_stream(&mut self) -> [f64; LEGS] {
+    pub(super) fn brake_pose_stream(&mut self) -> [f64; AXES] {
         let dt = self.filter_dt();
         let (x, stopped) = self
             .tube
@@ -259,7 +259,7 @@ impl ControlEngine {
 
     /// Counts the commanded pose (the setpoint: on an unreachable pose, the one still held) against the tube of certified targets
     /// (`Tube::observe`), and keeps where an excursion began.
-    pub(super) fn observe_tube(&mut self, pose: &[f64; LEGS]) {
+    pub(super) fn observe_tube(&mut self, pose: &[f64; AXES]) {
         if let Some(exit) = self.tube.observe(pose) {
             self.tube_exit = Some(exit);
         }
@@ -268,7 +268,7 @@ impl ControlEngine {
     /// Forgets the raw-velocity tracker: the next finite tick re-seeds it instead of averaging a
     /// velocity across the gap or jump that interrupted the tick stream.
     pub(super) fn reset_raw_tracker(&mut self) {
-        self.raw_vel = [0.0; LEGS];
+        self.raw_vel = [0.0; AXES];
         self.last_raw_t = f64::NAN;
     }
 
@@ -285,7 +285,7 @@ impl ControlEngine {
     /// Commands `pose` in cranks (`step_mode`'s Hold and Trajectory arms, the brake's reseats):
     /// reachable, it becomes the raw `q` and the `setpoint`; unreachable, both still stand and
     /// the held `q` is commanded on, so nothing steps by the unreachable pose.
-    pub(super) fn command_pose(&mut self, pose: [f64; LEGS]) -> [f64; LEGS] {
+    pub(super) fn command_pose(&mut self, pose: [f64; AXES]) -> [f64; AXES] {
         let (q, ok) = self.ik.reach(&pose, Some(&self.q), None);
         self.unreachable = !ok.iter().all(|&b| b);
         if !self.unreachable {
@@ -297,7 +297,7 @@ impl ControlEngine {
 
     /// FK of `q` seeded from the last solvable cranks (`fk_guess`), kept beside `command_pose`:
     /// the brake's ticks judge poses through it while `step` maintains the seed.
-    pub(super) fn solve_fk(&mut self, t: f64, q: &[f64; LEGS]) -> Option<[f64; LEGS]> {
+    pub(super) fn solve_fk(&mut self, t: f64, q: &[f64; AXES]) -> Option<[f64; AXES]> {
         solve_fk_seeded(&self.ik, t, q, &mut self.fk_guess, &mut self.far_t)
     }
 

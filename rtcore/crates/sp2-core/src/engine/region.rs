@@ -13,13 +13,13 @@
 //! bounded (`Tube::in_region`), not certified. The chord between two consecutive targets off the cone (the way home before a balance) is certified straight
 //! in the pose and straight here in the coordinates; the two part by at most `|c| angle^2 / 8`, 0.01 mm for the 1.6 deg a target can move the plate in 8 ms.
 
-use crate::LEGS;
+use crate::AXES;
 use crate::kin::rot::{DEG, rpy_matrix};
 
 use super::crank_check::CrankMap;
 use super::tube::{RHO_MM_RAD, ball_dist_at};
 
-type Pose = [f64; LEGS];
+type Pose = [f64; AXES];
 
 /// The cone about `pivot` (mm, in the plate's frame) at the level pose `home` (mm), tilts up to `cap_deg`.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -91,7 +91,7 @@ impl TiltRegion {
             let turn = f64::from(k) / f64::from(GAIN_AZIMUTHS) * std::f64::consts::TAU;
             (self.cap_deg * turn.cos(), self.cap_deg * turn.sin())
         });
-        let mut gains = [0.0f64; LEGS];
+        let mut gains = [0.0f64; AXES];
         for (roll, pitch) in std::iter::once((0.0, 0.0)).chain(round) {
             let x = self.nearest(&[0.0, 0.0, 0.0, roll, pitch, 0.0]);
             let q = map.cranks(&x)?;
@@ -248,7 +248,7 @@ mod tests {
             region: &region,
             free: false,
         };
-        let mut most = [0.0f64; LEGS];
+        let mut most = [0.0f64; AXES];
         for ring in 0..=20 {
             for turn in 0..144 {
                 let lean = f64::from(ring) / 20.0 * region.cap_deg;
@@ -314,12 +314,12 @@ mod tests {
                 }
                 let (pitch, roll) = round(way, 24);
                 let q = turned(&f.x);
-                let mut full = [0.0; LEGS];
+                let mut full = [0.0; AXES];
                 for (axis, by) in [(3, roll), (4, pitch)] {
                     let mut to = f.x;
                     to[axis] += 1e-3 * by;
                     let at = turned(&to);
-                    for leg in 0..LEGS {
+                    for leg in 0..AXES {
                         full[leg] += (at[leg] - q[leg]).abs() / 1e-3;
                     }
                 }
@@ -336,7 +336,7 @@ mod tests {
                 for k in 0..=4 {
                     let t = lasts * f64::from(k) / 4.0;
                     let (a, b, c) = (at(t - H), at(t), at(t + H));
-                    for leg in 0..LEGS {
+                    for leg in 0..AXES {
                         most = most.max((a[leg] - 2.0 * b[leg] + c[leg]).abs() / (H * H));
                     }
                 }
@@ -354,7 +354,7 @@ mod tests {
         fn cranks(&self, pose: &Pose) -> Option<Pose> {
             let lean2 = pose[3].powi(2) + pose[4].powi(2);
             let turned = 3.0 * pose[3] * (-lean2 / 50.0).exp();
-            (lean2.sqrt() <= self.reach).then_some([turned * DEG; LEGS])
+            (lean2.sqrt() <= self.reach).then_some([turned * DEG; AXES])
         }
     }
 

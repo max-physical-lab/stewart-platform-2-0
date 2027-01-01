@@ -94,7 +94,7 @@ pub(super) fn feed_counted(
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
-    use sp2_core::LEGS;
+    use sp2_core::AXES;
     use sp2_core::engine::ControlEngine;
     use sp2_core::wire::{BoardState, DriveState, QOK_ALL, Status};
 
@@ -266,10 +266,10 @@ mod tests {
         StatusMsg {
             seq: 1,
             status: Status {
-                t: [0.0; LEGS],
-                q: [0.0; LEGS],
+                t: [0.0; AXES],
+                q: [0.0; AXES],
                 state: BoardState::Off,
-                drives: [DriveState::Off; LEGS],
+                drives: [DriveState::Off; AXES],
                 fault: None,
                 clearable: false,
                 now: 0.0,

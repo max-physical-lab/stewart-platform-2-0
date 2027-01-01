@@ -4,7 +4,7 @@
 
 use std::mem;
 
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::engine::{MAX_TRAJ_SAMPLES, TrajectoryStore};
 
 use crate::client_out::ClientOut;
@@ -33,7 +33,7 @@ pub(crate) struct Path {
 pub(crate) enum Upload {
     #[default]
     None,
-    Coming(Path, Vec<[f64; LEGS]>),
+    Coming(Path, Vec<[f64; AXES]>),
     /// All of it is here, and judged up to the tick `next`: the answer to its last piece is owed.
     Whole {
         staged: StagedTrajectory,
@@ -55,7 +55,7 @@ pub(super) fn take(
     id: u64,
     path: Path,
     first: usize,
-    poses: &[[f64; LEGS]],
+    poses: &[[f64; AXES]],
 ) -> bool {
     if path.of > MAX_TRAJ_SAMPLES {
         return refuse(
@@ -156,7 +156,7 @@ mod tests {
     use crate::ipc::tests::quiet_channels;
     use crate::protocol::FrameReader;
 
-    const REST: [f64; LEGS] = [0.0; LEGS];
+    const REST: [f64; AXES] = [0.0; AXES];
 
     /// The upload with the ring its paths are staged on, and the answers it has given.
     struct Bench {
@@ -174,7 +174,7 @@ mod tests {
             Self { ch, out, staged }
         }
 
-        fn piece(&mut self, id: u64, path: Path, first: usize, poses: &[[f64; LEGS]]) {
+        fn piece(&mut self, id: u64, path: Path, first: usize, poses: &[[f64; AXES]]) {
             assert!(take(&mut self.out, &mut self.ch, id, path, first, poses));
         }
 
@@ -254,7 +254,7 @@ mod tests {
     #[test]
     fn a_path_is_staged_whole_after_its_last_slice_and_no_other_piece_gets_into_it() {
         let mut b = Bench::new();
-        let poses: Vec<[f64; LEGS]> = (0..400)
+        let poses: Vec<[f64; AXES]> = (0..400)
             .map(|k| [0.0, 0.0, 0.005 * f64::from(k), 0.0, 0.0, 0.0])
             .collect();
         let way = path(5, 0.01, poses.len());

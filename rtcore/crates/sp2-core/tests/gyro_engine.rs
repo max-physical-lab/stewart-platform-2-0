@@ -6,7 +6,7 @@
 mod common;
 
 use common::symmetric_ik;
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::engine::gyro::{
     BIAS_RAD_S, Blind, FRAME_STEP_RAD, GYRO_FULL_SCALE_DPS, MOUNT, THRESHOLD_DEG, WINDOW_S,
 };
@@ -37,7 +37,7 @@ fn counts(rate: [f64; 3]) -> [i16; 3] {
     })
 }
 
-fn status(seq: u16, state: BoardState, t: f64, q: [f64; LEGS]) -> StatusSnapshot {
+fn status(seq: u16, state: BoardState, t: f64, q: [f64; AXES]) -> StatusSnapshot {
     StatusSnapshot {
         seq,
         board_state: state,
@@ -45,11 +45,11 @@ fn status(seq: u16, state: BoardState, t: f64, q: [f64; LEGS]) -> StatusSnapshot
             DriveState::On
         } else {
             DriveState::Off
-        }; LEGS],
+        }; AXES],
         clearable: false,
         now_s: t,
         off_s: 0.0,
-        t_s: [t; LEGS],
+        t_s: [t; AXES],
         q_rad: q,
         qok: QOK_ALL,
         tgt: seq,
@@ -63,7 +63,7 @@ fn status(seq: u16, state: BoardState, t: f64, q: [f64; LEGS]) -> StatusSnapshot
 /// The engine on at the rest pose, the board holding the angle it was sent, and the plate IMU's lines fed as the daemon feeds them.
 struct Bench {
     eng: ControlEngine,
-    q: [f64; LEGS],
+    q: [f64; AXES],
     seq: u16,
     t: f64,
     next_sample: f64,

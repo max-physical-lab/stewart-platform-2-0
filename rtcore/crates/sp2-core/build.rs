@@ -1,42 +1,35 @@
-// The firmware's numbers the host mirrors, generated from the headers they are written in
-// (firmware/g474/machines/stewart/machine.h for this machine's facts, firmware/g474/core/fw_cfg.h,
-// fw_wire.h, fw_fan.h, fw_mpwr.h, fw_app.h), never typed:
-// `OUT_DIR/fw_cfg_gen.rs`, included as `sp2_core::fw_cfg`.
+// The firmware's numbers the host mirrors, for the machine this daemon is built for (`SP2_MACHINE`, a directory of firmware/g474/machines/,
+// "stewart" when unset): `OUT_DIR/fw_cfg_gen.rs`, included as `sp2_core::fw_cfg`, and `cfg(machine = "..")`.
 //
-// Only object-like `#define FW_<name> <number, or another FW_ name>` lines are read, plus the
-// `WT_*` and `FW_RESET_*` enums the wire names: a hex or decimal integer (an optional C suffix),
-// a float, `INT16_MIN`/`INT64_MIN`, or a chain of FW_ names. A name the headers lack, a float
-// read for an integer constant, or a value that is anything else stops the build naming its
-// header, name and value: a number the host would misread is not a silent copy (40.5 must not become 40).
-// (The Python side's reader is host/base/fwcfg.py; this is its Rust twin for the numbers the
-// engine and the wire mirror.)
+// The headers are read by the C compiler: a probe program includes them as the firmware does (the machine's `machine.h` by the include path)
+// and prints every number below, per axis where the header writes a function-like macro. A name the headers lack stops the build there, and a
+// float under an integer constant stops it here (40.5 must not become 40).
+// (The Python side's reader is host/base/fwcfg.py; the enums' member names are read from the text, their values by the compiler.)
 
-use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::path::PathBuf;
+use std::process::Command;
 
-/// The headers the mirrored numbers are written in (firmware/g474/machines/stewart/, firmware/g474/core/).
-const HEADERS: &[&str] = &[
-    "../machines/stewart/machine.h",
-    "fw_cfg.h",
-    "fw_wire.h",
-    "fw_fan.h",
-    "fw_mpwr.h",
-    "fw_app.h",
-];
+/// The headers the numbers are written in (firmware/g474/core/fw_cfg.h and its neighbours); the machine's own `machine.h` comes in through `fw_cfg.h`.
+const HEADERS: &[&str] = &["fw_cfg.h", "fw_wire.h", "fw_fan.h", "fw_mpwr.h", "fw_app.h"];
 
-/// (the Rust name, the header's name, the Rust type): every firmware number sp2-core mirrors —
-/// the accel and play limits `tag_grid` judges against, the silence the engine holds on, the
+const MACHINES: &[&str] = &["stewart", "gimbal"];
+
+/// (the Rust name, the header's name, the Rust type): every scalar firmware number sp2-core mirrors — the play limits `tag_grid` judges against, the silence the engine holds on, the
 /// link clock's rise and rebase, the wire's vocabulary (`wire/msg.rs`, `wire/framing.rs` alias these, never type them).
 const WANTED: &[(&str, &str, &str)] = &[
-    ("ACCEL_LIM", "FW_ACCEL_LIM", "f64"),
+    ("AXES", "FW_N", "usize"),
+    ("BUSES", "FW_NB", "usize"),
+    ("PER_BUS", "FW_PER_BUS", "usize"),
+    ("F5_RPM", "FW_F5_RPM", "f64"),
+    ("SUPPLY_SWITCH", "FW_SUPPLY_SWITCH", "bool"),
+    ("FAN", "FW_FAN", "bool"),
+    ("LIGHT", "FW_LIGHT", "bool"),
+    ("ESP", "FW_ESP", "bool"),
     ("PLAY_DT", "FW_PLAY_DT", "f64"),
-    ("Q_LO_EVEN", "FW_Q_LO_EVEN", "f64"),
-    ("Q_HI_EVEN", "FW_Q_HI_EVEN", "f64"),
     ("USB_QUIET", "FW_USB_QUIET", "f64"),
     ("RISE", "FW_RISE", "f64"),
     ("PLAY_REBASE", "FW_PLAY_REBASE", "f64"),
-    ("GEAR_RATIO", "FW_RATIO", "f64"),
     ("MAX_TURNS", "FW_MAX_TURNS", "i16"),
     ("NO_TURN", "FW_NO_TURN", "i16"),
     ("NONE_US", "FW_NONE_US", "i64"),
@@ -54,8 +47,32 @@ const WANTED: &[(&str, &str, &str)] = &[
     ("MAX_FRAME", "FW_MAX_FRAME", "usize"),
     ("MAX_TEXT", "FW_MAX_TEXT", "usize"),
     ("AUX_TEXT", "FW_AUX_TEXT", "usize"),
-    ("BUSES", "FW_BUSES", "usize"),
 ];
+
+/// The per-axis numbers (the Rust name, the C expression of axis `i`): each a `[f64; AXES]`. An envelope that is centred on where a drive's
+/// coordinate is zero (`c`) is read at `c = 0`.
+const PER_AXIS: &[(&str, &str)] = &[
+    ("RATIO", "FW_RATIO_OF(i)"),
+    ("ACCEL_LIM", "FW_ACCEL_LIM_OF(i)"),
+    ("Q_LO", "FW_Q_LO_OF(i, 0.0)"),
+    ("Q_HI", "FW_Q_HI_OF(i, 0.0)"),
+];
+
+/// A C literal's value as the probe printed it (`f`: a floating type, `i`: an integer) for a Rust constant of type `ty`: a float under an
+/// integer type stops the build naming its macro and value.
+fn emit(kind: &str, text: &str, ty: &str, name: &str) -> Result<String, String> {
+    let bad = |e: &dyn std::fmt::Display| format!("{name} = {text} in the firmware headers: {e}");
+    match (kind, ty) {
+        (_, "f64") => Ok(format!("{:?}", text.parse::<f64>().map_err(|e| bad(&e))?)),
+        ("i", "bool") => match text {
+            "0" => Ok("false".to_string()),
+            "1" => Ok("true".to_string()),
+            _ => Err(bad(&"a flag is 0 or 1")),
+        },
+        ("i", _) => Ok(text.to_string()),
+        _ => Err(bad(&format!("a {ty} constant cannot take a float value"))),
+    }
+}
 
 fn strip_comments(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -71,96 +88,9 @@ fn strip_comments(text: &str) -> String {
     out
 }
 
-/// A header number as the build resolves it: an integer, a float, or a type's minimum written
-/// as `INT16_MIN`/`INT64_MIN` in the header.
-enum Num {
-    Int(i64),
-    Float(f64),
-    Min16,
-    Min64,
-}
-
-/// A C integer literal: decimal or hex, an optional sign and suffix (`0xFFFFU`, `0U`).
-fn parse_int(t: &str) -> Option<i64> {
-    let t = t.trim_end_matches(['u', 'U', 'l', 'L']);
-    let (neg, rest) = match t.strip_prefix('-') {
-        Some(r) => (true, r),
-        None => (false, t),
-    };
-    let v = match rest.strip_prefix("0x").or_else(|| rest.strip_prefix("0X")) {
-        Some(hex) => i64::from_str_radix(hex, 16).ok()?,
-        None => rest.parse::<i64>().ok()?,
-    };
-    Some(if neg { -v } else { v })
-}
-
-fn is_fw_name(t: &str) -> bool {
-    t.starts_with("FW_") && t.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_')
-}
-
-/// `c_name`'s value in the merged defines, following FW_ chains (the header's floats are doubles):
-/// the number, and the name it was finally read under — the name whose header `main` looks up for
-/// `emit`'s errors.
-fn resolve(defs: &HashMap<String, String>, c_name: &str) -> Result<(Num, String), String> {
-    let mut name = c_name.to_string();
-    for _ in 0..8 {
-        let raw = defs
-            .get(&name)
-            .ok_or_else(|| format!("{name} is not defined in the firmware headers"))?;
-        let mut t = raw.trim();
-        if let Some(inner) = t.strip_prefix('(').and_then(|v| v.strip_suffix(')')) {
-            let inner = inner.trim();
-            if parse_int(inner).is_some() || inner.parse::<f64>().is_ok() || is_fw_name(inner) {
-                t = inner;
-            }
-        }
-        match t {
-            "INT64_MIN" => return Ok((Num::Min64, name)),
-            "INT16_MIN" => return Ok((Num::Min16, name)),
-            _ => {}
-        }
-        if let Some(v) = parse_int(t) {
-            return Ok((Num::Int(v), name));
-        }
-        if let Ok(v) = t.parse::<f64>() {
-            return Ok((Num::Float(v), name));
-        }
-        if is_fw_name(t) {
-            name = t.to_string();
-        } else {
-            return Err(format!(
-                "{c_name} is `{t}` in the headers: not a number or another FW_ name"
-            ));
-        }
-    }
-    Err(format!("{c_name} is defined through itself in the headers"))
-}
-
-/// The literal for `num` under Rust type `ty`, under the header and name it was read from: a
-/// float (or a type minimum) under a type that is not its own stops the build naming all three —
-/// emitting `40.5 as u8` would silently make 40 of it.
-fn emit(num: &Num, ty: &str, header: &str, name: &str) -> Result<String, String> {
-    match num {
-        Num::Min64 if ty == "i64" => Ok("i64::MIN".to_string()),
-        Num::Min16 if ty == "i16" => Ok("i16::MIN".to_string()),
-        Num::Min64 => Err(format!(
-            "{header}: {name} is INT64_MIN in the headers: a {ty} constant cannot take it"
-        )),
-        Num::Min16 => Err(format!(
-            "{header}: {name} is INT16_MIN in the headers: a {ty} constant cannot take it"
-        )),
-        Num::Int(v) if ty == "f64" => Ok(format!("{v}.0")),
-        Num::Int(v) => Ok(v.to_string()),
-        Num::Float(v) if ty == "f64" => Ok(format!("{v:?}")),
-        Num::Float(v) => Err(format!(
-            "{header}: {name} is {v:?} in the headers: a {ty} constant cannot take a float value"
-        )),
-    }
-}
-
 /// The members of the `enum { ... }` in `text` whose first member is `first`:
-/// (name, written value) in order; an `Err` when no such enum is there.
-fn enum_members(text: &str, first: &str) -> Result<Vec<(String, Option<String>)>, String> {
+/// names in order; an `Err` when no such enum is there.
+fn enum_members(text: &str, first: &str) -> Result<Vec<String>, String> {
     let mut rest = text;
     while let Some(at) = rest.find("enum") {
         let body = &rest[at + 4..];
@@ -171,16 +101,12 @@ fn enum_members(text: &str, first: &str) -> Result<Vec<(String, Option<String>)>
             break;
         };
         let block = &body[open + 1..open + close];
-        let items: Vec<(String, Option<String>)> = block
+        let items: Vec<String> = block
             .split(',')
-            .map(|s| s.trim())
+            .map(|s| s.split('=').next().unwrap_or("").trim().to_string())
             .filter(|s| !s.is_empty())
-            .map(|s| match s.split_once('=') {
-                Some((n, v)) => (n.trim().to_string(), Some(v.trim().to_string())),
-                None => (s.to_string(), None),
-            })
             .collect();
-        if items.first().is_some_and(|(n, _)| n == first) {
+        if items.first().is_some_and(|n| n == first) {
             return Ok(items);
         }
         rest = &body[open + close + 1..];
@@ -188,97 +114,175 @@ fn enum_members(text: &str, first: &str) -> Result<Vec<(String, Option<String>)>
     Err(format!("no enum starting {first} in the firmware headers"))
 }
 
+/// Runs the C program `source` against the firmware headers as the machine's build sees them and returns what it printed.
+fn probe(source: &str, include: &[PathBuf], out_dir: &std::path::Path) -> Result<String, String> {
+    let c = out_dir.join("fw_probe.c");
+    let exe = out_dir.join("fw_probe");
+    std::fs::write(&c, source).map_err(|e| format!("{}: {e}", c.display()))?;
+    let host = std::env::var("HOST").map_err(|e| e.to_string())?;
+    // (the probe runs here, so the compiler is the host's, not the target's)
+    let cc = std::env::var(format!("CC_{}", host.replace('-', "_")))
+        .or_else(|_| std::env::var("HOST_CC"))
+        .unwrap_or_else(|_| "cc".to_string());
+    let mut build = Command::new(&cc);
+    for dir in include {
+        build.arg("-I").arg(dir);
+    }
+    let built = build
+        .args(["-Werror", "-o"])
+        .arg(&exe)
+        .arg(&c)
+        .arg("-lm")
+        .output()
+        .map_err(|e| format!("{cc}: {e}"))?;
+    if !built.status.success() {
+        return Err(format!(
+            "{cc} could not read the firmware headers:\n{}",
+            String::from_utf8_lossy(&built.stderr)
+        ));
+    }
+    let ran = Command::new(&exe)
+        .output()
+        .map_err(|e| format!("{}: {e}", exe.display()))?;
+    if !ran.status.success() {
+        return Err(format!("the header probe failed: {}", ran.status));
+    }
+    String::from_utf8(ran.stdout).map_err(|e| e.to_string())
+}
+
 fn main() -> Result<(), String> {
+    println!("cargo::rerun-if-env-changed=SP2_MACHINE");
+    let machine = std::env::var("SP2_MACHINE").unwrap_or_else(|_| "stewart".to_string());
+    if !MACHINES.contains(&machine.as_str()) {
+        return Err(format!("SP2_MACHINE = {machine}: not one of {MACHINES:?}"));
+    }
+    let names: Vec<String> = MACHINES.iter().map(|m| format!("\"{m}\"")).collect();
+    println!(
+        "cargo::rustc-check-cfg=cfg(machine, values({}))",
+        names.join(", ")
+    );
+    println!("cargo::rustc-cfg=machine=\"{machine}\"");
+    println!("cargo::metadata=machine={machine}");
+
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").map_err(|e| e.to_string())?);
     let core = manifest.join("../../../firmware/g474/core");
-    let mut defs: HashMap<String, String> = HashMap::new();
-    let mut origins: HashMap<String, String> = HashMap::new();
-    let mut texts: HashMap<&str, String> = HashMap::new();
+    let machine_dir = manifest
+        .join("../../../firmware/g474/machines")
+        .join(&machine);
+    let common = manifest.join("../../../firmware/common");
+    // (the compiler follows the headers' own includes: any of these directories' files may be read)
+    for dir in [&core, &common, &machine_dir] {
+        println!("cargo::rerun-if-changed={}", dir.display());
+    }
+    let out_dir = PathBuf::from(std::env::var("OUT_DIR").map_err(|e| e.to_string())?);
+
+    let mut source = String::from("#include <stdio.h>\n");
+    let mut texts = std::collections::HashMap::new();
     for file in HEADERS {
         let header = core.join(file);
-        println!("cargo:rerun-if-changed={}", header.display());
         let text =
             std::fs::read_to_string(&header).map_err(|e| format!("{}: {e}", header.display()))?;
-        let clean = strip_comments(&text);
-        for line in clean.lines() {
-            let Some(rest) = line.strip_prefix("#define ") else {
-                continue;
-            };
-            let mut parts = rest.trim().splitn(2, char::is_whitespace);
-            let (Some(name), Some(value)) = (parts.next(), parts.next()) else {
-                continue;
-            };
-            if name.contains('(') {
-                continue; // a function-like macro, not a number
-            }
-            let value = value.split("//").next().unwrap_or("").trim();
-            defs.insert(name.to_string(), value.to_string());
-            if let Some(other) = origins.insert(name.to_string(), file.to_string())
-                && other != *file
-            {
-                return Err(format!("{name} is defined in both {other} and {file}"));
-            }
-        }
-        texts.insert(file, clean);
-    }
-    let mut out =
-        String::from("// Generated by build.rs from firmware/g474/core headers. Do not edit.\n");
-    for (rust, c, ty) in WANTED {
-        let (num, term) = resolve(&defs, c)?;
-        let header = origins
-            .get(&term)
-            .ok_or_else(|| format!("{c} resolves to {term}, which no header defined"))?;
-        writeln!(
-            out,
-            "pub const {rust}: {ty} = {};",
-            emit(&num, ty, header, &term)?
-        )
-        .map_err(|e| e.to_string())?;
+        texts.insert(*file, strip_comments(&text));
+        writeln!(source, "#include \"{file}\"").map_err(|e| e.to_string())?;
     }
     // The wire's message types (`WT_*` in fw_wire.h): `T_<name>` as the wire module names them.
     let wire = texts.get("fw_wire.h").ok_or("fw_wire.h was not read")?;
-    let mut next: i64 = -1;
-    for (name, value) in enum_members(wire, "WT_NONE")? {
-        if let Some(v) = &value {
-            next =
-                parse_int(v).ok_or_else(|| format!("{name} = {v} in fw_wire.h: not an integer"))?;
-        } else {
-            next += 1;
-        }
-        let short = name
-            .strip_prefix("WT_")
-            .ok_or_else(|| format!("{name} in fw_wire.h is not a WT_ name"))?;
-        writeln!(out, "pub const T_{short}: u8 = {next};").map_err(|e| e.to_string())?;
-    }
+    let types = enum_members(wire, "WT_NONE")?;
     // How many reset reasons fw_app.h names: the host refuses a HEALTH reset code past them.
     let app = texts.get("fw_app.h").ok_or("fw_app.h was not read")?;
     let resets = enum_members(app, "FW_RESET_POWER")?;
+
+    source.push_str(
+        "#define IS_FLOAT(x) _Generic((x), float: 1, double: 1, default: 0)\n\
+         #define SHOW(label, x) do { if (IS_FLOAT(x)) printf(\"%s f %.17g\\n\", label, (double)(x)); \\\n\
+         else printf(\"%s i %lld\\n\", label, (long long)(x)); } while (0)\n\
+         int main(void) {\n",
+    );
+    for (rust, c, _) in WANTED {
+        writeln!(source, "    SHOW(\"{rust}\", {c});").map_err(|e| e.to_string())?;
+    }
+    for name in &types {
+        writeln!(source, "    SHOW(\"{name}\", {name});").map_err(|e| e.to_string())?;
+    }
+    for (rust, c) in PER_AXIS {
+        writeln!(
+            source,
+            "    for (int i = 0; i < FW_N; i++) SHOW(\"{rust}\", {c});"
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    source.push_str("    return 0;\n}\n");
+
+    let printed = probe(&source, &[core, common, machine_dir], &out_dir)?;
+    let read: Vec<(&str, &str, &str)> = printed
+        .lines()
+        .filter_map(|l| {
+            let mut p = l.split(' ');
+            Some((p.next()?, p.next()?, p.next()?))
+        })
+        .collect();
+    let one = |label: &str| {
+        read.iter()
+            .find(|v| v.0 == label)
+            .copied()
+            .ok_or_else(|| format!("the header probe did not print {label}"))
+    };
+
+    let mut out =
+        String::from("// Generated by build.rs from the firmware headers. Do not edit.\n");
+    for (rust, c, ty) in WANTED {
+        let (_, kind, text) = one(rust)?;
+        writeln!(
+            out,
+            "pub const {rust}: {ty} = {};",
+            emit(kind, text, ty, c)?
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    for (rust, c) in PER_AXIS {
+        let each: Vec<String> = read
+            .iter()
+            .filter(|v| v.0 == *rust)
+            .map(|(_, kind, text)| emit(kind, text, "f64", c))
+            .collect::<Result<_, _>>()?;
+        writeln!(
+            out,
+            "pub const {rust}: [f64; AXES] = [{}];",
+            each.join(", ")
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    for name in &types {
+        let (_, kind, text) = one(name)?;
+        let short = name
+            .strip_prefix("WT_")
+            .ok_or_else(|| format!("{name} in fw_wire.h is not a WT_ name"))?;
+        writeln!(
+            out,
+            "pub const T_{short}: u8 = {};",
+            emit(kind, text, "u8", name)?
+        )
+        .map_err(|e| e.to_string())?;
+    }
     writeln!(out, "pub const RESET_COUNT: u8 = {};", resets.len()).map_err(|e| e.to_string())?;
-    let dest =
-        PathBuf::from(std::env::var("OUT_DIR").map_err(|e| e.to_string())?).join("fw_cfg_gen.rs");
+    let dest = out_dir.join("fw_cfg_gen.rs");
     std::fs::write(&dest, out).map_err(|e| format!("{}: {e}", dest.display()))
 }
 
 #[cfg(test)]
 mod tests {
-    #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+    #![allow(clippy::unwrap_used)]
 
     use super::*;
 
-    /// A float under an integer type stops the build naming its header, its name and its value:
-    /// `#define FW_X 40.5` must never silently become the integer constant 40.
+    /// A float under an integer type stops the build naming its macro and value: `#define FW_X 40.5` must never silently become 40.
     #[test]
-    fn a_float_for_an_integer_constant_is_an_error_naming_header_name_and_value() {
-        let mut defs: HashMap<String, String> = HashMap::new();
-        defs.insert("FW_X".to_string(), "40.5".to_string());
-        let (num, name) = resolve(&defs, "FW_X").unwrap();
-        let err = emit(&num, "u8", "fw_cfg.h", &name).unwrap_err();
-        assert!(err.contains("fw_cfg.h"), "{err}");
-        assert!(err.contains("FW_X"), "{err}");
-        assert!(err.contains("40.5"), "{err}");
-        assert_eq!(emit(&num, "f64", "fw_cfg.h", &name).unwrap(), "40.5");
-        defs.insert("FW_Y".to_string(), "40".to_string());
-        let (num, name) = resolve(&defs, "FW_Y").unwrap();
-        assert_eq!(emit(&num, "u8", "fw_cfg.h", &name).unwrap(), "40");
+    fn a_float_for_an_integer_constant_is_an_error_naming_the_macro_and_value() {
+        let err = emit("f", "40.5", "u8", "FW_X").unwrap_err();
+        assert!(err.contains("FW_X") && err.contains("40.5"), "{err}");
+        assert_eq!(emit("f", "40.5", "f64", "FW_X").unwrap(), "40.5");
+        assert_eq!(emit("i", "40", "u8", "FW_X").unwrap(), "40");
+        assert_eq!(emit("i", "40", "f64", "FW_X").unwrap(), "40.0");
+        assert!(emit("i", "2", "bool", "FW_Y").is_err());
     }
 }

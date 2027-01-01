@@ -11,7 +11,7 @@ use std::time::Duration;
 use rtrb::{Consumer, Producer};
 
 use crate::event_tx::EventTx;
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::engine::{
     Abandon, ControlEngine, ControlMode, EngineCmd, ImuFeed, MachineState, StatusSnapshot,
     TickInput, TickOutput, TrajectoryStore,
@@ -41,11 +41,11 @@ pub struct StagedTrajectory {
     ipc_id: u64,
     traj_id: u64,
     dt: f64,
-    poses: Vec<[f64; LEGS]>,
+    poses: Vec<[f64; AXES]>,
     recovery: bool,
     /// `spline_curvature(&poses)`, solved where the plan is staged (`new`, the only constructor: the fields are private, so a plan never
     /// carries another plan's curvature), so `rt-tick` only copies.
-    curv: Vec<[f64; LEGS]>,
+    curv: Vec<[f64; AXES]>,
 }
 
 impl StagedTrajectory {
@@ -53,7 +53,7 @@ impl StagedTrajectory {
         ipc_id: u64,
         traj_id: u64,
         dt: f64,
-        poses: Vec<[f64; LEGS]>,
+        poses: Vec<[f64; AXES]>,
         recovery: bool,
     ) -> Self {
         let curv = sp2_core::engine::spline_curvature(&poses);
@@ -594,7 +594,9 @@ mod tests {
     use sp2_core::engine::ModeKind;
     use sp2_core::kin::ZERO_POSE;
     use sp2_core::safety::GuardTrip;
-    use sp2_core::safety::turnjump::TURN_RAD;
+    use sp2_core::safety::turnjump::turn_rad;
+
+    const TURN_RAD: f64 = turn_rad(0);
     use sp2_core::wire::{BoardState, DriveState, QOK_ALL};
 
     use super::{recovery::valid_recovery_lease, *};
@@ -603,7 +605,7 @@ mod tests {
 
     pub(super) const DT: f64 = 1.0 / 800.0;
 
-    pub(super) fn status(seq: u16, board: BoardState, t: f64, q: [f64; LEGS]) -> StatusSnapshot {
+    pub(super) fn status(seq: u16, board: BoardState, t: f64, q: [f64; AXES]) -> StatusSnapshot {
         StatusSnapshot {
             seq,
             board_state: board,
@@ -611,11 +613,11 @@ mod tests {
                 DriveState::On
             } else {
                 DriveState::Off
-            }; LEGS],
+            }; AXES],
             clearable: false,
             now_s: t,
             off_s: 0.0,
-            t_s: [t; LEGS],
+            t_s: [t; AXES],
             q_rad: q,
             qok: QOK_ALL,
             tgt: seq,
@@ -747,7 +749,7 @@ mod tests {
         }
 
         /// Off, Off, On, On: the engine reaches `MachineState::On` at the pose `q`.
-        pub(super) fn bring_on(&mut self, q: [f64; LEGS], t: &mut f64) {
+        pub(super) fn bring_on(&mut self, q: [f64; AXES], t: &mut f64) {
             for k in 0..4u16 {
                 *t += DT;
                 let board = if k < 2 {
@@ -830,7 +832,7 @@ mod tests {
         secs: f64,
         rate: f64,
     ) -> Option<TickOutput> {
-        let q = bench.latest.map_or([0.0; LEGS], |s| s.q_rad);
+        let q = bench.latest.map_or([0.0; AXES], |s| s.q_rad);
         let end = *t + secs;
         let mut next_sample = *t;
         while *t < end {
@@ -1419,7 +1421,7 @@ mod tests {
         struct Run {
             serial: Producer<SerialToRt>,
             telem: Consumer<TelemetrySnapshot>,
-            q: [f64; LEGS],
+            q: [f64; AXES],
             wall0: f64,
             jumped: f64,
             seq: u16,
@@ -1723,11 +1725,11 @@ mod tests {
         );
     }
 
-    const A_LIM: f64 = sp2_core::safety::A_LIM;
+    const A_LIM: f64 = sp2_core::fw_cfg::ACCEL_LIM[0];
     const PERIOD: f64 = 1.0 / 800.0;
 
     /// A TARGET as the G474 reads it: the frame the daemon's serial writer sends, decoded.
-    fn on_the_wire(tag_s: f64, q: [f64; LEGS]) -> (f64, [f64; LEGS]) {
+    fn on_the_wire(tag_s: f64, q: [f64; AXES]) -> (f64, [f64; AXES]) {
         let frame =
             sp2_core::wire::encode(&sp2_core::wire::WireMsg::Target(sp2_core::wire::Target {
                 tag_s,
@@ -1752,7 +1754,7 @@ mod tests {
             .map(|&(tag, at)| {
                 let u = ((at - first) / dur).clamp(0.0, 1.0);
                 let q = d * (10.0 * u.powi(3) - 15.0 * u.powi(4) + 6.0 * u.powi(5));
-                let (tag, q) = on_the_wire(tag, [q; LEGS]);
+                let (tag, q) = on_the_wire(tag, [q; AXES]);
                 (tag, q[0].to_degrees())
             })
             .collect();
@@ -1791,7 +1793,7 @@ mod tests {
                 next_t = times.next_t;
                 // The tick's own time is the tag's: the frame carries it back unchanged.
                 assert_eq!(
-                    on_the_wire(times.now, [0.0; LEGS]).0,
+                    on_the_wire(times.now, [0.0; AXES]).0,
                     times.now,
                     "wall {wall}"
                 );

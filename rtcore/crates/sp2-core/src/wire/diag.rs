@@ -1,6 +1,6 @@
 //! FDIAG, a follow fault's diagnosis (#1866): its codec (`host/link/wirediag.py` is the Python one).
 
-use crate::LEGS;
+use crate::AXES;
 
 use super::decode::{from_us, read_f32, read_i64, read_u16};
 use super::encode::{to_f32_opt_nan, to_us};
@@ -12,7 +12,7 @@ const READ: usize = 24;
 const DATA: usize = 6;
 
 pub(crate) fn encode_diag(msg: &FollowDiag) -> Result<Vec<u8>, WireError> {
-    if usize::from(msg.leg) >= LEGS || msg.reads.iter().any(|r| r.data.len() > DATA) {
+    if usize::from(msg.leg) >= AXES || msg.reads.iter().any(|r| r.data.len() > DATA) {
         return Err(WireError::new("follow diagnosis: leg or data out of range"));
     }
     let mut p = Vec::with_capacity(HEAD + READ * msg.reads.len());
@@ -49,7 +49,7 @@ pub(crate) fn decode_diag(p: &[u8]) -> Result<FollowDiag, WireError> {
     let n = read_u16(p, &mut at)?;
     let (leg, end, hold) = (p[at], p[at + 1], p[at + 2]);
     at += 3;
-    if usize::from(leg) >= LEGS {
+    if usize::from(leg) >= AXES {
         return Err(WireError::new(format!("follow diagnosis: leg {leg}")));
     }
     let t = from_us(read_i64(p, &mut at)?);

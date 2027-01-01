@@ -14,7 +14,7 @@
 
 use std::f64::consts::TAU;
 
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::engine::*;
 use sp2_core::kin::{CrankIK, LegGeom, ZERO_POSE};
 use sp2_core::wire::{BoardState, DriveState, QOK_ALL};
@@ -33,7 +33,7 @@ fn symmetric_ik() -> CrankIK {
         w: [0.0, 1.0, 0.0],
         c: crank,
         rod: 180.0,
-    }; LEGS];
+    }; AXES];
 
     for (i, slot) in legs.iter_mut().enumerate() {
         let pair = (i / 2) as f64;
@@ -71,8 +71,8 @@ struct Run {
     eng: ControlEngine,
     t: f64,
     seq: u16,
-    reads: [f64; LEGS],
-    sent: Vec<[f64; LEGS]>,
+    reads: [f64; AXES],
+    sent: Vec<[f64; AXES]>,
 }
 
 impl Run {
@@ -99,11 +99,11 @@ impl Run {
                 DriveState::On
             } else {
                 DriveState::Off
-            }; LEGS],
+            }; AXES],
             clearable: false,
             now_s: self.t,
             off_s: 0.0,
-            t_s: [self.t; LEGS],
+            t_s: [self.t; AXES],
             q_rad: self.reads,
             qok: QOK_ALL,
             tgt: self.seq,
@@ -128,7 +128,7 @@ impl Run {
     fn peak(&self) -> (f64, usize) {
         let mut peak = (0.0f64, 0);
         for k in 2..self.sent.len() {
-            for leg in 0..LEGS {
+            for leg in 0..AXES {
                 let v2 = (self.sent[k][leg] - self.sent[k - 1][leg]) / DT;
                 let v1 = (self.sent[k - 1][leg] - self.sent[k - 2][leg]) / DT;
                 let a = (v2 - v1).abs().to_degrees() / DT;

@@ -2,7 +2,7 @@
 //! (max-physical-lab/stewart-platform-2-0#1515). The rig is the symmetric toy one: its gain passes the fixed 0.50 deg/mm within ~25 mm of its reach edge.
 #![allow(clippy::unwrap_used)]
 
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::engine::PoseFilter;
 use sp2_core::engine::crank_check::{OVERSHOOT_IK, WORK_IK};
 use sp2_core::kin::CrankIK;
@@ -32,13 +32,13 @@ fn drive(
     mut f: PoseFilter,
     ticks: usize,
     dt_at: impl Fn(usize) -> f64,
-    target_at: impl Fn(usize) -> [f64; LEGS],
+    target_at: impl Fn(usize) -> [f64; AXES],
     checked: bool,
     work_ik: u64,
 ) -> Run {
     let mut g = AccelGuard::new();
-    let mut q = ik.reach(&[0.0; LEGS], None, None).0;
-    let (mut peak, mut last_x, mut left, mut past, mut t) = (0.0_f64, [0.0; LEGS], 0, 0.0_f64, 0.0);
+    let mut q = ik.reach(&[0.0; AXES], None, None).0;
+    let (mut peak, mut last_x, mut left, mut past, mut t) = (0.0_f64, [0.0; AXES], 0, 0.0_f64, 0.0);
     for k in 0..ticks {
         let (dt, target) = (dt_at(k), target_at(k));
         t += dt;
@@ -54,7 +54,7 @@ fn drive(
             left += 1;
             f.reset(last_x);
         }
-        for i in 0..LEGS {
+        for i in 0..AXES {
             if target[i].is_finite() && target[i] != 0.0 {
                 past = past.max((x[i] - target[i]) * target[i].signum());
             }
@@ -82,7 +82,7 @@ fn drive(
 }
 
 /// `target` held from the first tick, at 800 Hz.
-fn run(ik: &CrankIK, target: [f64; LEGS], checked: bool) -> Run {
+fn run(ik: &CrankIK, target: [f64; AXES], checked: bool) -> Run {
     drive(
         ik,
         PoseFilter::new(),
@@ -94,7 +94,7 @@ fn run(ik: &CrankIK, target: [f64; LEGS], checked: bool) -> Run {
     )
 }
 
-fn steep_targets() -> Vec<(&'static str, [f64; LEGS])> {
+fn steep_targets() -> Vec<(&'static str, [f64; AXES])> {
     vec![
         ("x 160", [160.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
         ("x 168", [168.0, 0.0, 0.0, 0.0, 0.0, 0.0]),
@@ -422,7 +422,7 @@ fn a_brake_from_any_tick_of_the_edge_approach_stops_under_the_guard() {
     for from in (300..2000).step_by(100) {
         let mut f = PoseFilter::new();
         let mut g = AccelGuard::new();
-        let mut q = ik.reach(&[0.0; LEGS], None, None).0;
+        let mut q = ik.reach(&[0.0; AXES], None, None).0;
         let mut t = 0.0;
         let (mut past, mut peak) = (0.0_f64, 0.0_f64);
         for k in 0..from + 4000 {

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::thread;
 
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::kin::ZERO_POSE;
 use sp2_core::wire::*;
 use sp2_daemon::os_rt::HubClass;
@@ -71,8 +71,8 @@ pub(crate) fn start_raw_logged_daemon_marked(
         expected_fw: Some(0xDEAD_BEEF),
         addr: [1, 2, 3, 4, 5, 6],
         sign: [1, 1, 1, 1, 1, 1],
-        turns: [0; LEGS],
-        current: [CURRENT_DEFAULT; LEGS],
+        turns: [0; AXES],
+        current: [CURRENT_DEFAULT; AXES],
         q_ref: None,
         adoptable: Vec::new(),
         link_timeout_s: 0.2,

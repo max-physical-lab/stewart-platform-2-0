@@ -9,7 +9,7 @@
 use std::path::PathBuf;
 
 use serde_json::Value;
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::clock::ClockModel;
 use sp2_core::engine::gyro::{Blind, GYRO_FULL_SCALE_DPS, MOUNT, THRESHOLD_DEG, WINDOW_S};
 use sp2_core::engine::{GyroAlarm, GyroState, ImuFeed};
@@ -118,7 +118,7 @@ impl Fixture {
             panic!("the fixture's range line is not a range answer")
         };
         alarm.feed(ImuFeed::GyroRange { dps }, true);
-        let (mut next_imu, mut next_read) = (0, [0usize; LEGS]);
+        let (mut next_imu, mut next_read) = (0, [0usize; AXES]);
         let mut out = Outcome::default();
         let mut now = self.from_s;
         let mut last_state = None;
@@ -149,8 +149,8 @@ impl Fixture {
                     true,
                 );
             }
-            let (mut t, mut q) = ([f64::NAN; LEGS], [f64::NAN; LEGS]);
-            for leg in 0..LEGS {
+            let (mut t, mut q) = ([f64::NAN; AXES], [f64::NAN; AXES]);
+            for leg in 0..AXES {
                 while next_read[leg] < self.reads[leg].len()
                     && self.reads[leg][next_read[leg]].0 <= now
                 {

@@ -1,4 +1,4 @@
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::engine::{MachineState, ModeKind};
 use sp2_core::safety::GuardTrip;
 use sp2_core::wire::{BoardState, DriveState};
@@ -16,9 +16,9 @@ pub struct TelemetrySnapshot {
     pub flags: u8, // bit0: link_up, bit1: unreachable, bit2: lost_pose, bit3: stream_expired, bit4: trim_frozen, bit5: tripped, bit6: clearable, bit7: the trip is the gyro guard's
     pub drives_packed: u16, // 2 bits per leg: 0=On, 1=Off, 2=Tripped, 3=Clearing
     pub back_byte: u8, // bit7: has_pings, bits0..5: back_mask (0 when firmware has no pings)
-    pub pose: [f64; LEGS],
-    pub q_cmd: [f64; LEGS],
-    pub q_read: [f64; LEGS],
+    pub pose: [f64; AXES],
+    pub q_cmd: [f64; AXES],
+    pub q_read: [f64; AXES],
     /// The engine clock fit's θ (G474 s − link s), NaN until its first STATUS sample: unknown, never the fit's initial 0 (#1667).
     pub theta_s: f64,
     pub jitter_p50_ms: f32,
@@ -32,7 +32,7 @@ pub struct TelemetrySnapshot {
     pub cfg: u32,
     /// Each drive's encoder read time in the latest STATUS (G474 s; NaN: no STATUS yet). Raw: the host masks the legs qok does not set, as
     /// it does their angles (#1327: without it the host stamped every drive with this snapshot's `t_s`, and a silent drive's reads advanced).
-    pub t_read: [f64; LEGS],
+    pub t_read: [f64; AXES],
     /// The latest STATUS's `now` (G474 s when it went out) and `off` (its least offset of the host's frames): the board's clock, as the
     /// Python runner's Status carries them (NaN: none).
     pub board_now_s: f64,
@@ -47,7 +47,7 @@ pub struct TelemetrySnapshot {
     /// Each leg's whole-turn relabels the turn judge found since the daemon started, in every board state (`TickOutput::relabels`, #1507).
     /// In the same frame as `q_read`, so the host never sees a relabelled read before its count: the continuity keeper reads the count
     /// after its sample of the reads and stops following at any change (host/safety/lastpose.py), and no lost event can hide one.
-    pub relabels: [u32; LEGS],
+    pub relabels: [u32; AXES],
     /// The link's counters, as the serial thread counts them (`link_stats.rs`, #1325): the frame's `host.link` on this runner.
     pub link: LinkCounts,
     /// The pose filter's crank-check counts (`TickOutput::crank_shortfalls`, `crank_unverified`, `crank_budget_out`; #1515, #1325).
@@ -83,17 +83,17 @@ pub struct TelemetrySnapshot {
 pub const TELEMETRY_BYTES: usize = 8
     + 5
     + 3
-    + 6 * 8 * 3
+    + AXES * 8 * 3
     + 8
     + 12
     + 24
     + 4
-    + 6 * 8
+    + AXES * 8
     + 8
     + 8
     + 8
     + 8
-    + 6 * 4
+    + AXES * 4
     + 8 * 8
     + 8
     + 3 * 8
@@ -120,9 +120,9 @@ impl TelemetrySnapshot {
             flags: 0,
             drives_packed: 0,
             back_byte: 0,
-            pose: [0.0; LEGS],
-            q_cmd: [0.0; LEGS],
-            q_read: [0.0; LEGS],
+            pose: [0.0; AXES],
+            q_cmd: [0.0; AXES],
+            q_read: [0.0; AXES],
             theta_s: 0.0,
             jitter_p50_ms: 0.0,
             jitter_p99_ms: 0.0,
@@ -131,12 +131,12 @@ impl TelemetrySnapshot {
             overruns: 0,
             trips: 0,
             cfg: 0,
-            t_read: [0.0; LEGS],
+            t_read: [0.0; AXES],
             board_now_s: 0.0,
             board_off_s: 0.0,
             link_s: 0.0,
             spacing_violations: 0,
-            relabels: [0; LEGS],
+            relabels: [0; AXES],
             link: Default::default(),
             crank_shortfalls: 0,
             crank_unverified: 0,
@@ -355,7 +355,7 @@ impl TelemetrySnapshot {
     }
 }
 
-pub fn pack_drives(drives: [DriveState; LEGS]) -> u16 {
+pub fn pack_drives(drives: [DriveState; AXES]) -> u16 {
     let mut out = 0u16;
     for (i, d) in drives.iter().enumerate() {
         out |= ((*d as u16) & 0x3) << (2 * i);

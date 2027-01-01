@@ -31,7 +31,7 @@ fn trajectories_are_refused_from_held_crank_without_pose_on_a_far_first_point() 
     let stale = eng.setpoint;
     let q_stale = eng.ik.solve(&stale, Some(&q_end), None).unwrap();
     assert!(
-        (0..LEGS).any(|i| (q_stale[i] - q_end[i]).abs() > 0.05f64.to_radians()),
+        (0..AXES).any(|i| (q_stale[i] - q_end[i]).abs() > 0.05f64.to_radians()),
         "premise: IK(stale setpoint) must be far from the held cranks"
     );
     stage_still_trajectory(&mut eng, 1, stale);
@@ -104,7 +104,7 @@ fn a_trajectory_starting_at_the_held_crank_pose_is_accepted_without_a_seeded_pos
         );
         q_sim = out.send_q.unwrap();
         assert!(
-            (0..LEGS).all(|i| q_sim[i].to_bits() == q_star[i].to_bits()),
+            (0..AXES).all(|i| q_sim[i].to_bits() == q_star[i].to_bits()),
             "the accepted start stepped off the held cranks"
         );
     }
@@ -144,7 +144,7 @@ fn a_trajectory_must_start_at_the_commanded_cranks() {
 fn a_trajectory_must_start_at_the_sent_cranks_when_the_trim_is_live() {
     let ik = symmetric_ik();
     let q_zero = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let cur: [f64; LEGS] = [0.1f64.to_radians(); LEGS];
+    let cur: [f64; AXES] = [0.1f64.to_radians(); AXES];
     let mut eng = ControlEngine::new(ik, None, 800.0, 16);
     let (mut t, mut seq, mut q_sim) = bring_on(&mut eng, q_zero);
     eng.trim.cur = Some(cur);
@@ -158,7 +158,7 @@ fn a_trajectory_must_start_at_the_sent_cranks_when_the_trim_is_live() {
         out.tripped
     );
     q_sim = out.send_q.unwrap();
-    let sent: [f64; LEGS] = core::array::from_fn(|i| q_zero[i] - cur[i]);
+    let sent: [f64; AXES] = core::array::from_fn(|i| q_zero[i] - cur[i]);
     assert_eq!(
         q_sim, sent,
         "premise: the held tick sends the trimmed cranks"

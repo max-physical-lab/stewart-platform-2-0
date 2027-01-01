@@ -7,7 +7,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use serde_json::Value;
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::kin::crank::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, LegGeom};
 use sp2_core::kin::lash::{BAND, FK_PASSES, FK_TOL, LashIK, static_load};
 
@@ -22,7 +22,7 @@ fn arr3(v: &Value) -> [f64; 3] {
     core::array::from_fn(|i| v[i].as_f64().unwrap())
 }
 
-fn arr6(v: &Value) -> [f64; LEGS] {
+fn arr6(v: &Value) -> [f64; AXES] {
     core::array::from_fn(|i| v[i].as_f64().unwrap())
 }
 
@@ -53,7 +53,7 @@ fn crank_lash_match_the_shared_golden() {
     );
     assert_eq!(FK_TOL, c["FK_TOL"].as_f64().unwrap(), "FK_TOL");
 
-    let legs: [LegGeom; LEGS] = core::array::from_fn(|i| {
+    let legs: [LegGeom; AXES] = core::array::from_fn(|i| {
         let leg = &fixture["legs"][i];
         LegGeom {
             upper: arr3(&leg["upper"]),
@@ -86,7 +86,7 @@ fn crank_lash_match_the_shared_golden() {
         let pose = arr6(&case["pose"]);
         let (q, ok) = ik.reach(&pose, None, None);
         let want_ok = &case["ok"];
-        for i in 0..LEGS {
+        for i in 0..AXES {
             assert_eq!(ok[i], want_ok[i].as_bool().unwrap(), "{name}: ok leg {i}");
             if !case["q"][i].is_null() {
                 let want = case["q"][i].as_f64().unwrap();
@@ -103,8 +103,8 @@ fn crank_lash_match_the_shared_golden() {
         let jac = ik
             .jacobian(&pose, None)
             .expect("jacobian at a reachable pose");
-        for i in 0..LEGS {
-            for j in 0..LEGS {
+        for i in 0..AXES {
+            for j in 0..AXES {
                 check(
                     name,
                     "jacobian",
@@ -115,11 +115,11 @@ fn crank_lash_match_the_shared_golden() {
             }
         }
         let load = static_load(&ik, &pose, None).expect("static load at a reachable pose");
-        for i in 0..LEGS {
+        for i in 0..AXES {
             check(name, "load", load[i], &case["load"][i], tol_load);
         }
         let offset = lik.offset(&pose, None).expect("lash offset");
-        for i in 0..LEGS {
+        for i in 0..AXES {
             check(
                 name,
                 "lash_offset",
@@ -130,7 +130,7 @@ fn crank_lash_match_the_shared_golden() {
         }
         let (enc, enc_ok) = lik.reach(&pose, None, None);
         assert!(enc_ok.iter().all(|b| *b), "{name}: encoder reach ok");
-        for i in 0..LEGS {
+        for i in 0..AXES {
             check(name, "encoder", enc[i], &case["encoder"][i], tol_q);
         }
         let guess = arr6(&case["guess"]);
@@ -138,12 +138,12 @@ fn crank_lash_match_the_shared_golden() {
         let fwd = ik
             .forward(&q_want, &guess, DEFAULT_FK_TOL, DEFAULT_FK_ITERS)
             .expect("crank FK");
-        for i in 0..LEGS {
+        for i in 0..AXES {
             check(name, "forward", fwd[i], &case["forward"][i], tol_pose);
         }
         let enc_want = arr6(&case["encoder"]);
         let lfwd = lik.forward(&enc_want, &guess).expect("lash FK");
-        for i in 0..LEGS {
+        for i in 0..AXES {
             check(
                 name,
                 "lash_forward",

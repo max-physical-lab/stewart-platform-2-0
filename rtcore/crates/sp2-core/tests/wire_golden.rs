@@ -6,7 +6,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use serde_json::Value;
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::wire::*;
 
 fn unhex(s: &str) -> Vec<u8> {
@@ -24,32 +24,32 @@ fn load_fixture() -> Value {
     serde_json::from_str(&text).expect("parse wire_frames.json")
 }
 
-fn arr6_u8(v: &Value) -> [u8; LEGS] {
+fn arr6_u8(v: &Value) -> [u8; AXES] {
     let a = v.as_array().unwrap();
     core::array::from_fn(|i| a[i].as_u64().unwrap() as u8)
 }
 
-fn arr6_i8(v: &Value) -> [i8; LEGS] {
+fn arr6_i8(v: &Value) -> [i8; AXES] {
     let a = v.as_array().unwrap();
     core::array::from_fn(|i| a[i].as_i64().unwrap() as i8)
 }
 
-fn arr6_i16(v: &Value) -> [i16; LEGS] {
+fn arr6_i16(v: &Value) -> [i16; AXES] {
     let a = v.as_array().unwrap();
     core::array::from_fn(|i| a[i].as_i64().unwrap() as i16)
 }
 
-fn arr6_u16(v: &Value) -> [u16; LEGS] {
+fn arr6_u16(v: &Value) -> [u16; AXES] {
     let a = v.as_array().unwrap();
     core::array::from_fn(|i| a[i].as_u64().unwrap() as u16)
 }
 
-fn arr6_u32(v: &Value) -> [u32; LEGS] {
+fn arr6_u32(v: &Value) -> [u32; AXES] {
     let a = v.as_array().unwrap();
     core::array::from_fn(|i| a[i].as_u64().unwrap() as u32)
 }
 
-fn arr6_f64_opt(v: &Value) -> [f64; LEGS] {
+fn arr6_f64_opt(v: &Value) -> [f64; AXES] {
     let a = v.as_array().unwrap();
     core::array::from_fn(|i| a[i].as_f64().unwrap_or(f64::NAN))
 }

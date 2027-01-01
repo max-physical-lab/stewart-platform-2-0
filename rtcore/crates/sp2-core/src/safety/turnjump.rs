@@ -11,14 +11,19 @@
 
 use std::f64::consts::PI;
 
-use crate::LEGS;
-use crate::wire::GEAR_RATIO;
+use crate::AXES;
+use crate::fw_cfg::{F5_RPM, RATIO};
 
-/// One motor turn in crank rad (`host/link/calmodel.py` TURN).
-pub const TURN_RAD: f64 = 2.0 * PI / GEAR_RATIO;
-/// The crank's fastest, rad/s: the F5 speed field's top, `F5_RPM_MAX` (3000 RPM, `hw/servo.py`), through the gearbox.
-/// `tests/fixtures/f5_limits.json` pins that RPM, and one Rust and one Python test read it.
-pub const V_MAX_RAD_S: f64 = 3000.0 * 2.0 * PI / 60.0 / GEAR_RATIO;
+/// One motor turn of axis `i` in crank rad (`host/link/calmodel.py` TURN).
+pub const fn turn_rad(i: usize) -> f64 {
+    2.0 * PI / RATIO[i]
+}
+
+/// The fastest axis `i` turns, rad/s: the F5 speed field's top, `FW_F5_RPM`, through its gearbox.
+/// `tests/fixtures/f5_limits.json` pins the Stewart's RPM, and one Rust and one Python test read it.
+pub const fn v_max_rad_s(i: usize) -> f64 {
+    F5_RPM * 2.0 * PI / 60.0 / RATIO[i]
+}
 /// G474 stamp seconds a leg stays unsettled after its first read, a gap or a stamp going back (`SETTLE`).
 pub const SETTLE_S: f64 = 1.0;
 
@@ -26,7 +31,7 @@ pub const SETTLE_S: f64 = 1.0;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Relabel {
     pub legs: u8,
-    pub was_rad: [f64; LEGS],
+    pub was_rad: [f64; AXES],
     /// The drives were on in this frame or in the one before it.
     pub driven: bool,
 }
@@ -52,7 +57,7 @@ const COVER_TOL_S: f64 = 0.010;
 /// Fixed ring of the cranks as sent, by host-clock time, monotonic. No allocation after `new`.
 #[derive(Debug, Clone)]
 struct SentHist {
-    entries: [(f64, [f64; LEGS]); SENT_CAP],
+    entries: [(f64, [f64; AXES]); SENT_CAP],
     head: usize,
     len: usize,
 }
@@ -60,13 +65,13 @@ struct SentHist {
 impl SentHist {
     fn new() -> Self {
         Self {
-            entries: [(0.0, [0.0; LEGS]); SENT_CAP],
+            entries: [(0.0, [0.0; AXES]); SENT_CAP],
             head: 0,
             len: 0,
         }
     }
 
-    fn push(&mut self, t: f64, q: &[f64; LEGS]) {
+    fn push(&mut self, t: f64, q: &[f64; AXES]) {
         if self.len > 0 {
             let newest = (self.head + self.len - 1) % SENT_CAP;
             if self.entries[newest].0 == t {
@@ -84,7 +89,7 @@ impl SentHist {
     }
 
     /// The latest entry at or before `t`.
-    fn at_or_before(&self, t: f64) -> Option<(f64, [f64; LEGS])> {
+    fn at_or_before(&self, t: f64) -> Option<(f64, [f64; AXES])> {
         let (mut lo, mut hi) = (0usize, self.len);
         while lo < hi {
             let mid = (lo + hi) / 2;
@@ -115,7 +120,7 @@ impl SentHist {
 /// The turn judge of one engine, fed every new STATUS frame in arrival order.
 #[derive(Debug, Clone)]
 pub struct TurnJudge {
-    legs: [Leg; LEGS],
+    legs: [Leg; AXES],
     prev_on: bool,
     sent: SentHist,
 }
@@ -133,14 +138,14 @@ impl TurnJudge {
                 last: None,
                 gap: false,
                 until: f64::NEG_INFINITY,
-            }; LEGS],
+            }; AXES],
             prev_on: false,
             sent: SentHist::new(),
         }
     }
 
     /// Records the cranks as sent at host-clock time `t` (s): what later steps are compared against.
-    pub fn note_sent(&mut self, t: f64, q: &[f64; LEGS]) {
+    pub fn note_sent(&mut self, t: f64, q: &[f64; AXES]) {
         if t.is_finite() && q.iter().all(|v| v.is_finite()) {
             self.sent.push(t, q);
         }
@@ -152,15 +157,15 @@ impl TurnJudge {
         &mut self,
         on: bool,
         qok: u8,
-        q: &[f64; LEGS],
-        t: &[f64; LEGS],
-        th: &[f64; LEGS],
+        q: &[f64; AXES],
+        t: &[f64; AXES],
+        th: &[f64; AXES],
     ) -> Option<Relabel> {
         let driven = self.prev_on || on;
         self.prev_on = on;
 
         let mut legs = 0u8;
-        let mut was_rad = [0.0; LEGS];
+        let mut was_rad = [0.0; AXES];
         for (i, leg) in self.legs.iter_mut().enumerate() {
             if (qok >> i) & 1 == 0 || !q[i].is_finite() || !t[i].is_finite() || !th[i].is_finite() {
                 leg.gap = leg.last.is_some();
@@ -174,17 +179,17 @@ impl TurnJudge {
             };
             if let Some((q_prev, t_prev, th_prev)) = leg.last {
                 let step = q[i] - q_prev;
-                let relabel = step.abs() >= TURN_RAD / 2.0
+                let relabel = step.abs() >= turn_rad(i) / 2.0
                     && (fresh
                         || ti < leg.until
                         || if driven {
                             // The command over the span is known only where sent entries cover both ends.
                             match self.sent.cmd_delta(i, th_prev, th[i]) {
-                                Some(cmd) => (step - cmd).abs() >= TURN_RAD / 2.0,
+                                Some(cmd) => (step - cmd).abs() >= turn_rad(i) / 2.0,
                                 None => true,
                             }
                         } else {
-                            step.abs() > V_MAX_RAD_S * (ti - t_prev)
+                            step.abs() > v_max_rad_s(i) * (ti - t_prev)
                         });
                 if relabel {
                     legs |= 1 << i;
@@ -210,6 +215,8 @@ mod tests {
     use std::path::PathBuf;
 
     use super::*;
+
+    const TURN_RAD: f64 = turn_rad(0);
     use crate::wire::QOK_ALL;
 
     /// Feeds STATUS frames whose host stamps equal their G474 stamps.
@@ -224,7 +231,7 @@ mod tests {
             }
         }
 
-        fn frame(&mut self, qok: u8, q: [f64; LEGS], t: [f64; LEGS], on: bool) -> Option<Relabel> {
+        fn frame(&mut self, qok: u8, q: [f64; AXES], t: [f64; AXES], on: bool) -> Option<Relabel> {
             self.j.frame(on, qok, &q, &t, &t)
         }
 
@@ -239,9 +246,9 @@ mod tests {
         }
 
         fn leg0_qok(&mut self, qok: u8, q0: f64, t: f64, on: bool) -> u8 {
-            let mut q = [0.0; LEGS];
+            let mut q = [0.0; AXES];
             q[0] = q0;
-            self.frame(qok, q, [t; LEGS], on).map_or(0, |r| r.legs)
+            self.frame(qok, q, [t; AXES], on).map_or(0, |r| r.legs)
         }
     }
 
@@ -366,7 +373,7 @@ mod tests {
         let r = f.frame(
             QOK_ALL,
             [TURN_RAD / 2.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-            [2.14; LEGS],
+            [2.14; AXES],
             false,
         );
         assert_eq!(r.map(|r| (r.legs, r.driven)), Some((0b1, true)));
@@ -400,6 +407,6 @@ mod tests {
         let fixture: serde_json::Value =
             serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
         let rpm = fixture["f5_rpm_max"].as_f64().unwrap();
-        assert!((V_MAX_RAD_S - rpm * std::f64::consts::TAU / 60.0 / GEAR_RATIO).abs() < 1e-12);
+        assert!((v_max_rad_s(0) - rpm * std::f64::consts::TAU / 60.0 / RATIO[0]).abs() < 1e-12);
     }
 }

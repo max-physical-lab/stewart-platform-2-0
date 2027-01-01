@@ -5,7 +5,7 @@ use crate::engine::region::TiltRegion;
 
 /// A `CrankBrake` under a live trim, braking along the outward crank direction (the direction
 /// the FK edge lies in, so the drop premise holds on every leg).
-fn braking_engine() -> (ControlEngine, f64, u16, [f64; LEGS], [f64; LEGS]) {
+fn braking_engine() -> (ControlEngine, f64, u16, [f64; AXES], [f64; AXES]) {
     use crate::kin::{DEFAULT_FK_ITERS, DEFAULT_FK_TOL};
     let ik = symmetric_ik();
     let edge = z_edge(&ik);
@@ -16,11 +16,11 @@ fn braking_engine() -> (ControlEngine, f64, u16, [f64; LEGS], [f64; LEGS]) {
         .solve(&[0.0, 0.0, edge - 5.0, 0.0, 0.0, 0.0], None, None)
         .unwrap();
     let q_zero = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let cur0: [f64; LEGS] = [0.1f64.to_radians(); LEGS];
+    let cur0: [f64; AXES] = [0.1f64.to_radians(); AXES];
     // A cal whose `sent + target` check lands past the FK edge: the drop's premise.
-    let cal_bad: [f64; LEGS] =
+    let cal_bad: [f64; AXES] =
         core::array::from_fn(|i| q_edge[i] - q_zero[i] + (q_edge[i] - q_m5[i]) * 2.0 + cur0[i]);
-    let check_q: [f64; LEGS] = core::array::from_fn(|i| q_zero[i] - cur0[i] + cal_bad[i]);
+    let check_q: [f64; AXES] = core::array::from_fn(|i| q_zero[i] - cur0[i] + cal_bad[i]);
     assert!(
         ik.forward(&check_q, &ZERO_POSE, DEFAULT_FK_TOL, DEFAULT_FK_ITERS)
             .is_err(),
@@ -28,7 +28,7 @@ fn braking_engine() -> (ControlEngine, f64, u16, [f64; LEGS], [f64; LEGS]) {
     );
     let mut eng = ControlEngine::new(ik, None, 800.0, 16);
     let (mut t, mut seq, mut q_sim) = bring_on(&mut eng, q_zero);
-    let v0: [f64; LEGS] = core::array::from_fn(|i| 0.05 * (q_edge[i] - q_m5[i]).signum());
+    let v0: [f64; AXES] = core::array::from_fn(|i| 0.05 * (q_edge[i] - q_m5[i]).signum());
     eng.mode = ControlMode::CrankBrake {
         q0: q_zero,
         v0,
@@ -66,8 +66,8 @@ fn drop_tick(
     eng: &mut ControlEngine,
     t: &mut f64,
     seq: &mut u16,
-    q_sim: &mut [f64; LEGS],
-) -> [f64; LEGS] {
+    q_sim: &mut [f64; AXES],
+) -> [f64; AXES] {
     let out = tick(eng, t, seq, BoardState::On, *q_sim);
     assert!(
         out.tripped.is_none(),
@@ -94,7 +94,7 @@ fn a_hold_reentering_right_after_a_trim_drop_brake_does_not_step() {
     let (mut eng, mut t, mut seq, mut q_sim, _cur0) = braking_engine();
     let sent = drop_tick(&mut eng, &mut t, &mut seq, &mut q_sim);
     assert!(
-        (0..LEGS).all(|i| (eng.last_raw_q[i] - sent[i]).abs() <= 1e-12),
+        (0..AXES).all(|i| (eng.last_raw_q[i] - sent[i]).abs() <= 1e-12),
         "the drop left last_raw_q in the pre-drop crank space: {:?} vs sent {sent:?}",
         eng.last_raw_q
     );
@@ -187,13 +187,13 @@ fn a_trim_drop_in_hold_past_the_fk_edge_reseats_to_crank_hold_without_a_pose() {
     let q_m5 = ik
         .solve(&[0.0, 0.0, edge - 5.0, 0.0, 0.0, 0.0], None, None)
         .unwrap();
-    let dq: [f64; LEGS] = core::array::from_fn(|i| q_edge[i] - q_m5[i]);
+    let dq: [f64; AXES] = core::array::from_fn(|i| q_edge[i] - q_m5[i]);
     // The hold sits 5 mm below the edge, where the seeded FK still places the cranks
     // (at the edge itself it does not, and the engine would sit in lost-pose instead).
     let pose_below = [0.0, 0.0, edge - 5.0, 0.0, 0.0, 0.0];
     // A trim that pushes the sent cranks from q_m5 past the FK edge: sent = q_edge + dq/2.
-    let cur0: [f64; LEGS] = core::array::from_fn(|i| -dq[i] * 1.5);
-    let sent_edge: [f64; LEGS] = core::array::from_fn(|i| q_m5[i] - cur0[i]);
+    let cur0: [f64; AXES] = core::array::from_fn(|i| -dq[i] * 1.5);
+    let sent_edge: [f64; AXES] = core::array::from_fn(|i| q_m5[i] - cur0[i]);
     let (mut guess, mut far) = (ZERO_POSE, f64::NEG_INFINITY);
     assert!(
         solve_fk_seeded(&ik, 0.0, &sent_edge, &mut guess, &mut far).is_none(),
@@ -205,8 +205,8 @@ fn a_trim_drop_in_hold_past_the_fk_edge_reseats_to_crank_hold_without_a_pose() {
         "premise: no seed places the sent cranks"
     );
     // A cal whose `sent + target` check lands past the edge: the drop's premise.
-    let cal_bad: [f64; LEGS] = core::array::from_fn(|i| dq[i] * 1.5);
-    let check_q: [f64; LEGS] = core::array::from_fn(|i| sent_edge[i] + cal_bad[i]);
+    let cal_bad: [f64; AXES] = core::array::from_fn(|i| dq[i] * 1.5);
+    let check_q: [f64; AXES] = core::array::from_fn(|i| sent_edge[i] + cal_bad[i]);
     assert!(
         ik.forward(&check_q, &pose_below, DEFAULT_FK_TOL, DEFAULT_FK_ITERS)
             .is_err(),
@@ -232,7 +232,7 @@ fn a_trim_drop_in_hold_past_the_fk_edge_reseats_to_crank_hold_without_a_pose() {
     // so the drop check (sent + target = q_m5) keeps passing.
     for k in 1..=16 {
         let f = f64::from(k) / 16.0;
-        let cur_k: [f64; LEGS] = core::array::from_fn(|i| cur0[i] * f);
+        let cur_k: [f64; AXES] = core::array::from_fn(|i| cur0[i] * f);
         eng.trim.cur = Some(cur_k);
         eng.trim.cal = Some(cur_k);
         eng.last_sent = None;
@@ -282,7 +282,7 @@ fn a_trim_drop_in_hold_past_the_fk_edge_reseats_to_crank_hold_without_a_pose() {
         "a pose target in the drop window must be refused, not seeded from the stale setpoint"
     );
     assert!(
-        (0..LEGS).all(|i| (eng.last_raw_q[i] - dropped_sent[i]).abs() <= 1e-9),
+        (0..AXES).all(|i| (eng.last_raw_q[i] - dropped_sent[i]).abs() <= 1e-9),
         "the drop left last_raw_q in the pre-drop crank space"
     );
     let mut hist = vec![dropped_sent];
@@ -296,7 +296,7 @@ fn a_trim_drop_in_hold_past_the_fk_edge_reseats_to_crank_hold_without_a_pose() {
         q_sim = out.send_q.unwrap();
         hist.push(q_sim);
         assert!(
-            (0..LEGS).all(|i| q_sim[i].to_bits() == dropped_sent[i].to_bits()),
+            (0..AXES).all(|i| q_sim[i].to_bits() == dropped_sent[i].to_bits()),
             "the post-drop tick stepped off the dropped sent cranks"
         );
     }
@@ -321,11 +321,11 @@ fn a_trim_drop_in_pose_stream_reseats_the_filter_at_the_sent_pose() {
         .solve(&[0.0, 0.0, edge - 5.0, 0.0, 0.0, 0.0], None, None)
         .unwrap();
     let q_zero = ik.solve(&ZERO_POSE, None, None).unwrap();
-    let cur0: [f64; LEGS] = [0.1f64.to_radians(); LEGS];
+    let cur0: [f64; AXES] = [0.1f64.to_radians(); AXES];
     // A cal whose `sent + target` check lands past the FK edge: the drop's premise.
-    let cal_bad: [f64; LEGS] =
+    let cal_bad: [f64; AXES] =
         core::array::from_fn(|i| q_edge[i] - q_zero[i] + (q_edge[i] - q_m5[i]) * 2.0 + cur0[i]);
-    let check_q: [f64; LEGS] = core::array::from_fn(|i| q_zero[i] - cur0[i] + cal_bad[i]);
+    let check_q: [f64; AXES] = core::array::from_fn(|i| q_zero[i] - cur0[i] + cal_bad[i]);
     assert!(
         ik.forward(&check_q, &ZERO_POSE, DEFAULT_FK_TOL, DEFAULT_FK_ITERS)
             .is_err(),
@@ -416,7 +416,7 @@ fn a_dropped_trim_is_back_after_the_motion_that_leaves_the_edge() {
     let q_edge = ik.solve(&edge, None, None).unwrap();
     let q_high = ik.solve(&high, None, None).unwrap();
     // Zeros that put the cranks of `high` past the edge, and those of the zero pose short of it.
-    let cal: [f64; LEGS] = core::array::from_fn(|i| 1.5 * (q_edge[i] - q_high[i]));
+    let cal: [f64; AXES] = core::array::from_fn(|i| 1.5 * (q_edge[i] - q_high[i]));
 
     let mut eng = ControlEngine::new(ik, None, 800.0, 16);
     let (mut t, mut seq, mut q_sim) = bring_on(&mut eng, q_high);
@@ -443,9 +443,9 @@ fn a_dropped_trim_is_back_after_the_motion_that_leaves_the_edge() {
         "premise: the edge drops the trim"
     );
     follow(&mut eng, ZERO_POSE, 12_000);
-    let cur = eng.trim.cur.unwrap_or([0.0; LEGS]);
+    let cur = eng.trim.cur.unwrap_or([0.0; AXES]);
     assert!(
-        (0..LEGS).all(|i| (cur[i] - cal[i]).abs() < 1e-9),
+        (0..AXES).all(|i| (cur[i] - cal[i]).abs() < 1e-9),
         "driven by {cur:?}, not by the zeros {cal:?}"
     );
     assert!(eng.setpoint[2].abs() < 1e-3, "at {:?}", eng.setpoint);
@@ -503,7 +503,7 @@ fn the_filter_is_seated_in_the_coordinates_of_its_region() {
             None,
         )
         .unwrap();
-    eng.reseat_after_trim_drop(t, sent, [0.0; LEGS]);
+    eng.reseat_after_trim_drop(t, sent, [0.0; AXES]);
     assert!(eng.setpoint != held, "premise: the plate stands elsewhere");
     assert!(off(&eng) < 1e-4 && on_chain(&mut eng), "after a trim drop");
 }

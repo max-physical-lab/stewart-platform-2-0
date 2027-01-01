@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use sp2_core::LEGS;
+use sp2_core::AXES;
 use sp2_core::kin::ZERO_POSE;
 use sp2_daemon::serial_io::SerialConfig;
 
@@ -99,9 +99,9 @@ impl BoardDaemon {
             device: String::new(),
             expected_fw: None,
             addr: [1, 2, 3, 4, 5, 6],
-            sign: [1; LEGS],
-            turns: [0; LEGS],
-            current: [CURRENT_DEFAULT; LEGS],
+            sign: [1; AXES],
+            turns: [0; AXES],
+            current: [CURRENT_DEFAULT; AXES],
             q_ref: None,
             adoptable: Vec::new(),
             link_timeout_s: 1.0,

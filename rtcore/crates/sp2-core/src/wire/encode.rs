@@ -1,6 +1,6 @@
 //! Encoder for all PC <-> G474 wire frames (`host/link/wire.py`).
 
-use crate::LEGS;
+use crate::AXES;
 
 use super::diag::encode_diag;
 use super::framing::{WireError, frame};
@@ -77,7 +77,7 @@ pub fn encode(msg: &WireMsg) -> Result<Vec<u8>, WireError> {
 }
 
 fn encode_target(msg: &Target) -> Result<Vec<u8>, WireError> {
-    let mut p = Vec::with_capacity(32);
+    let mut p = Vec::with_capacity(8 + 4 * AXES);
     p.extend_from_slice(&to_us(msg.tag_s)?.to_le_bytes());
     for &q in &msg.q {
         p.extend_from_slice(&to_f32_finite(q)?.to_le_bytes());
@@ -91,9 +91,12 @@ fn encode_power(msg: &PowerCmd) -> Result<Vec<u8>, WireError> {
     p.push(msg.action as u8);
     if msg.action == PowerAction::Reboot {
         let Some(leg) = msg.leg else {
-            return Err(WireError::new("power reboot needs leg 0-5"));
+            return Err(WireError::new(format!(
+                "power reboot needs leg 0-{}",
+                AXES - 1
+            )));
         };
-        if usize::from(leg) >= LEGS {
+        if usize::from(leg) >= AXES {
             return Err(WireError::new(format!(
                 "power reboot leg {leg} out of range"
             )));
@@ -106,7 +109,7 @@ fn encode_power(msg: &PowerCmd) -> Result<Vec<u8>, WireError> {
 }
 
 fn encode_config(msg: &ConfigCmd) -> Result<Vec<u8>, WireError> {
-    let mut p = Vec::with_capacity(63);
+    let mut p = Vec::with_capacity(3 + 10 * AXES);
     p.extend_from_slice(&msg.seq.to_le_bytes());
     p.extend_from_slice(&msg.addr);
     for &s in &msg.sign {
@@ -124,7 +127,7 @@ fn encode_config(msg: &ConfigCmd) -> Result<Vec<u8>, WireError> {
         let mut mask = 0u8;
         for (i, x) in q_ref.iter().enumerate() {
             if let Some(v) = x {
-                if !v.is_finite() || f64::from(*v).abs() > QREF_MAX {
+                if !v.is_finite() || f64::from(*v).abs() > qref_max(i) {
                     return Err(WireError::new("config q_ref out of range"));
                 }
                 mask |= 1 << i;
@@ -139,7 +142,7 @@ fn encode_config(msg: &ConfigCmd) -> Result<Vec<u8>, WireError> {
 }
 
 fn encode_origin(msg: &OriginCmd) -> Result<Vec<u8>, WireError> {
-    let mut p = Vec::with_capacity(14);
+    let mut p = Vec::with_capacity(2 + 2 * AXES);
     p.extend_from_slice(&msg.seq.to_le_bytes());
     for &t in &msg.turns {
         p.extend_from_slice(&t.to_le_bytes());
@@ -210,12 +213,15 @@ fn encode_status(msg: &StatusMsg) -> Result<Vec<u8>, WireError> {
     let st = &msg.status;
     let mut flags = u8::from(st.clearable);
     if let Some(mask) = st.back_mask {
-        if mask >> LEGS != 0 {
-            return Err(WireError::new("status back_mask has bits above leg 5"));
+        if mask & !QOK_ALL != 0 {
+            return Err(WireError::new(format!(
+                "status back_mask has bits above leg {}",
+                AXES - 1
+            )));
         }
         flags |= ST_PINGS | (mask << ST_BACK_SHIFT);
     }
-    let mut p = Vec::with_capacity(115 + MAX_TEXT);
+    let mut p = Vec::with_capacity(28 + 13 * AXES + 5 + 1 + MAX_TEXT);
     p.extend_from_slice(&msg.seq.to_le_bytes());
     p.push(st.state as u8);
     p.push(flags);
