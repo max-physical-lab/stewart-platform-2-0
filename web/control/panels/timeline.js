@@ -11,7 +11,7 @@ import { setVar } from 'hwc/control/style.js';
 import { LEGS } from '../common.js';
 import { crankDeg, crankSense } from '../../shared/crank.js';
 import { timeChart } from 'hwc/control/chart/timechart.js';
-import { el, num, put, seg } from 'hwc/control/ui.js';
+import { el, key, num, put, seg } from 'hwc/control/ui.js';
 import { AXIS_NAMES as AXES } from 'hwc/control/axes.js';
 const SHORT = ['x', 'y', 'z', 'rol', 'pit', 'yaw'];
 const H = { s: 0, h: 190, m: 190, l: 250 }; // px: the charts' height per size
@@ -64,8 +64,7 @@ export function timelinePanel(desk, feed) {
   const views = seg({ options: [{ id: 'pose', label: 'Pose', refire: true }, { id: 'cranks', label: 'Cranks', refire: true }],
     value: 'pose', look: 'dark', onChange: (v) => show(v), label: 'Pose or Cranks' }); // a re-press redraws
   const mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
-  const keys = el('span', { 'data-min': 'm', class: 'keys' }, el('span', { class: 'key' }, el('i', { class: 'dash' }), 'target'),
-    el('span', { class: 'key' }, el('i'), 'actual'));
+  const keys = el('span', { 'data-min': 'm', class: 'keys' }, key('--panel-muted', 'target', { dash: true }), key('--panel-muted', 'actual'));
 
   const sized = (s) => {
     setVar(vpose, '--stack-h', `${H[s] ?? 0}px`);

@@ -42,6 +42,7 @@ globalThis.IntersectionObserver ??= class { observe() {} unobserve() {} disconne
 // requestAnimationFrame is a no-op: a frame loop never runs here, so the rAF-driven paths (a chart's redraw, a drag's per-frame
 // stream) are not reached
 globalThis.requestAnimationFrame ??= () => 0;
+globalThis.cancelAnimationFrame ??= () => {};
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.window ??= { matchMedia: () => ({ matches: false, addEventListener() {} }), innerWidth: 1280, innerHeight: 800,
   addEventListener() {} };

@@ -8,6 +8,8 @@ import { setPlainWords } from 'hwc/control/plain.js';
 import { BUILT_IN_CONFIRM, setConfirmTable } from 'hwc/control/proto/confirm.js';
 import { setEndedWords } from 'hwc/control/routinefacts.js';
 import './poseaxes.js';
+import { panel } from 'hwc/control/win/panels.js';
+import { drivesPanel, trackingPanel } from './panels/drives.js';
 
 const SOURCE = {
   // the Machine window: its state, what is wrong with it, the page's one E-stop: never off the desk
@@ -20,8 +22,8 @@ const SOURCE = {
   disturb: { owns: ['sim.disturb', 'sim.stream', 'disturb.'],
     library: { group: 'Control', rank: 3, default: true }, layout: { column: 'left', size: 'm', min: 'm', squeeze: 160, narrow: { min: 'm' } } }, // Disturb: the dock's three actions
   fan: { owns: ['fan', 'fan.', 'light', 'light.'], library: { group: 'Control', rank: 5 }, layout: { column: 'left', size: 'm' } }, // the G474's two PWM outputs: the fan (PC7) and the lamp (PE3) (web/control/panels/fan.js)
-  drives: { owns: [], library: { group: 'Monitor', rank: 2 }, layout: { column: 'right', size: 'm', shrink: 6, strip: 1 } },
-  tracking: { owns: [], library: { group: 'Monitor', rank: 3 }, layout: { column: 'right', size: 'm', shrink: 5, strip: 2, recorded: true } },
+  drives: panel('Drives', drivesPanel, { widths: { s: 250, m: 286 }, library: { group: 'Monitor', rank: 2 }, layout: { column: 'right', size: 'm', shrink: 6, strip: 1 } }),
+  tracking: panel('Tracking', trackingPanel, { widths: { s: 200, m: 286 }, library: { group: 'Monitor', rank: 3 }, layout: { column: 'right', size: 'm', shrink: 5, strip: 2, recorded: true } }),
   camera: { owns: [], library: { group: 'Monitor', rank: 4 }, layout: { column: 'right', size: 's', shrink: 8, strip: 4 } },
   time: { owns: [], library: { group: 'Monitor', rank: 1, default: true }, layout: { column: 'bottom', size: 'm', min: 's', shrink: 4, strip: 3, recorded: true } }, // the bottom row's fill (plan.js); a chart
   recorder: { owns: ['rec', 'rec.', 'runs', 'runs.'], library: { group: 'Monitor', rank: 7 }, layout: { column: 'right', size: 'm', shrink: 11 } }, // record the session, the catalogue of runs, a run played in place (web/control/panels/recorder.js)
@@ -30,7 +32,7 @@ const SOURCE = {
 
 export const registry = makeRegistry(SOURCE);
 export const WINDOWS = registry.WINDOWS;
-export const { WINDOW_IDS, layoutOf, stripIds, shrinkIds, squeezeIds } = registry;
+export const { WINDOW_IDS, layoutOf, stripIds, shrinkIds } = registry;
 export const groupsOf = (windows = WINDOWS) => pureGroupsOf(windows);
 export const defaultOf = (windows = WINDOWS) => pureDefaultOf(windows);
 export { modeNames, phoneGroups };
