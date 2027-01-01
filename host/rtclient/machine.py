@@ -26,13 +26,14 @@ from host.base.clock import HOLD_MAX, Clock
 from host.base.fwcfg import const
 from host.base.eventlog import EventLog
 from host.link.linkwatch import LinkWatch
-from host.base.linkvocab import AUX_KEEP, FanState, LinkError, MpwrState, Status, Unanswered, aux_lost, board_refusal
+from host.base.linkvocab import FanState, LinkError, MpwrState, Status, Unanswered, board_refusal
 from host.base.refused import Refused
 from host.machine import espaux, espota
 from host.machine.machine import DiagRefused, check_enable, enable_held_refusal
 from host.sense.imumount import RANGE as IM_RANGE
 from host.machine.silence import HostSilence, current as silence_current, of as silence_of
 
+from .auxlink import DaemonAuxLink
 from .conn import RtClient, RtDaemonProcess, RtError, RtRpcRefused
 from .env import Binary
 from .protocol import ENGINE_COUNTS, GYRO_STATES, LINK_COUNTS, PROTOCOL, TapeSample, Telemetry, resume_params
@@ -95,72 +96,6 @@ def _calib_to_daemon_config(
     if adoptable:
         cfg["adoptable"] = [int(x) for x in sorted(adoptable)]
     return cfg
-
-
-class _AuxLink:
-    """Minimal AUX facade over `sp2-daemon` so `espaux`, `TiltWatch`, `realsense` and recordings work on `RtMachine`."""
-
-    msg = None
-    stopped: Any = None
-    on_aux: Any = None
-    _seq: int | None = None
-
-    def __init__(self, m: RtMachine) -> None:
-        self._m = m
-        self.clock = m.clock
-        self.log = m.log
-        self._lost = 0
-        self._out = 0
-        self.cond, self.aux_rx = threading.Condition(), deque[tuple[float, wire.AuxLine]](maxlen=AUX_KEEP)
-        self._rep: dict[int, wire.Reply] = {}
-
-    def _next(self) -> int:
-        with self.cond:
-            self._out = (self._out + 1) & 0xFFFF
-            return self._out
-
-    def _mark_waiting(self, _seq: int) -> None:
-        pass
-
-    _unmark_waiting = _mark_waiting
-
-    def write(self, msg: wire.AuxCmd) -> None:
-        try:
-            self._m._call_rpc("aux", {"text": msg.text})
-            self._rep[msg.seq] = wire.Reply(msg.seq, True, "")
-        except ValueError as e:
-            self._rep[msg.seq] = wire.Reply(msg.seq, False, str(e))
-
-    def _await_reply(self, seq: int) -> wire.Reply:
-        return self._rep.pop(seq)
-
-    def feed(self, now: float, seq: int, text: str, *, sensor_receipt: float | None = None) -> None:
-        m = wire.AuxLine(seq, text)
-        with self.cond:
-            lost = aux_lost(self._seq, seq)
-            self._lost += lost
-            self._seq = seq
-            self.aux_rx.append((now, m))
-            self.cond.notify_all()
-        if (hear := self.on_aux) is not None:
-            hear(now if sensor_receipt is None else sensor_receipt, m, lost)
-
-    def stats_snapshot(self) -> dict[str, int]:
-        return {"aux_lost": self._lost}
-
-    @property
-    def lost(self) -> str | None:
-        return self._m.lost
-
-    @property
-    def up(self) -> bool:
-        return self._m.lost is None
-
-    def target_gap_ms(self) -> float | None:
-        """The daemon's RT tick lateness max over its recent ring, in ms: the host-load signal. Not a gap between TARGET writes; the name is kept for jobdesk's reader. None until the daemon has measured it (its first telemetry)."""
-        if (ms := self._m.stats.get("jitter_max_ms")) is None:
-            return None
-        return float(ms)
 
 
 class Abandon(NamedTuple):
@@ -262,7 +197,13 @@ class RtMachine:
         self._fault_text_rows = 0
         # a loss was logged and no connection has come up since: the daemon's failed attempts are the reconnect's (`reconnect_failed`, #1544)
         self._reconnecting = False
-        self.link: Any = _AuxLink(self)
+        self.link: Any = DaemonAuxLink(
+            self.clock,
+            self.log,
+            lambda cmd, params: self._call_rpc(cmd, params),
+            lambda: self.lost,
+            lambda: self.stats.get("jitter_max_ms"),
+        )
         # the G474's HEALTH frames, decoded by sp2-daemon ("health" events, `_on_health`): (host s, HealthMsg), oldest first, for health() and
         # host_silence(); logged by LinkWatch (host/link/linkwatch.py)
         # (host s, HealthMsg); the host s is None while untimed: no link offset yet
