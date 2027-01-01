@@ -1,7 +1,7 @@
 """VisionBoard: the plate's pose from the ChArUco board camd sees, as a source with four parameter blocks of its own.
 
     lens    (9)   host/sense/lens.py: the stored lens and a correction to it            refit: a new lens or camera
-    camera  (6)   the camera's pose against the rig's (eye mm, turn deg: host/cal/extrinsics.moved); the camera never moves,
+    camera  (6)   the camera's pose against the rig's (eye mm, turn deg: host/sense/geometry.moved); the camera never moves,
                   so it is fitted once with the mechanism and then held: the world's anchor (it also settles the board's
                   3-fold twin, host/cal/boardcal.first_guess)                           refit: the camera remounted
     map     (3N)  each corner's offset (mm, the board's own frame) from the printed layout: the print's scale and the sheet's
@@ -35,7 +35,6 @@ MIN_PNP, MIN_GUESSED = (
     4,
     3,
 )  # corners a pose needs: from nothing (OpenCV's solvePnP asserts below 4), from a guess (6 coordinates)
-SD = {"lens": LN.SD, "camera": np.array([5.0, 5.0, 5.0, 2.0, 2.0, 2.0]), "map": 0.5, "place": np.array([5.0, 5.0, 2.0])}
 
 
 @dataclass(frozen=True)
@@ -44,15 +43,9 @@ class BoardObs:
     raw: np.ndarray  # (k, 2) raw pixels
     sd_px: float = 0.3  # the model's pixel sigma (the detection's own is ~0.02 px at rest: the rest is the model's)
 
-    @property
-    def sd(self) -> float:
-        """The residual's unit: its pixel sigma."""
-        return self.sd_px
-
 
 class VisionBoard:
     name = "board"
-    robust = True  # one of many noisy observations: the core's loss is robust (host/cal/geomsolve.py)
 
     def __init__(self, rig: dict, target: Printed, lens: Lens, through_cover: bool = True):
         self.target, self.lens0, self.through_cover = target, lens, through_cover
@@ -65,21 +58,8 @@ class VisionBoard:
     def sizes(self) -> dict[str, int]:
         return {"lens": len(LN.NAMES), "camera": 6, "map": 3 * self.n, "place": 3}
 
-    def sd(self, block: str) -> np.ndarray:
-        return np.broadcast_to(np.asarray(SD[block], float), (self.sizes()[block],)).copy()
-
     def zeros(self) -> dict[str, np.ndarray]:
         return {b: np.zeros(n) for b, n in self.sizes().items()}
-
-    def touch(self, block: str, obs: BoardObs) -> np.ndarray:
-        """(rows, block size) bool: which of an observation's residuals a block's entries move (the Jacobian's sparsity)."""
-        rows, size = 2 * len(obs.ids), self.sizes()[block]
-        if block != "map":
-            return np.ones((rows, size), bool)
-        t = np.zeros((rows, size), bool)
-        for j, i in enumerate(obs.ids):
-            t[2 * j : 2 * j + 2, 3 * i : 3 * i + 3] = True
-        return t
 
     # ---- the model ----
     def camera(self, p: dict) -> Camera:
@@ -118,11 +98,3 @@ class VisionBoard:
         else:
             g = np.asarray(guess, float)
         return pose_from_pixels(px, cam, L, g, sd_px=obs.sd_px, iters=10)
-
-    # ---- the store's form ----
-    def fold(self, p: dict) -> tuple[VisionBoard, dict]:
-        """The lens correction folded into the lens (the other blocks are absolute): a board whose zero correction is `p`'s."""
-        out = VisionBoard.__new__(VisionBoard)
-        out.__dict__.update(self.__dict__)
-        out.lens0 = self.lens(p)
-        return out, {**p, "lens": np.zeros(len(LN.NAMES))}

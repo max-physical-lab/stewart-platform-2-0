@@ -8,6 +8,7 @@ import json
 import numpy as np
 import pytest
 
+from tests import geomdoc
 from host.cal import geomstore as GS
 from host.cal.geomjudge import GeomModel
 from host.cal.stills import MIN_IDS, stills
@@ -51,7 +52,7 @@ def docs(rig_json):
     vb = VisionBoard(
         rig_json, PLATE_TARGET, Lens(np.array([[cam.f, 0, cam.cx], [0, cam.f, cam.cy], [0, 0, 1.0]]), np.zeros(5))
     )
-    board_only = json.loads(json.dumps(GS.sections(vb, vb.zeros(), np.zeros(66), {"accepted": True}, np.zeros(6))))
+    board_only = json.loads(json.dumps(geomdoc.sections(vb, vb.zeros(), np.zeros(66), {"accepted": True}, np.zeros(6))))
     stickers = {"target": GS.target_json(STICKERS), "map": _map().round(4).tolist()}
     return cam, board_only, json.loads(json.dumps({**board_only, "stickers": stickers}))
 

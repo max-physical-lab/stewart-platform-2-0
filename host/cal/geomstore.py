@@ -1,5 +1,5 @@
 """The geometric identification's sections of the calibration store (the retired fit wrote them as actor `ident:geom`; they are read only), and the
-starting values a fit or a design reads from the store. Pure.
+starting values read from the store. Pure.
 
     sense.board   the vision source's blocks (host/sense/board.py), each absolute, with what the fit saw:
                   target {squares, square, marker, surface, dictionary}, through_cover, lens {K, dist} (the correction folded in),
@@ -19,7 +19,7 @@ from dataclasses import asdict
 
 import numpy as np
 
-from host.emu.geomread import FIT, MECH, SENSE, legs, lash
+from host.emu.geomread import SENSE, legs, lash
 
 
 def tracked():
@@ -143,24 +143,3 @@ def ik(doc: dict, rig: dict):
     from kin.crank import CrankIK  # lazy: defers numba
 
     return MK.identified(CrankIK(rig), {"legs": legs(doc), "lash": lash(doc)})
-
-
-def sections(vb, p: dict, d, fit: dict, lash=None) -> dict:
-    """{sense, mech, geomfit} for a fit's values (the lens correction folded into the lens: host/sense/board.py fold)."""
-    from kin import mech as MK  # lazy: defers numba
-
-    vb1, p1 = vb.fold(p)
-    sense = {
-        "board": {
-            "target": target_json(vb1.target),
-            "through_cover": bool(vb1.through_cover),
-            "lens": vb1.lens0.to_json(),
-            **{k: np.asarray(p1[k], float).tolist() for k in ("camera", "map", "place")},
-        }
-    }
-    from kin import lash as LA  # lazy: defers numba
-
-    mech = {"legs": np.asarray(d, float).tolist(), "names": list(MK.NAMES)}
-    if lash is not None:
-        mech |= {"lash": np.asarray(lash, float).tolist(), "lash_band": LA.BAND}
-    return {SENSE: sense, MECH: mech, FIT: fit}

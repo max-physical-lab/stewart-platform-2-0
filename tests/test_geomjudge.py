@@ -11,9 +11,9 @@ import time
 import numpy as np
 import pytest
 
+from tests import geomdoc
 from host.calrun import zerocheck
 from host.camera.visionwork import VisionWork
-from host.cal import geomstore as GS
 from host.cal.geomjudge import GeomModel
 from host.emu.emumarkcam import EmuMarkCam
 from host.emu.markwire import pack_row
@@ -54,7 +54,7 @@ def judge_doc(rig_json):
     vb = VisionBoard(
         rig_json, PLATE_TARGET, Lens(np.array([[cam.f, 0, cam.cx], [0, cam.f, cam.cy], [0, 0, 1.0]]), np.zeros(5))
     )
-    return cam, json.loads(json.dumps(GS.sections(vb, vb.zeros(), np.zeros(66), {"accepted": True}, np.zeros(6))))
+    return cam, json.loads(json.dumps(geomdoc.sections(vb, vb.zeros(), np.zeros(66), {"accepted": True}, np.zeros(6))))
 
 
 @pytest.mark.timing  # a latency claim: the judge answers in a fraction of a second (a speed)

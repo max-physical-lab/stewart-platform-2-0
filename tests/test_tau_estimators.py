@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from host.cal import geomstore as GS
+from tests import geomdoc
 from host.cal.geomjudge import GeomModel
 from host.cal.visionlimits import TRUST_PX
 from host.cal.stills import MIN_IDS
@@ -40,7 +40,7 @@ def _judge(rig) -> GeomModel:
     vb = VisionBoard(
         rig, PLATE_TARGET, Lens(np.array([[cam.f, 0, cam.cx], [0, cam.f, cam.cy], [0, 0, 1.0]]), np.zeros(5))
     )
-    doc = json.loads(json.dumps(GS.sections(vb, vb.zeros(), np.zeros(66), {"accepted": True}, np.zeros(6))))
+    doc = json.loads(json.dumps(geomdoc.sections(vb, vb.zeros(), np.zeros(66), {"accepted": True}, np.zeros(6))))
     return GeomModel(doc, rig)
 
 

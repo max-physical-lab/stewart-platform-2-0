@@ -13,6 +13,7 @@ import pytest
 from hw.camera import Camera
 from kin.crank import CrankIK
 from space.scene import home_pose
+from tests import geomdoc
 from host.cal import boardhome as BH
 from host.cal import geomstore as GS
 from host.cal import stickerfit as SF
@@ -53,7 +54,7 @@ def _doc(rig, camera):
     )
     return json.loads(
         json.dumps(
-            GS.sections(vb, {**vb.zeros(), "camera": np.asarray(camera, float)}, np.zeros(66), {"accepted": True})
+            geomdoc.sections(vb, {**vb.zeros(), "camera": np.asarray(camera, float)}, np.zeros(66), {"accepted": True})
         )
     )
 

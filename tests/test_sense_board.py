@@ -1,5 +1,5 @@
 """host/sense/: the lens block maps raw <-> model pixels both ways; VisionBoard predicts a still and finds the pose back from it;
-a corner's map entry moves that corner's residuals only (the sparsity the identification relies on)."""
+a corner's map entry moves that corner's residuals only."""
 
 import numpy as np
 
@@ -38,8 +38,6 @@ def test_a_still_gives_its_pose_back_and_the_map_is_local(rig_json):
     obs = BoardObs(ids, vb.predict(pose, p, ids))
     got, _ = vb.estimate(obs, p)
     assert np.abs(got - pose).max() < 1e-6, got - pose
-    t = vb.touch("map", obs)
-    assert t.sum() == 2 * 3 * vb.n and t[:2, :3].all() and not t[:2, 3:].any()
     p2 = {**p, "map": p["map"].copy()}
     p2["map"][3 * 5 + 2] += 0.1  # corner 5 lifted 0.1 mm: only its two residuals move
     moved = np.abs(vb.residual(pose, p2, obs) - vb.residual(pose, p, obs)) > 0

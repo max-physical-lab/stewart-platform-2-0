@@ -25,7 +25,6 @@ import numpy as np
 from .crank import pose_rotation
 
 BAND = 2.0  # load units: a side's change spread over about ±2·BAND (the scan's ±4)
-SD = float(np.radians(3.0))  # the identification's prior on a leg's beta (rad): about its measured 0.7-2.3 deg
 DOWN = np.array([0.0, 0.0, -1.0, 0.0, 0.0, 0.0])
 FK_PASSES, FK_TOL = (
     3,
