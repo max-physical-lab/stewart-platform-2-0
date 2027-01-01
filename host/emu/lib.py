@@ -102,7 +102,6 @@ class Machine(NamedTuple):
     n: int
     per_bus: int
     ratio: tuple[float, ...]  # motor turns per output turn, by drive
-    switched: bool  # the drives' supply goes through the board's own switch
     rpm: int  # the F5 speed field
     current_ma: int  # a drive's working current
 
@@ -114,8 +113,8 @@ def machine(name: str = "stewart") -> Machine:
     _load(name).sl_machine(v)
     n = int(v[0])
     header = FW / "machines" / name / "machine.h"
-    switched, rpm, ma = (int(const(k, header)) for k in ("SUPPLY_SWITCH", "F5_RPM", "CURRENT_MA_DEFAULT"))
-    return Machine(name, n, int(v[1]), tuple(v[2 : 2 + n]), bool(switched), rpm, ma)
+    rpm, ma = (int(const(k, header)) for k in ("F5_RPM", "CURRENT_MA_DEFAULT"))
+    return Machine(name, n, int(v[1]), tuple(v[2 : 2 + n]), rpm, ma)
 
 
 def _d(a) -> C.Array:

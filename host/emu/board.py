@@ -20,6 +20,7 @@ from hw.ball import BENCH
 from hw.drive import REPLY_LATE
 from host.base.rigdata import HOME_TOL
 from host.link import wire
+from host.base import fwcfg
 from host.base.fwcfg import const
 from host.machine.motorsupply import DWELL_S
 from host.base.linkvocab import RATIO
@@ -131,8 +132,7 @@ def build(
     less the error; the encoders read the cranks less the backlash, plant/plant.py `off`).
 
     `machine`: which of firmware/g474/machines/ is built and wired; one other than the Stewart runs on `mjcf` (its own model; plant 'mujoco')
-    or the crude plant. A machine whose board has no supply switch has its drives fed from the start (the host computer's supply: `powered`
-    means nothing to it; a late supply is `world.motor(False)`, later `world.motor(True)`)."""
+    or the crude plant."""
     m = c.machine(machine)
     if machine != "stewart" and (booted or ball != BENCH or mech is not None or lash is not None):
         raise ValueError(f"{machine}: booted, ball, mech and lash are the Stewart's")
@@ -157,12 +157,11 @@ def build(
     kw = {
         "fifo": fifo,
         "lib": lib,
-        "drives_switched": m.switched,
+        "drives_switched": True,
         "machine": machine,
-    }  # (a switched board's drives are fed through the motor supply's switch, which starts off, #511; `powered` closes it below)
+    }  # (the board's drives are fed through the motor supply's switch, which starts off, #511; `powered` closes it below)
     # (no calibration: the boot waits for the host's CONFIG; `powered`: booted a dwell ago, so the switch may close now: the firmware refuses an ON inside
     # the off-dwell of its boot)
-    powered = powered and m.switched
     app = A.AppC(p.t - (DWELL_S + 0.01 if powered else 0.0), 0, fw_id=FW_ID, **kw)
     world = emu_world.World(
         abs0,
@@ -181,9 +180,7 @@ def build(
     board = Board(world, app, calib, err, None, kw, powered)
     # `powered`: the switch is closed at boot, as the host's `power motor on` does it (a fixture's machine that skips the host's power-up; the host's
     # `power motor off|on` then act as on the bench, #594). Else the bench's start:
-    if not m.switched:
-        world.motor(True)  # the supply and the controller come up together
-    elif powered:
+    if powered:
         switch_on(board, dwelt=True)
         configure(
             board
@@ -252,7 +249,7 @@ def switch_on(board: Board, dwelt: bool = False) -> None:
 def configure(board: Board) -> None:
     """The board's own CONFIG (by a stand-in host), and the run to its `off`: the boot's reads and waits are over."""
     w, app = board.world, board.app
-    app.rx(w.p.t, wire.encode(board.calib.config(1)))
+    app.rx(w.p.t, wire.encode(board.calib.config(1), fwcfg.machine(app.machine.name)))
     w.emit()
     _wait(board, "off", 10)
 
