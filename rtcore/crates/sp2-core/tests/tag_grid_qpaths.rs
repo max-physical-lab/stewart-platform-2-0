@@ -10,6 +10,7 @@
 //! pose that accelerates on every axis at once reads the most. The reading is computed from the crank angles alone, the board's way, and never from
 //! anything inside the filter. The producers on the other side of the filter (`TrajectoryStore::eval`, the trim and switch ramps) have their own
 //! cells: `tests/trajectory_reading.rs`, and the ramps' acceleration `RAMP_ACC` is a term of `A_G` itself.
+#![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use sp2_core::AXES;

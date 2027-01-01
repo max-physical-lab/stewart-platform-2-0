@@ -1,4 +1,5 @@
 //! What ends the region a balance is certified for (`engine/tick/stream.rs`, #1888, #1903), and what does not.
+#![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used)]
 
 use sp2_core::AXES;

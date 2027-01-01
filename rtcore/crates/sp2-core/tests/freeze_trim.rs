@@ -1,6 +1,7 @@
 //! `EngineCmd::FreezeTrim` (#1678): a Stop the daemon did not itself see (a script stop, held in
 //! the host) freezes the daemon's trim without braking or re-aiming anything, and no other
 //! command but an accepted motion thaws it.
+#![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod common;

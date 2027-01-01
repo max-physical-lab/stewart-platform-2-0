@@ -12,10 +12,10 @@ use crate::machine::stewart::{
     ImuFeed,
     kin::{CrankIK, LashIK},
 };
-use crate::machine::{Kinematics, Plant};
+use crate::machine::{Kinematics, Plant, admit_pose};
 use crate::safety::turnjump::{Relabel, TurnJudge, v_max_rad_s};
 use crate::safety::{AccelGuard, GuardTrip, SourceLabel, SourceSwitch, check_jump};
-use crate::tag_grid::{A_G, a_cap_at, filter_spacing_window};
+use crate::tag_grid::{A_AXIS, filter_spacing_window};
 use crate::wire::{BoardState, QOK_ALL};
 use crate::{AXES, ZERO_POSE};
 
@@ -100,6 +100,11 @@ impl ControlEngine {
     pub fn new(ik: CrankIK, lash: Option<LashIK>, rate_hz: f64, traj_capacity: usize) -> Self {
         let plant = |clock| Plant::new(lash, clock);
         Self::with(ik, plant, rate_hz, traj_capacity)
+    }
+
+    #[cfg(machine = "gimbal")]
+    pub fn new(ik: Kinematics, rate_hz: f64, traj_capacity: usize) -> Self {
+        Self::with(ik, |_| Plant, rate_hz, traj_capacity)
     }
 
     fn with(
@@ -248,7 +253,7 @@ impl ControlEngine {
                 self.trim.frozen = false;
                 self.take_stream();
                 self.mode = ControlMode::PoseStream {
-                    target: pose,
+                    target: admit_pose(&self.ik, pose),
                     expires_at,
                 };
                 true
@@ -664,6 +669,6 @@ impl ControlEngine {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests;

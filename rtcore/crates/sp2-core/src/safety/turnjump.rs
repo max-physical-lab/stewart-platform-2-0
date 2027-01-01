@@ -210,7 +210,7 @@ impl TurnJudge {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 mod tests {
     use std::path::PathBuf;
 

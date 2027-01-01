@@ -1,6 +1,6 @@
 #!/bin/sh
 # deploy/build-rtcore.sh [--ship] [--hash] [--bin] [--key-of FILE]: build and cache the release `sp2-daemon` binary
-# keyed by the machine it is built for (`SP2_MACHINE`, a directory of firmware/g474/machines/; "stewart" when unset), the git tree hash of
+# keyed by the machine it is built for (`SP2_BUILD_MACHINE`, a directory of firmware/g474/machines/; "stewart" when unset), the git tree hash of
 # `rtcore/` and the blob of each file in deploy/rtcore-inputs.txt (the files outside rtcore/ that the build reads). The Stewart builds in
 # rtcore/target, every other machine in rtcore/target/<machine>.
 # With `--ship`, copies the cached arm64 binary to felix (`~/.cache/sp2-rtcore/`), so felix
@@ -58,12 +58,12 @@ fi
 rt_tree=$(git -C "$root" rev-parse --verify -q HEAD:rtcore) || { echo "build-rtcore: cannot resolve HEAD:rtcore" >&2; exit 1; }
 # the build's other inputs, one path a line (comments and blank lines skipped): their committed blobs are part of the key, their working copies part of the dirty check
 inputs=$(grep -v -e '^#' -e '^$' "$here/rtcore-inputs.txt") || { echo "build-rtcore: cannot read deploy/rtcore-inputs.txt" >&2; exit 1; }
-SP2_MACHINE=${SP2_MACHINE:-stewart}
-export SP2_MACHINE
-git -C "$root" rev-parse --verify -q "HEAD:firmware/g474/machines/$SP2_MACHINE/machine.h" >/dev/null || { echo "build-rtcore: SP2_MACHINE=$SP2_MACHINE has no firmware/g474/machines/$SP2_MACHINE/machine.h" >&2; exit 64; }
+SP2_BUILD_MACHINE=${SP2_BUILD_MACHINE:-stewart}
+export SP2_BUILD_MACHINE
+git -C "$root" rev-parse --verify -q "HEAD:firmware/g474/machines/$SP2_BUILD_MACHINE/machine.h" >/dev/null || { echo "build-rtcore: SP2_BUILD_MACHINE=$SP2_BUILD_MACHINE has no firmware/g474/machines/$SP2_BUILD_MACHINE/machine.h" >&2; exit 64; }
 target=$root/rtcore/target
-[ "$SP2_MACHINE" = stewart ] || target=$target/$SP2_MACHINE
-key_text=$(printf '%s\n%s' "$SP2_MACHINE" "$rt_tree")
+[ "$SP2_BUILD_MACHINE" = stewart ] || target=$target/$SP2_BUILD_MACHINE
+key_text=$(printf '%s\n%s' "$SP2_BUILD_MACHINE" "$rt_tree")
 for input in $inputs; do
   blob=$(git -C "$root" rev-parse --verify -q "HEAD:$input") || { echo "build-rtcore: cannot resolve HEAD:$input" >&2; exit 1; }
   key_text=$(printf '%s\n%s' "$key_text" "$blob")

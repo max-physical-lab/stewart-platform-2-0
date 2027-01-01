@@ -74,18 +74,32 @@ pub const fn a_budget(a_lim: f64, q_max: f64) -> f64 {
     a_lim - 2.0 * A_TRIM - f32_worst_deg_s2(q_max) - MARGIN_DEG_S2
 }
 
+/// `a_budget` of each axis.
+pub const A_AXIS: [f64; AXES] = {
+    let mut of = [0.0; AXES];
+    let mut i = 0;
+    while i < AXES {
+        of[i] = a_budget(ACCEL_LIM[i], q_max_rad(i));
+        i += 1;
+    }
+    of
+};
+
 /// `a_budget` of the axis with the least. On the Stewart the board then reads, at a ratio `rho`, at most
 /// `A_G + 2 A_TRIM 2rho/(1+rho) + F32/rho`: largest at `rho = 1` for `rho >= 1` (4950 deg/s^2) and 4627 as `rho` grows, under the guard's 5000.
 pub const A_G: f64 = {
-    let mut least = a_budget(ACCEL_LIM[0], q_max_rad(0));
+    let mut least = A_AXIS[0];
     let mut i = 1;
     while i < AXES {
-        let of = a_budget(ACCEL_LIM[i], q_max_rad(i));
-        if of < least {
-            least = of;
+        if A_AXIS[i] < least {
+            least = A_AXIS[i];
         }
         i += 1;
     }
+    assert!(
+        least > 0.0,
+        "an axis' guard leaves no acceleration at its travel"
+    );
     least
 };
 
@@ -101,7 +115,7 @@ pub fn a_cap_at(rho: f64) -> f64 {
     A_G * (1.0 + rho) / (2.0 * rho)
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 mod tests {
     use super::*;
     use crate::safety::accel::check_jump;

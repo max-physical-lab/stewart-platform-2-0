@@ -1,5 +1,5 @@
 //! The age of the command the filter is aimed at (`Tube::aim_age_s`), by hand.
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 use super::*;
 
 /// The age by hand, from the times handed in. Aimed at the latest target it is that target's own age. A filter at rest before a right-angle

@@ -1,4 +1,4 @@
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 use super::super::*;
 use super::common::*;
 

@@ -141,7 +141,7 @@ pub fn handshake(
     Ok((latest, mpwr_on))
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 mod tests {
     #![allow(clippy::expect_used)]
     use std::sync::atomic::Ordering;

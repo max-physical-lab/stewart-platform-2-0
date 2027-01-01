@@ -13,6 +13,7 @@ GATE = ROOT / "tools" / "rust_gate.sh"
 COMMANDS = [
     "fmt --manifest-path rtcore/Cargo.toml --all -- --check",
     "clippy --locked --manifest-path rtcore/Cargo.toml --all-targets -- -D warnings",
+    "gimbal clippy --locked --manifest-path rtcore/Cargo.toml --all-targets -- -D warnings",
 ]
 
 
@@ -44,7 +45,7 @@ def _fake_cargo(bin_dir: Path, log: Path, fail_on: str = "") -> None:
     """A cargo that appends its arguments to log, and exits 3 when its subcommand is fail_on."""
     bin_dir.mkdir(parents=True, exist_ok=True)
     cargo = bin_dir / "cargo"
-    cargo.write_text(f'#!/bin/sh\necho "$@" >> "{log}"\n[ "$1" = "{fail_on}" ] && exit 3\nexit 0\n')
+    cargo.write_text(f'#!/bin/sh\necho "${{SP2_BUILD_MACHINE:+$SP2_BUILD_MACHINE }}$@" >> "{log}"\n[ "$1" = "{fail_on}" ] && exit 3\nexit 0\n')
     cargo.chmod(0o755)
 
 
@@ -66,7 +67,7 @@ def test_without_cargo_the_gate_fails_before_any_cargo_command_and_names_the_fix
     assert "rustup toolchain install 1.100.1" in res.stderr
 
 
-def test_the_gate_runs_the_two_cargo_commands_in_order_with_the_cargo_it_found(repo, tmp_path):
+def test_the_gate_runs_fmt_and_each_machines_clippy_in_order_with_the_cargo_it_found(repo, tmp_path):
     log = tmp_path / "cargo.log"
     bin_dir = tmp_path / "bin"
     _fake_cargo(bin_dir, log)

@@ -1,5 +1,6 @@
 //! What the trim's ramp adds to what the board reads: the budget keeps back `A_TRIM` for it (`tag_grid.rs` `A_G`), read at up to twice that where the
 //! spacing grows, and no more, wherever its target goes (#1954).
+#![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used)]
 
 use sp2_core::AXES;

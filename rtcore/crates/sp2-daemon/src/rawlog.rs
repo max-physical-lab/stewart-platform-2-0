@@ -212,7 +212,7 @@ impl RawTap {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 impl RawTap {
     /// A tap into a bare ring, stamping every record with `t`, for tests outside this module: the consumer holds the encoded records.
     pub(crate) fn into_ring(t: f64) -> (Self, Consumer<u8>) {
@@ -553,7 +553,7 @@ fn parent_dir(path: &Path) -> &Path {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::seal::{gunzip, is_open_segment_name, seal, sweep};

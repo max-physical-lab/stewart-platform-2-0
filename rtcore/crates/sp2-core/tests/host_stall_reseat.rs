@@ -3,6 +3,7 @@
 //!
 //! Scenario: 800 Hz, 240 ticks into a 0.66 s Move ramp (z 0 to 6 mm), then a stall. The status the engine holds
 //! is the pre-stall one (the daemon's first tick after a SIGSTOP), so the board pose stays at that sample.
+#![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::f64::consts::{PI, TAU};

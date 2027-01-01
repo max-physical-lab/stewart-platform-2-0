@@ -9,6 +9,7 @@
 //! The runs below are whole plans as `ready` stores them, evaluated at every tick of the plan and of three hold frames before and after
 //! it (the board reads the hold -> plan and plan -> hold windows too), and the board's reading is the largest over the run, divided by the
 //! plan's own peak acceleration (taken from the plan's formula, not from the store).
+#![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::f64::consts::PI;

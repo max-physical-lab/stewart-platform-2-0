@@ -5,6 +5,7 @@
 //! step span) live here too.
 
 use super::*;
+use crate::machine::brake_durations;
 
 impl ControlEngine {
     /// Whether the velocity the last tick commanded is small enough that a rest-start plan's first
@@ -12,8 +13,7 @@ impl ControlEngine {
     /// moving stream or trajectory must satisfy besides position continuity, or the discard itself
     /// steps the sent command by `v*DT` in one tick.
     pub fn commanded_at_rest(&self) -> bool {
-        let v_max = A_G.to_radians() / self.rate_hz;
-        self.raw_vel.iter().all(|v| v.abs() <= v_max)
+        (0..AXES).all(|i| self.raw_vel[i].abs() <= A_AXIS[i].to_radians() / self.rate_hz)
     }
 
     /// The cranks the last tick sent (raw `q` less the live trim): what a new command must
@@ -43,8 +43,10 @@ impl ControlEngine {
             Some(cur) => core::array::from_fn(|i| q_first[i] - cur[i]),
             None => q_first,
         };
-        let tol = A_G.to_radians() / (self.rate_hz * self.rate_hz);
-        (0..AXES).all(|i| Kinematics::gap(first_sent[i] - sent[i]).abs() <= tol)
+        (0..AXES).all(|i| {
+            let tol = A_AXIS[i].to_radians() / (self.rate_hz * self.rate_hz);
+            Kinematics::gap(first_sent[i] - sent[i]).abs() <= tol
+        })
     }
 
     /// Whether the held cranks have no platform pose: in `CrankHold` the last tick's FK
@@ -87,8 +89,8 @@ impl ControlEngine {
         self.stream.expired = false;
     }
 
-    /// Enters `CrankBrake` from the last tick's raw crank velocity, decelerating at the spacing-ratio cap so
-    /// the board's reading of the brake stays under `A_G` at any spacing in the window (`tag_grid`). At rest
+    /// Enters `CrankBrake` from the last tick's raw crank velocity, decelerating at the machine's own rate
+    /// (`brake_durations`). At rest
     /// (or with no tick to measure a velocity from) there is nothing to brake. Each leg's velocity is
     /// clamped to the crank ceiling `V_MAX_RAD_S` first: `raw_vel` averages over the last gap, so an
     /// encoder jump measured across a short gap reads far past any speed a trajectory can command, and
@@ -100,12 +102,12 @@ impl ControlEngine {
         if !vmax_deg.is_finite() || vmax_deg <= STILL_DEG_S || !self.last_raw_t.is_finite() {
             return false;
         }
-        let cap = a_cap_at(self.pose_filter.rho_max()).min(A_G);
+        let dur = brake_durations(&self.ik, &self.last_raw_q, &v0, self.pose_filter.rho_max());
         self.mode = ControlMode::CrankBrake {
             q0: self.last_raw_q,
             v0,
             t0: self.last_raw_t,
-            dur: vmax_deg / cap,
+            dur,
         };
         true
     }
@@ -211,7 +213,7 @@ impl ControlEngine {
     }
 
     /// One tick of `CrankBrake`: the quadratic from `q0` at `t0` along `v0` decelerating to rest over `dur`
-    /// (each leg's deceleration is its share of the cap, `enter_crank_brake`), then `CrankHold` at the
+    /// (all end together, when the axis slowest to stop under its own cap does, `enter_crank_brake`), then `CrankHold` at the
     /// final cranks. The brake is defined in crank space: `q_brake` is commanded every tick whether or
     /// not FK can place it — FK only maintains the pose bookkeeping (`setpoint`, `unreachable`) when it
     /// succeeds, so an unsolvable tail cannot freeze the command mid-brake.
@@ -221,12 +223,17 @@ impl ControlEngine {
         q0: [f64; AXES],
         v0: [f64; AXES],
         t0: f64,
-        dur: f64,
+        dur: [f64; AXES],
     ) -> [f64; AXES] {
         self.pose_filter.note_spacing(self.filter_dt());
-        let s = (t - t0).clamp(0.0, dur);
-        let q_brake: [f64; AXES] =
-            core::array::from_fn(|i| q0[i] + v0[i] * (s - s * s / (2.0 * dur)));
+        let q_brake: [f64; AXES] = core::array::from_fn(|i| {
+            let s = (t - t0).clamp(0.0, dur[i]);
+            if dur[i] > 0.0 {
+                q0[i] + v0[i] * (s - s * s / (2.0 * dur[i]))
+            } else {
+                q0[i]
+            }
+        });
         self.q = q_brake;
         match self.solve_fk(t, &q_brake) {
             Some(p) => {
@@ -237,7 +244,7 @@ impl ControlEngine {
                 self.unreachable = true;
             }
         }
-        if t - t0 >= dur {
+        if dur.iter().all(|&d| t - t0 >= d) {
             self.mode = ControlMode::CrankHold { q: q_brake };
         }
         q_brake

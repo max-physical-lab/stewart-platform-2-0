@@ -2,6 +2,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use sp2_core::engine::EngineCmd;
+#[cfg(machine = "stewart")]
 use sp2_core::machine::stewart::TiltRegion;
 use sp2_core::wire::PowerAction;
 
@@ -159,6 +160,15 @@ pub(super) fn dispatch_json_cmd(
         IpcCommand::QRef { id, q_ref } => {
             forward_serial(out, id, IpcToSerial::QRef { ipc_id: id, q_ref }, ch)
         }
+        #[cfg(machine = "gimbal")]
+        IpcCommand::ResumeMotion { id, cone: Some(_) } => {
+            refuse(out, id, "cone: the gimbal has no plate region")
+        }
+        #[cfg(machine = "gimbal")]
+        IpcCommand::ResumeMotion { id, cone: None } => {
+            forward_serial(out, id, IpcToSerial::ResumeMotion { ipc_id: id }, ch)
+        }
+        #[cfg(machine = "stewart")]
         IpcCommand::ResumeMotion { id, cone } => {
             let region = cone.map(|c| TiltRegion::new(c.home, c.pivot, c.cap_deg));
             if region == Some(None) {
@@ -260,7 +270,7 @@ pub(super) fn dispatch_json_cmd(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use std::sync::Arc;
@@ -485,5 +495,44 @@ mod tests {
             assert_eq!(event["ok"], ok);
             assert!(event["text"].as_str().unwrap().ends_with(reason));
         }
+    }
+}
+
+#[cfg(all(test, machine = "gimbal"))]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod gimbal_tests {
+    use std::sync::Arc;
+
+    use rtrb::RingBuffer;
+
+    use super::*;
+    use crate::client_out::OUT_QUEUE_BYTES;
+    use crate::event_tx::EventTx;
+    use crate::ipc::quiet_channels;
+
+    /// A cone is the Stewart plate's: refused, and nothing is asked of the board; a motion without one goes through.
+    #[test]
+    fn a_cone_is_refused_and_a_plain_resume_reaches_the_board() {
+        let (serial_tx, mut serial_rx) = RingBuffer::<IpcToSerial>::new(8);
+        let mut ch = quiet_channels();
+        ch.serial_tx = EventTx::new(serial_tx, Arc::clone(&ch.events_refused));
+        let (shutdown, estop) = (AtomicBool::new(false), AtomicU64::new(0));
+        let mut said = |json: &str| {
+            assert!(dispatch_json_cmd(
+                &mut ClientOut::new(OUT_QUEUE_BYTES),
+                serde_json::from_str(json).unwrap(),
+                &shutdown,
+                &estop,
+                &mut ch,
+                &mut StopWaiters::default(),
+            ));
+        };
+        said(r#"{"cmd":"resume_motion","id":7,"cone":{"home":[0,0],"pivot":[0,0],"cap_deg":5}}"#);
+        assert!(serial_rx.pop().is_err());
+        said(r#"{"cmd":"resume_motion","id":8}"#);
+        assert!(matches!(
+            serial_rx.pop(),
+            Ok(IpcToSerial::ResumeMotion { ipc_id: 8 })
+        ));
     }
 }

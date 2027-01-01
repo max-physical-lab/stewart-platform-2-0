@@ -3,6 +3,7 @@
 //! The trajectory mode sends the pose `TrajectoryStore::eval` gives at each tick, with no pose filter in between, so an unreachable pose
 //! stops the cranks in one tick. Checking the samples is not enough: the not-a-knot spline through reachable samples can leave reach between
 //! two of them, and the tick grid is what the engine plays.
+#![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use sp2_core::AXES;

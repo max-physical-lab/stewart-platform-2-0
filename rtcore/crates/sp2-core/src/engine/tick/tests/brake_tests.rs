@@ -1,7 +1,8 @@
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 use super::super::*;
 use super::common::*;
 use crate::safety::turnjump::{turn_rad, v_max_rad_s};
+use crate::tag_grid::A_G;
 
 const TURN_RAD: f64 = turn_rad(0);
 
@@ -35,7 +36,12 @@ fn brake_past_the_fk_edge_keeps_commanding_the_brake_curve() {
     let mut eng = ControlEngine::new(ik, None, 800.0, 16);
     let (mut t, mut seq, mut q_sim) = on_at(&mut eng, q0);
     let t0 = t;
-    eng.mode = ControlMode::CrankBrake { q0, v0, t0, dur };
+    eng.mode = ControlMode::CrankBrake {
+        q0,
+        v0,
+        t0,
+        dur: [dur; AXES],
+    };
     let mut hist: Vec<[f64; AXES]> = Vec::new();
     let mut unreachable_ticks = 0u32;
     let mut frozen_unreachable = 0u32;
@@ -99,7 +105,12 @@ fn brake_end_holds_the_final_crank_bits() {
     let mut eng = ControlEngine::new(ik, None, 800.0, 16);
     let (mut t, mut seq, mut q_sim) = on_at(&mut eng, q0);
     let t0 = t;
-    eng.mode = ControlMode::CrankBrake { q0, v0, t0, dur };
+    eng.mode = ControlMode::CrankBrake {
+        q0,
+        v0,
+        t0,
+        dur: [dur; AXES],
+    };
     let mut sent: Vec<[f64; AXES]> = Vec::new();
     let mut end_tick = None;
     for k in 0..((dur / DT).ceil() as usize + 6) {
@@ -193,6 +204,7 @@ fn brake_velocity_from_a_jumped_reading_is_clamped() {
             eng.mode.kind()
         );
     };
+    let dur = dur[0];
     assert!(
         v0.iter().all(|v| v.abs() <= v_max_rad_s(0) + 1e-12),
         "brake velocity past the crank ceiling: {v0:?}"
@@ -230,6 +242,7 @@ fn a_brake_at_a_wide_spacing_window_plans_at_the_spacing_ratio_cap() {
             eng.mode.kind()
         );
     };
+    let dur = dur[0];
     let (least, greatest) = filter_spacing_window(800.0);
     let rho = greatest / least;
     assert!(

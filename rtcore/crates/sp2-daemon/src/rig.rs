@@ -1,11 +1,15 @@
-//! Load `rig.json` into `sp2_core::machine::stewart::kin::CrankIK`.
+//! The two files the daemon opens with: the rig (`--rig`, the machine's geometry) and the config (`--config`, its wiring).
 
 use std::fs;
 use std::path::Path;
 
 use serde::Deserialize;
 use sp2_core::AXES;
-use sp2_core::machine::stewart::kin::{CrankIK, LashIK, LegGeom};
+use sp2_core::machine::Kinematics;
+#[cfg(machine = "stewart")]
+use sp2_core::machine::stewart::kin::{CrankIK, LashIK};
+
+use crate::machine;
 
 use crate::serial_io::SerialConfig;
 
@@ -42,6 +46,9 @@ impl DaemonConfigFile {
         {
             return Err(format!("config link_timeout_s must be finite > 0, got {t}"));
         }
+        if cfg!(machine = "gimbal") && self.lash_deg.is_some() {
+            return Err("config lash_deg: the gimbal has no backlash model".to_string());
+        }
         if let Some(deg) = self.lash_deg
             && !deg.iter().all(|v| v.is_finite())
         {
@@ -64,6 +71,7 @@ impl DaemonConfigFile {
         }
     }
 
+    #[cfg(machine = "stewart")]
     pub fn build_lash(&self, ik: &CrankIK) -> Option<LashIK> {
         self.lash_deg.map(|deg| {
             let rad = core::array::from_fn(|i| deg[i].to_radians());
@@ -72,127 +80,28 @@ impl DaemonConfigFile {
     }
 }
 
-#[derive(Deserialize)]
-struct RigFile {
-    platform: PlatformSpec,
-    legs: Vec<LegSpec>,
+/// The rig file's `kind`: none on crank legs (the Stewart's `rig.json`), `"axes"` on axes that are turned directly.
+fn rig_kind(text: &str) -> Result<Option<String>, String> {
+    #[derive(Deserialize)]
+    struct Kind {
+        kind: Option<String>,
+    }
+    serde_json::from_str::<Kind>(text)
+        .map(|k| k.kind)
+        .map_err(|e| format!("parse rig.json: {e}"))
 }
 
-#[derive(Deserialize)]
-struct PlatformSpec {
-    center: [f64; 3],
+/// The kinematics of `rig.json`, which must be of this build's machine: the other machine's file is refused by name.
+pub fn parse_rig_json(text: &str) -> Result<Kinematics, String> {
+    machine::parse_rig(rig_kind(text)?.as_deref(), text)
 }
 
-#[derive(Deserialize)]
-struct LegSpec {
-    joints: Vec<JointSpec>,
-    lower: [f64; 3],
-    upper: [f64; 3],
-    mount: MountSpec,
-}
-
-#[derive(Deserialize)]
-struct JointSpec {
-    point: [f64; 3],
-    dir: [f64; 3],
-}
-
-#[derive(Deserialize)]
-struct MountSpec {
-    #[serde(rename = "R")]
-    r: [[f64; 3]; 3],
-    t: [f64; 3],
-}
-
-pub fn load_rig(path: &Path) -> Result<CrankIK, String> {
+pub fn load_rig(path: &Path) -> Result<Kinematics, String> {
     let text = fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
     parse_rig_json(&text)
 }
 
-pub fn parse_rig_json(text: &str) -> Result<CrankIK, String> {
-    let rig: RigFile = serde_json::from_str(text).map_err(|e| format!("parse rig.json: {e}"))?;
-    if rig.legs.len() != AXES {
-        return Err(format!(
-            "rig.json has {} legs, expected {AXES}",
-            rig.legs.len()
-        ));
-    }
-    let mut legs = [LegGeom {
-        upper: [0.0; 3],
-        pivot: [0.0; 3],
-        e1: [1.0, 0.0, 0.0],
-        e2: [0.0, 0.0, 1.0],
-        w: [0.0, 1.0, 0.0],
-        c: 1.0,
-        rod: 1.0,
-    }; AXES];
-    for (i, lg) in rig.legs.iter().enumerate() {
-        let j0 = lg
-            .joints
-            .first()
-            .ok_or_else(|| format!("leg {i} has no joints"))?;
-        let mr = [
-            lg.mount.r[0][0],
-            lg.mount.r[0][1],
-            lg.mount.r[0][2],
-            lg.mount.r[1][0],
-            lg.mount.r[1][1],
-            lg.mount.r[1][2],
-            lg.mount.r[2][0],
-            lg.mount.r[2][1],
-            lg.mount.r[2][2],
-        ];
-        legs[i] = LegGeom::from_rig_points(j0.point, j0.dir, lg.lower, lg.upper, mr, lg.mount.t)
-            .map_err(|e| format!("leg {i}: {e}"))?;
-    }
-    Ok(CrankIK::new(rig.platform.center, legs))
-}
-
-#[cfg(test)]
-/// The symmetric six-leg rig of `tests/host_stall_reseat.rs` (test-only).
-pub(crate) fn symmetric_ik() -> CrankIK {
-    let center = [0.0, 0.0, 180.0];
-    let (r_base, r_plate, crank) = (135.0, 110.0, 80.0);
-    let mut legs = [LegGeom {
-        upper: [0.0; 3],
-        pivot: [0.0; 3],
-        e1: [1.0, 0.0, 0.0],
-        e2: [0.0, 0.0, 1.0],
-        w: [0.0, 1.0, 0.0],
-        c: crank,
-        rod: 180.0,
-    }; AXES];
-    for (i, slot) in legs.iter_mut().enumerate() {
-        let pair = (i / 2) as f64;
-        let sign = if i % 2 == 0 { 1.0 } else { -1.0 };
-        let base_ang = pair * (std::f64::consts::TAU / 3.0) + sign * 0.25;
-        let plate_ang = pair * (std::f64::consts::TAU / 3.0) + sign * 0.18;
-        let pivot = [r_base * base_ang.cos(), r_base * base_ang.sin(), 0.0];
-        let upper = [r_plate * plate_ang.cos(), r_plate * plate_ang.sin(), 180.0];
-        let tang = [-base_ang.sin() * sign, base_ang.cos() * sign, 0.0];
-        let lower = [
-            pivot[0] + crank * tang[0],
-            pivot[1] + crank * tang[1],
-            pivot[2],
-        ];
-        let rod = ((upper[0] - lower[0]).powi(2)
-            + (upper[1] - lower[1]).powi(2)
-            + (upper[2] - lower[2]).powi(2))
-        .sqrt();
-        *slot = LegGeom {
-            upper,
-            pivot,
-            e1: tang,
-            e2: [0.0, 0.0, 1.0],
-            w: [base_ang.cos(), base_ang.sin(), 0.0],
-            c: crank,
-            rod,
-        };
-    }
-    CrankIK::new(center, legs)
-}
-
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;

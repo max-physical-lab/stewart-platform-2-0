@@ -147,7 +147,7 @@ impl CrankMap for InRegion<'_> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;

@@ -1,5 +1,6 @@
 //! Regression tests for `PoseFilter` braking on `EngineCmd::Hold` and
 //! workspace-boundary anti-windup.
+#![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used)]
 
 use std::f64::consts::TAU;

@@ -1,6 +1,7 @@
 //! The moving-gyro alarm as the engine runs it (#1617): `ControlEngine::step` with the ESP's lines through `feed_imu` and the encoders' reads in the
 //! STATUS frames. A plate that turns while the cranks stand still stops the machine through the guard path (`trip_on`, `power_stop`); a model
 //! change of the crank-to-plate offset is not that rotation and only refills the window.
+#![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod common;

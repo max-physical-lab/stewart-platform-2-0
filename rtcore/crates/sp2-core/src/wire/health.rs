@@ -2,18 +2,18 @@
 //! Matches `host/link/wirehealth.py` and `firmware/g474/core/fw_wire.c`.
 
 use crate::AXES;
-use crate::fw_cfg::{ESP, FAN, SUPPLY_SWITCH};
+use crate::fw_cfg::{ESP, FAN};
 
 use super::framing::WireError;
 use super::msg::{BUSES, FAN_LEVEL_MAX, FanState, HealthMsg, MpwrState, RESET_COUNT};
 
-// (a tail of something the machine's board does not carry, `ESP`, `FAN`, `SUPPLY_SWITCH`, is not in its frames)
+// (a tail of something the machine's board does not carry, `ESP`, `FAN`, is not in its frames)
 const BASE_LEN: usize = 2 + 5 * 4 + 5 * AXES * 4 + 2 * BUSES;
 const TAIL_RESET: usize = BASE_LEN + 5;
 const TAIL_TURNS: usize = TAIL_RESET + 2 * AXES + 4;
 const TAIL_AUX: usize = TAIL_TURNS + if ESP { 28 } else { 0 };
 const TAIL_FAN: usize = TAIL_AUX + if FAN { 7 } else { 0 };
-const TAIL_MPWR: usize = TAIL_FAN + if SUPPLY_SWITCH { 7 } else { 0 };
+const TAIL_MPWR: usize = TAIL_FAN + 7;
 const TAIL_AMB: usize = TAIL_MPWR + 1 + 2 * AXES;
 const TAIL_DOWN: usize = TAIL_AMB + 16;
 const TAIL_QUIET: usize = TAIL_DOWN + 7;
@@ -152,12 +152,10 @@ fn encode_tails(msg: &HealthMsg, out: &mut Vec<u8>) -> Result<(), WireError> {
         };
         encode_fan_tail(fan, out)?;
     }
-    if SUPPLY_SWITCH {
-        let Some(mpwr) = msg.mpwr else {
-            return Ok(());
-        };
-        encode_mpwr_tail(mpwr, out);
-    }
+    let Some(mpwr) = msg.mpwr else {
+        return Ok(());
+    };
+    encode_mpwr_tail(mpwr, out);
     let Some(amb) = msg.ambiguous else {
         return Ok(());
     };
@@ -245,7 +243,7 @@ pub fn decode_health_body(p: &[u8]) -> Result<HealthMsg, WireError> {
     } else {
         None
     };
-    let mpwr = if SUPPLY_SWITCH && p.len() >= TAIL_MPWR {
+    let mpwr = if p.len() >= TAIL_MPWR {
         let m = decode_mpwr_tail(&p[at..at + 7], 0)?;
         at += 7;
         Some(m)

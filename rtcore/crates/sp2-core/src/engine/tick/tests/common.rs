@@ -1,4 +1,4 @@
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 use std::f64::consts::TAU;
 
 use super::super::*;
@@ -178,7 +178,7 @@ pub(super) fn brake_to_crank_hold_without_pose(
         q0: q_zero,
         v0,
         t0,
-        dur,
+        dur: [dur; AXES],
     };
     for _ in 0..((dur / DT).ceil() as u32 + 5) {
         let out = tick(eng, &mut t, &mut seq, BoardState::On, q_sim);

@@ -2,6 +2,7 @@
 //! what the engine gave before `TickInput` carried a link time. The fingerprint below was taken on origin/main 8353330cc, where
 //! `TickInput` had no `link_t`; the scenario runs a pose stream into its TTL expiry, a trajectory and
 //! a host stall, on tick times that are not a regular grid.
+#![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used)]
 
 use std::f64::consts::{PI, TAU};

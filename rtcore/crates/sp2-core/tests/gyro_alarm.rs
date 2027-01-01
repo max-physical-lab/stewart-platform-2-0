@@ -1,5 +1,6 @@
 //! The moving-gyro alarm's states at engine level (#1617): what it says when it is not driven, when the gyro's range is not confirmed, when the
 //! encoders' reads stop and when the gyro's samples stop, and that a still machine with a still gyro is watched without an alarm.
+#![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 mod common;

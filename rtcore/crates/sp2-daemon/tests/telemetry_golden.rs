@@ -4,6 +4,7 @@
 //! crank-check counts (#1325), the moving-gyro alarm (#1617), the followed command's age (#1876), the board's firmware id (#1860) and the
 //! trim drops (#1995), the last field: a layout change on either side fails one of the two.
 
+#![cfg(machine = "stewart")]
 #![allow(clippy::expect_used)]
 
 use sp2_core::engine::{MachineState, ModeKind};

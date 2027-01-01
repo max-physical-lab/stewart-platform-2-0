@@ -592,3 +592,15 @@ def test_every_header_the_compiler_follows_for_the_build_script_is_a_listed_inpu
         assert read, ran.stdout
         unlisted = {str(path.relative_to(ROOT)) for path in read} - set(build_inputs())
         assert not unlisted, f"{machine.name}: the build reads {sorted(unlisted)}, which deploy/rtcore-inputs.txt does not list"
+
+
+def test_the_hubs_machine_spec_does_not_pick_the_build() -> None:
+    """A hub runs under `SP2_MACHINE` (emu or real:<dev>), and its env hook asks this script for the binary: that is not the build's machine."""
+    env = {k: v for k, v in os.environ.items() if k not in ("SP2_MACHINE", "SP2_BUILD_MACHINE")}
+    for flag in ("--hash", "--bin"):
+        argv = ["sh", str(ROOT / "deploy" / "build-rtcore.sh"), flag]
+        plain, hub = (
+            subprocess.run(argv, env=env | more, capture_output=True, text=True, check=True).stdout
+            for more in ({}, {"SP2_MACHINE": "emu"})
+        )
+        assert plain == hub and plain.strip(), (flag, plain, hub)

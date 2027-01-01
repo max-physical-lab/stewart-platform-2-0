@@ -14,4 +14,7 @@ command -v timeout >/dev/null || {
     exit 127
 }
 # --verbose: a stopped run says so ("timeout: sending signal KILL to command 'cargo'"), rc 137.
+timeout --verbose -s KILL 1500 cargo test --locked --manifest-path rtcore/Cargo.toml "$@"
+# the gimbal's build of the same sources
+export SP2_BUILD_MACHINE=gimbal CARGO_TARGET_DIR=rtcore/target/gimbal
 exec timeout --verbose -s KILL 1500 cargo test --locked --manifest-path rtcore/Cargo.toml "$@"

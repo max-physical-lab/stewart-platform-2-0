@@ -1,6 +1,7 @@
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 use super::super::*;
 use super::common::*;
+use crate::tag_grid::A_G;
 
 /// A trim drop must never step the sent command: `trim.rs` drops `cur` when
 /// `FK(sent + target)` fails, and every mode that does not re-seat its target

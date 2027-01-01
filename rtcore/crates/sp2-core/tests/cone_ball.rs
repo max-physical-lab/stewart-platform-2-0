@@ -1,5 +1,6 @@
 //! A balance goes to its newest target anywhere in the certified cone (`engine/region.rs`), and stays within 0.75 mm of the cone wherever the targets jump
 //! and however the ticks are spaced (`PoseFilter::straight_stop`).
+#![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used)]
 
 use sp2_core::ZERO_POSE;

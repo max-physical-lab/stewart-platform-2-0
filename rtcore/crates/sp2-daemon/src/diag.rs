@@ -14,7 +14,7 @@ fn warn_to(out: &mut impl Write, msg: &str) {
     let _ = writeln!(out, "{msg}");
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 mod tests {
     use super::*;
 

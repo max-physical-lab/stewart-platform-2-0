@@ -96,6 +96,7 @@ pub(super) fn cmd_reply_code(engine: &ControlEngine, cmd: EngineCmd, ok: bool) -
         EngineCmd::Hold => "hold",
         EngineCmd::StartTrajectory { .. } => "started",
         EngineCmd::SetPoseTarget { .. } => "pose",
+        #[cfg(machine = "stewart")]
         EngineCmd::StreamRegion(_) => "stream region",
         EngineCmd::SetCalZero(_) => "cal set",
         EngineCmd::FreezeTrim => "trim frozen",
@@ -150,5 +151,5 @@ pub(super) fn recovery_command(
     true
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 mod tests;

@@ -1,8 +1,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use super::*;
+use crate::machine::symmetric_ik;
 use crate::protocol::{RtAction, RtEvent};
-use crate::rig::symmetric_ik;
 use crate::rt_loop::StagedTrajectory;
 use crate::rt_loop::tests::{Bench, DT, status};
 use sp2_core::AXES;

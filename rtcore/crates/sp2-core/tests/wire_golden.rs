@@ -1,5 +1,6 @@
 //! Byte-for-byte golden verification of `sp2_core::wire` against
 //! `tests/fixtures/wire_frames.json` (shared by Python and G474 C firmware).
+#![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::fs;

@@ -7,6 +7,7 @@
 //! The judge, not the loop, is replayed: the loop's own commands are not in the recording (the planned move is), so a
 //! loop fed these reads trips its command guard on its hold first. The judge's trip under drive is pinned in
 //! `sp2-core/tests/turn_relabel_trip.rs`.
+#![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::io::Read;

@@ -9,3 +9,5 @@ PATH="$(dirname "$(command -v cargo || echo "$HOME/.cargo/bin/cargo")"):$PATH"
 export PATH
 cargo fmt --manifest-path rtcore/Cargo.toml --all -- --check
 cargo clippy --locked --manifest-path rtcore/Cargo.toml --all-targets -- -D warnings
+# the other machine of the same sources (build.rs), in a target directory of its own
+SP2_BUILD_MACHINE=gimbal CARGO_TARGET_DIR=rtcore/target/gimbal cargo clippy --locked --manifest-path rtcore/Cargo.toml --all-targets -- -D warnings

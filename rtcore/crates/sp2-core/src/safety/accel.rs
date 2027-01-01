@@ -36,7 +36,8 @@ pub enum GuardTrip {
         legs: u8,
         was_deg: [f64; AXES],
     },
-    /// The plate IMU's rotation over the window disagrees with the encoders' by `resid_deg` (engine/gyro.rs): a leg's crank slipped.
+    /// The plate IMU's rotation over the window disagrees with the encoders' by `resid_deg` (machine/stewart/gyro.rs): a leg's crank slipped.
+    #[cfg(machine = "stewart")]
     GyroResidual {
         resid_deg: f64,
     },
@@ -73,6 +74,7 @@ impl fmt::Display for GuardTrip {
                 }
                 write!(f, ")")
             }
+            #[cfg(machine = "stewart")]
             Self::GyroResidual { resid_deg } => write!(
                 f,
                 "the plate IMU's rotation disagrees with the encoders' by {resid_deg:.2} deg over {} s (> {} deg): a crank slipped",
@@ -250,7 +252,7 @@ pub fn check_jump(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 mod tests {
     use super::*;
 

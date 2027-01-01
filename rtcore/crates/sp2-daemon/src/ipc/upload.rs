@@ -146,7 +146,7 @@ pub(super) fn judge(out: &mut ClientOut, ch: &mut IpcChannels) -> bool {
     true
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use rtrb::{Consumer, RingBuffer};

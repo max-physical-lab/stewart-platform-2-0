@@ -91,7 +91,7 @@ pub(super) fn feed_counted(
     msgs
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use sp2_core::AXES;
@@ -99,7 +99,7 @@ mod tests {
     use sp2_core::wire::{BoardState, DriveState, QOK_ALL, Status};
 
     use super::*;
-    use crate::rig::symmetric_ik;
+    use crate::machine::symmetric_ik;
 
     /// The number firmware/g474/core/fw_cfg.h gives `name`, read from the header's text.
     fn define(name: &str) -> Option<f64> {

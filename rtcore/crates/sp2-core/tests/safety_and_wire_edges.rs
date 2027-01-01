@@ -1,6 +1,7 @@
 //! Regression tests for Phase 1 review findings: non-finite/negative guards,
 //! wire integer/float overflow checks, ST_PINGS/back_mask, UTF-8 truncation,
 //! invalid q_ref masks, and all 9 HEALTH tail layouts.
+#![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use sp2_core::AXES;

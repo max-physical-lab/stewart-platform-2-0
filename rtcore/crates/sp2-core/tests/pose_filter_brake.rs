@@ -1,5 +1,6 @@
 //! Hold/Stop mid-trajectory brakes in crank space instead of freezing the command (#1684):
 //! after the brake the engine holds at rest and takes a new trajectory with no person between.
+#![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used)]
 
 mod common;

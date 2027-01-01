@@ -106,7 +106,7 @@ pub fn solve_6x6(mut a: [[f64; AXES]; AXES], mut b: [f64; AXES]) -> Option<[f64;
     Some(x)
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 mod tests {
     use super::*;
 

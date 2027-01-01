@@ -1,3 +1,4 @@
+#![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 #[path = "daemon_e2e/config_resend.rs"]

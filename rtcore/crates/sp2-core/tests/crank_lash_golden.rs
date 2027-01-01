@@ -1,6 +1,7 @@
 //! `CrankIK`/`LashIK` against the shared golden `tests/fixtures/crank_lash_golden.json`, which
 //! `tests/test_crank_lash_golden.py` drives through the Python `kin/crank.py`/`kin/lash.py`: one
 //! fixture, both implementations, the tolerances stated in the fixture itself.
+#![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::fs;
