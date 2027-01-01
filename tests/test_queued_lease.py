@@ -460,7 +460,7 @@ def test_saying_how_long_the_hold_waits_takes_no_lease(hub):
 
 def test_the_wait_is_refused_while_another_page_leads_and_leaves_a_lapsed_lease_as_it_is(hub):
     hub.send(B, dict(CLAIM))
-    assert not admission.leads(hub.live, WAIT, A, hub.live.policy)
+    assert not admission.leads(hub.live, WAIT, A)
     hub.lease.clock.t += LEASE + 0.1
     hub.send(A, dict(WAIT))
     hub.turn()

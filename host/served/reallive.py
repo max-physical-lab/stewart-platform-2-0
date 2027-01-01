@@ -25,7 +25,7 @@ from __future__ import annotations
 from hwc.serve.control.work import Work
 from hwc.serve.control import lease as leases
 from hwc.serve.control import bench as benchctl
-from hwc.serve.control import admission
+from hwc.serve.control import admission, machine
 import logging
 import threading
 import time
@@ -201,6 +201,7 @@ class RealLive:
             threading.Thread(target=self.end.guarded(self._commands, "command"), name="real-commands", daemon=True),
             threading.Thread(target=self.end.guarded(self.watchdog, "watchdog"), name="real-watch", daemon=True),
         ]
+        machine.check(self)  # a member of the control layer's left out stops the start
 
     # ---- hwc.serve.app.Session ----
     def hello(self) -> dict:
@@ -434,7 +435,7 @@ class RealLive:
         if verdict is not True:
             return bool(verdict)
         key, kind = id(msg), self.policy.key(msg)
-        is_stop = kind in verbs.stop_now_keys()
+        is_stop = kind in self.policy.stop_now
         try:
             why = self.stops.admit(
                 key, kind, is_stop, msg, self.policy.drives
@@ -464,7 +465,7 @@ class RealLive:
         try:
             for p, m, why in dropped:
                 if (
-                    self.policy.key(m) in verbs.stop_now_keys()
+                    self.policy.key(m) in self.policy.stop_now
                 ):  # a Stop is never answered 'dropped': its own call runs and answers it
                     self._stopped_here.discard(id(m))
                 else:
@@ -634,6 +635,12 @@ class RealLive:
             ran = s.host.mode
             cut(s.host, why)
         self.hold(ends=ran)  # (outside the lock: the tape it ends must not hold up a Stop; a newer mode keeps going)
+
+    def pin_hold(self, why: str) -> None:
+        self.idle.pin(why)
+
+    def unpin_hold(self, why: str) -> None:
+        self.idle.lift(why)
 
     def watchdog(self) -> None:
         while not self._stop.wait(1 / WATCH_HZ):

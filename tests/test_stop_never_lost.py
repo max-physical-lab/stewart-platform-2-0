@@ -20,7 +20,6 @@ STOP = {"type": "power", "action": "stop"}
 def _served(monkeypatch, emit=None, body=None, stop=None):
     """A live whose Stop's run is recorded in `sent` (its G474 stop), unless `body` replaces `_run`; `emit` is the emitter (default: frames)."""
     monkeypatch.setattr(realcmd, "admit", lambda live, msg, page: True)
-    monkeypatch.setattr(reallive.verbs, "stop_now_keys", lambda: frozenset({"stop-key"}))
     frames: list[dict] = []
     sent: list[dict] = []
 
@@ -30,7 +29,9 @@ def _served(monkeypatch, emit=None, body=None, stop=None):
 
     live: Any = double_live(emit or frames.append, body={"run_command": run, **(body or {})}, stop=stop)
     live.policy = SimpleNamespace(
-        key=lambda m: "stop-key" if m.get("action") == "stop" else "drive-key", drives=frozenset()
+        key=lambda m: "stop-key" if m.get("action") == "stop" else "drive-key",
+        drives=frozenset(),
+        stop_now=frozenset({"stop-key"}),
     )
     live.inbox = SimpleNamespace(put=lambda page, msg: [], empty=lambda: True)
     live.session = session_stub(host=SimpleNamespace(trim_frozen=False), machine=None)

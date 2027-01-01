@@ -11,7 +11,7 @@ from host.base.rigdata import MOVE_SPEED
 from host.contract.calrows import CAL_ROWS
 from host.contract.modereg import RUNS
 from host.contract.routinerows import ROWS as ROUTINE_ROWS
-from hwc.serve.verbs import EMU, Axes, ClientOpt, Verb, args
+from hwc.serve.verbs import CONTROL_ROWS, EMU, Axes, ClientOpt, Verb, args
 from hwc.serve.verbtable import VerbTable
 from host.rules.streamband import OMEGA, OMEGA_MAX, OMEGA_MIN
 from host.world.actions import BALL_ACTIONS, SIM_HELP  # the world's hand and its disturbances: the verb rows name them
@@ -32,6 +32,8 @@ def _power(action: str, **kw) -> Verb:
 
 
 def _sim(action: str, **kw) -> Verb:
+    kw.setdefault("drives", False)
+    kw.setdefault("scope", "motion")
     kw.setdefault("args", args("params?:params"))  # the CLI's k=v (host/client/cli.py: msg.update)
     kw.setdefault(
         "open_args", True
@@ -45,50 +47,8 @@ def _sim(action: str, **kw) -> Verb:
 
 
 _ROWS: tuple[Verb, ...] = (
-    # ---- the lease ----
-    Verb(
-        "claim",
-        None,
-        paused_ok=True,
-        args=args("who?:str"),
-        widget="lease.chip",
-        cli="claim [--who S]",
-        summary="take or renew the lease; every command that drives claims by itself (a client renews each leaseRenewS while it runs)",
-    ),
-    Verb(
-        "claim",
-        "take",
-        lease="free",
-        args=args("who?:str"),
-        gui_only=("*",),
-        widget="lease.take",
-        cli_why="a person's two-step takeover from the playground; an agent claims when the lease lapses",
-        summary="take the lease now, from whoever holds it (a person's, from the playground)",
-    ),
-    *(
-        Verb(
-            "hold",
-            action,
-            lease="free",
-            paused_ok=True,
-            args=args(spec),
-            cli_why="`jobdesk real` is the one way to have the bench: it takes, renews and releases for what it runs (host/client/keeper.py)",
-            summary=summary,
-        )
-        for action, spec, summary in (
-            (
-                None,
-                "why:str who?:str ttl_s?:num[1,1800] scope?:enum(hwc.serve.verbs:SCOPES)",
-                "take the bench for this connection's hold: others' commands are refused while it lives; scope motion: its own connections may send only the motion, observe and routine verbs",
-            ),
-            (
-                "renew",
-                "ttl_s?:num[1,1800]",
-                "carry the hold on (a holder that stops renewing loses it, and the drives are released)",
-            ),
-            ("release", "", "let the bench go: the drives are released"),
-        )
-    ),
+    # ---- the lease and the bench hold ----
+    *CONTROL_ROWS,
     Verb(
         "readiness",
         "get",
@@ -123,14 +83,14 @@ _ROWS: tuple[Verb, ...] = (
     # ---- power ----
     _power(
         "enable",
-        summary="the drives on, holding where they stand. Drives that were off first move the plate about 3 mm out and back (under 2 s): each leg shows that its motor follows; one that does not is enabled again by itself, a few times at most, then the Enable ends in a fault that names it. A crank loose behind its motor is not seen by this. Also resumes a `stopped` machine, where it stands",
+        summary="the drives on, holding where they stand. Drives that were off first move the plate about 3 mm out and back (under 2 s): each leg shows that its motor follows; one that does not is enabled again by itself, a few times at most, then the Enable ends in a fault that names it. A crank loose behind its motor is not seen by this. Also resumes a `stopped` machine, where it stands", scope="motion",
     ),
     _power(
         "release",
         urgent=True,
         only_ends=("*",),
         paused_ok=True,
-        summary="the drives off: the platform is let go (any pose: 2.0's gearbox holds it by its friction); the lease holder's, and outside a fault not while a crank moves (`moving`); with the drives already off (after `park`, say) it is a success that sends nothing",
+        summary="the drives off: the platform is let go (any pose: 2.0's gearbox holds it by its friction); the lease holder's, and outside a fault not while a crank moves (`moving`); with the drives already off (after `park`, say) it is a success that sends nothing", scope="bench",
     ),
     _power(
         "stop",
@@ -139,15 +99,15 @@ _ROWS: tuple[Verb, ...] = (
         stop_now=True,
         stop=True,
         paused_ok=True,
-        summary="brake and hold (every page's; refused only with no G474 connected, `no_device`: nothing to brake)",
+        summary="brake and hold (every page's; refused only with no G474 connected, `no_device`: nothing to brake)", scope="motion",
     ),
-    _power("clear", summary="clear stall trips"),
+    _power("clear", summary="clear stall trips", scope="motion"),
     Verb(  # an agent's way to rehearse the recovery (#953): no widget: no page draws it
         "power",
         "inject",
         drives=True,
         cli="power inject",
-        summary="a fault with nothing wrong (`injected`), taken only while the drives are on and the platform is at rest: the drives stay enabled at the measured pose, nothing is released, and `power enable` resumes. To rehearse the way out of a fault",
+        summary="a fault with nothing wrong (`injected`), taken only while the drives are on and the platform is at rest: the drives stay enabled at the measured pose, nothing is released, and `power enable` resumes. To rehearse the way out of a fault", scope="bench",
     ),
     Verb(
         "power",
@@ -156,7 +116,7 @@ _ROWS: tuple[Verb, ...] = (
         args=args("leg:leg@"),
         echo=("leg",),
         cli="power reboot LEG",
-        summary="boot one leg's drive again (LEG 0-5: legs are numbered 0-5 everywhere; its crank angle unknown, its drive off and answering)",
+        summary="boot one leg's drive again (LEG 0-5: legs are numbered 0-5 everywhere; its crank angle unknown, its drive off and answering)", scope="bench",
     ),
     Verb(  # the 24 V to the drives through the G474's PE4 (host/machine/motorsupply.py): off always; on only idle with every drive off and past the off-dwell
         "power",
@@ -166,7 +126,7 @@ _ROWS: tuple[Verb, ...] = (
         only_ends=("state", ("off",)),
         args=args("state:enum(host.machine.motorsupply:STATES)@"),
         cli="power motor on|off|ask",
-        summary="the 24 V to the drives: off (always taken: the drives go silent at once), on (only idle, no drive on, past the off-dwell: the G474 refuses it), or ask; the G474 answers its own state",
+        summary="the 24 V to the drives: off (always taken: the drives go silent at once), on (only idle, no drive on, past the off-dwell: the G474 refuses it), or ask; the G474 answers its own state", scope="bench",
     ),
     # ---- motion and modes ----
     Verb(
@@ -202,7 +162,7 @@ _ROWS: tuple[Verb, ...] = (
             "- --ctl e=1.5,plan=0.3 sets this trial's balance law (control/balancer.py ControlSpec).\n"
             f"- check `overrun` (late host ticks, <= {BALANCE_OVERRUN_PCT:g} %) fails a trial on a loaded computer.\n"
             "idle is taken at any power state."
-        ),
+        ), scope="motion",
     ),
     Verb(
         "target",
@@ -212,7 +172,7 @@ _ROWS: tuple[Verb, ...] = (
         args=args("x:num@ y:num@"),
         cli="target X Y",
         summary="where the running Balance rests the ball (mm, plate frame), from its next tick; refused when no Balance runs or the point "
-        "is beyond the reach (plate radius − the estimate's margin − the approach overshoot: host/served/realtarget.py)",
+        "is beyond the reach (plate radius − the estimate's margin − the approach overshoot: host/served/realtarget.py)", scope="motion",
     ),
     Verb(
         "stream",
@@ -223,7 +183,7 @@ _ROWS: tuple[Verb, ...] = (
         args=args(f"target:pose omega?:num[{OMEGA_MIN:g},{OMEGA_MAX:g}]={OMEGA:g}"),
         widget="target.sliders",
         cli="stream --target x,y,z,roll,pitch,yaw [--omega W]",
-        summary="Stream the target pose. Omega sets the filter bandwidth (rad/s) from this target on. Omit it to keep the current bandwidth.",
+        summary="Stream the target pose. Omega sets the filter bandwidth (rad/s) from this target on. Omit it to keep the current bandwidth.", scope="motion",
     ),
     Verb(
         "move",
@@ -236,7 +196,7 @@ _ROWS: tuple[Verb, ...] = (
         cli="move --target x,y,z,roll,pitch,yaw|home [--speed S] [--dry|--no-dry] [--no-wait]",
         summary="Go: a certified move; the target is a pose (platform: mm and deg, comma-separated in the order x,y,z,roll,pitch,yaw; `home`: the hub's home pose); speed: the share (0, 1] of the rig's own budget the plan uses, "
         f"default {MOVE_SPEED['platform']:g} on the platform — except `move --target home` with no speed, which takes the fixed way home (timed for the plate: host/base/rigdata.py WAY_V_*, WAY_A_*, as Balance and a routine do); an explicit speed is always the share. dry: planned only. A platform target is absolute, not an offset: z too (home is `hello.home`, z about 32.5), so a few mm from home is home's z plus them. Its roll and pitch are the base's, not gravity's: `status.level` is the pair that is level to gravity (`stream` too; only `balance` adds it itself). "
-        "The reply's `T` is the planned seconds, `Tmin` the shortest at full speed and `binding` the limit that sets it ({kind: speed|torque|accel, leg: 0-5, tau: 0-1, how far along the motion the limit bites}). A plate that tilts rolls a ball on it off (its reply does not say: `state.ball_gone` does)",
+        "The reply's `T` is the planned seconds, `Tmin` the shortest at full speed and `binding` the limit that sets it ({kind: speed|torque|accel, leg: 0-5, tau: 0-1, how far along the motion the limit bites}). A plate that tilts rolls a ball on it off (its reply does not say: `state.ball_gone` does)", scope="motion",
     ),
     Verb(
         "park",
@@ -248,7 +208,7 @@ _ROWS: tuple[Verb, ...] = (
         args=args("speed?:num[0,1] dry?:bool after?:num[0,86400]"),
         widget="power.park",
         cli="park [--speed S] [--dry|--no-dry] [--after S]",
-        summary="Park, to put the machine away: a certified move to the park pose (x y z 0 0 135 mm, far above home, the cranks near upright where the load barely turns them; NOT home: `move --target home` goes home), then the drives released: the machine ends off, there is nothing more to release (a `power release` then is a success that sends nothing); to use it again `power enable` and go on (a trial and a script go home first). With no speed it takes the fixed way (timed for the plate: host/base/rigdata.py WAY_V_*, WAY_A_*), as a way home does; an explicit speed is the share. Nothing else releases at the end of work: every run ends holding where it is, and a hold left unused parks by itself (`status.park`: `in_s`; `waits_for`: the bench is held, counted from when that ends (a page that leads shows as `lease`, not here); `why_not`: it will not, and why, and `--after` does not change it). after: only say how long this hold, or the next, waits (`--after 3600`: more is coming; nothing moves); dry: planned only",
+        summary="Park, to put the machine away: a certified move to the park pose (x y z 0 0 135 mm, far above home, the cranks near upright where the load barely turns them; NOT home: `move --target home` goes home), then the drives released: the machine ends off, there is nothing more to release (a `power release` then is a success that sends nothing); to use it again `power enable` and go on (a trial and a script go home first). With no speed it takes the fixed way (timed for the plate: host/base/rigdata.py WAY_V_*, WAY_A_*), as a way home does; an explicit speed is the share. Nothing else releases at the end of work: every run ends holding where it is, and a hold left unused parks by itself (`status.park`: `in_s`; `waits_for`: the bench is held, counted from when that ends (a page that leads shows as `lease`, not here); `why_not`: it will not, and why, and `--after` does not change it). after: only say how long this hold, or the next, waits (`--after 3600`: more is coming; nothing moves); dry: planned only", scope="motion",
     ),
     Verb(
         "script",
@@ -268,7 +228,7 @@ _ROWS: tuple[Verb, ...] = (
             f"(emulator {EMU_LATE_PCT:g} %). The run's checks and `ok` are judged independently. "
             "If the computer was overloaded, repeat the run under another name for usable tracking numbers. "
             "A new run is refused while one is under way."
-        ),
+        ), scope="motion",
     ),
     Verb(
         "rec",
@@ -277,7 +237,7 @@ _ROWS: tuple[Verb, ...] = (
         args=args("name?:slug label?:str"),
         widget="rec.start",
         cli="rec start [--name N] [--label L]",
-        summary="record the session from now, whatever the machine does (every tick, the camera's frames, the event log, each Stream target as it arrived) as a tape and a replay document, until rec end (at most 2 min)",
+        summary="record the session from now, whatever the machine does (every tick, the camera's frames, the event log, each Stream target as it arrived) as a tape and a replay document, until rec end (at most 2 min)", drives=False, scope="motion",
     ),
     Verb(
         "rec",
@@ -286,7 +246,7 @@ _ROWS: tuple[Verb, ...] = (
         paused_ok=True,
         widget="rec.end",
         cli="rec end",
-        summary="end the session recording: its tape and its replay document are written (the pages are told: recorded)",
+        summary="end the session recording: its tape and its replay document are written (the pages are told: recorded)", drives=False, scope="motion",
     ),
     Verb(
         "rec",
@@ -296,7 +256,7 @@ _ROWS: tuple[Verb, ...] = (
         args=args("on:bool"),
         widget="rec.auto",
         cli="rec auto --on|--no-on",
-        summary="the automatic recording on or off (kept over a restart; a frame's host.auto_record): it writes each stretch in which the machine moves, 2 s before to 2 s after, and gives way to `rec start`, a routine or a trial",
+        summary="the automatic recording on or off (kept over a restart; a frame's host.auto_record): it writes each stretch in which the machine moves, 2 s before to 2 s after, and gives way to `rec start`, a routine or a trial", drives=False, scope="motion",
     ),
     Verb(
         "camd",
@@ -304,7 +264,7 @@ _ROWS: tuple[Verb, ...] = (
         drives=True,
         args=args("name:slug@ mode:enum(vision.camd_modes:RECORD_MODES) seconds?:num[1,600]"),
         cli="camd record NAME --mode plate|lens|video [--seconds S]",
-        summary="camd records now (plate stills, a lens record, or video), through the hub: the lease holder's command (#1212: control goes through the hub, reads stay direct). Refused while a hub recording holds the camera",
+        summary="camd records now (plate stills, a lens record, or video), through the hub: the lease holder's command (#1212: control goes through the hub, reads stay direct). Refused while a hub recording holds the camera", scope="motion",
     ),
     Verb(
         "camd",
@@ -312,7 +272,7 @@ _ROWS: tuple[Verb, ...] = (
         drives=True,
         args=args("mode?:enum(vision.camd_modes:RECORD_MODES)"),
         cli="camd stop [--mode plate|lens|video]",
-        summary="stop camd's recording (the one `camd record` started)",
+        summary="stop camd's recording (the one `camd record` started)", scope="motion",
     ),
     Verb(
         "camd",
@@ -320,7 +280,7 @@ _ROWS: tuple[Verb, ...] = (
         drives=True,
         args=args("name:enum(vision.camd_modes:PROFILE_NAMES)@"),
         cli="camd profile board|ball",
-        summary="switch camd's profile (the camera reopens): refused while camd records or a reader is subscribed, so a switch never lands under a live view (#1212)",
+        summary="switch camd's profile (the camera reopens): refused while camd records or a reader is subscribed, so a switch never lands under a live view (#1212)", scope="motion",
     ),
     *ROUTINE_ROWS,  # (the routines' and the runs' rows: host/contract/routinerows.py)
     Verb(
@@ -332,7 +292,7 @@ _ROWS: tuple[Verb, ...] = (
         stop=True,
         widget="script.stop",
         cli="stop-script",
-        summary="end the running script, another page's too",
+        summary="end the running script, another page's too", drives=False, scope="motion",
     ),
     Verb(
         "ranges",
@@ -341,7 +301,7 @@ _ROWS: tuple[Verb, ...] = (
         coalesced=True,
         args=args("pose:pose box?:vec"),
         widget=None,
-        cli_why="the sliders' reachable intervals for the page; an agent uses the geom routes",
+        cli_why="the sliders' reachable intervals for the page; an agent uses the geom routes", drives=False, scope="motion",
     ),
     # ---- the simulated world ----
     # (on the emulated machine too: pause and timescale act on its shared link clock (host/emu/emutime.py); the hand's ball actions and the
@@ -361,14 +321,14 @@ _ROWS: tuple[Verb, ...] = (
         "log",
         args=args("wait?:num"),
         cli="fw log [--wait S]",
-        summary="the G474's console (LOG!: its last lines and counters), read with the drives off",
+        summary="the G474's console (LOG!: its last lines and counters), read with the drives off", drives=False, scope="bench",
     ),
     Verb(
         "fw",
         "settle",
         args=args("wait?:num[0,60]"),
         cli="fw settle [--wait S]",
-        summary="before a planned G474 reset (a flash): release the drives that hold, wait for the reads to come to rest, write that pose as the reference; answers whether it settled and the crank degrees before and after, never refuses",
+        summary="before a planned G474 reset (a flash): release the drives that hold, wait for the reads to come to rest, write that pose as the reference; answers whether it settled and the crank degrees before and after, never refuses", drives=False, scope="bench",
     ),
     # ---- the ESP32-C3 behind the G474 (host/machine/espaux.py, espota.py): a line to it through the G474, its lines back, its firmware ----
     Verb(
@@ -376,14 +336,14 @@ _ROWS: tuple[Verb, ...] = (
         "send",
         args=args("text:str@ wait?:num[0,5]"),
         cli="esp send TEXT [--wait S]",
-        summary="one line to the ESP32-C3 (its commands: firmware/esp32c3-link/src/main.cpp) and the lines it answers within wait s (0.5); switching its IMU stream (`imu <hz>`, `imu 0`) is refused: the daemon keeps the stream on at 200 Hz",
+        summary="one line to the ESP32-C3 (its commands: firmware/esp32c3-link/src/main.cpp) and the lines it answers within wait s (0.5); switching its IMU stream (`imu <hz>`, `imu 0`) is refused: the daemon keeps the stream on at 200 Hz", drives=False, scope="bench",
     ),
     Verb(
         "esp",
         "flash",
         args=args("image:blob@"),
         cli="esp flash FILE",
-        summary="a firmware image (.bin) to the ESP32-C3 through the G474, booted and confirmed (host/machine/espota.py; ~15 s); else it keeps the image it had",
+        summary="a firmware image (.bin) to the ESP32-C3 through the G474, booted and confirmed (host/machine/espota.py; ~15 s); else it keeps the image it had", drives=False, scope="bench",
     ),
     Verb(
         "esp",
@@ -402,7 +362,7 @@ _ROWS: tuple[Verb, ...] = (
         args=args("level:num[0,1]@"),
         widget="fan.set",
         cli="fan set LEVEL",
-        summary="the cooling fan to level 0-1 (0 off; above it the fan's measured 11-18 % PWM window), and the state the G474 answers; no safety device: any state, the lease like esp send",
+        summary="the cooling fan to level 0-1 (0 off; above it the fan's measured 11-18 % PWM window), and the state the G474 answers; no safety device: any state, the lease like esp send", drives=False, scope="bench",
     ),
     Verb(
         "fan",
@@ -410,7 +370,7 @@ _ROWS: tuple[Verb, ...] = (
         coalesced=True,
         lease="free",
         cli="fan get",
-        summary="the cooling fan's state as the G474 reports it (target and pin duty, per mille; kick while the start-up runs)",
+        summary="the cooling fan's state as the G474 reports it (target and pin duty, per mille; kick while the start-up runs)", drives=False, scope="motion",
     ),
     # ---- the lamp on the G474's PE3 (host/machine/light.py): beside the camera, looking up at the plate ----
     Verb(
@@ -420,7 +380,7 @@ _ROWS: tuple[Verb, ...] = (
         args=args("level:num[0,1]@ live?:bool"),
         widget="light.set",
         cli="light set LEVEL [--live|--no-live]",
-        summary="the lamp to level 0-1 (its PWM duty; 0 off), and the level the G474 answers; it moves nothing: any state, the lease like esp send. live: a level on the way of a slider still moving, not kept as the one to come back to after a restart",
+        summary="the lamp to level 0-1 (its PWM duty; 0 off), and the level the G474 answers; it moves nothing: any state, the lease like esp send. live: a level on the way of a slider still moving, not kept as the one to come back to after a restart", drives=False, scope="motion",
     ),
     Verb(
         "light",
@@ -428,40 +388,20 @@ _ROWS: tuple[Verb, ...] = (
         coalesced=True,
         lease="free",
         cli="light get",
-        summary="the lamp's level as the G474 reports it",
+        summary="the lamp's level as the G474 reports it", drives=False, scope="motion",
     ),
     *CAL_ROWS,
 )
 
 # the rows that move or calibrate: an absent machine (no G474 plugged in, host/machine/absent.py) refuses them (the real admit's device check)
 NEEDS_DEVICE_TYPES = frozenset({"power", "mode", "move", "park", "script", "stopScript", "calrun", "stream"})
-# the rows a hold of scope `motion` refuses (hwc SCOPES): powering down, flashing (fw, esp), calibrating, zeroing, restoring, injecting; a stop (calrun.job.stop) and the reads stay everybody's
-BENCH_ONLY = frozenset(
-    {
-        "power.release",
-        "power.motor",
-        "power.reboot",
-        "power.inject",
-        "fw.log",
-        "fw.settle",
-        "esp.send",
-        "esp.flash",
-        "fan.set",
-        "cal.vision.live",
-        "cal.vision.measure",
-        "cal.vision.still",
-        *(v.name for v in CAL_ROWS if v.type == "calrun" and not v.stop),
-    }
-)
-assert BENCH_ONLY <= {v.name for v in _ROWS}, sorted(
-    BENCH_ONLY - {v.name for v in _ROWS}
-)  # (a name that matches no row guards nothing)
+# a row a hold of scope `motion` refuses states `scope="bench"`: powering down, flashing (fw, esp), calibrating, zeroing, restoring, injecting; a stop
+# (calrun.job.stop) and the reads stay everybody's
 VERBS = VerbTable(
     tuple(
         replace(
             v,
             needs_device=v.needs_device or v.type in NEEDS_DEVICE_TYPES,
-            scope="bench" if v.name in BENCH_ONLY else v.scope,
         )
         for v in _ROWS
     ),

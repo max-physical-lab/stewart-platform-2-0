@@ -8,7 +8,7 @@ import time
 from typing import Any, cast
 
 import numpy as np
-from hwc.serve.lease import Lease
+from hwc.serve.control.lease import Lease
 
 from host.contract.verbtable import VERBS
 

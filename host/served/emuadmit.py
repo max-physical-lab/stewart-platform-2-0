@@ -7,17 +7,16 @@ from __future__ import annotations
 
 from hwc.serve.verbs import EMU
 from host.contract.verbtable import VERBS as verbs
-from hwc.serve.control.admission import ACTED
 
 
 def admit(live, msg) -> bool | str:
-    """After the common admission (host/session/policy.py admit_common): True (queue it) or ACTED (a pause: done); ValueError: refused (why)."""
+    """After the common admission (host/session/policy.py admit_common): True (queue it) or "acted" (a pause: done); ValueError: refused (why)."""
     clock, key = live.session.clock, live.policy.key(msg)
     if key in live.policy.pausing:
         if not isinstance(msg.get("on"), bool):
             raise ValueError("on is true or false")
         clock.pause(msg["on"])
-        return ACTED
+        return "acted"
     if clock.scale > 0:
         return True
     if key not in verbs.taken(EMU):

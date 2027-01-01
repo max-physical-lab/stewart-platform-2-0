@@ -8,7 +8,6 @@ the two hubs' `sha` side by side. Imports no simulator (tests/test_real_no_sim_i
 
 from __future__ import annotations
 
-from host.session.holding import HOLDS as holding
 from hwc.serve.control import bench as benchctl
 from host.session.holding import HOLDS
 import asyncio
@@ -230,7 +229,7 @@ def handler(
         out = json.loads(resp.text or "{}")
         out["build"] = BUILD  # what the pages this process serves are stamped with (web/shared/fresh.js)
         out["hold"] = (
-            holding.shown()
+            HOLDS.shown()
         )  # the bench's hold changes while the hub runs: read now, never from hwc's once-built facts (#1088)
         if loop := loop_info(live()):
             out["loop"] = loop

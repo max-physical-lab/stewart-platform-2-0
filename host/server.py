@@ -24,7 +24,6 @@ DNS-rebound one), an Origin of its own, and a peer on loopback or on the allow-l
 from __future__ import annotations
 
 from host.session.policy import new_lease
-from hwc.serve.control import lease as leases
 import asyncio
 import logging
 import json
@@ -79,9 +78,8 @@ def config(spec: machsel.MachineSpec, opening: Opening | None = None) -> Config:
         return last[0]
 
     # max_msg: a legs.start trajectory (60 s at DT 0.005, ~650 kB) is past hwc's 64 KiB default
-    lease = new_lease(verbs.policy_for(spec.kind))
-    cfg = Config(build=build, lease=lease, policy=lease.policy, allow_hint=ALLOW_HINT, max_msg=4 * 2**20)
-    cfg.on_page = leases.on_page(cfg.lease)
+    lease = new_lease(verbs.policy_for(spec.kind), kind=spec.kind)
+    cfg = Config(build=build, lease=lease, allow_hint=ALLOW_HINT, max_msg=4 * 2**20)
     return cfg
 
 

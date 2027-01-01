@@ -174,7 +174,7 @@ def test_the_next_holders_own_start_is_not_ended_by_the_hold_before_it(monkeypat
     assert _sent(live) is None
     benchctl.watch_hold(live)
     go = live.session.host.mode
-    assert isinstance(go, Go) and go.cut is None and live.idle.hold_id == "job-2"
+    assert isinstance(go, Go) and go.cut is None and live.lease.seen.id == "job-2"
 
 
 def test_an_idle_park_under_a_hold_that_came_and_was_let_go_is_tried_again_not_pinned(monkeypatch, tmp_path):
