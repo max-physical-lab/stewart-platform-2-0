@@ -2,7 +2,7 @@
 
 It reads what the camera saw and nothing else, in this order:
 
-1. The rail (host/base/tracking.py rail_score): one contact is a dropped ball, and the run has failed whatever else it did.
+1. The rail (host/base/ballscore.py rail_score): one contact is a dropped ball, and the run has failed whatever else it did.
 2. Void: neither passed nor failed. The camera had the ball for less than SEEN_MIN of the time (up to the contact, where there is one: a ball that
    ran off unseen is not a verdict on the law), the program did not run to its end or did not ask what the level is to ask (a push not made, or one
    whose speed was so far off that its end does not tell the level's: host/base/ballmarks.py), or the ball never came to rest at
@@ -22,7 +22,7 @@ from numpy.typing import ArrayLike
 
 from control.balltests import CENTRE, SEEN_MIN, START_S, Program
 
-from . import ballmarks, tracking
+from . import ballmarks, ballscore
 from .steady import SPARE_MAX, shake, travel
 
 BEFORE_S = 0.5  # s before a contact in which the data is asked what went wrong (a ball crosses half the plate in it), and in which frames are counted
@@ -53,7 +53,7 @@ def judge(
     out: dict[str, Any] = {"test": p.test, "seed": p.seed, "ok": False, "void": None, "secs": round(secs, 2)}
     if not started:
         return {**out, **_not_started(xy, ended)}
-    rail = tracking.rail_score(t, xy)
+    rail = ballscore.rail_score(t, xy)
     until = secs if rail["first_s"] is None else rail["first_s"]
     share = _seen(t, until)
     asked = ballmarks.read(p, t, xy, np.asarray(pushed, float).reshape(-1, 3))
@@ -134,7 +134,7 @@ def _seen(t: np.ndarray, until: float) -> float:
     if until <= 0:
         return 1.0 if len(t) else 0.0
     gaps = np.diff(np.concatenate([[0.0], t[t <= until], [until]]))
-    return 1.0 - float(gaps[gaps > tracking.BALL_GAP_S + 1e-9].sum()) / until
+    return 1.0 - float(gaps[gaps > ballscore.BALL_GAP_S + 1e-9].sum()) / until
 
 
 def _failed(p: Program, fails: list[dict[str, Any]], camera: tuple[ArrayLike, float] | None) -> dict[str, Any]:
@@ -155,7 +155,7 @@ def _thin(camera: tuple[ArrayLike, float] | None, since: float, by: float) -> st
     due = (ends - starts) * fps
     got = np.searchsorted(t, ends, side="right") - np.searchsorted(t, starts, side="right")
     k = int((due - got).argmax())
-    if due[k] - got[k] <= tracking.BALL_GAP_S * fps:
+    if due[k] - got[k] <= ballscore.BALL_GAP_S * fps:
         return None
     return f"the camera gave {got[k]} of {due[k]:.0f} frames in the {ends[k] - starts[k]:.1f} s to {ends[k]:.1f} s"
 
@@ -205,7 +205,7 @@ def _blame(f: dict[str, Any]) -> Iterator[str]:
         yield f", at {f['speed_mm_s']} mm/s"
     if "told_s" in f:
         yield f"; {ballmarks.ordered(f)}"
-    if f["unseen_s"] > tracking.BALL_GAP_S:
+    if f["unseen_s"] > ballscore.BALL_GAP_S:
         yield f"; the camera had lost the ball for {f['unseen_s']:g} s"
     if "tilt_deg" in f:
         cap = f["cap_deg"]

@@ -9,7 +9,7 @@ import re
 import textwrap
 from typing import Any
 
-from host.base import tracking
+from host.base import ballscore, tracking
 from host.contract import verbs
 from host.tools.routetable import ROUTES
 
@@ -151,7 +151,7 @@ def help_with_generators(sp: argparse.ArgumentParser) -> None:
 # the verbs whose own result carries a score, by (type, action), and its fields (host/base/tracking.py): a motion's, or a Balance trial's ball
 SCORED: dict[tuple[str, str | None], str] = {
     **dict.fromkeys((("move", None), ("stream", None), ("script", None)), tracking.HELP),
-    ("mode", None): tracking.BALL_HELP
+    ("mode", None): ballscore.BALL_HELP
     + " `recorded.tracking.track_mm` beside it is the plate's own score (its distance from its setpoint); the ball's distance is `score.ball_mm`.",
 }
 SCORE_POINTER = "What the fields of result.score mean: `--help --full`."
@@ -176,7 +176,7 @@ def about(row, full: bool) -> dict:
     lines = row.summary.split("\n")  # (a summary with lines keeps them in its own --help; the listing takes the first)
     score = SCORED.get((row.type, row.action))
     pointer = (
-        tracking.BALL_SHORT if row.type == "mode" else SCORE_POINTER
+        ballscore.BALL_SHORT if row.type == "mode" else SCORE_POINTER
     )  # (a ball trial is judged by these: plain --help names them)
     epilog = score if full or not score else pointer
     about: dict[str, Any] = {**listed(row, full), "description": row.summary}

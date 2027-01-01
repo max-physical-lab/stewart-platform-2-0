@@ -41,7 +41,7 @@ LET_GO_MM = 20.0  # past the point it is thrown through: there at the latest
 EASY = 1.3  # times the speed asked: a ball up to so fast on its run-up is not braked
 HELD_MM, HELD_S = 1.0, 0.2  # a ball on its run-up that has not come this much farther for this long is held
 HELD_JERK = 600.0  # mm/s³: how fast the plate then leans more, until it goes
-OUT_MM = 115.0  # mm from the plate's centre: 5 inside the rail (host/base/tracking.py RAIL_MM), for the ball's error from the way
+OUT_MM = 115.0  # mm from the plate's centre: 5 inside the rail (host/base/ballscore.py RAIL_MM), for the ball's error from the way
 SPLITS_DEG = (15.0, 30.0, 45.0, 60.0, 75.0)  # θ: how `onward` shares the bounds between the axes
 
 

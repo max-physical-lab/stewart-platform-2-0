@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Any
 
-SCORE_KEEPS = (  # of a tracking score (host/base/tracking.py): the plate's, or the ball's
+SCORE_KEEPS = (  # of a motion's score (host/base/tracking.py) or the ball's (host/base/ballscore.py)
     "measured",
     "why",
     "secs",

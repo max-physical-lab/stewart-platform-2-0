@@ -8,7 +8,7 @@ commands cannot be judged there.
 
 A case is where a REAL trial's ball lay when Balance started; a seed moves it by about a millimetre and draws the ball anew. A row a trial, then one a case:
   ok      the trial ran its time and the ball ended it at rest inside the score's tolerance
-  settle  s from the start to when the ball was inside it for good (host/base/tracking.py ball_score)
+  settle  s from the start to when the ball was inside it for good (host/base/ballscore.py ball_score)
   rms max mm from the target, from the first time the ball was inside the tolerance (the whole trial when it never was)
   tilt    deg, the steepest the plate was told to lean
   sway    deg the plate leans about its mean over the last SWAY_S s before the ball is put down (95th percentile), and hz how often: a held
@@ -38,7 +38,7 @@ from bench.ballrun import ended_at
 from core import paths
 from evals.agentbench.hub import Hub, free_port
 from host.base.rigdata import PARK_POSE
-from host.base.tracking import ball_score
+from host.base.ballscore import ball_score
 from host.contract.verbtable import BALANCE_TRIAL_S
 from host.safety.ladder import loop_health
 from host.served.runbundle import tape_file
