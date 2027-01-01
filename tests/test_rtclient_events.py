@@ -12,7 +12,8 @@ from host.base.clock import Clock
 from host.link.calmodel import IDENTITY
 from host.base.eventlog import EventLog
 from host.rtclient.env import Binary
-from host.rtclient.machine import FAULT_TEXT_ROWS, RtMachine
+from host.rtclient.eventrows import FAULT_TEXT_ROWS
+from host.rtclient.machine import RtMachine
 from tests.rtstub import rt_machine
 from tests.test_rtclient_health import health_frame
 

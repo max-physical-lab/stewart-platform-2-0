@@ -5,7 +5,6 @@ from __future__ import annotations
 import contextlib
 import logging
 import math
-from collections import deque
 from dataclasses import replace
 import threading
 import time
@@ -15,28 +14,28 @@ from typing import Any, NamedTuple
 
 import numpy as np
 
-from core import cpuuse, paths
+from core import paths
 from kin.tilt import TiltCone
 from hwc.ops import jsonlog
-from host.base import stallctx
 from host.base.rate import HOST_HZ
 from host.link import stopnote, wire
 from host.link.calmodel import Calib
 from host.base.clock import HOLD_MAX, Clock
 from host.base.fwcfg import const
 from host.base.eventlog import EventLog
-from host.link.linkwatch import LinkWatch
-from host.base.linkvocab import FanState, LinkError, MpwrState, Status, Unanswered, board_refusal
+from host.base.linkvocab import LinkError, MpwrState, Status, Unanswered, board_refusal
 from hwc.serve.refused import Refused
 from host.machine import espaux, espota
 from host.machine.machine import DiagRefused, check_enable, enable_held_refusal
 from host.sense.imumount import RANGE as IM_RANGE
-from host.machine.silence import HostSilence, current as silence_current, of as silence_of
+from host.machine.silence import HostSilence
 
 from .auxlink import DaemonAuxLink
 from .conn import RtClient, RtDaemonProcess, RtError, RtRpcRefused
 from .env import Binary
-from .protocol import ENGINE_COUNTS, GYRO_STATES, LINK_COUNTS, PROTOCOL, TapeSample, Telemetry, resume_params
+from .eventrows import EventRows, measured
+from .health import HealthFeed
+from .protocol import ENGINE_COUNTS, LINK_COUNTS, PROTOCOL, TapeSample, Telemetry, resume_params
 from .rises import Rises
 
 _DEFAULT_TTL_S = 0.05
@@ -67,9 +66,6 @@ def open_telemetry_s(rate_hz: float, clock: Clock) -> float:
 # s that close() waits for the outcome of its stop: sp2-daemon tells it within its reply timeout (0.5 s, REPLY_TIMEOUT_S in
 # serial_handshake.rs) of the write, which follows the Stop within a tick and a serial pass (#1303)
 CLOSE_STOP_S = 1.0
-FAULT_TEXT_ROWS = 16  # fault_text rows per state: a fault text the G474 keeps rewriting is not a flood
-# the HEALTH frames health() keeps: the G474 sends 10 Hz, so about 7 minutes
-HEALTH_KEEP = 4096
 
 
 def _cfg_patch(calib: Calib, q_ref: tuple[float | None, ...] | None = None) -> dict[str, Any]:
@@ -180,21 +176,13 @@ class RtMachine:
         # (Telemetry.relabels), so the keeper (host/safety/lastpose.py), which samples the reads and then the count, never follows a
         # relabelled read its count has not reached. `_jumps_last`: the most it has read (under `_jumps_lock`: never back), for a call with no
         # frame. A daemon counts from 0, so this machine opens one daemon only (`_opened`): a relink builds a new machine and a new keeper, which
-        # judges the reference file (host/served/relink.py -> Session.opened). `_relabels_seen`: the last frame's per-leg counts, for the
-        # turn_jump line
+        # judges the reference file (host/served/relink.py -> Session.opened)
         self._jumps_last, self._jumps_lock, self._opened = 0, threading.Lock(), False
-        self._relabels_seen: tuple[tuple[int, ...], tuple[float, ...]] | None = None
         # the last motion in hand the daemon abandoned and the watchdog has not taken yet (`motion_abandoned` events, #1525: take_abandon)
         self._abandoned: Abandon | None = None
         self._abandon_lock = threading.Lock()
         # the board state the G474's last STATUS said while the link was up (telemetry `board_state`): a lost link's fault names it (`to_status`)
         self._last_said: str | None = None
-        # the board state the last `board_state` event told, kept across connections: the daemon
-        # tells the first STATUS of each connection, so a reconnect into the same state is no change (#1546)
-        self._board_state_seen: str | None = None
-        # the fault text the last `board_state` event carried, and the fault_text rows the current state has written
-        self._fault_text_seen: str | None = None
-        self._fault_text_rows = 0
         # a loss was logged and no connection has come up since: the daemon's failed attempts are the reconnect's (`reconnect_failed`, #1544)
         self._reconnecting = False
         self.link: Any = DaemonAuxLink(
@@ -204,19 +192,8 @@ class RtMachine:
             lambda: self.lost,
             lambda: self.stats.get("jitter_max_ms"),
         )
-        # the G474's HEALTH frames, decoded by sp2-daemon ("health" events, `_on_health`): (host s, HealthMsg), oldest first, for health() and
-        # host_silence(); logged by LinkWatch (host/link/linkwatch.py)
-        # (host s, HealthMsg); the host s is None while untimed: no link offset yet
-        self._health_rx: deque[tuple[float | None, Any]] = deque(maxlen=HEALTH_KEEP)
-        # the daemon's own drop counts, told with each HEALTH frame (#1675): snapshots its telemetry ring had no room for,
-        # and certified tube targets dropped for want of room; 0 until a frame tells them, shown in `stats` and logged on each rise
-        self.daemon_telem_dropped = 0
-        self.daemon_tube_overflow = 0
-        self._health_lock = threading.Lock()
-        self._health = LinkWatch(self.log)
-        self._thermal = cpuuse.thermal()  # read as each daemon stall arrives: the level then
-        # a held silence of the link reader asks for the machine's picture here (`thread_hold`), as StallWatch asks its snapshot (#1272)
-        self._snapshot = stallctx.Snapshot(self._stall_context)
+        # the G474's HEALTH frames, decoded by sp2-daemon ("health" events), and the rows of the events that change nothing here
+        self._health, self._rows = HealthFeed(self.log, self.clock), EventRows(self.log)
         # the stop outcomes heard (`stop_outcome`, #1303): close() waits for the one of its own stop before the daemon ends
         self._stops = threading.Condition()
         self._stops_heard = 0
@@ -231,8 +208,7 @@ class RtMachine:
         ref = self._ref_sent = self._ref(self.calib)
         cfg = _calib_to_daemon_config(self.calib, self._link_timeout, ref, self.adoptable)
         # a connection's HEALTH is its own: the last connection's is not this machine's state (host_silence)
-        with self._health_lock:
-            self._health_rx.clear()
+        self._health.clear()
         self._link_off, self._link_unknown, self._untimed, self._heard = None, False, 0, None
         self._rises.clear()
         try:
@@ -437,8 +413,8 @@ class RtMachine:
             return {
                 **unmeasured,
                 **unknown,
-                "telem_dropped": self.daemon_telem_dropped,
-                "tube_overflow": self.daemon_tube_overflow,
+                "telem_dropped": self._health.daemon_telem_dropped,
+                "tube_overflow": self._health.daemon_tube_overflow,
             }
         # A telemetry without its counter block says None for each count, so the frame shows the gap instead of losing the keys.
         link: dict[str, Any] = s.link if s.link is not None else dict.fromkeys(("max_gap", *LINK_COUNTS))
@@ -458,8 +434,8 @@ class RtMachine:
             "jitter_p50_ms": s.jitter_p50_ms,
             "jitter_p99_ms": s.jitter_p99_ms,
             "jitter_max_ms": s.jitter_max_ms,
-            "telem_dropped": self.daemon_telem_dropped,
-            "tube_overflow": self.daemon_tube_overflow,
+            "telem_dropped": self._health.daemon_telem_dropped,
+            "tube_overflow": self._health.daemon_tube_overflow,
         }
 
     def hear(self, meter: Any) -> None:
@@ -828,22 +804,16 @@ class RtMachine:
         return self._motor_supply
 
     def current_health(self) -> tuple[float, Any] | None:
-        """The last HEALTH, while it is fresh: it arrived within HEALTH_STALE_S of the host's link time (host/machine/silence.py). None: none has
-        come, or the last is stale (the G474 has stopped reporting), so nothing is measured from it."""
-        with self._health_lock:
-            last = [self._health_rx[-1]] if self._health_rx else []
-        return silence_current(last, self.clock.now())
+        """The last HEALTH while it is fresh (HealthFeed.current)."""
+        return self._health.current()
 
     def host_silence(self) -> HostSilence | None:
-        """The host's silence as the last fresh HEALTH says (host/machine/silence.py); None: no fresh HEALTH, so it is not measured."""
-        last = self.current_health()
-        return silence_of([last] if last is not None else [])
+        """The host's silence as the last fresh HEALTH says; None: not measured (HealthFeed.silence)."""
+        return self._health.silence()
 
     def health(self) -> list[tuple[float | None, Any]]:
-        """The HEALTH frames the daemon forwarded, (host s, HealthMsg), oldest first (the last HEALTH_KEEP); [] until one has come since open.
-        A frame that came before any telemetry has a None time (untimed: no age, so no delta and no silence; its ambiguity still holds, #1346)."""
-        with self._health_lock:
-            return list(self._health_rx)
+        """The HEALTH frames the daemon forwarded since open, (host s, HealthMsg), oldest first (HealthFeed.all)."""
+        return self._health.all()
 
     def motion_hold(self) -> int | None:
         """The host-silence hold the G474's last fresh HEALTH says is live (its count); None: none, or not measured (SC3, #1199). The daemon
@@ -880,88 +850,13 @@ class RtMachine:
             # the loss reason belongs to link_state alone: a frame sampled before the loss can land after its report
             self.rx = self.host_time(snap.link_s)
             self._last_said = snap.board_state or self._last_said
-        self._log_relabels(snap)
+        self._rows.relabels(snap)
         if self.telemetry_cb is not None:
             self.telemetry_cb(snap)
-
-    def _log_relabels(self, snap: Telemetry) -> None:
-        """A leg whose relabel count moved since the last frame is logged `turn_jump`: its read now, and the read the last frame carried (`was`: up to one telemetry period before the relabel, the read the last frame carried)."""
-        seen, self._relabels_seen = self._relabels_seen, (tuple(snap.relabels), tuple(snap.q_read))
-        if seen is None:
-            return
-        legs = [i for i, (a, b) in enumerate(zip(seen[0], snap.relabels, strict=True)) if b != a]
-        if legs:
-            self.log.add(
-                "turn_jump",
-                legs=legs,
-                was=[round(float(seen[1][i]), 4) for i in legs],
-                q=[round(float(snap.q_read[i]), 4) for i in legs],
-            )
 
     def _handle_tape(self, samples: list[TapeSample]) -> None:
         if self.on_tape_cb is not None:
             self.on_tape_cb(samples)
-
-    def _daemon_counts(self, ev: dict[str, Any]) -> None:
-        """A HEALTH frame's daemon drop counts (#1675): kept on the machine beside the HealthMsg they ride, never inside it, shown in `stats`
-        (the frame's host.link), and said in the log once for the frame on which a count rose, with its cause: a drop seen, not only counted."""
-        for key, attr, cause in (
-            ("telem_dropped", "daemon_telem_dropped", "the daemon's telemetry ring had no room for a snapshot"),
-            ("tube_overflow", "daemon_tube_overflow", "the daemon's tube chain had no room for a certified target"),
-        ):
-            told = ev.get(key)
-            if isinstance(told, int) and not isinstance(told, bool):
-                was = getattr(self, attr)
-                setattr(self, attr, told)
-                if told > was:
-                    self.log.add(f"rt_{key}", cause=cause, total=told, new=told - was)
-
-    def _on_health(self, ev: dict[str, Any]) -> None:
-        """A decoded HEALTH frame from sp2-daemon: its fields are the HealthMsg fields the log keeps (host/link/linkwatch.py `row`); lists come
-        as JSON arrays and are read as tuples, the fan and motor tails as their states. A frame the host cannot read is logged, never dropped
-        silently. The frame is kept for health(), current_health() and host_silence().
-
-        Its host time is the daemon's receipt on link time (`rx_link_s`: the serial read that carried the frame, on the clock the telemetry's
-        `link_s` is stamped with) mapped onto the host clock with the link offset (`_link_off`, the mapping the clock theta takes), so it lands
-        on the host clock on SIM as on REAL. A frame the ring or the socket held reads as old as it waited, never as the current state (#1420).
-        A frame with no receipt (`rx_s`) is logged and refused; its daemon drop counts are still taken first (`_daemon_counts`), so a refused
-        frame does not hide a drop (#1675). A frame whose link receipt is missing or not finite, or that arrives before any
-        telemetry has set the offset, is kept untimed (None): its named legs hold at any age, and it measures no silence (#1346)."""
-        self._daemon_counts(ev)
-        rx = ev.get("rx_s")
-        if not isinstance(rx, (int, float)) or isinstance(rx, bool) or not math.isfinite(rx):
-            self.log.add("linkwatch_error", where="rt_health", error=f"no usable rx_s in a health frame: {rx!r}")
-            return
-        rx_link = ev.get("rx_link_s")
-        # no telemetry since open: no offset maps this receipt, so its host time is unknown (None). The frame is kept untimed (#1346 Boss ruling):
-        # its named legs hold at any age (the ambiguity is latched board state), its delta is None (only a timed, fresh HEALTH gives one), and it
-        # measures no silence (silence.current)
-        stamp = (
-            rx_link + self._link_off
-            if self._link_off is not None
-            and isinstance(rx_link, (int, float))
-            and not isinstance(rx_link, bool)
-            and math.isfinite(rx_link)
-            else None
-        )
-        fields: dict[str, Any] = {
-            k: tuple(v) if isinstance(v, list) else v
-            for k, v in ev.items()
-            if k not in ("event", "rx_s", "rx_link_s", "telem_dropped", "tube_overflow")
-        }
-        try:
-            if isinstance(fields.get("fan"), dict):
-                fields["fan"] = FanState(**fields["fan"])
-            if isinstance(fields.get("mpwr"), dict):
-                fields["mpwr"] = MpwrState(**fields["mpwr"])
-            msg = wire.HealthMsg(**fields)
-        except TypeError as e:
-            self.log.add("linkwatch_error", where="rt_health", error=repr(e))
-            return
-        if stamp is not None:
-            self._health.on_health(stamp, msg)
-        with self._health_lock:
-            self._health_rx.append((stamp, msg))
 
     def _on_link_state(self, up: bool, reason: str, lost: bool = False) -> None:
         """The daemon's link to the board came up or went down (`link_state`). `lost`: the down report that ends a connection, the loss the
@@ -973,7 +868,7 @@ class RtMachine:
         if not up:
             self.board_fault = None
         else:
-            self._health.connected()  # the first HEALTH of a connection is a boot report (linkwatch.LinkWatch.connected)
+            self._health.connected()
         if lost:
             self.log.add("lost", why=reason or "link down", was=self._last_said)
         elif not up and self._reconnecting:
@@ -986,12 +881,12 @@ class RtMachine:
         kind, reason = ev.get("event"), str(ev.get("reason", ""))
         # the events whose whole handling is one method of the event (the rest read a field or two here)
         whole = {
-            "health": self._on_health,
+            "health": lambda e: self._health.take(e, self._link_off),
             "stop_outcome": self._on_stop_outcome,
             "motion_abandoned": self._on_abandoned,
-            "tube_exit": self._on_tube_exit,
-            "gyro_blind": self._on_gyro_blind,
-            "board_state": self._on_board_state,
+            "tube_exit": self._rows.tube_exit,
+            "gyro_blind": self._rows.gyro_blind,
+            "board_state": self._rows.board_state,
             "follow_diag": self._health.on_diag,
         }
         if (on := whole.get(str(kind))) is not None:
@@ -999,7 +894,7 @@ class RtMachine:
         elif kind == "link_state":
             self._on_link_state(bool(ev.get("up", False)), reason, bool(ev.get("lost", False)))
         elif kind in ("thread_stall", "thread_hold", "process_stall"):
-            self._on_watch(kind, ev)
+            self._rows.watch(kind, ev)
         elif kind == "motor_supply":
             on = ev.get("on")
             self._motor_supply = ("on" if on else "off") if isinstance(on, bool) else None
@@ -1012,7 +907,7 @@ class RtMachine:
             setattr(self, "last_trip" if kind == "trip" else "_link_lost", msg)
             self.log.add(f"rt_{kind}", reason=msg)
         elif isinstance(kind, str) and kind.startswith("raw_"):
-            self._on_raw_event(kind, ev)
+            self._rows.raw(kind, ev)
         else:
             self._on_unlisted_event(kind, ev)
 
@@ -1044,157 +939,11 @@ class RtMachine:
             self._abandoned = got
         self.log.add("motion_abandoned", why=got.why, mode=got.mode, traj_id=got.traj_id)
 
-    def _on_board_state(self, ev: dict[str, Any]) -> None:
-        """The daemon's `board_state` (sp2-daemon `BoardState`, #1546): a state change is a `state` row (`state`, `was`, `drives`, `fault`) and
-        restarts the count of this state's `fault_text` rows. The same state with a fault text other than the last one told is a `fault_text`
-        row (`state`, `fault`), at most FAULT_TEXT_ROWS per state. The daemon reports a state the host last told as the same, so a reconnect
-        into the state the board was in writes nothing."""
-        state = str(ev["state"])
-        fault = None if ev.get("fault") is None else str(ev["fault"])
-        if state != self._board_state_seen:
-            drives = [str(d) for d in ev.get("drives") or []]
-            self.log.add("state", state=state, was=self._board_state_seen, drives=drives, fault=fault)
-            self._board_state_seen = state
-            self._fault_text_rows = 0
-        elif fault and fault != self._fault_text_seen and self._fault_text_rows < FAULT_TEXT_ROWS:
-            self._fault_text_rows += 1
-            self.log.add("fault_text", state=state, fault=fault)
-        self._fault_text_seen = fault
-
-    def _on_tube_exit(self, ev: dict[str, Any]) -> None:
-        """The daemon's pose filter left the tube of certified stream targets (sp2-core `Tube::observe`, #1539): the stream the host certified
-        was not followed within the certificate's error ball (space/error.py `ERR`). One row per excursion, with the pose it stood at and its
-        distance (mm, the ball metric) from the chain; the frame's `tube_exits` counts every tick outside."""
-        self.log.add(
-            "rt_tube_exit",
-            pose=[float(v) for v in ev.get("pose") or []],
-            dist_mm=float(ev.get("dist_mm", float("nan"))),
-        )
-
-    def _on_gyro_blind(self, ev: dict[str, Any]) -> None:
-        """The daemon's moving-gyro alarm, driven, has been blind for longer than a gap and its refill (sp2-core `GyroAlarm::last_blind`, #1617):
-        told once per blind, with the cause (`GYRO_STATES`, by the telemetry's code), the daemon's link time it began and how long it had lasted. While
-        it lasts the frame's `gyro_state` says the same."""
-        state = ev.get("state")
-        cause = (
-            GYRO_STATES[state]
-            if isinstance(state, int) and not isinstance(state, bool) and 0 <= state < len(GYRO_STATES)
-            else f"unknown gyro state {state}"
-        )
-        self.log.add(
-            "gyro_blind",
-            cause=cause,
-            since_link_s=ev.get("since_link_s"),
-            blind_s=ev.get("blind_s"),
-        )
-
     def take_abandon(self) -> Abandon | None:
         """The last abandon the daemon reported that has not been taken, once; None: none since the last take."""
         with self._abandon_lock:
             why, self._abandoned = self._abandoned, None
         return why
-
-    def _on_raw_event(self, kind: str, ev: dict[str, Any]) -> None:
-        """The daemon's raw link log (rtcore rawlog.rs): a segment's anchor, silence and its end, records dropped, a log that stopped. Every
-        `raw_` event is logged; one this host does not know is logged as unlisted, never dropped (rule 13)."""
-        if kind == "raw_segment":
-            self._on_raw_segment(ev)
-        elif kind in ("raw_silent", "raw_resumed"):
-            self._on_raw_quiet(kind, ev)
-        elif kind == "raw_dropped":
-            self.log.add("raw_dropped", dropped=self._measured(ev.get("dropped"), int))
-        elif kind == "raw_failed":
-            self.log.add(
-                "raw_failed",
-                errors=self._measured(ev.get("errors"), int),
-                dropped=self._measured(ev.get("dropped"), int),
-                reason=str(ev.get("reason") or "no reason given"),
-            )
-        else:
-            self._on_unlisted_event(kind, ev)
-
-    def _on_raw_segment(self, ev: dict[str, Any]) -> None:
-        """The daemon opened raw segment `segment` (rtcore rawlog.rs). Its anchor is the `clock` line `wall_time` maps by (host/base/eventlog.py,
-        #1067): the daemon's link time at that instant (`link_t`, the raw records' clock) and this log's own (`t`, every other row's), read back
-        from the monotonic clock the two processes share. On REAL each process starts its own link time, seconds apart (#1892). An anchor with a
-        null field (the link clock unreadable) is logged as an error, not guessed: a link time without its wall clock maps to nothing (rule 13)."""
-        fields = ("t", "wall", "mono", "scale")
-        if any(ev.get(k) is None for k in fields):
-            missing = [k for k in fields if ev.get(k) is None]
-            self.log.add("raw_segment_untimed", segment=ev.get("segment"), missing=missing)
-            return
-        self.log.add(
-            "clock",
-            t=round(self.log.clock.now() - (time.monotonic() - float(ev["mono"])) * float(ev["scale"]), 6),
-            link_t=float(ev["t"]),
-            wall=float(ev["wall"]),
-            mono=float(ev["mono"]),
-            scale=float(ev["scale"]),
-            segment=int(ev["segment"]),
-        )
-
-    def _on_raw_quiet(self, kind: str, ev: dict[str, Any]) -> None:
-        """The daemon's raw log went silent with the link up (`raw_silent`: no bytes for a minute, rtcore rawlog.rs QuietWatch) or took
-        bytes again (`raw_resumed`). Logged: a raw log that stops growing is a recording that is not being kept (#1319)."""
-        if kind == "raw_silent":
-            self.log.add("raw_silent", for_s=self._measured(ev.get("for_s"), float))
-        else:
-            self.log.add("raw_resumed")
-
-    @staticmethod
-    def _measured[T](value: object, kind: Callable[[Any], T]) -> T | None:
-        """The daemon's field converted, or None where it sent none: a value the daemon did not measure is never 0 (rule 13)."""
-        return None if value is None else kind(value)
-
-    def _on_watch(self, kind: str, ev: dict[str, Any]) -> None:
-        """The events of the daemon's watch thread (link_watch.rs): a silence of its link reader, or a run gap of the whole daemon."""
-        if kind == "process_stall":
-            self._on_run_gap(ev)
-        else:
-            self._on_link_silence(kind, ev)
-
-    def _on_link_silence(self, kind: Any, ev: dict[str, Any]) -> None:
-        """A silence of the daemon's link reader (link_watch.rs, #1272). `thread_hold` is its hold cut: the picture of the machine is asked
-        for, as StallWatch asks its snapshot, and the hold is logged with the phase the reader was in. `thread_stall` is logged: `ms` is
-        exact; `open` marks the report at 1 s of a silence still going, its closing report follows at its end. A field the daemon did
-        not send is None: `core_wait_ms` where the kernel does not give it, and `phase` where the watch never held the silence."""
-        thread = str(ev.get("thread", ""))
-        if kind == "thread_hold":
-            # False where a picture was taken less than EVERY_S ago: logged, so the skip is not silent (rule 13)
-            picture = self._snapshot.take(thread)
-            self.log.add("thread_hold", thread=thread, phase=ev.get("phase"), picture=picture)
-            return
-        phase = ev.get("phase")
-        self.log.add(
-            "thread_stall",
-            thread=thread,
-            ms=self._measured(ev.get("ms"), float),
-            open=self._measured(ev.get("open"), bool),
-            blind_ms=self._measured(ev.get("blind_ms"), float),
-            majflt=self._measured(ev.get("majflt"), int),
-            csw=self._measured(ev.get("csw"), int),
-            core_wait_ms=self._measured(ev.get("core_wait_ms"), float),
-            stacks={thread: [] if phase is None else [str(phase)]},
-            thermal=self._thermal(),
-        )
-
-    def _on_run_gap(self, ev: dict[str, Any]) -> None:
-        """A run gap of the daemon (link_watch.rs RunGap, #1303): its watch thread woke `ms` late. That thread is not the RT tick (which runs
-        the Mach time-constraint class on macOS, SCHED_FIFO on Linux, and may have run), so this is no "whole process not run": it is logged as
-        `process_stall` with `who="rust"`, and the
-        link-stall metric counts it apart from the hub's own run gaps (host/analysis/linkstall.py DAEMON). `core_wait_ms` near `ms`:
-        the machine's other load held it off. A field the daemon did not send is None, never 0.
-        Not observed on the RT path: the hub process's own run gaps (host/base/stallwatch.py). The hub
-        still carries Stop, the pose stream, power and the lease there, but RtRunner starts no StallWatch."""
-        self.log.add(
-            "process_stall",
-            who="rust",
-            ms=self._measured(ev.get("ms"), float),
-            majflt=self._measured(ev.get("majflt"), int),
-            csw=self._measured(ev.get("csw"), int),
-            core_wait_ms=self._measured(ev.get("core_wait_ms"), float),
-            thermal=self._thermal(),
-        )
 
     def _on_unlisted_event(self, kind: Any, ev: dict[str, Any]) -> None:
         """Events `handle_event` does not route. `config_reply` is the daemon's steady CONFIG outcome (no client waits on it);
@@ -1210,7 +959,7 @@ class RtMachine:
         elif kind == "reply_unmatched":
             self.log.add("rt_reply_unmatched", id=ev.get("id"), ok=ev.get("ok"), text=str(ev.get("text", "")))
         elif kind in ("telemetry_dropped", "tape_dropped", "events_dropped"):
-            dropped = self._measured(ev.get("dropped"), int)
+            dropped = measured(ev.get("dropped"), int)
             self.log.add(f"rt_{kind}", dropped=dropped)
             if kind == "tape_dropped" and isinstance(dropped, int):
                 self.tape_dropped = dropped  # (RtRunner counts these as ticks a recording lacks, #1528)
@@ -1218,8 +967,4 @@ class RtMachine:
                 # the lost event may be the link_state that cleared the loss: the snapshot judges the link again
                 self._link_lost = None
         else:
-            self.log.add("rt_event_unknown", event=str(kind))
-
-    def _stall_context(self, **fields: Any) -> None:
-        """The picture a held silence asked for (host/base/stallctx.py Snapshot): logged as `stall_context`, from the snapshot's thread."""
-        self.log.add("stall_context", **fields)
+            self._rows.unknown(kind)
