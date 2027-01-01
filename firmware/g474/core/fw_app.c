@@ -132,7 +132,7 @@ void fw_app_aux_rx(fw_app *a, double now, const uint8_t *p, size_t n, uint32_t u
 
 /* the host's line for the ESP: "" when it went out, else why not */
 static const char *aux_send(fw_app *a, const char *body) {
-    if (!a->io.aux_write) return "no ESP link on this machine";
+    if (!FW_ESP || !a->io.aux_write) return "no ESP link on this machine";
     if (!*body) return "an empty line";
     for (const char *c = body; *c; c++)
         if (*c < 0x20 || *c > 0x7E || *c == '$' || *c == '*') return "a line body is printable ASCII without $ or *";

@@ -19,6 +19,7 @@ import numpy as np
 import pytest
 
 from host.emu import lib as c
+from host.emu.plants import CrudePlant
 from host.emu.world import FACTORY, World
 from tests.conftest import cold_clocks
 from tests.g474c.appworld import q32, us
@@ -45,7 +46,7 @@ def canon(x):
 def run(events, seconds, seed=3, every=25, pattern=None, wire=False, c_world=None, machine="stewart"):
     """events: (t, kind, arg…): power, stream (1/0), amp, silent (1/0: the host stops sending), block (leg, 1/0), mute / unmute (leg),
     trip (leg: its stall guard fires), supply (1/0:
-    the drives' supply switched), reboot (leg), disable (leg: its enable lost behind the firmware's back), held_disable (the same while the core holds it), restart (leg: its
+    the drives' supply switched), cycle (leg: that drive's supply off and on), reboot (leg), disable (leg: its enable lost behind the firmware's back), held_disable (the same while the core holds it), restart (leg: its
     supply cut, its 0x31 at 0 where its shaft stands). `c_world`: another World over the same (tests/test_g474c_app.py: the whole app
     over bytes, `wire` quantizing the host's frames as the USB frame does). -> (world, answers to the power commands, states and faults
     seen, digest)."""
@@ -80,6 +81,8 @@ def run(events, seconds, seed=3, every=25, pattern=None, wire=False, c_world=Non
                 amp = arg[0]
             elif kind == "supply":
                 w.motor(bool(arg[0]))
+            elif kind == "cycle":
+                w.motor(True, legs=[arg[0]])
             elif kind == "reboot":
                 answers.append("" if w.fw.reboot(p.t, arg[0]) else w.fw.err)
                 w.emit()
@@ -278,48 +281,83 @@ def test_the_other_patterns(pattern, golden):
 
 
 # ---- the pan-tilt gimbal (firmware/g474/machines/gimbal): the same core and scenarios, two drives, two gears ----
-def gimbal(events, seconds, **kw):
-    return run(events, seconds, machine="gimbal", **kw)
+GEARS = np.array([6.0, 4.0])  # pan 6:1, tilt 4:1: the machine's, stated apart from its header so the plant cannot follow a wrong one
+BOOT = 3.5  # s: with no supply switch every boot waits 3 s from a drive's first answer
+# what the boot must have written over a drive that holds none of it: SR_CLOSE, 1600 mA, 16 subdivisions, holding 50 %, no ack frames
+WANT = {0x82: b"\x04", 0x83: b"\x06\x40", 0x84: b"\x10", 0x9B: b"\x04", 0x8C: b"\x00\x00"}
 
 
-def supplied_then_wired(wired_at):
-    """The drives' supply comes on with the controller already powered; the host wires it `wired_at` s later."""
+def gimbal_world(abs0, cal, theta0, clocks):
+    fw = c.FwC(0.0, machine_name="gimbal")
+    theta = theta0 / np.array(fw.machine.ratio) * GEARS
+    regs = [{**FACTORY, (0x84, None): b"\x08", (0x9B, None): b"\x02"} for _ in GEARS]
+    return World(abs0, cal, theta, clocks, fw=fw, regs=regs, plant=lambda log: CrudePlant(abs0, clocks, theta, log, ratio=GEARS))
+
+
+def gimbal_start(wired=True):
     clocks = cold_clocks(3)
     abs0, cal, theta0 = cal_and_start(clocks, np.random.default_rng(3), "gimbal")
-    w = World(abs0, None, theta0, clocks, fw=c.FwC(0.0, machine_name="gimbal"))
-    w.motor(True)
-    while w.p.t < wired_at:
+    return gimbal_world(abs0, cal if wired else None, theta0, clocks), cal
+
+
+def go(w, until):
+    while w.p.t < until:
         w.step()
-    w.fw.set_cal(cal.abs_zero, cal.land)
-    while w.p.t < wired_at + 4.0:
-        w.step()
-    return w
+
+
+def gimbal(events, seconds):
+    """`run` on the gimbal, its events counted from the end of the boot."""
+    return run([(t + BOOT, *e) for t, *e in events], seconds + BOOT, machine="gimbal", c_world=gimbal_world)
+
+
+def f3_offs(w):
+    return [x for x in w.sent if x[2] == 0xF3]
 
 
 def assert_provisioned(w):
     assert w.snap()["booted"] == 2, w.snap()["fault"]
-    for regs in w.regs:  # SR_CLOSE, 1600 mA, ack mode off; no PID write: the factory's values stay
-        assert (regs[(0x82, None)], regs[(0x83, None)], regs[(0x8C, None)]) == (b"\x04", b"\x06\x40", b"\x00\x00")
-        assert (regs[(0x96, 0)], regs[(0x96, 1)]) == (FACTORY[(0x96, 0)], FACTORY[(0x96, 1)])
+    for regs in w.regs:
+        assert {code: regs[(code, None)] for code in WANT} == WANT
+        assert (regs[(0x96, 0)], regs[(0x96, 1)]) == (FACTORY[(0x96, 0)], FACTORY[(0x96, 1)])  # no PID write
 
 
 def test_gimbal_waits_out_a_power_up_before_it_writes_a_setting():
     """Wired while its drives answer 0x3A = 0 and are still starting: nothing written then would be kept."""
-    w = supplied_then_wired(0.97)
+    w, cal = gimbal_start(wired=False)
+    w.motor(True)
+    go(w, 0.97)
+    w.fw.set_cal(cal.abs_zero, cal.land)
+    go(w, 5.5)
     assert_provisioned(w)
     assert w.snap()["state"] == "off", w.snap()["fault"]
 
 
-def test_gimbal_drives_dark_at_boot_are_rebooted_after_their_power_up():
-    events = [(0.0, "supply", 1), (1.2, "reboot", 0), (1.2, "reboot", 1), (4.8, "power", "enable")]
-    w, answers, seen, _ = gimbal(events, 5.5)
-    assert any("no reply" in f for f in seen) and answers == ["", "", ""]
+def test_gimbal_drives_powered_with_the_controller_are_provisioned_without_a_fault():
+    w, _ = gimbal_start()
+    w.motor(True)
+    go(w, 5.0)
     assert_provisioned(w)
-    assert w.snap()["state"] == "on", w.snap()["fault"]
+    assert w.snap()["state"] == "off" and not w.snap()["fault"], w.snap()["fault"]
+
+
+def test_gimbal_drives_holding_across_a_controller_reset_are_not_disabled():
+    w, _ = gimbal_start()
+    for dv in w.p.drives:
+        dv.enabled = True
+    go(w, 4.0)
+    assert "enabled at power-up" in w.snap()["fault"] and not f3_offs(w) and all(dv.enabled for dv in w.p.drives)
+
+
+def test_gimbal_a_drive_that_lost_its_supply_is_disabled_again_at_its_reboot():
+    w, answers, seen, _ = run(
+        [(3.8, "cycle", 1), (5.5, "reboot", 1)], 10.0, machine="gimbal", c_world=gimbal_world
+    )
+    assert any("no reply" in f for f in seen) and not any("enabled at reboot" in f for f in seen), seen
+    assert answers == [""] and w.snap()["booted"] == 2 and not w.p.drives[1].enabled
 
 
 def test_gimbal_both_axes_arrive_at_their_own_output_angles():
-    # the stream ends at 1.75 s, where the path 0.05 (1 - cos 4 pi t) is at its far end and at rest
+    # the stream ends 1.75 s after the boot (5.25 s), where the path 0.05 (1 - cos 4 pi t) is at its far end and at rest
     w, answers, seen, _ = gimbal([(0.2, "power", "enable"), (0.45, "stream", 1), (1.75, "stream", 0)], 2.6)
     assert answers == [""] and "fault" not in seen and all(w.snap()["locked"])
     assert np.allclose(w.p.cranks(), w.asked, atol=np.radians(0.2)), (w.p.cranks(), w.asked)
@@ -349,4 +387,3 @@ def test_gimbal_stop_then_release():
 def test_gimbal_a_drive_that_fails_faults_the_machine(event, words):
     _, _, seen, _ = gimbal([(0.2, "power", "enable"), (0.44, "amp", 0.3), (0.45, "stream", 1), (0.9, *event)], 2.0)
     assert any(words in f for f in seen), seen
-

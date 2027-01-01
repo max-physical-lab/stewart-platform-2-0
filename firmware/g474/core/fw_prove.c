@@ -1,7 +1,7 @@
 /* The check stroke of an Enable (#341): a drive that took its F3 1 can come up unable to hold a slow move (once in about sixty Enables one leg of six, on, untripped,
  * its position reads right), and in the cases on record its next F3 0 and F3 1 brought it back. So before the machine is `on` every leg goes a small way out and back, slowly enough that such a
  * drive is left behind, and each position read on the way is held against the target.
- *   the move   every crank FW_PROVE_DEG toward the middle of its range and back to where it stood when the Enable came, along 16 u^2 (1-u)^2 (at rest at both ends and at
+ *   the move   every crank FW_PROVE_DEG_OF in FW_PROVE_WAY_OF's direction and back to where it stood when the Enable came, along 16 u^2 (1-u)^2 (at rest at both ends and at
  *              the turn): the host sends the angles of that moment until it hears `on` and after.
  *   behind     more than FW_PROVE_LAG at any read: that leg's drive alone is disabled and enabled again (fw_power.c fw_reenable_legs), the others holding, and the stroke starts
  *              over for all from there (it still ends where the Enable found them), FW_PROVE_TRIES times in one Enable. After those the Enable ends in a follow fault of that
@@ -39,7 +39,7 @@ void fw_prove_start(fw_t *f) {
         double at = f->cfg.sign[i] * l->target / f->cfg.ratio[i] + l->c;
         if (!f->pv_tries) l->pv_home = at;
         l->pv_off = at - l->pv_home;
-        l->pv_way = (l->pv_home > (lo + hi) / 2 ? -FW_PROVE_DEG_OF(i) : FW_PROVE_DEG_OF(i)) * DEG;
+        l->pv_way = FW_PROVE_WAY_OF(i, l->pv_home, lo, hi) * FW_PROVE_DEG_OF(i) * DEG;
     }
     f->en_mask = f->pv_late = 0;
     f->pv_s = 0.0;

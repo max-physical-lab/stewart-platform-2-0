@@ -299,7 +299,7 @@ void fw_got_pos(fw_t *f, int leg, double r, double t);
 void fw_got_trip(fw_t *f, int leg, bool tripped);
 void fw_got_en(fw_t *f, int leg, bool enabled);
 void fw_zero_here(fw_t *f, int leg);
-unsigned fw_moving_legs(const fw_t *f, unsigned mask); /* legs in mask whose last speed is above FW_REST (fw_power.c) */
+unsigned fw_moving_legs(const fw_t *f, unsigned mask); /* legs in mask whose last speed is above FW_REST_OF (fw_power.c) */
 void fw_reenable_legs(fw_t *f, double now, unsigned mask); /* F3 0, F3 1, the zero and the check stroke for the legs in mask, the others holding (fw_power.c) */
 bool fw_proving(const fw_t *f);                        /* the check stroke of an Enable is under way (fw_prove.c) */
 void fw_prove_start(fw_t *f);

@@ -7,7 +7,7 @@
  *            calibration's landing window) -> 0x92 there: the drive's origin. Then off once every drive has one.
  * The boot first asks every drive 0x3A, before any write that could move it, and
  * provisions it: the version, then 0x8C (ack mode off: a drive in the factory's ack mode answers each F5 with frames
- * nobody asked for), 0x82, 0x83, 0x96, 0x95, each read back and written only if it differs, and 0x4A / 0x01 after the
+ * nobody asked for), 0x82, 0x83, 0x84 and 0x9B or 0x96 (by machine), 0x95, each read back and written only if it differs, and 0x4A / 0x01 after the
  * stall and silence settings. Every write's answer is checked: a refused one is a fault, never a machine that runs on
  * settings it does not have. A drive found enabled (the G474 reset under it, not the power) is not written and not
  * zeroed: it is adopted, braked to rest where it stands (F7: no F5, its command coordinates are unknown), its q relative to that pose, and the boot ends in fault.
@@ -26,8 +26,11 @@
 #include "fw_core.h"
 #include "fw_log.h"
 
-enum { B_ENQ, B_VER, B_ACK, B_MODE, B_CUR, B_PID0, B_PID1, B_REACH, B_STALLQ, B_STALL, B_SILENCE, B_SYNC, B_AUTO, B_ORIGIN, B_ADOPT };
+enum { B_ENQ, B_VER, B_ACK, B_MODE, B_CUR, B_SUB, B_HOLD, B_PID0, B_PID1, B_REACH, B_STALLQ, B_STALL, B_SILENCE, B_SYNC, B_AUTO, B_ORIGIN, B_ADOPT };
 static const uint8_t FULL[] = {B_ENQ, B_VER, B_ACK, B_MODE, B_CUR,
+#if FW_SUBDIV
+    B_SUB, B_HOLD,
+#endif
 #if FW_PID_WRITE
     B_PID0, B_PID1,
 #endif
@@ -40,6 +43,10 @@ static const cfgstep CFG[] = {
     [B_ACK] = {0x8C, -1, 2, {0, 0}, 3, {0x8C, 0, 0}},
     [B_MODE] = {0x82, -1, 1, {FW_WORKMODE}, 2, {0x82, FW_WORKMODE}},
     [B_CUR] = {0x83, -1, 2, {0, 0}, 4, {0x83, 0, 0, 0}}, /* (the current is the leg's: cfg_of) */
+#if FW_SUBDIV
+    [B_SUB] = {0x84, -1, 1, {FW_SUBDIV}, 2, {0x84, FW_SUBDIV}},
+    [B_HOLD] = {0x9B, -1, 1, {FW_HOLD_CUR}, 2, {0x9B, FW_HOLD_CUR}},
+#endif
 #if FW_PID_WRITE
     [B_PID0] = {0x96, 0, 4, {FW_KP >> 8, FW_KP & 255, 0, 0}, 6, {0x96, 0, FW_KP >> 8, FW_KP & 255, 0, 0}},
     [B_PID1] = {0x96, 1, 4, {0, 0, 0, 0}, 6, {0x96, 1, 0, 0, 0, 0}},
@@ -112,6 +119,8 @@ static void boot_step(fw_t *f, int i) {
     }
 }
 
+static void adopt(fw_t *f, int i);
+
 /* POWER reboot of leg i (fw_power.c checked it is disabled and has no crank angle): its boot from the 0x3A, only its drive is
  * asked, nothing else is touched. The origin is the residue plus the whole turn nearest the leg's q_ref (the angle it had before
  * its drive went silent, or a CONFIG's), else the CONFIG's turns (fw_turn.c). A request already out for it is waited out by the leg's
@@ -140,6 +149,9 @@ void fw_boot_restart(fw_t *f, int i) {
 /* when a powering-up drive's wait ends (fw_cfg.h): FW_UP_READY after it first said enabled; one that answers and has not said so, FW_UP_HEARD after its
  * first answer; one that has not answered, at its up_by (its boot then asks it: its misses are the no-reply fault, its first answer starts the wait) */
 double fw_up_end(const fw_leg *l) {
+#if !FW_SUPPLY_SWITCH
+    return isnan(l->up_heard) ? l->up_by : l->up_heard + FW_MPWR_UP_S; /* (fw_boot_start) */
+#endif
     if (!isnan(l->up_en)) return l->up_en + FW_UP_READY;
     if (!isnan(l->up_heard)) return l->up_heard + FW_UP_HEARD;
     return l->up_by;
@@ -167,6 +179,7 @@ static void drive_off(fw_t *f, int i) {
 /* a fresh drive answered its 0x3A (`enabled`): its times are kept; true while its power-up is still waited out (asked again FW_UP_POLL later, nothing written) */
 static bool up_waits(fw_t *f, int i, bool enabled) {
     fw_leg *l = &f->leg[i];
+    if (!FW_SUPPLY_SWITCH && isnan(l->up_heard) && !enabled) f->fresh_mask |= 1u << i;
     if (isnan(l->up_heard)) l->up_heard = f->now;
     l->enabled = enabled;
     if (enabled && isnan(l->up_en)) l->up_en = f->now; /* its power-up runs on FW_UP_READY from here (fw_cfg.h: what is written before its end is undone) */
@@ -178,11 +191,25 @@ static bool up_waits(fw_t *f, int i, bool enabled) {
 
 void fw_up_given_up(fw_t *f, int i) {
     fw_ping_given_up(f, i); /* (the request is consumed; no miss, no fault: an unpowered or still starting drive is expected to be silent) */
+    if (!FW_SUPPLY_SWITCH && f->leg[i].up && isnan(f->leg[i].up_heard)) f->fresh_mask |= 1u << i;
     if (f->leg[i].up && f->now >= fw_up_end(&f->leg[i])) up_over(f, i, false); /* silent at the end: its boot's own 0x3A is asked next, and its misses are the no-reply fault */
 }
 
 void fw_boot_start(fw_t *f) {
     f->boot_sent = true;
+#if !FW_SUPPLY_SWITCH
+    /* nobody says when a drive got its supply, so every boot waits: nothing is written to a drive until FW_MPWR_UP_S after its first
+     * answer. A drive that misses a poll before it, or answers disabled first, is fresh (full provisioning). One that answers every
+     * poll, enabled from the first, is holding across a controller reset: adopted, never disabled. (A drive powered with the
+     * controller is silent for 0.9 s, which is how the two are told apart.) */
+    f->up_at = f->now;
+    for (int i = 0; i < FW_N; i++) {
+        fw_leg *l = &f->leg[i];
+        l->up = true;
+        l->up_heard = l->up_en = NAN;
+        l->up_by = f->now + FW_BOOT_UP_S;
+    }
+#endif
     for (int i = 0; i < FW_N; i++) boot_step(f, i);
 }
 
@@ -454,7 +481,8 @@ void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {
         if (!l->up) return; /* (its wait ended while this was out) */
         if (up_waits(f, i, r->val != 0)) return; /* still powering up: asked again, nothing written */
         up_over(f, i, l->enabled);
-        if (l->enabled) drive_off(f, i); /* its power-up state: disabled first (then the boot from its 0x3A, which must read 0) */
+        if (l->enabled && !FW_SUPPLY_SWITCH && !(f->fresh_mask >> i & 1)) adopt(f, i);
+        else if (l->enabled) drive_off(f, i); /* its power-up state: disabled first (then the boot from its 0x3A, which must read 0) */
         else next_step(f, i, 1); /* disabled at the end of the wait: this was its B_ENQ's answer */
     } else if (kind == RQ_STALL_RD) { /* already so: no write (C4) */
         bool same = r->body[0] == FW_STALL_ON && ((r->body[1] << 8) | r->body[2]) == FW_STALL_TIME &&
@@ -473,9 +501,6 @@ void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {
         double a = (double)(((r->val % FW_ABS_AXIS) + FW_ABS_AXIS) % FW_ABS_AXIS) / (FW_ABS_AXIS / FW_TWO_PI);
         origin(f, i, a, tr);
     } else if (kind == RQ_CFG && s == B_ENQ) {
-        /* with no supply switch the core cannot know when a drive got its supply: a disabled one may still be starting, and drops what
-         * is written to it, so it is waited out. An enabled one is not: it may be holding the load across a controller reset */
-        if (!FW_SUPPLY_SWITCH && !r->val) f->fresh_mask |= 1u << i;
         if ((f->fresh_mask >> i & 1) && isnan(l->up_heard) && up_waits(f, i, r->val != 0)) return; /* a fresh drive's first answer, after its
             * wait for one had ended (it came up later): its power-up runs from about here, and is waited out before anything is written (fw_cfg.h) */
         l->enabled = r->val != 0;
