@@ -164,7 +164,7 @@ pub fn channel(refused: Arc<AtomicU64>) -> (Beat, Stream) {
     )
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 #[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 mod tests {
     use super::*;

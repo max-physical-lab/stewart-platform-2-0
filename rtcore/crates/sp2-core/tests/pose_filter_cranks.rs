@@ -1,5 +1,6 @@
 //! The pose filter's crank check: the board's own reading of what the filter sends, over the step and over the stop after it
 //! (max-physical-lab/stewart-platform-2-0#1515). The rig is the symmetric toy one: its gain passes the fixed 0.50 deg/mm within ~25 mm of its reach edge.
+#![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used)]
 
 use sp2_core::AXES;

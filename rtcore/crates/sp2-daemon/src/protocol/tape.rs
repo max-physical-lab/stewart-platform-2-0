@@ -59,7 +59,7 @@ pub fn decode_fast_target(payload: &[u8]) -> Option<([f64; AXES], f64)> {
     Some((arr, ttl_s))
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::*;

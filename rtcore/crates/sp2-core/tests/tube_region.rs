@@ -1,6 +1,7 @@
 //! A balance is certified as a region, the whole tilt cone about the ball's pivot, not only as a chain of targets (`engine/region.rs`, #1888): the filter
 //! follows it at once, and the region ends with its stream, not while its targets pause (`region_ends.rs`). On two REAL balance streams and
 //! sweeps of the whole cone.
+#![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used)]
 
 use sp2_core::ZERO_POSE;

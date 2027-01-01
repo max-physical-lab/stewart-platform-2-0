@@ -1,6 +1,7 @@
 //! The engine's two times (#1309): a tick has a protocol time `t` (what the board differences: the pose filter, the guards, the TARGET tag)
 //! and a link time `link_t` (the plant's clock: a stream's TTL, the host-stall check, the clock a STATUS sample is mapped on). At a link
 //! scale other than 1, and while the emulator holds link time, the two differ; each judgement must read its own.
+#![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used)]
 
 use std::f64::consts::TAU;

@@ -1,4 +1,4 @@
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 use super::super::*;
 use super::common::*;
 use crate::machine::stewart::region::TiltRegion;
@@ -33,7 +33,7 @@ fn braking_engine() -> (ControlEngine, f64, u16, [f64; AXES], [f64; AXES]) {
         q0: q_zero,
         v0,
         t0: t,
-        dur: 0.4,
+        dur: [0.4; AXES],
     };
     eng.trim.cur = Some(cur0);
     eng.trim.cal = Some(cur0);

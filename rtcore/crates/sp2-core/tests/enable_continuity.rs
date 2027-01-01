@@ -10,6 +10,7 @@
 //! Measured (job 33563, the numbers of the cells below): the engine's first target is the pose it holds from then on, equal to the first ON read to
 //! 1e-5 deg, and every target after it is the same: no step at ON, 0.0 deg/s^2 at every creep, every number of Off frames and every tick the
 //! creep stops at, against the board's 5000. A step like the Python runner's would read in the thousands; 100 deg/s^2 is the bound here.
+#![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::f64::consts::TAU;

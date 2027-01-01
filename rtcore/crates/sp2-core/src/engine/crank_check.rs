@@ -686,5 +686,5 @@ fn next_hist(prior: &Hist, q: [f64; AXES], dt: f64) -> Hist {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 mod tests;

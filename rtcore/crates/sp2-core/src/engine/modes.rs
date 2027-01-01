@@ -36,7 +36,7 @@ pub enum ControlMode {
         q0: [f64; AXES],
         v0: [f64; AXES],
         t0: f64,
-        dur: f64,
+        dur: [f64; AXES],
     },
     /// A finished crank brake: holds the brake's final cranks exactly, in crank space. Ending the brake
     /// into `Hold{FK(q)}` would re-solve IK on the next tick and step by the FK->IK round-trip residual,

@@ -79,7 +79,7 @@ pub fn settle(
     (Some(out), if any_v { Some(v1) } else { None })
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 mod tests {
     use super::*;
 

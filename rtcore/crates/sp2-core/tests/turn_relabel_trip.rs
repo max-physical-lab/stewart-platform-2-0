@@ -1,6 +1,7 @@
 //! A whole-turn read step with the drives on trips the engine (#1282): the drives stop, and the trip is what the host
 //! doubts the pose on. The judge itself is pinned in `safety/turnjump.rs`; these drive the engine through it, the way
 //! the daemon does: a STATUS frame per tick, the plant following the commands it sends.
+#![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::f64::consts::TAU;

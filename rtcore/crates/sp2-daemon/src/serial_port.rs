@@ -232,14 +232,14 @@ impl Drop for PortFd {
 /// Test support: a pty pair a test plays a board on. `master` is the board's end, `slave` the port's end, kept open so the tty holds what the
 /// board writes before the port is opened, and `path` the name `PortFd::open` takes. Raw from the start, as a board's port is: a cooked pty
 /// echoes what the board writes back to it, mangled (ECHOCTL).
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 pub(crate) struct TestPty {
     pub master: RawFd,
     pub slave: RawFd,
     pub path: String,
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 impl TestPty {
     #[allow(clippy::expect_used)]
     pub(crate) fn open() -> Self {
@@ -296,7 +296,7 @@ impl TestPty {
 /// Test support: what the tty behind `fd` holds in its input queue, waiting (up to 2 s) until it holds `want`. A Linux pty hands a master's
 /// write to the line discipline from a worker, so bytes written just before an open may not be held yet: a test that means "the port holds
 /// these at the open" waits for it here (#1487; without the wait the #1484 handshake test failed 3 of 40 runs on Linux, job 33442).
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 pub(crate) fn held_after(fd: RawFd, want: usize) -> usize {
     let deadline = Instant::now() + Duration::from_secs(2);
     loop {
@@ -316,7 +316,7 @@ pub(crate) fn held_after(fd: RawFd, want: usize) -> usize {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::*;

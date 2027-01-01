@@ -22,6 +22,7 @@ use sp2_core::fw_cfg::RISE;
 use sp2_core::wire::*;
 
 use crate::health_ring::DropOldestRing;
+#[cfg(machine = "stewart")]
 use crate::imu_range::{ImuRange, write_ask};
 use crate::link_clock::LinkTime;
 use crate::link_stats::{LinkStats, acked, missed_between};
@@ -178,6 +179,7 @@ pub struct SerialChannels {
     pub ipc_rx: Consumer<IpcToSerial>,
     pub rt_tx: EventTx<SerialToRt>,
     /// The plate IMU's lines for the moving-gyro alarm (`sp2_core::machine::stewart::gyro`). A full ring loses samples; the alarm sees that as a gap.
+    #[cfg(machine = "stewart")]
     pub imu_tx: EventTx<sp2_core::machine::stewart::ImuFeed>,
     pub event_tx: EventTx<IpcEvent>,
     /// HEALTH frames at 10 Hz: a ring of their own, so they cannot displace the events on `event_tx`. Full, it drops its oldest frame.
@@ -442,6 +444,7 @@ fn pump_connected(
     // (the handshake's, by the caller).
     let (mut status_seq, mut status_at) = (None, link.now());
     let mut counted = (dec.statuses, dec.bad);
+    #[cfg(machine = "stewart")]
     let mut imu_range = ImuRange::new();
     let mut st = ConnState {
         pending: HashMap::new(),
@@ -557,6 +560,7 @@ fn pump_connected(
                             }
                             other => other,
                         };
+                        #[cfg(machine = "stewart")]
                         if let WireMsg::AuxLine(a) = &msg {
                             imu_range.heard(&a.text, elapsed_s(origin));
                         }
@@ -587,6 +591,7 @@ fn pump_connected(
             fail_pending(&mut st.pending, &mut ch.event_tx, &why);
             return Ended::Lost(why);
         }
+        #[cfg(machine = "stewart")]
         if imu_range.due(now)
             && let Err(why) = write_ask(port, seq)
         {
@@ -610,7 +615,7 @@ fn unanswered_enable(st: &ConnState, now: f64) -> bool {
         .is_some_and(|(_, deadline)| now >= *deadline)
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 mod freshness_tests {
     use super::*;
 
@@ -651,7 +656,7 @@ mod freshness_tests {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 #[allow(clippy::unwrap_used, clippy::panic)]
 pub(crate) mod offline_tests {
     use super::*;

@@ -1,6 +1,7 @@
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 use super::super::*;
 use super::common::*;
+use crate::tag_grid::A_G;
 
 /// A moving trajectory braked by a Hold: the engine mid-plan, `raw_vel` past one guard tick,
 /// then braked into `CrankBrake`. Returns the engine still braking.

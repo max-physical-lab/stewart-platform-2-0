@@ -265,7 +265,7 @@ fn promote_platform(
     Ok("default scheduler class (no promotion on this platform)".to_string())
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 mod tests {
     use super::*;
 

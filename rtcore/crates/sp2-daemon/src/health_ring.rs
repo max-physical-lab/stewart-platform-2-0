@@ -50,7 +50,7 @@ impl<T> DropOldestRing<T> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 mod tests {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicU64, Ordering};

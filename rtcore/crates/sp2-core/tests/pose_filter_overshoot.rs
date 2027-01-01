@@ -4,6 +4,7 @@
 //! The targets are the ones `host/safety/wallgate.py` walked against the wall; nothing downstream checks the 1.5 mm margins of what the filter
 //! sends (`command_pose` only checks geometric reach). The invariant is therefore the filter's own: it plans its stopping envelope under the
 //! acceleration the crank budget allows the moving axes, and a brake sheds under that same limit, so what it can shed is what it planned to.
+#![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use sp2_core::AXES;

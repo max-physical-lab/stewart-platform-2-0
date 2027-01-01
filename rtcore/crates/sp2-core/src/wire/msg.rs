@@ -432,7 +432,7 @@ pub enum WireMsg {
     FollowDiag(Box<FollowDiag>),
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 mod tests {
     use super::*;
     use crate::wire::{Decoder, WireMsg};

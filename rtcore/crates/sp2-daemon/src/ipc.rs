@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 
 use rtrb::{Consumer, Producer};
 use sp2_core::engine::EngineCmd;
-use sp2_core::machine::stewart::kin::CrankIK;
+use sp2_core::machine::Kinematics;
 
 use crate::client_out::{ClientOut, OUT_QUEUE_BYTES};
 use crate::diag::warn;
@@ -61,8 +61,8 @@ struct AnchorCursor {
 }
 
 pub struct IpcChannels {
-    /// The crank model the trajectory load is judged on (`CrankIK::first_unreachable`), the one the engine drives.
-    pub ik: CrankIK,
+    /// The kinematics the trajectory load is judged on (`first_unreachable`), the one the engine drives.
+    pub ik: Kinematics,
     /// The engine's tick rate (Hz): the grid a loaded trajectory is judged on.
     pub rate_hz: f64,
     pub cmd_tx: EventTx<RtCommand>,
@@ -415,35 +415,42 @@ fn handle_client_frame(
 }
 
 #[cfg(test)]
+#[allow(clippy::expect_used)]
+/// IpcChannels whose far ends nobody holds: every ring is empty and stays so; only the two drop counters are the test's to move.
+fn quiet_channels() -> IpcChannels {
+    let events_refused = Arc::new(AtomicU64::new(0));
+    IpcChannels {
+        #[cfg(machine = "stewart")]
+        ik: crate::machine::symmetric_ik(),
+        #[cfg(machine = "gimbal")]
+        ik: Kinematics::new([-10.0; sp2_core::AXES], [10.0; sp2_core::AXES]).expect("a travel"),
+        rate_hz: 800.0,
+        cmd_tx: EventTx::new(rtrb::RingBuffer::new(1).0, Arc::clone(&events_refused)),
+        traj_tx: rtrb::RingBuffer::new(1).0,
+        traj_recycle_rx: rtrb::RingBuffer::new(1).1,
+        upload: Upload::None,
+        serial_tx: EventTx::new(rtrb::RingBuffer::new(1).0, Arc::clone(&events_refused)),
+        telem_rx: rtrb::RingBuffer::new(1).1,
+        tape_rx: rtrb::RingBuffer::new(1).1,
+        tape_dropped: Arc::new(AtomicU64::new(0)),
+        telem_dropped: Arc::new(AtomicU64::new(0)),
+        tube_overflow: Arc::new(AtomicU64::new(0)),
+        events_refused: Arc::clone(&events_refused),
+        ser_event_rx: rtrb::RingBuffer::new(1).1,
+        health_rx: Arc::new(DropOldestRing::new(1, Arc::default())),
+        rt_event_rx: rtrb::RingBuffer::new(1).1,
+        watch_event_rx: rtrb::RingBuffer::new(1).1,
+        raw_anchors: Arc::new(AnchorLog::default()),
+    }
+}
+
+#[cfg(all(test, machine = "stewart"))]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::*;
     use rtrb::RingBuffer;
 
-    /// IpcChannels whose far ends nobody holds: every ring is empty and stays so; only the two drop counters are the test's to move.
-    pub(super) fn quiet_channels() -> IpcChannels {
-        let events_refused = Arc::new(AtomicU64::new(0));
-        IpcChannels {
-            ik: crate::rig::symmetric_ik(),
-            rate_hz: 800.0,
-            cmd_tx: EventTx::new(RingBuffer::new(1).0, Arc::clone(&events_refused)),
-            traj_tx: RingBuffer::new(1).0,
-            traj_recycle_rx: RingBuffer::new(1).1,
-            upload: Upload::None,
-            serial_tx: EventTx::new(RingBuffer::new(1).0, Arc::clone(&events_refused)),
-            telem_rx: RingBuffer::new(1).1,
-            tape_rx: RingBuffer::new(1).1,
-            tape_dropped: Arc::new(AtomicU64::new(0)),
-            telem_dropped: Arc::new(AtomicU64::new(0)),
-            tube_overflow: Arc::new(AtomicU64::new(0)),
-            events_refused: Arc::clone(&events_refused),
-            ser_event_rx: RingBuffer::new(1).1,
-            health_rx: Arc::new(DropOldestRing::new(1, Arc::default())),
-            rt_event_rx: RingBuffer::new(1).1,
-            watch_event_rx: RingBuffer::new(1).1,
-            raw_anchors: Arc::new(AnchorLog::default()),
-        }
-    }
+    pub(super) use super::quiet_channels;
 
     use crate::link_clock::{LinkClock, monotonic_s};
 

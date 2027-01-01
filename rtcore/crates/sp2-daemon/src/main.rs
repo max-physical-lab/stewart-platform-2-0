@@ -211,32 +211,28 @@ fn run(args: &[String]) -> ExitCode {
         }
     };
 
-    let (serial_cfg, lash) = match cfg_file {
-        Some(c) => {
-            let lash = c.build_lash(&ik);
-            let serial_cfg = c.into_serial(device, link_timeout_s);
-            (serial_cfg, lash)
-        }
-        None => (
-            SerialConfig {
-                device,
-                expected_fw: None,
-                addr: core::array::from_fn(|i| i as u8 + 1),
-                sign: [1; AXES],
-                turns: [0; AXES],
-                current: [CURRENT_DEFAULT; AXES],
-                q_ref: None,
-                adoptable: Vec::new(),
-                link_timeout_s,
-            },
-            None,
-        ),
+    #[cfg(machine = "stewart")]
+    let lash = cfg_file.as_ref().and_then(|c| c.build_lash(&ik));
+    let serial_cfg = match cfg_file.as_ref() {
+        Some(c) => c.into_serial(device, link_timeout_s),
+        None => SerialConfig {
+            device,
+            expected_fw: None,
+            addr: core::array::from_fn(|i| i as u8 + 1),
+            sign: [1; AXES],
+            turns: [0; AXES],
+            current: [CURRENT_DEFAULT; AXES],
+            q_ref: None,
+            adoptable: Vec::new(),
+            link_timeout_s,
+        },
     };
 
     let opts = DaemonOptions {
         sock_path,
         serial: serial_cfg,
         ik,
+        #[cfg(machine = "stewart")]
         lash,
         rate_hz,
         clock,
@@ -262,7 +258,7 @@ fn main() -> ExitCode {
     run(&args)
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 mod tests {
     use super::*;
 

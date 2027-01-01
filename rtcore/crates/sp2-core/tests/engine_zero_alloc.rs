@@ -1,5 +1,6 @@
 //! Exhaustive state-machine, safety-trip, and ZERO-ALLOCATION hot-path tests
 //! for `sp2_core::engine::ControlEngine`.
+#![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::alloc::{GlobalAlloc, Layout, System};

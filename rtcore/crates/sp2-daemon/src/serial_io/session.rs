@@ -4,6 +4,7 @@
 use std::collections::{HashMap, HashSet};
 
 use sp2_core::AXES;
+#[cfg(machine = "stewart")]
 use sp2_core::machine::stewart::ImuFeed;
 use sp2_core::wire::*;
 
@@ -167,10 +168,13 @@ pub(crate) fn handle_wire_msg(
             }
         }
         WireMsg::AuxLine(a) => {
-            let imu = sp2_core::imu::parse(&a.text)
-                .and_then(|line| ImuFeed::of(line, rx_link_s.is_finite().then_some(rx_link_s)));
-            if let Some(feed) = imu {
-                let _ = ch.imu_tx.push(feed);
+            #[cfg(machine = "stewart")]
+            {
+                let imu = sp2_core::imu::parse(&a.text)
+                    .and_then(|line| ImuFeed::of(line, rx_link_s.is_finite().then_some(rx_link_s)));
+                if let Some(feed) = imu {
+                    let _ = ch.imu_tx.push(feed);
+                }
             }
             let _ = ch.event_tx.push(IpcEvent::AuxLine {
                 seq: a.seq,
@@ -239,7 +243,7 @@ fn outcome_event(seq: u16, to: ReplyTo, answer: Option<bool>, text: String) -> I
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 mod tests {
     #![allow(clippy::expect_used)]
     use super::*;

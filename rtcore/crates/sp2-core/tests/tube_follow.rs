@@ -6,6 +6,7 @@
 //! own (13.6 mm). `Tube` aims the filter along the chain of certified targets and counts every tick it stands outside; the brake takes the axes
 //! down together. These tests drive the filter through the same stream the harness of #1539 used (120 Hz sample-and-hold of a path with a corner), on
 //! the toy rig, and read the tube's own count and the distance from the host's polyline.
+#![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used)]
 
 use sp2_core::AXES;

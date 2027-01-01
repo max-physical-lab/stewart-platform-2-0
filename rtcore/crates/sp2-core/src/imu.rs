@@ -63,7 +63,7 @@ fn parse_range<'a>(mut it: impl Iterator<Item = &'a str>) -> Option<ImuLine> {
         .map(|dps| ImuLine::GyroRange { dps })
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;

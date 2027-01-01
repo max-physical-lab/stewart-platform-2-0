@@ -1,5 +1,5 @@
 //! The filter in a certified cone (`Tube::in_region`): when it goes straight to its target, how it stops, and where the chain goes on once it is out.
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 use super::*;
 
 /// The filter goes straight to the target only if all four hold; each case is refused by one of them alone, and next to one that is taken.

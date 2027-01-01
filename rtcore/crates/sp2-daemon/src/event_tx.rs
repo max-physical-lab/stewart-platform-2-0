@@ -34,7 +34,7 @@ impl<T> EventTx<T> {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 #[allow(clippy::unwrap_used)]
 mod tests {
     use std::sync::atomic::Ordering;

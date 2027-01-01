@@ -1,7 +1,7 @@
 //! A trim taken whole while the drives are on is not motion (#2048): its step must not be read as a
 //! crank speed by the encoder rate, or the Hold after the invalidation is put off by the step times
 //! the age of the read over the time between reads.
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 use super::super::*;
 use super::common::*;
 use crate::engine::Abandon;
@@ -336,7 +336,7 @@ fn a_trim_drop_while_braking_steps_no_crank_on_the_next_tick() {
         q0: eng.q,
         v0: [0.01; AXES],
         t0: t,
-        dur: 0.4,
+        dur: [0.4; AXES],
     };
     let out = aged_tick(&mut eng, &mut t, &mut seq, q_sim);
     assert_eq!(eng.trim_drops(), 1, "premise: the trim dropped");

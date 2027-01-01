@@ -29,7 +29,7 @@ pub const HOST_HZ: f64 = 800.0;
 /// Protocol version spoken between `sp2-daemon` and the Python hub.
 pub const IPC_PROTOCOL_VERSION: u16 = 1;
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 mod tests {
     use super::*;
 

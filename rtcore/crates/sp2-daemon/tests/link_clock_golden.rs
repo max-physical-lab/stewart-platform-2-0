@@ -1,6 +1,7 @@
 //! The daemon's reader of the host's link clock file agrees with `host/base/clock.py` `Clock.now` on every golden case
 //! (`rtcore/testdata/link_clock_golden.json`). `tests/test_link_clock_golden.py` checks the Python side against the same file.
 
+#![cfg(machine = "stewart")]
 use std::error::Error;
 use std::path::PathBuf;
 

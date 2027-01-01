@@ -108,14 +108,14 @@ fn board_clock(st: Option<&StatusSnapshot>) -> ([f64; AXES], f64, f64) {
     })
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 mod tests {
     use sp2_core::engine::TickInput;
     use sp2_core::wire::BoardState;
 
     use super::super::tests::status;
     use super::*;
-    use crate::rig::symmetric_ik;
+    use crate::machine::symmetric_ik;
 
     #[test]
     fn the_board_clock_is_each_drives_read_time_and_the_statuss_now_and_off_and_nan_with_no_status()

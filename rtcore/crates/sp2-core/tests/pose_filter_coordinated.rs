@@ -6,6 +6,7 @@
 //! inside it of the segment is inside what the certificate was built for. Here the ball is read in pose space (the pose's mm plus rho times the
 //! angles in rad), the rig's rotation centre taken at the pose's origin: a proxy, which is not the space check itself (the real rig's 312 rays,
 //! checked by `Space.first_stop`, are in the commit of #1521).
+#![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used)]
 
 use sp2_core::AXES;

@@ -14,6 +14,7 @@ use sp2_core::engine::{
     Abandon, ControlEngine, ControlMode, EngineCmd, MachineState, StatusSnapshot, TickInput,
     TickOutput, TrajectoryStore,
 };
+#[cfg(machine = "stewart")]
 use sp2_core::machine::stewart::ImuFeed;
 
 use crate::link_clock::{LinkTime, monotonic_s};
@@ -82,6 +83,7 @@ impl StagedTrajectory {
 
 pub struct RtChannels {
     pub serial_rx: Consumer<SerialToRt>,
+    #[cfg(machine = "stewart")]
     pub imu_rx: Consumer<ImuFeed>,
     pub serial_tx: EventTx<RtToSerial>,
     pub cmd_rx: Consumer<RtCommand>,
@@ -132,6 +134,7 @@ fn intake(
 ) -> Option<StopCause> {
     // 1. Drain serial status. Each STATUS frame is judged by the turn judge as it is drained (`judge_arrival`), so a
     // tick that drains several loses none of them; the freshest one is this tick's status.
+    #[cfg(machine = "stewart")]
     while let Ok(feed) = ch.imu_rx.pop() {
         engine.feed_imu(feed);
     }
@@ -455,7 +458,7 @@ pub fn run_rt_thread(
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 mod tests {
     #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
@@ -472,8 +475,8 @@ mod tests {
     use sp2_core::wire::{BoardState, DriveState, QOK_ALL};
 
     use super::{recovery::valid_recovery_lease, *};
+    use crate::machine::symmetric_ik;
     use crate::protocol::IpcEvent;
-    use crate::rig::symmetric_ik;
 
     pub(super) const DT: f64 = 1.0 / 800.0;
 

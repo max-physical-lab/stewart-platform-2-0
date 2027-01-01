@@ -1,5 +1,5 @@
 use super::*;
-#[cfg(test)]
+#[cfg(all(test, machine = "stewart"))]
 use crate::machine::{FILTER_A_MAX, FILTER_GAINS};
 use crate::tag_grid::{A_G, a_cap_at, filter_spacing_window};
 

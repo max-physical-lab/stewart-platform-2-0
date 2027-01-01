@@ -1,5 +1,6 @@
 //! The moving-gyro alarm's numbers are the measurement's (#1617): `design/imu/2026-12-21-gyro-residual/result.json` is their one source, and the
 //! constants in `engine/gyro.rs` are held to it.
+#![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use std::path::PathBuf;

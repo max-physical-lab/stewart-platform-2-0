@@ -4,6 +4,7 @@
 //! stretch of the gyro's stream cut out must leave the alarm blind, not alarming.
 //!
 //! Out of scope by requirement (#1692): a slip turning the plate under the 5 deg threshold; the camera catches those.
+#![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 use std::path::PathBuf;

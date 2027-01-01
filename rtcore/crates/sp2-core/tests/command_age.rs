@@ -1,5 +1,6 @@
 //! The age of the command the plate follows (`TickOutput::aim_age_s`), and the count of the pose streams that ran out (#1876), through the engine:
 //! along the chain of its targets, and straight to the newest one in a balance's certified cone.
+#![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used)]
 
 use sp2_core::AXES;

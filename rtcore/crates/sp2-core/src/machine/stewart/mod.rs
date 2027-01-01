@@ -15,7 +15,7 @@ pub use tube::Tube;
 use crate::AXES;
 use crate::engine::crank_check::CrankMap;
 use crate::fw_cfg::{Q_HI, Q_LO};
-use crate::tag_grid::a_cap_at;
+use crate::tag_grid::{A_G, a_cap_at};
 use kin::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, wrap};
 
 /// The gains of a stream with no region: those near home, not a bound over the motion space.
@@ -58,4 +58,24 @@ impl CrankIK {
         self.forward(q, guess, DEFAULT_FK_TOL, DEFAULT_FK_ITERS)
             .is_ok()
     }
+}
+
+/// No cap beside the budget's: the plate's travel is too short for a crank to reach the jump guard.
+pub const SPEED_MAX: [f64; AXES] = [f64::INFINITY; AXES];
+
+/// Any pose: one out of reach is refused where it is solved.
+pub fn admit_pose(_ik: &Kinematics, pose: [f64; AXES]) -> [f64; AXES] {
+    pose
+}
+
+/// Every crank stops together, the fastest at the spacing-ratio cap, so the board reads at most `A_G` of the brake at any spacing in the window
+/// (`tag_grid`).
+pub fn brake_durations(
+    _ik: &Kinematics,
+    _q0: &[f64; AXES],
+    v0: &[f64; AXES],
+    rho: f64,
+) -> [f64; AXES] {
+    let vmax_deg = v0.iter().map(|v| v.abs().to_degrees()).fold(0.0, f64::max);
+    [vmax_deg / a_cap_at(rho).min(A_G); AXES]
 }

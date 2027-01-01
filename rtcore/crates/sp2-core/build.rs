@@ -1,4 +1,4 @@
-// The firmware's numbers the host mirrors, for the machine this daemon is built for (`SP2_MACHINE`, a directory of firmware/g474/machines/,
+// The firmware's numbers the host mirrors, for the machine this daemon is built for (`SP2_BUILD_MACHINE`, a directory of firmware/g474/machines/,
 // "stewart" when unset): `OUT_DIR/fw_cfg_gen.rs`, included as `sp2_core::fw_cfg`, and `cfg(machine = "..")`.
 //
 // The headers are read by the C compiler: a probe program includes them as the firmware does (the machine's `machine.h` by the include path)
@@ -22,7 +22,6 @@ const WANTED: &[(&str, &str, &str)] = &[
     ("BUSES", "FW_NB", "usize"),
     ("PER_BUS", "FW_PER_BUS", "usize"),
     ("F5_RPM", "FW_F5_RPM", "f64"),
-    ("SUPPLY_SWITCH", "FW_SUPPLY_SWITCH", "bool"),
     ("FAN", "FW_FAN", "bool"),
     ("LIGHT", "FW_LIGHT", "bool"),
     ("ESP", "FW_ESP", "bool"),
@@ -151,10 +150,12 @@ fn probe(source: &str, include: &[PathBuf], out_dir: &std::path::Path) -> Result
 }
 
 fn main() -> Result<(), String> {
-    println!("cargo::rerun-if-env-changed=SP2_MACHINE");
-    let machine = std::env::var("SP2_MACHINE").unwrap_or_else(|_| "stewart".to_string());
+    println!("cargo::rerun-if-env-changed=SP2_BUILD_MACHINE");
+    let machine = std::env::var("SP2_BUILD_MACHINE").unwrap_or_else(|_| "stewart".to_string());
     if !MACHINES.contains(&machine.as_str()) {
-        return Err(format!("SP2_MACHINE = {machine}: not one of {MACHINES:?}"));
+        return Err(format!(
+            "SP2_BUILD_MACHINE = {machine}: not one of {MACHINES:?}"
+        ));
     }
     let names: Vec<String> = MACHINES.iter().map(|m| format!("\"{m}\"")).collect();
     println!(
