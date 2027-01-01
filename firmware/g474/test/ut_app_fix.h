@@ -56,6 +56,8 @@ bool ua_up(int i, uint8_t *body, size_t *len);
 uint16_t ua_rd16(const uint8_t *p);
 uint32_t ua_rd32(const uint8_t *p);
 bool ua_reply_is(int i, uint16_t seq, bool ok, const char *text);
+#if FW_ESP
 void ua_esp_line(double now, uint32_t seq);
+#endif
 
 #endif

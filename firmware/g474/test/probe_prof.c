@@ -2,8 +2,6 @@
  * so the probe is shown to fill the two timing fields and to leave what the core sends as it was. */
 #include <stdio.h>
 #include "fw_cfg.h"
-#if FW_N == 6
-#include <stdio.h>
 
 #include "hal_skip.h"
 
@@ -11,8 +9,6 @@
 
 int ut_failures, ut_checks;
 static double armed_s, arm_at_s;
-#define PROBE_ARMED(t) (armed_s = (t), arm_at_s = pw.now) /* (the machine's time at that call: when the wake was armed, by the compare path, in a tick event) */
-#include "probe_scn.h"
 
 static skip_send snd[FW_N];
 static struct { int leg, f5; double send_at, slot_t, t; skip_why why; } rec[16];
@@ -33,6 +29,10 @@ void prof_skip(int bus, int leg, bool f5, double t, double go, double wire, doub
     }
     nrec++;
 }
+
+#if FW_N == 6
+#define PROBE_ARMED(t) (armed_s = (t), arm_at_s = pw.now) /* (the machine's time at that call: when the wake was armed, by the compare path, in a tick event) */
+#include "probe_scn.h"
 
 int main(void) {
     probe_run r = probe_scenario();

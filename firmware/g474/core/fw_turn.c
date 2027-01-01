@@ -69,7 +69,7 @@ bool fw_restart_seen(fw_t *f, int i, double q, double t) {
     double el = t - l->t_read;
     el = el < 0.0 ? 0.0 : el;
     double d = fabs(q - l->q);
-    bool jump = d > FW_JUMP_MARGIN * FW_SLEW_OF(i) * (el > FW_TICK ? el : FW_TICK) + FW_JUMP_TOL_OF(i); /* any state: a held or driven crank moves no faster than the ceiling */
+    bool jump = d > FW_JUMP_MARGIN * FW_SLEW(i) * (el > FW_TICK ? el : FW_TICK) + FW_JUMP_TOL_OF(i); /* any state: a held or driven crank moves no faster than the ceiling */
     bool drift = f->state == FW_OFF && gave && d > FW_REST_OF(i) * el + FW_JUMP_TOL_OF(i); /* at rest only: OFF */
     if (!jump && !drift) return false;
     char m[144];

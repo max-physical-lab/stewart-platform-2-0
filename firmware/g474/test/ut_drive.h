@@ -53,14 +53,14 @@ static inline void ud_store(udrive *d, int code, int sub, const uint8_t *v, int 
     d->len[code][sub + 1] = n;
 }
 
-/* the shaft of a live drive moves toward its F5 target at most at FW_SLEW (crank rad/s: 16 motor rad per crank rad, 16384 counts a motor
+/* the shaft of a live drive moves toward its F5 target at most at the slew (FW_SLEW, crank rad/s, through the gear; 16384 counts a motor
  * turn) since the last time it was advanced; a frozen drive (scripted pos) does not move. The first call only sets the clock. */
 static inline void ud_track(udrive *d, double now) {
     if (!d->t_seen) { d->t_seen = true; d->t_mv = now; return; }
     double dt = now - d->t_mv;
     d->t_mv = now;
     if (dt <= 0 || d->frozen || d->hung) return;
-    double step = dt * FW_SLEW * 16.0 * (FW_ABS_AXIS / FW_TWO_PI), e = (double)(d->tgt - d->pos);
+    double step = dt * FW_SLEW(0) * FW_RATIO_OF(0) * (FW_ABS_AXIS / FW_TWO_PI), e = (double)(d->tgt - d->pos);
     if (d->trail > 0) e = e > d->trail ? e - d->trail : e < -d->trail ? e + d->trail : 0.0;
     if (d->lag > 0) e *= 1.0 - exp(-dt / d->lag);
     d->pos += (int64_t)llround(e > step ? step : e < -step ? -step : e);

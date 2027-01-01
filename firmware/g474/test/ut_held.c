@@ -162,7 +162,7 @@ static void inject_is_taken_from_on_at_rest_only(void) {
     CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE));
     run_for(0.5);
     CHECK(w.f.state == FW_ON);
-    double q[FW_N] = {0}, step = 0.25 * FW_SLEW * 1.25e-3;
+    double q[FW_N] = {0}, step = 0.25 * FW_SLEW(3) * 1.25e-3;
     for (int k = 0; k < 200; k++) { /* a leg sent away on a ramp: it is moving */
         q[3] = k * step;
         w.f.usb_t = w.now;
