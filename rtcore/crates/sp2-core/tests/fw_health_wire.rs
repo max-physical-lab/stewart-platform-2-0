@@ -5,7 +5,7 @@
 use std::path::PathBuf;
 use std::process::Command;
 
-use sp2_core::wire::{Decoder, WireMsg, encode};
+use sp2_core::wire::{Decoder, WireMsg, cobs_decode, encode};
 
 #[test]
 fn the_boards_health_frame_is_the_hosts() {
@@ -50,4 +50,7 @@ fn the_boards_health_frame_is_the_hosts() {
         "{msg:?}"
     );
     assert_eq!(encode(&msg).unwrap(), frame);
+    // (the payload: less the type byte and the CRC)
+    let payload = cobs_decode(&frame[..frame.len() - 1]).unwrap().len() - 3;
+    assert_eq!(payload, if cfg!(machine = "gimbal") { 124 } else { 257 });
 }

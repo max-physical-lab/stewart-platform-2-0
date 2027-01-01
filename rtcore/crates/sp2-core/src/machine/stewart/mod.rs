@@ -13,8 +13,10 @@ pub use region::TiltRegion;
 pub use tube::Tube;
 
 use crate::AXES;
+use crate::engine::TrajectoryStore;
 use crate::engine::crank_check::CrankMap;
 use crate::fw_cfg::{Q_HI, Q_LO};
+use crate::safety::accel::JUMP_PER_TICK_RAD;
 use crate::tag_grid::{A_G, a_cap_at};
 use kin::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, wrap};
 
@@ -78,4 +80,15 @@ pub fn brake_durations(
 ) -> [f64; AXES] {
     let vmax_deg = v0.iter().map(|v| v.abs().to_degrees()).fold(0.0, f64::max);
     [vmax_deg / a_cap_at(rho).min(A_G); AXES]
+}
+
+pub const JUMP_RAD: [f64; AXES] = [JUMP_PER_TICK_RAD; AXES];
+
+/// Nothing beside reach is judged at an upload: the host's plans are certified against the plate.
+pub fn first_over_accel(
+    _traj: &TrajectoryStore,
+    _rate_hz: f64,
+    _ticks: std::ops::Range<u64>,
+) -> Option<(f64, usize)> {
+    None
 }

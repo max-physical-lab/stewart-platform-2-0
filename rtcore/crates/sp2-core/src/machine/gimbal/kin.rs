@@ -6,9 +6,9 @@ use crate::safety::turnjump::v_max_rad_s;
 use super::FILTER_A_MAX;
 
 /// The farthest from zero a rig may let each axis travel (deg). The wire carries angles as f32: its rounding grows with the angle and reads as
-/// acceleration on the board, so each budget (`q_max_rad`) is planned for this much. Pan's guard leaves 160 deg/s^2 at one turn each way,
-/// and nothing from 458 deg on.
-pub const TRAVEL_DEG: [f64; AXES] = [360.0, 180.0];
+/// acceleration on the board, so each budget (`q_max_rad`) is planned for this much.
+/// The axes have no stop and turn endlessly, but a target is an f32 on the wire, so the way to turn further is to re-centre by whole output turns (ORIGIN) while idle.
+pub const TRAVEL_DEG: [f64; AXES] = [360.0, 360.0];
 
 /// Room (deg) for a pose that went to radians and back.
 const ROUND_DEG: f64 = 1e-9;

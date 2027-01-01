@@ -7,6 +7,7 @@ use std::fmt;
 use crate::AXES;
 
 use crate::fw_cfg::ACCEL_LIM;
+use crate::machine::JUMP_RAD;
 
 pub const A_TRIM: f64 = 180.0 / PI; // 1 rad/s^2 in deg/s^2
 pub const JUMP_PER_TICK_RAD: f64 = 2.0 * PI / 180.0;
@@ -229,15 +230,16 @@ pub fn check_jump(
             return Err(GuardTrip::NonFinite { leg: i });
         }
     }
-    let (reference, ticks, limit, from_reads) = match last_sent {
-        Some((prev, prev_t)) => (prev, (t - prev_t) * rate_hz, JUMP_PER_TICK_RAD, false),
-        None => (reads_rad, 1.0, ENABLE_GAP_RAD, true),
+    let (reference, ticks, limits, from_reads) = match last_sent {
+        Some((prev, prev_t)) => (prev, (t - prev_t) * rate_hz, JUMP_RAD, false),
+        None => (reads_rad, 1.0, [ENABLE_GAP_RAD; AXES], true),
     };
-    let mut gap = 0.0f64;
+    // the axis furthest past (or nearest) its own limit
+    let (mut gap, mut limit) = (0.0f64, limits[0]);
     for i in 0..AXES {
         let d = (q_rad[i] - reference[i]).abs();
-        if d > gap || d.is_nan() {
-            gap = d;
+        if d - gap > limits[i] - limit || d.is_nan() {
+            (gap, limit) = (d, limits[i]);
         }
     }
     if gap <= limit {
