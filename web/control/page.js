@@ -26,6 +26,7 @@ import { makeDisturb } from './disturb/view.js';
 import { attachDrag } from 'hwc/control/drag.js';
 import { makeGhost } from './ghost.js';
 import { hubSwitch } from 'hwc/control/hubswitch.js';
+import { juxtapose } from 'hwc/control/juxtapose/index.js';
 import { ask } from '../shared/inspect.js';
 import { showParts } from 'hwc/control/showparts.js';
 import { makeLease } from 'hwc/control/lease.js';
@@ -194,7 +195,8 @@ export function build(app, link, first) {
   const rebuilt = () => modeCtl.rebuilt();
   const setMode = (m, send = true) => modeCtl.set(m, send);
 
-  bar = makeConsole({ machine: pill, lease: lease.root, tabs: lib.phone, palette: pal.button, gate,
+  const both = juxtapose(app); // the other machine beside this one, view only (View menu)
+  bar = makeConsole({ extra: [both.toggle], machine: pill, lease: lease.root, tabs: lib.phone, palette: pal.button, gate,
     icons: icon, tools: TOOLS,
     help: HELP_TEXT, helpSummary: 'Help: mouse, keys, Disturb', themeKey: THEME_KEY,
     onGhost: (on) => ghost.visible(on && powered()),
@@ -413,6 +415,7 @@ export function build(app, link, first) {
   return {
     hello: (m) => {
       bus.hello(m);
+      both.hello(m);
       recorder.refresh();
       if (deep) {
       const n = deep;
@@ -420,7 +423,10 @@ export function build(app, link, first) {
       playback.enter(n);
     }
     }, // every (re)connect: the session may be new, or another page's; the runs' catalogue is asked with it
-    frame: (f) => bus.frame(f),
+    frame: (f) => {
+      bus.frame(f);
+      both.frame(f);
+    },
     linkUp: () => store.setLink(true), // the line is back (start.js): the gate's locks follow
     planned: (p) => move.planned(p), // this page's Go
     jobs: (m) => {
