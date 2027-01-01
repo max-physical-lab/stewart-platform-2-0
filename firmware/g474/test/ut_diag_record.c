@@ -60,7 +60,7 @@ static void every_register_is_kept_with_its_bytes_and_its_times(void) {
         last = x->answered;
     }
     CHECK(fabs(d->cmd - 0.05 * 180.0 / M_PI) < 0.01 && fabs(d->read) < 0.01); /* the command as it stood, and where the drive read: the hold moved the first onto the second */
-    double turn = 360.0 / w.f.cfg.ratio;
+    double turn = 360.0 / w.f.cfg.ratio[0];
     CHECK(d->origin >= 0.0 && d->origin < turn && fabs(d->origin - (double)0x1234 / FW_ABS_AXIS * turn) < 1e-6); /* 0x35 as a crank angle, in the turn the leg reads in */
 }
 
@@ -143,7 +143,7 @@ static void a_reply_keeps_its_two_times_and_the_turn_the_leg_is_in(void) {
     fault(NULL, 0);
     const fw_diagrec *d = &w.f.dg;
     fw_leg *l = &w.f.leg[LEG];
-    double turn = 360.0 / w.f.cfg.ratio, at = 1.8 * turn; /* past the half of its turn */
+    double turn = 360.0 / w.f.cfg.ratio[0], at = 1.8 * turn; /* past the half of its turn */
     l->q = at * (M_PI / 180.0);
     fw_diag_open(&w.f, LEG);
     CHECK(fabs(d->read - at) < 1e-9);

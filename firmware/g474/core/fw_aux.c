@@ -1,5 +1,8 @@
 /* The ESP32-C3 link's counts (fw_aux.h). */
+#include "fw_cfg.h"
 #include "fw_aux.h"
+
+#if FW_ESP /* a machine without it (machine.h) has none of this in its image */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,3 +39,4 @@ size_t fw_aux_line(fw_aux *x, char *out, size_t cap) {
     snprintf(body, sizeof body, "G474,%lu", (unsigned long)x->tx_seq++);
     return nmea_format(out, cap, body);
 }
+#endif

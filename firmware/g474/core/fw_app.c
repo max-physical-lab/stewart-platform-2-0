@@ -21,7 +21,9 @@ void fw_app_init(fw_app *a, const fw_cfg_t *cfg, const fw_app_port *io, fw_reset
     a->fw_id = cfg->fw_id;
     a->reset = (uint8_t)reset;
     a->t_boot = now;
+#if FW_SUPPLY_SWITCH
     fw_mpwr_init(&a->mpwr, now);
+#endif
     fw_port p = {a, tx_cb, report_cb, log_cb};
     fw_init(&a->core, cfg, &p, now);
     if (cfg->drives_switched) fw_supply(&a->core, now, false); /* the switch is off from every reset (its gate's pull-down): the drives are dark, and the core says so (#512) */
@@ -36,10 +38,12 @@ void fw_app_init(fw_app *a, const fw_cfg_t *cfg, const fw_app_port *io, fw_reset
 
 /* the duty on the pin follows the fan state: a set, and the end of the start-up kick (each STATUS tick looks) */
 static void fan_sync(fw_app *a, double now) {
+#if FW_FAN
     int pm = (int)fw_fan_duty(&a->fan, now);
     if (pm == a->fan_pin) return;
     a->fan_pin = pm;
     if (a->io.fan_pwm) a->io.fan_pwm(a->io.ctx, pm);
+#endif
 }
 
 /* the last follow fault's diagnosis (#1866), looked at every HEALTH: a new one goes up as soon as it is over and the port takes it, whatever the state is by then.
@@ -79,10 +83,16 @@ void fw_app_report(fw_app *a) {
         h.up_ms = a->core.now > a->t_boot ? (uint32_t)((a->core.now - a->t_boot) * 1000.0) : 0; /* (a clock behind its boot: 0, not an undefined cast) */
         for (int i = 0; i < FW_N; i++) h.turns[i] = (int16_t)a->core.picked[i];
         h.turns_crc = fw_picked_crc(&a->core);
+#if FW_ESP
         h.aux_bytes = a->aux.bytes; h.aux_good = a->aux.rx.good; h.aux_bad = a->aux.rx.bad; h.aux_uart_err = a->aux.uart_err;
         h.aux_gaps = a->aux.gaps; h.aux_last_seq = a->aux.last_seq; h.aux_age_ms = fw_aux_age_ms(&a->aux, a->core.now);
+#endif
+#if FW_FAN
         h.fan = fw_fan_get(&a->fan, a->core.now);
+#endif
+#if FW_SUPPLY_SWITCH
         h.mpwr = fw_mpwr_get(&a->mpwr, a->core.now);
+#endif
         for (int i = 0; i < FW_N; i++) { /* the legs the origin refused as ambiguous (the core's amb, fw_turn_pick): the host names them from this, not from the fault text */
             if (!a->core.leg[i].amb) continue;
             h.amb_mask |= (uint8_t)(1u << i);
@@ -95,16 +105,19 @@ void fw_app_report(fw_app *a) {
         if (a->io.usb_write(a->io.ctx, out, hn, false)) a->health_sent++;  /* not droppable: the STATUS just written is still in flight (a droppable write is refused then: the bench saw no HEALTH at all) */
         diag_up(a, out);
     }
+#if FW_ESP
     if (a->io.aux_write && ++a->aux_div >= FW_AUX_TICKS) {
         a->aux_div = 0;
         char line[NMEA_MAX + 4];
         size_t ln = fw_aux_line(&a->aux, line, sizeof line);
         if (ln) a->io.aux_write(a->io.ctx, line, ln);
     }
+#endif
 }
 
 typedef char fw_aux_text_is_a_line_body[FW_AUX_TEXT == NMEA_MAX - 4 ? 1 : -1]; /* the longest body nmea_format takes (fw_wire.h, nmea_line.h) */
 
+#if FW_ESP
 void fw_app_aux_rx(fw_app *a, double now, const uint8_t *p, size_t n, uint32_t uart_err) {
     a->aux.uart_err += uart_err;
     for (size_t i = 0; i < n; i++) {
@@ -114,6 +127,8 @@ void fw_app_aux_rx(fw_app *a, double now, const uint8_t *p, size_t n, uint32_t u
         a->io.usb_write(a->io.ctx, out, k, false); /* (refused when the USB is full: the seq gap tells the host) */
     }
 }
+
+#endif
 
 /* the host's line for the ESP: "" when it went out, else why not */
 static const char *aux_send(fw_app *a, const char *body) {
@@ -133,6 +148,7 @@ static void reply(fw_app *a, uint16_t seq, bool ok, const char *text) {
     a->io.usb_write(a->io.ctx, out, n, false);
 }
 
+#if FW_FAN
 /* FAN: the level is set (FW_FAN_QUERY only asks) and the fan is answered as the board has it; a level out of range is refused, nothing changed */
 static void fan_cmd(fw_app *a, double now, const fw_down *m) {
     a->ack = m->seq;
@@ -147,6 +163,14 @@ static void fan_cmd(fw_app *a, double now, const fw_down *m) {
     a->io.usb_write(a->io.ctx, out, n, false);
 }
 
+#else
+static void fan_cmd(fw_app *a, double now, const fw_down *m) {
+    a->ack = m->seq;
+    reply(a, m->seq, false, "fan: no fan on this machine");
+}
+#endif
+
+#if FW_LIGHT
 /* LIGHT: the lamp's duty per mille is set (FW_LIGHT_QUERY only asks) and answered; a level out of range is refused, nothing changed */
 static void light_cmd(fw_app *a, const fw_down *m) {
     a->ack = m->seq;
@@ -163,6 +187,14 @@ static void light_cmd(fw_app *a, const fw_down *m) {
     a->io.usb_write(a->io.ctx, out, n, false);
 }
 
+#else
+static void light_cmd(fw_app *a, const fw_down *m) {
+    a->ack = m->seq;
+    reply(a, m->seq, false, "light: no lamp on this machine");
+}
+#endif
+
+#if FW_SUPPLY_SWITCH
 /* MPWR: the motor supply's level (fw_mpwr.c decides it); the state is answered (MPWRST), a refusal is a REPLY ok=0 with its words. A level that changes
  * the switch is told to the core at once (fw_run.c fw_supply): off, every drive is unpowered and nothing is asked of one; on, the core boots them again
  * by itself, each leg waiting for its own drive's power-up. The host sends the MPWR and watches the state: nothing else is its part */
@@ -199,6 +231,13 @@ static void mpwr_cmd(fw_app *a, double now, const fw_down *m) {
     size_t n = fw_wire_mpwrst(out, m->seq, &s);
     a->io.usb_write(a->io.ctx, out, n, false);
 }
+
+#else
+static void mpwr_cmd(fw_app *a, double now, const fw_down *m) {
+    a->ack = m->seq;
+    reply(a, m->seq, false, "motor power: no supply switch on this machine");
+}
+#endif
 
 /* the board's own outputs: the fan, the lamp, the motor supply's switch */
 static void output_cmd(fw_app *a, double now, const fw_down *m) {

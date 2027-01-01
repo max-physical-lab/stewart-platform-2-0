@@ -211,7 +211,7 @@ static void console(void *ctx, const char *line) {
     if (s->console_n + n < sizeof s->console) { memcpy(s->console + s->console_n, line, n); s->console_n += n; }
 }
 
-/* cfg: ratio, rpm, acc, read_hz, pattern, tim_period, tim_phase, isr_margin, fw_id, fifo depth (0: unbounded), drives_switched */
+/* cfg: ratio (0: the machine's), rpm, acc, read_hz, pattern, tim_period, tim_phase, isr_margin, fw_id, fifo depth (0: unbounded), drives_switched */
 sa *sa_new(const double *c, double now, int reset) {
     sa *s = calloc(1, sizeof *s);
     s->reset = reset;
@@ -221,7 +221,8 @@ sa *sa_new(const double *c, double now, int reset) {
     s->room = SA_UP;
     fw_cfg_t cfg;
     fw_cfg_default(&cfg);
-    cfg.ratio = c[0]; cfg.rpm = (int)c[1]; cfg.acc = (int)c[2]; cfg.read_hz = c[3]; cfg.pattern = (int)c[4];
+    for (int i = 0; i < FW_N && c[0] > 0; i++) cfg.ratio[i] = c[0];
+    cfg.rpm = (int)c[1]; cfg.acc = (int)c[2]; cfg.read_hz = c[3]; cfg.pattern = (int)c[4];
     cfg.tim_period = c[5]; cfg.tim_phase = c[6]; cfg.isr_margin = c[7]; cfg.fw_id = (uint32_t)c[8];
     s->depth = (int)c[9];
     cfg.drives_switched = c[10] != 0; /* the emulator's start: dark until the motor supply is on (#512), or fed past its switch (--powered) */
@@ -252,7 +253,11 @@ void sa_load(sa *s, const uint8_t *b) {
 /* The ESP32-C3 on USART3 (host/emu/espwire.py): `on` attaches it (the port's aux_write; off, as sa_new makes it: AUX is refused, as a machine with no link).
  * sa_aux_rx: the ESP's bytes in; sa_aux_out: the bytes the G474 wrote for it since the last call. */
 void sa_set_aux(sa *s, int on) { s->app.io.aux_write = on ? aux_write : NULL; }
-void sa_aux_rx(sa *s, double now, const uint8_t *p, size_t n) { fw_app_aux_rx(&s->app, now, p, n, 0); }
+void sa_aux_rx(sa *s, double now, const uint8_t *p, size_t n) {
+#if FW_ESP
+    fw_app_aux_rx(&s->app, now, p, n, 0);
+#endif
+}
 size_t sa_aux_out(sa *s, char *out, size_t cap) {
     size_t n = s->aux_n < cap ? s->aux_n : cap;
     memcpy(out, s->aux, n);

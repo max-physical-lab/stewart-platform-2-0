@@ -8,7 +8,7 @@
 
 int fw_bus_of(const fw_t *f, int leg) { return f->bus_of[leg]; }
 
-double fw_motor(const fw_t *f, int i, double q) { return f->cfg.sign[i] * (f->cfg.ratio * (q - f->leg[i].c)); }
+double fw_motor(const fw_t *f, int i, double q) { return f->cfg.sign[i] * (f->cfg.ratio[i] * (q - f->leg[i].c)); }
 #define motor fw_motor
 
 static void span(fw_bus *b, double a, double e) { /* the last WIRES frames' (start, end) */
@@ -184,7 +184,7 @@ void fw_stream(fw_t *f, int leg, double mid) {
     double q = fw_play_at(&f->play, leg, mid - FW_LAG);
     /* the playout extrapolates up to FW_HOLD past the last frame: never beyond the certified range it was admitted in */
     double lo, hi;
-    fw_q_range(leg, &lo, &hi);
+    fw_q_range(f, leg, &lo, &hi);
     q = q < lo ? lo : q > hi ? hi : q;
     fw_f5(f, leg, motor(f, leg, q));
 }

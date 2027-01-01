@@ -27,16 +27,16 @@ static bool refuse(fw_t *f, const char *why) {
     return false;
 }
 
-/* struct.pack("<6B6b6h6H", ...): what the host's crc32 is over */
+/* struct.pack("<{N}B{N}b{N}h{N}H", ...), N = FW_N: what the host's crc32 is over */
 static uint32_t config_crc(const uint8_t *addr, const int8_t *sign, const int16_t *turns, const uint16_t *current) {
-    uint8_t raw[36];
-    memcpy(raw, addr, 6);
-    memcpy(raw + 6, sign, 6);
+    uint8_t raw[6 * FW_N];
+    memcpy(raw, addr, FW_N);
+    memcpy(raw + FW_N, sign, FW_N);
     for (int i = 0; i < FW_N; i++) {
-        raw[12 + 2 * i] = (uint8_t)(turns[i] & 0xFF);
-        raw[13 + 2 * i] = (uint8_t)((uint16_t)turns[i] >> 8);
-        raw[24 + 2 * i] = (uint8_t)(current[i] & 0xFF);
-        raw[25 + 2 * i] = (uint8_t)(current[i] >> 8);
+        raw[2 * FW_N + 2 * i] = (uint8_t)(turns[i] & 0xFF);
+        raw[2 * FW_N + 2 * i + 1] = (uint8_t)((uint16_t)turns[i] >> 8);
+        raw[4 * FW_N + 2 * i] = (uint8_t)(current[i] & 0xFF);
+        raw[4 * FW_N + 2 * i + 1] = (uint8_t)(current[i] >> 8);
     }
     return fw_crc32(raw, sizeof raw);
 }
@@ -44,7 +44,7 @@ static uint32_t config_crc(const uint8_t *addr, const int8_t *sign, const int16_
 bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, const int16_t *turns, const uint16_t *current) {
     unsigned seen = 0;
     for (int i = 0; i < FW_N; i++) {
-        if (addr[i] < 1 || addr[i] > FW_N || (seen >> addr[i] & 1)) return refuse(f, "addresses must be 1-6, each once");
+        if (addr[i] < 1 || addr[i] > FW_N || (seen >> addr[i] & 1)) return refuse(f, "addresses must be 1-" FW_STR(FW_N) ", each once");
         seen |= 1u << addr[i];
         if (sign[i] != 1 && sign[i] != -1) return refuse(f, "a sign is +1 or -1");
         if (turns[i] > FW_MAX_TURNS || turns[i] < -FW_MAX_TURNS) return refuse(f, "a turn count is within +-" FW_STR(FW_MAX_TURNS));
@@ -72,7 +72,7 @@ bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, con
         double up_at = f->up_at, heard[FW_N], en[FW_N], by[FW_N], ref[FW_N];
         bool amb[FW_N];
         for (int i = 0; i < FW_N; i++) {
-            int j = -1; /* the leg that held this address (every address 1-6 is held once, above: always found once a wiring is known) */
+            int j = -1; /* the leg that held this address (every address 1-FW_N is held once, above: always found once a wiring is known) */
             for (int k = 0; k < FW_N; k++)
                 if (f->addr[k] == addr[i]) j = k;
             if (j < 0) { /* not known before: a drive nobody waited for */
@@ -113,7 +113,7 @@ bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, con
     f->cfg_crc = crc;
     int n[FW_NB] = {0};
     for (int i = 0; i < FW_N; i++) {
-        int b = (addr[i] - 1) / FW_PER_BUS; /* ids 1-3 are wired to bus 0, 4-6 to bus 1 */
+        int b = (addr[i] - 1) / FW_PER_BUS; /* FW_PER_BUS ids in a row on each bus (machine.h) */
         f->addr[i] = addr[i];
         f->bus_of[i] = (uint8_t)b;
         f->cfg.sign[i] = sign[i];
@@ -126,9 +126,10 @@ bool fw_config(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, con
 }
 
 bool fw_config_ref(fw_t *f, double now, const uint8_t *addr, const int8_t *sign, const int16_t *turns, const uint16_t *current, unsigned ref_mask, const float *q_ref) {
-    const double lim = (FW_MAX_TURNS + 1) * FW_TWO_PI / f->cfg.ratio; /* a q_ref is within the turns a CONFIG may name */
-    for (int i = 0; i < FW_N; i++)
+    for (int i = 0; i < FW_N; i++) {
+        const double lim = (FW_MAX_TURNS + 1) * FW_TWO_PI / f->cfg.ratio[i]; /* a q_ref is within the turns a CONFIG may name */
         if ((ref_mask >> i & 1) && !(isfinite(q_ref[i]) && fabs((double)q_ref[i]) <= lim)) return refuse(f, "q_ref is finite and within +-" FW_STR(FW_MAX_TURNS) " turns");
+    }
     if (!fw_config(f, now, addr, sign, turns, current)) return false;
     for (int i = 0; i < FW_N; i++) { /* a leg that has its angle, or the one it kept when its drive went silent, is the better reference; unless that one was
                                       * ambiguous (fw_turn_pick refused it): then the host's, which it stands behind (its last pose, its vision check) */
@@ -166,11 +167,10 @@ bool fw_origin(fw_t *f, double now, const int16_t *turns) {
         snprintf(f->err, sizeof f->err, "origin: not while %s (off or stopped only: Stop first)", f->state == FW_ON ? "on" : f->state == FW_BOOTING ? "booting" : f->state == FW_FAULT ? "fault" : "enabling or clearing");
         return false;
     }
-    if (f->qok_mask != (1u << FW_N) - 1) return refuse(f, "origin: a leg has no crank angle yet");
+    if (f->qok_mask != FW_ALL_LEGS) return refuse(f, "origin: a leg has no crank angle yet");
     if (f->ndue || f->nctl) return refuse(f, "origin: a command is still being carried out: wait");
     for (int i = 0; i < FW_N; i++)
         if (turns[i] != FW_NO_TURN && (turns[i] > FW_MAX_TURNS || turns[i] < -FW_MAX_TURNS)) return refuse(f, "origin: a turn count is within +-" FW_STR(FW_MAX_TURNS));
-    const double turn = FW_TWO_PI / f->cfg.ratio;
     int8_t sign[FW_N];
     int16_t held[FW_N];
     for (int i = 0; i < FW_N; i++) {
@@ -180,6 +180,7 @@ bool fw_origin(fw_t *f, double now, const int16_t *turns) {
             continue;
         }
         fw_leg *l = &f->leg[i];
+        const double turn = FW_TWO_PI / f->cfg.ratio[i];
         double d = (turns[i] - floor(l->q / turn)) * turn;
         l->q += d;
         l->c += d;

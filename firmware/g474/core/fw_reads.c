@@ -133,12 +133,12 @@ static void follow_fault(fw_t *f, int i, double t, double k) {
 
 static void follow_check(fw_t *f, int i, double r, double t) {
     fw_leg *l = &f->leg[i];
-    double k = f->cfg.ratio * (FW_TWO_PI / 360.0); /* crank deg to motor rad */
+    double k = f->cfg.ratio[i] * (FW_TWO_PI / 360.0); /* crank deg to motor rad */
     if (f->state != FW_ON || l->drive != DV_ON || l->adopted || !isfinite(l->target)) {
         l->fz_t = l->fz_c = NAN;
         return;
     }
-    if (isnan(l->fz_t) || read_span(l, r) > FW_FOLLOW_MOVE * k) { /* moved (or no window): a new one from here */
+    if (isnan(l->fz_t) || read_span(l, r) > FW_FOLLOW_MOVE_OF(i) * k) { /* moved (or no window): a new one from here */
         l->fz_t = t;
         l->fz_rlo = l->fz_rhi = r;
         l->fz_lo = l->fz_hi = l->target;
@@ -148,14 +148,14 @@ static void follow_check(fw_t *f, int i, double r, double t) {
     follow_widen(l, r);
     /* the drive gets FW_FOLLOW_WIN to answer the travel from when it began (a step of the target begins it at once: a still drive
      * is not judged before it could have moved) */
-    if (isnan(l->fz_c) && l->fz_hi - l->fz_lo > FW_FOLLOW_SPAN * k) l->fz_c = t;
+    if (isnan(l->fz_c) && l->fz_hi - l->fz_lo > FW_FOLLOW_SPAN_OF(i) * k) l->fz_c = t;
     if (!isnan(l->fz_c) && t - l->fz_c > FW_FOLLOW_WIN) follow_fault(f, i, t, k);
 }
 
 void fw_got_pos(fw_t *f, int i, double r, double t) {
     fw_leg *l = &f->leg[i];
     follow_check(f, i, r, t);
-    double q = (f->cfg.sign[i] * r) / f->cfg.ratio + l->c;
+    double q = (f->cfg.sign[i] * r) / f->cfg.ratio[i] + l->c;
     if (fw_restart_seen(f, i, q, t)) return; /* the drive restarted: this read is not the crank's (fw_turn.c) */
     bool ok = l->st_ok;
     l->st_ok = f->state == FW_ON;

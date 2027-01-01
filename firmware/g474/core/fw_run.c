@@ -6,7 +6,6 @@
 #include "fw_log.h"
 
 void fw_cfg_default(fw_cfg_t *c) {
-    c->ratio = FW_RATIO; /* rig JSON gearbox.ratio (fw_cfg.h) */
     c->rpm = FW_F5_RPM; /* hw/servo.py F5_RPM_MAX, the machine's speed field */
     c->acc = FW_F5_ACC; /* the reference jumps to each target (host/machine/machine.py ACC) */
     c->read_hz = 100.0;
@@ -17,7 +16,10 @@ void fw_cfg_default(fw_cfg_t *c) {
     c->tim_period = FW_TICK;
     c->tim_phase = 0.0;
     c->isr_margin = 0.1e-3;
-    for (int i = 0; i < FW_N; i++) c->sign[i] = 1.0;
+    for (int i = 0; i < FW_N; i++) {
+        c->ratio[i] = FW_RATIO_OF(i);
+        c->sign[i] = 1.0;
+    }
     c->fw_id = 0;
 }
 
@@ -62,7 +64,7 @@ void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now) {
         l->drive = DV_OFF;
         fw_tick_init(&l->tick, FW_DRIVE_TICK);
     }
-    for (int i = 0; i < FW_N; i++) { /* the wiring the sim has until a CONFIG says another: address leg+1, buses in threes, the flash's current */
+    for (int i = 0; i < FW_N; i++) { /* the wiring the sim has until a CONFIG says another: address leg+1, FW_PER_BUS to a bus, the flash's current */
         f->current_ma[i] = FW_CURRENT_MA_DEFAULT;
         f->addr[i] = (uint8_t)(i + 1);
         f->bus_of[i] = (uint8_t)(i / FW_PER_BUS);
@@ -77,6 +79,8 @@ void fw_init(fw_t *f, const fw_cfg_t *c, const fw_port *p, double now) {
  * reference of the next reboot), the fault stops the drives' targets as a silent drive does */
 void fw_drives_silent(fw_t *f, unsigned mask, const char *m) {
     fw_q_forget(f, mask);
+    /* no supply switch to watch: a drive that went silent may have lost its power, so its next boot (POWER reboot) waits its power-up out and disables it */
+    if (!FW_SUPPLY_SWITCH) f->fresh_mask |= mask;
     fw_fail(f, m, false);
 }
 

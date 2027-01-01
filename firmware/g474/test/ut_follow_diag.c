@@ -119,7 +119,7 @@ static void the_faulting_leg_is_held_after_its_diagnosis_the_others_at_once(void
     CHECK(h >= 0 && w.f.leg[LEG].target == fw_motor(&w.f, LEG, w.f.leg[LEG].q));
     char want[64];
     CHECK(strstr(w.f.fault, "leg 2: drive does not follow F5") != NULL && strstr(w.f.fault, "leg 2: held after") != NULL && strlen(w.f.fault) < FW_FAULT_LEN); /* the cause stays: the line got what room was left */
-    snprintf(want, sizeof want, "0x39 error %.2f deg", (double)PERR / 51200.0 * 360.0 / w.f.cfg.ratio);
+    snprintf(want, sizeof want, "0x39 error %.2f deg", (double)PERR / 51200.0 * 360.0 / w.f.cfg.ratio[0]);
     CHECK(strstr(w.f.fault, want) != NULL); /* the key datum is the first thing after the hold */
     const char *e = strstr(w.log, "E leg 2: held after"); /* the console has the whole line */
     CHECK(e != NULL && strstr(e, want) != NULL && strstr(e, "0x32 -7 rpm") != NULL && strstr(e, "0x3E 0,") != NULL && strstr(e, "0x34 0x05 IN_1+OUT_1") != NULL);
@@ -151,7 +151,7 @@ static void the_line_names_the_reads_that_did_not_come(void) {
     ud_run(&w, &b, tf + FW_DIAG_CAP + 0.01);
     CHECK(!w.f.leg[LEG].hold_wait);
     char want[64];
-    snprintf(want, sizeof want, "0x39 error %.2f deg", (double)PERR / 51200.0 * 360.0 / w.f.cfg.ratio);
+    snprintf(want, sizeof want, "0x39 error %.2f deg", (double)PERR / 51200.0 * 360.0 / w.f.cfg.ratio[0]);
     CHECK(strstr(w.log, want) != NULL && strstr(w.log, "0x3E 0") != NULL && strstr(w.log, "no answer: 0x34 0x90") != NULL && strstr(w.log, "(cap)") != NULL);
 }
 

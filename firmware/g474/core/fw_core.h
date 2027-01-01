@@ -51,7 +51,7 @@ typedef struct fw_port {
 } fw_port;
 
 typedef struct {
-    double ratio;      /* gearbox N */
+    double ratio[FW_N]; /* gearbox N, per drive */
     int rpm, acc;      /* the F5 speed and acc fields */
     double read_hz;    /* reads per drive */
     int pattern;       /* drive ticks per pattern (FW_PATTERN) */
@@ -320,7 +320,7 @@ bool fw_ctl_leg_waiting(const fw_t *f, int leg);       /* a control frame for th
 unsigned fw_ctl_pending(const fw_t *f, int code);      /* legs with a frame of that first byte still waiting */
 unsigned fw_stale_legs(const fw_t *f);                 /* legs whose last position read is older than FW_READ_FRESH or none */
 unsigned fw_legs_where(const fw_t *f, int what);       /* what: 0 tripped drives, 1 disabled legs, 2 enabled legs */
-void fw_q_range(int leg, double *lo, double *hi);       /* the certified crank range of a leg (fw_cfg.h FW_Q_*) */
+void fw_q_range(const fw_t *f, int leg, double *lo, double *hi); /* the crank range a leg's target may take (machine.h FW_Q_*) */
 void fw_admit_reset(fw_t *f);                          /* the slew limiter's base: the pose held now (Enable) */
 double fw_motor(const fw_t *f, int i, double q);        /* drive i's F5 target for crank angle q: sign N (q - c) */
 bool fw_reboot(fw_t *f, double now, int leg);          /* POWER reboot: re-run drive `leg`'s boot (off/fault only, that leg disabled) */
