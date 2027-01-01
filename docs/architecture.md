@@ -112,7 +112,7 @@ IK 只在主機（`space/ik.py`、`space/tracked_platform.py`）。頁面畫機�
 
 - `/api/place` 的分支追蹤無狀態：請求帶 `from`（頁面上一個答案），主機 `Platform.restore` 到那裡再走；沒有 `from` 就從零位。主機不存每頁狀態，重啟不丟。每個答案都驗閉合。
 - ws 契約是 hw-console 的 `hwc/schema/wire.schema.json`：hello 必備 `proto robot robot_hash rate joints q_home scene mode modes …`；frame 必備 `t w q base.pose mode paused k rt`。本機的 `host{}`／`sim{}` 原樣在旁邊。`host/rules/robotjson.py` 把 rig.json 讀成 hwc.robot/1。
-- **控制頁的 ghost**（`hwc/web/control/target.js`）：拖 Target 滑桿時，頂板與頂座由姿態直接擺（`web/shared/kin/placement.js` `bolted`，不需 IK），在輸入的同一個 animation frame 畫出；腿等主機的 `/api/place`。目標與判定狀態的完整規則寫在 `target.js` 檔頭，由 `tests/control_target.test.mjs`（3000 個隨機事件序列）守住。
+- **控制頁的 ghost**（`hwc/web/control/target.js`）：拖 Target 滑桿時，頂板與頂座由姿態直接擺（`web/shared/kin/placement.js` `bolted`，不需 IK），在輸入的同一個 animation frame 畫出；腿等主機的 `/api/place`。目標與判定狀態的完整規則寫在 `target.js` 檔頭，由 hw-console `tests/control_target.test.mjs`（3000 個隨機事件序列）守住。
 - **牆是可達性的充分保證**（`hwc/web/control/wall.js`）：主機的 ranges（`space/project.py` FAST 牆）認證每軸的整段區間，所以只差一軸、落在新鮮區間內的姿態一定可行。不涵蓋的情形（兩軸以上離牆、沒牆、adopted 的目標、Home）交給主機回答。
 
 ## 頁面的幾何問題（`host/tools/inspect.py`，Python 回答）

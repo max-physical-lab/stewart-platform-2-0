@@ -1,54 +1,21 @@
-// The control page's number text (web/control/*: the kit's num/sig and the sigValue/sigText pair): one rule everywhere.
-// A value that is not finite is the dash in text, a value that rounds to zero carries no sign, and sigValue stays a NUMBER for the
-// sites that compute with it (sigText is the text of the same number).
+// This machine's number text: a value that is not finite is the dash or the phase's own words, never NaN (the kit's rule is hw-console's test).
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from 'hwc/test-dom.mjs';
 
 install();
-const { sigValue, sigText } = await import('hwc/control/units.js');
 const { catchStatus } = await import('../web/control/catch/status.js');
-const { rateText } = await import('hwc/control/timescale.js');
-const { spanText } = await import('hwc/control/chart/timeaxis.js');
-const { tickLabel } = await import('hwc/control/chart/timechart.js');
 const { calibrateButton } = await import('../web/control/power/recovery.js');
 const { fmt } = await import('../web/control/catch/range.js');
 const { liveSay } = await import('../web/control/disturb/gesture.js');
 
-test('sigValue is the number the old toPrecision text read back to, for every finite value', () => {
-  for (const v of [0.5, -0.5, 2.675, -2.675, 12345, 9.9e20, 1.5e21, 1.5e-7, -1.5e-7, 0.0001, 1, 0, -0.0001, 999.96]) {
-    for (const n of [1, 2, 3]) assert.equal(sigValue(v, n), +v.toPrecision(n), `${v} to ${n}`);
-  }
-  // a number, not text: the sites that compute with it (wheeled, sized) keep NaN as NaN
-  assert.ok(Number.isNaN(sigValue(NaN, 2)));
-});
-
-test('sigText: the text of sigValue; a non-finite value is the dash, never NaN or Infinity', () => {
-  assert.equal(sigText(NaN, 2), '–');
-  assert.equal(sigText(Infinity, 3), '–');
-  assert.equal(sigText(-Infinity, 2), '–');
-  assert.equal(sigText(1.5, 3), '1.5', 'trailing zeros stripped, as the toPrecision text was');
-  assert.equal(sigText(12345, 3), '12300');
-  assert.equal(sigText(-0.0001, 2), '-0.0001', 'ASCII minus, as sigValue reads it');
-  assert.equal(sigText(1.5e-7, 2), '1.5e-7');
-});
-
-test('the text sites: a non-finite value shows the dash (the chart tick, the HUD live line)', () => {
-  assert.equal(tickLabel(NaN), '–');
-  assert.equal(tickLabel(Infinity), '–');
-  assert.equal(tickLabel(-1.5), '-1.5');
+test('the text sites: a non-finite value shows the dash (the HUD live line)', () => {
   assert.equal(liveSay('ROTATE', 'N·m', NaN, 0.5, '+z', Infinity), 'ROTATE – N·m · 50 % · +z · cap – N·m');
   assert.equal(liveSay('DRAG', 'N', 2, 1, 'x', 4), 'DRAG 2 N · 100 % · x · cap 4 N');
 });
 
 test('a non-finite value never reaches the Balance status: the words are the phase\'s, never NaN', () => {
   assert.deepEqual(catchStatus({ phase: 'catching', r: NaN }), { text: 'catching', tone: 'hot' });
-});
-
-test('rateText and spanText: a non-finite value is the dash; a negative zero prints as zero', () => {
-  assert.equal(rateText(NaN), '–×');
-  assert.equal(spanText(-0.04), '0.0 s');
-  assert.equal(spanText(12.5), '13 s');
 });
 
 test('the pitcher readout: a non-finite distance is the dash; a tie rounds toward +infinity (Math.round)', () => {

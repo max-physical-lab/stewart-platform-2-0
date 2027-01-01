@@ -66,8 +66,8 @@ export const PLAIN_WORDS = { byCommand: BY_COMMAND, needs: NEEDS };
 
 // The confirmation table (hwc/control/proto/confirm.js): what confirms each command, its wait, and the keys it is
 // asked and confirmed under. frame(f): the frame's fields (host/session/hostframe.py): f.host.mode, f.host.certifying, f.host.script, f.paused, f.k.
-/** @typedef {{ by: string, timeout: string, shown?: (f: any, v: any, e: any, now: any) => any, stop?: boolean, rearm?: boolean }} ConfirmEntry */
-const CONFIRM_TABLE = /** @type {Record<string, ConfirmEntry>} */ (Object.freeze({
+/** @typedef {import('hwc/control/proto/confirm.js').Confirm} Confirm */
+const CONFIRM_TABLE = /** @type {Record<string, Confirm>} */ (Object.freeze({
   ...BUILT_IN_CONFIRM, // the stops and the power card's (hwc/control/proto/confirm.js)
   // a mode is shown when the host's mode is it; a certification of its way in (f.host.certifying) is pending, not the answer: the wait
   // is the planning one (5–27 s, 449-run-latency), a refusal ends it
