@@ -1,4 +1,4 @@
-import { confirmOf, keyOf } from '../web/control/proto/confirm.js';
+import { confirmOf, keyOf } from 'hwc/control/proto/confirm.js';
 // The window contract (Phase 4, web/control/window/): every window in the registry is bound on the page with the contract's members, the
 // owners of the refusals are the registry's (route), and a refusal reaches the window that owns it (the page's own build(), spied).
 // The members a window must have: gate and refused (defineWindow throws without them); the status slot {set, clear}.
@@ -14,7 +14,7 @@ const binder = makeBinder(WINDOWS); // this machine's binder (hwc defineWindow.j
 const defineWindow = binder.defineWindow;
 const route = (re, action, widget) => routeIn(ownerIndex(WINDOWS), re, action, widget);
 import { defaultOf, groupsOf, WINDOWS, WINDOW_IDS } from '../web/control/plan.js';
-import { makeRefusals } from '../web/control/refusals.js';
+import { makeRefusals } from 'hwc/control/refusals.js';
 import { isLocked } from 'hwc/ui/lock.js';
 
 const { win, api } = await buildPage();
@@ -167,7 +167,7 @@ test('every verb row\'s refusal reaches its owner: the exact owner, and the exac
 
 test('a refusal of a command no window owns is shown on the Machine window (the fallback), and the owner\'s wait ends in the store', () => {
   const alerts = [];
-  const r = makeRefusals({ windows: W, fallback: (t) => alerts.push(t), mode: () => 'idle' });
+  const r = makeRefusals({ registry: WINDOWS, windows: W, fallback: (t) => alerts.push(t), mode: () => 'idle' });
   r.refused({ re: 'readiness', action: 'get', message: 'no such reading' });
   assert.deepEqual(alerts, ['no such reading']);
 });

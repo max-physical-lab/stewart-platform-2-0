@@ -5,9 +5,9 @@ const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); 
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from 'hwc/test-dom.mjs';
-import { useVerbRows, confirmed } from './control_rows.mjs';
-import { cmd } from '../web/control/proto/cmd.js';
-import { inflight } from '../web/control/proto/inflight.js';
+import { useVerbRows, confirmed, POWER_RIG } from './control_rows.mjs';
+import { cmd } from 'hwc/control/proto/cmd.js';
+import { inflight } from 'hwc/control/proto/inflight.js';
 import { beforeEach } from 'node:test';
 import { noAsk } from './wire_ask.mjs'; // the wire's ask is not what these assert (web/control/proto/cmd.js)
 useVerbRows(); // the page's rows: its commands are built from them
@@ -15,9 +15,9 @@ beforeEach(() => inflight.clear()); // each test is a fresh page
 
 install();
 const { scriptCard } = await import('../web/control/scriptcard.js');
-const { powerCard } = await import('../web/control/power.js');
+const { powerCard } = await import('hwc/control/power.js');
 const { createGate, WHY } = await import('hwc/control/gate/gate.js');
-const { rowOf } = await import('../web/control/verbmsg.js');
+const { rowOf } = await import('hwc/control/verbmsg.js');
 
 const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
 const button = (root, label) => root.querySelectorAll('button').find((b) => b.textContent === label);
@@ -200,7 +200,7 @@ const said = (root) => root.querySelectorAll('p').filter((p) => p.className.star
 
 test('the Power card\'s refusal stays while the state stays, and goes when the state moves on', () => {
   const sent = [];
-  const c = powerCard(desk, (m) => sent.push(m));
+  const c = powerCard(desk, (m) => sent.push(m), { ...POWER_RIG });
   c.frame(live(POWER('stopped')));
   c.failed('not while the pose is unknown: no encoder reads yet');
   assert.match(said(c.root).textContent, /not while the pose is unknown/);
@@ -213,7 +213,7 @@ test('the Power card\'s refusal stays while the state stays, and goes when the s
 });
 
 test('a refusal on the Power card is not overwritten when the gate\'s reason changes: the lock has its own line', () => {
-  const c = powerCard(desk, (m) => m);
+  const c = powerCard(desk, (m) => m, { ...POWER_RIG });
   c.frame(live(POWER('stopped')));
   c.failed('not while the pose is unknown: no encoder reads yet');
   c.gate(null, 'Power is stopped: Release first'); // the line shows the Release reason (held)
@@ -225,7 +225,7 @@ test('a refusal on the Power card is not overwritten when the gate\'s reason cha
 test('pauseControl: the button asks for the opposite of what is shown, frames and hello set the state, Resume asks to go on', async () => {
   document.addEventListener ??= () => {};
   document.body ??= document.createElement('body');
-  const { pauseControl } = await import('../web/control/pause.js');
+  const { pauseControl } = await import('hwc/control/pause.js');
   const asks = [];
   const c = pauseControl((on) => cmd.run((m) => asks.push(m.on), 'sim', 'pause', { on }));
   c.hello({ paused: false });

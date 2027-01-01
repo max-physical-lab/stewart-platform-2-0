@@ -9,7 +9,7 @@ import { ask, askAt } from '../web/shared/inspect.js';
 let url = new URL('http://h:8730/control.html');
 globalThis.location = new Proxy({}, { get: (_, k) => url[k] });
 globalThis.history = { state: null, replaceState(_s, _t, u) { url = new URL(String(u), url); } };
-const { hubTarget } = await import('../web/control/hubtarget.js');
+const { hubTarget } = await import('hwc/control/hubtarget.js');
 
 const asked = [];
 globalThis.fetch = (u, init) => { asked.push([String(u), init?.method ?? 'GET']); return Promise.resolve({ ok: true, json: () => Promise.resolve({ ok: true }) }); };

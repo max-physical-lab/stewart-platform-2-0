@@ -4,38 +4,39 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
-import { inflight } from '../web/control/proto/inflight.js';
+import { inflight } from 'hwc/control/proto/inflight.js';
 import { noAsk } from './wire_ask.mjs'; // the wire's ask is not what these assert (web/control/proto/cmd.js)
 useVerbRows(); // the page's rows: its commands are built from them
 
 install();
-const { ARM_MS, WHO, leaseView, makeLease, takeMsg } = await import('../web/control/lease.js');
+const { ARM_MS, leaseView, makeLease, takeMsg } = await import('hwc/control/lease.js');
+const WHO = 'playground'; // this page's claim name (lease.js makeLease's who, as page.js passes it)
 const F = (holder, ttl = 5, who = null) => ({ lease: { holder, who, ttl } });
 
 test('the chip: nobody, you, an agent live (its lead names it), a lapsed holder reads nobody', () => {
-  const free = leaseView(F(null, null), 3);
+  const free = leaseView(F(null, null), 3, WHO);
   assert.deepEqual([free.free, free.mine, free.lead, takeMsg(free)], [true, false, null, null]);
   assert.equal(free.text, 'nobody');
-  const mine = leaseView(F(3), 3);
+  const mine = leaseView(F(3), 3, WHO);
   assert.deepEqual([mine.text, mine.mine, mine.lead, takeMsg(mine)], ['you', true, null, null]);
-  const live = leaseView(F(7, 2.4, 'bench'), 3);
+  const live = leaseView(F(7, 2.4, 'bench'), 3, WHO);
   assert.equal(live.text, 'an agent');
   assert.equal(live.lead, '#7 bench');
-  assert.deepEqual(takeMsg(live), { type: 'claim', action: 'take', who: WHO });
-  const lapsed = leaseView(F(7, 0), 3);
+  assert.deepEqual(takeMsg(live, WHO), { type: 'claim', action: 'take', who: WHO });
+  const lapsed = leaseView(F(7, 0), 3, WHO);
   assert.equal(lapsed.text, 'nobody');
-  assert.deepEqual(takeMsg(lapsed), { type: 'claim', who: WHO });
-  assert.equal(leaseView(null, 3).free, true, 'no frame yet: nobody');
+  assert.deepEqual(takeMsg(lapsed, WHO), { type: 'claim', who: WHO });
+  assert.equal(leaseView(null, 3, WHO).free, true, 'no frame yet: nobody');
 });
 
 test('a hold on the bench: an agent has the machine whoever leads, this page too, and two presses take it (#1886)', () => {
   for (const [holder, ttl] of [[null, null], [7, 0], [7, 4], [3, 4]]) {
-    const v = leaseView({ lease: { holder, who: null, ttl, held: true } }, 3);
+    const v = leaseView({ lease: { holder, who: null, ttl, held: true } }, 3, WHO);
     assert.deepEqual([v.text, v.mine, v.free, !!v.lead], ['an agent', false, false, true], `holder ${holder}, ttl ${ttl}`);
-    assert.deepEqual(takeMsg(v), { type: 'claim', action: 'take', who: WHO });
+    assert.deepEqual(takeMsg(v, WHO), { type: 'claim', action: 'take', who: WHO });
   }
   const sent = [];
-  const l = makeLease({ send: (m) => sent.push(m), clock: () => 0, every: () => 0 });
+  const l = makeLease({ who: 'playground', send: (m) => sent.push(m), clock: () => 0, every: () => 0 });
   l.hello({ you: 3, leaseRenewS: 1 });
   l.frame({ lease: { holder: null, who: null, ttl: null, held: true } });
   const take = l.root.querySelector('button');
@@ -52,7 +53,7 @@ test('a hold on the bench: an agent has the machine whoever leads, this page too
 test('Take control: two presses within ARM_MS hand it over; one press claims a lapsed lease', () => {
   let t = 0;
   const sent = [];
-  const l = makeLease({ send: (m) => sent.push(m), clock: () => t, every: () => 0 });
+  const l = makeLease({ who: 'playground', send: (m) => sent.push(m), clock: () => t, every: () => 0 });
   l.hello({ you: 3, leaseRenewS: 1 });
   const take = l.root.querySelector('button');
   l.frame(F(7, 4));
@@ -80,7 +81,7 @@ test('Take control: two presses within ARM_MS hand it over; one press claims a l
 test('the renewal: a claim each leaseRenewS while this page drives and is visible; none hidden, free, another\'s or down', () => {
   let t = 0, seen = true, up = true;
   const sent = [], ticks = [];
-  const l = makeLease({ send: (m) => sent.push(m), up: () => up, visible: () => seen, clock: () => t, every: (fn) => ticks.push(fn) });
+  const l = makeLease({ who: 'playground', send: (m) => sent.push(m), up: () => up, visible: () => seen, clock: () => t, every: (fn) => ticks.push(fn) });
   l.hello({ you: 3, leaseRenewS: 1 });
   assert.equal(ticks.length, 1, 'one timer: a paused session sends no frames');
   l.frame(F(null, null));
@@ -100,7 +101,7 @@ test('the renewal: a claim each leaseRenewS while this page drives and is visibl
 });
 
 test('no arming: the chip has no Arm agents button, whatever a hello says (user 11-30: agents drive under the lease, the user is told aloud)', () => {
-  const l = makeLease({ send: () => {}, visible: () => true, clock: () => 0, every: () => 0 });
+  const l = makeLease({ who: 'playground', send: () => {}, visible: () => true, clock: () => 0, every: () => 0 });
   l.hello({ you: 3, leaseRenewS: 1 });
   assert.ok(!l.root.querySelectorAll('button').some((b) => b.getAttribute('data-verb') === 'agent.arm' || b.textContent === 'Arm agents'));
 });
@@ -111,7 +112,7 @@ test('the renewal is due each leaseRenewS and at most a quarter late: a claim ju
   // whole interval late.
   let t = 0;
   const claims = [], timers = [];
-  const l = makeLease({ send: (m) => { if (m.type === 'claim') claims.push(t); }, up: () => true, visible: () => true, clock: () => t,
+  const l = makeLease({ who: 'playground', send: (m) => { if (m.type === 'claim') claims.push(t); }, up: () => true, visible: () => true, clock: () => t,
     every: (fn, ms) => { timers.push({ fn, ms }); return timers.length; } });
   l.hello({ you: 3, leaseRenewS: 2 }); // renewMs 2000
   const renewMs = 2000;

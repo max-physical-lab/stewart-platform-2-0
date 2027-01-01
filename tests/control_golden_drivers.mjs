@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { mock } from 'node:test';
 import { install, listeners } from 'hwc/test-dom.mjs';
 import { POSE } from './control_golden_messages.mjs';
-import { confirmed } from './control_rows.mjs';
+import { confirmed, POWER_RIG } from './control_rows.mjs';
 import { FakeSocket, sockets } from './control_fakes.mjs';
 
 install();
@@ -21,16 +21,16 @@ globalThis.cancelAnimationFrame ??= () => {};
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 mock.timers.enable({ apis: ['setTimeout', 'setInterval'] }); // the link's watchdog and the cards' timers: no real clock
 
-const { makeLink } = await import('../web/control/link.js');
-const { askRanges, paused } = await import('../web/control/sync.js');
+const { makeLink } = await import('hwc/control/link.js');
+const { askRanges, paused } = await import('hwc/control/sync.js');
 const { command } = await import('../web/control/catch/throwspec.js');
-const { setVerbs } = await import('../web/control/verbmsg.js');
-const { cmd } = await import('../web/control/proto/cmd.js');
-const { makeLease } = await import('../web/control/lease.js');
-const { powerCard } = await import('../web/control/power.js');
+const { setVerbs } = await import('hwc/control/verbmsg.js');
+const { cmd } = await import('hwc/control/proto/cmd.js');
+const { makeLease } = await import('hwc/control/lease.js');
+const { powerCard } = await import('hwc/control/power.js');
 const { scriptCard } = await import('../web/control/scriptcard.js');
 const { movePanel } = await import('../web/control/move.js');
-const { pauseControl } = await import('../web/control/pause.js');
+const { pauseControl } = await import('hwc/control/pause.js');
 const { attachGesture } = await import('../web/control/disturb/gesture.js');
 const { pitcherCard } = await import('../web/control/catch/pitcher.js');
 
@@ -63,7 +63,7 @@ function click(root, label) {
 function leaseDriver(frame) {
   const { link, wire } = line();
   let t = 0;
-  const l = makeLease({ send: link.send, up: link.up, visible: () => true, clock: () => t, every: () => 0 });
+  const l = makeLease({ who: 'playground', send: link.send, up: link.up, visible: () => true, clock: () => t, every: () => 0 });
   l.hello({ you: 3, leaseRenewS: 1 });
   frame(l);
   return { wire, l };
@@ -76,7 +76,7 @@ const ON = { enable: 'already_on', release: null, stop: null, clear: 'not_cleara
 function powerDriver(state, codes, act, power = {}, host = {}) {
   const { link, wire } = line();
   let t = 0;
-  const c = powerCard(desk(), link.send, { clock: () => t, later: () => 0 });
+  const c = powerCard(desk(), link.send, { ...POWER_RIG, clock: () => t, later: () => 0 });
   c.hello({ powerWords: {}, verbs: [{ type: 'power', action: 'motor' }] });
   c.frame({ host: { power: { ...P(state), ...power }, ...host }, power_can: codes });
   act(c.root, (ms) => { t += ms; });
@@ -136,7 +136,7 @@ const WORLD = { balls: ['ball', 'pingpong'], kind: 'ball', launch: null, hand: {
 function renewals(hello, times) {
   const { link, wire } = line();
   let t = 0;
-  const l = makeLease({ send: link.send, up: link.up, visible: () => true, clock: () => t, every: () => 0 });
+  const l = makeLease({ who: 'playground', send: link.send, up: link.up, visible: () => true, clock: () => t, every: () => 0 });
   l.hello({ you: 3, ...hello });
   for (const at of times) { t = at; l.frame({ lease: { holder: 3, who: null, ttl: 5 } }); }
   return wire();

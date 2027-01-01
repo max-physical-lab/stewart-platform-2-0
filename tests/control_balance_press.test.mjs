@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { cmd } from '../web/control/proto/cmd.js';
+import { cmd } from 'hwc/control/proto/cmd.js';
 import { useVerbRows } from './control_rows.mjs';
 useVerbRows();
 

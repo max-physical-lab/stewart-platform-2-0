@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
-import { inflight } from '../web/control/proto/inflight.js';
+import { inflight } from 'hwc/control/proto/inflight.js';
 import { beforeEach } from 'node:test';
 
 install();

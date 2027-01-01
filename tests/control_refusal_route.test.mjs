@@ -1,8 +1,9 @@
+import { WINDOWS } from '../web/control/plan.js';
 // Round 3 item 6: a refused mode is announced once, on Now (assertive); the top bar keeps the mode's state (its lock, polite) and says
 // nothing of the refusal. The console's other refusals say on the bar (a rate); a refused pause also shows on the pause control.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { consoleRefusal, makeRefusals } from '../web/control/refusals.js';
+import { consoleRefusal, makeRefusals } from 'hwc/control/refusals.js';
 
 const recorder = () => {
   const calls = [];
@@ -35,7 +36,7 @@ test('a refused pause is said on the bar and shown on the pause control', () => 
 test('through the router: a refused mode reaches the console owner and is announced once (not also by the fallback)', () => {
   const { calls, handler } = recorder();
   const refusals = makeRefusals({
-    windows: new Map([['console', { refused: handler }]]),
+    registry: WINDOWS, windows: new Map([['console', { refused: handler }]]),
     fallback: (t) => calls.push(['fallback', t]),
     mode: () => 'idle',
     shown: () => true,

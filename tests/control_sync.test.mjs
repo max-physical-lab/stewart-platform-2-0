@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { adopter, goalOf, machine } from '../web/control/sync.js';
+import { adopter, goalOf, machine } from 'hwc/control/sync.js';
 import { HOME } from './home_pose.mjs';
 
 const host = (mode, target, targetBy = null) => ({ mode, target, targetBy });
@@ -62,7 +62,7 @@ test('a mode refused or left before its first frame adopts nothing', () => {
 });
 
 test('a ranges ask made while paused is asked on Resume, once', async () => {
-  const { paused } = await import('../web/control/sync.js');
+  const { paused } = await import('hwc/control/sync.js');
   const p = paused();
   assert.equal(p.take(), false); // nothing asked meanwhile: nothing to ask again
   p.mark();

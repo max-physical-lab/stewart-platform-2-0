@@ -8,8 +8,11 @@ import test from 'node:test';
 import { createGate } from 'hwc/control/gate/gate.js';
 import { STATES, STOPPED, UNKNOWN, machineOn, needKnown, needMet, stateOf, stateValue } from 'hwc/control/gate/powerstate.js';
 import { status } from '../web/control/status.js';
-import { CONFIRM } from '../web/control/proto/confirm.js';
-import { makeInflight } from '../web/control/proto/inflight.js';
+import { CONFIRM_TABLE as CONFIRM } from '../web/control/plan.js';
+import { setConfirmTable } from 'hwc/control/proto/confirm.js';
+
+setConfirmTable(CONFIRM); // this machine's confirmation table (plan.js), as the page sets it
+import { makeInflight } from 'hwc/control/proto/inflight.js';
 import { fakeClock } from './control_fakes.mjs';
 
 const FIXTURE = JSON.parse(readFileSync(new URL('./power_states.json', import.meta.url), 'utf8'));
@@ -85,9 +88,10 @@ test('no power state, garbage or missing frame can confirm a power.stop', () => 
 
 test('the page reads the power state from the frame and the hello, never a default of on (wiring pin)', () => {
   const src = (rel) => readFileSync(new URL(`../web/control/${rel}`, import.meta.url), 'utf8');
+  const srcHwc = (rel) => readFileSync(`${process.env.HWC_WEB}/control/${rel}`, 'utf8'); // hwc's modules (tools/node-test.sh sets HWC_WEB)
   assert.doesNotMatch(src('page.js'), /setPower\([^)]*'on'\)/, 'no power default of on in the page');
   assert.match(src('page.js'), /store\.setPower\(stateOf\(f\)\)/);
-  assert.match(src('state/pageState.js'), /power: 'unknown'/, 'the store starts unknown, not on');
+  assert.match(srcHwc('state/pageState.js'), /power: 'unknown'/, 'the store starts unknown, not on');
 });
 
 test('a gate whose facts carry no power state at all locks a constrained need (no default of on)', () => {

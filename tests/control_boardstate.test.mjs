@@ -7,7 +7,9 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 const { BOARD, withLegs } = await import('../web/control/gate/boardstate.js');
-const { machineView } = await import('../web/control/power/view.js');
+const { makeView } = await import('hwc/control/power/view.js');
+const { NO_MACHINE, rowOf } = await import('../web/control/gate/boardstate.js');
+const { machineView } = makeView(rowOf, NO_MACHINE); // this machine's board words (gate/boardstate.js)
 const { trouble } = await import('../web/control/power/recovery.js');
 const { status } = await import('../web/control/status.js');
 

@@ -3,7 +3,7 @@
 // The runs a routine made are data, managed in the Recorded runs card (rundata.js), where each is labelled with its machine.
 import { bindLock } from 'hwc/control/gate/bind.js';
 import { arming, button, el, lockNode, num, put } from 'hwc/control/ui.js';
-import { cmd } from '../proto/cmd.js';
+import { cmd } from 'hwc/control/proto/cmd.js';
 import { when } from '../routinefacts.js';
 
 const facts = (r) => `${num(r.duration_us / 1e6, 1)} s · saved ${when(r.created)}`;

@@ -7,7 +7,7 @@ import test from 'node:test';
 import { drivers } from './control_golden_drivers.mjs';
 import { GOLDEN } from './control_golden_messages.mjs';
 import { callRuns } from './control_golden_code.mjs';
-import { inflight } from '../web/control/proto/inflight.js';
+import { inflight } from 'hwc/control/proto/inflight.js';
 
 test('the table: ids are unique, and each has a driver', () => {
   const ids = GOLDEN.map((r) => r.id);

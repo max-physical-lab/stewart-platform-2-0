@@ -33,7 +33,7 @@ function setup() {
 // the console builds its tools row with these two labels (console.js tools(router): tool('move', 'Drag'), tool('hand', 'Disturb'))
 test('the tools row the fixture models is labelled as the console labels it: Drag and Disturb', async () => {
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(new URL('../web/control/console.js', import.meta.url), 'utf8');
+  const src = readFileSync(`${process.env.HWC_WEB}/control/console.js`, 'utf8'); // hwc's console (tools/node-test.sh sets HWC_WEB)
   assert.match(src, /tool\('move', 'Drag'\)/, 'console.js labels the move tool Drag');
   assert.match(src, /tool\('hand', 'Disturb'\)/, 'console.js labels the hand tool Disturb');
   const { s } = setup();

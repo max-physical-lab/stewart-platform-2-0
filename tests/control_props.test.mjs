@@ -14,8 +14,11 @@ import { makeBinder, ownerIndex, routeIn } from 'hwc/control/window/defineWindow
 const binder = makeBinder(WINDOWS); // this machine's binder (hwc defineWindow.js makeBinder)
 const defineWindow = binder.defineWindow;
 const route = (re, action, widget) => routeIn(ownerIndex(WINDOWS), re, action, widget);
-import { makeInflight } from '../web/control/proto/inflight.js';
-import { CONFIRM, keyOf } from '../web/control/proto/confirm.js';
+import { makeInflight } from 'hwc/control/proto/inflight.js';
+import { keyOf, setConfirmTable } from 'hwc/control/proto/confirm.js';
+import { CONFIRM_TABLE as CONFIRM } from '../web/control/plan.js';
+
+setConfirmTable(CONFIRM); // this machine's confirmation table (plan.js), as the page sets it
 
 install();
 useVerbRows();

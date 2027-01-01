@@ -8,10 +8,12 @@ import test from 'node:test';
 const { createGate, reasonOf } = await import('hwc/control/gate/gate.js');
 const { heldWords, setWords } = await import('hwc/control/hostwords.js');
 const { errorWords, plainRefusal } = await import('hwc/control/plain.js');
-const { powerView } = await import('../web/control/power/view.js');
+const { makeView } = await import('hwc/control/power/view.js');
+const { NO_MACHINE, rowOf: boardRowOf } = await import('../web/control/gate/boardstate.js');
+const { powerView } = makeView(boardRowOf, NO_MACHINE); // this machine's board words (gate/boardstate.js)
 const { holdOf } = await import('../web/control/power/recovery.js');
 const { status } = await import('../web/control/status.js');
-const { rowOf } = await import('../web/control/verbmsg.js');
+const { rowOf } = await import('hwc/control/verbmsg.js');
 
 const TURNED = 'rotation_alarm: the plate IMU\'s rotation disagrees by 5.02 deg: a crank slipped';
 const DOUBT = 'turn_doubt: guard trip (leg 3): calibrate';

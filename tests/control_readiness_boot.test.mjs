@@ -11,7 +11,7 @@ import { FakeSocket, sockets } from './control_fakes.mjs';
 import { readinessRouter } from 'hwc/control/earlyready.js';
 import { adoptHello, lockModes, newer } from 'hwc/control/modebar.js';
 import { createGate } from 'hwc/control/gate/gate.js';
-import { rowOf } from '../web/control/verbmsg.js';
+import { rowOf } from 'hwc/control/verbmsg.js';
 import { useVerbRows, VERB_ROWS } from './control_rows.mjs'; // the page's rows (a platform page: the mode row is on it)
 useVerbRows();
 

@@ -8,7 +8,7 @@ import { bindLock, unbindLock } from 'hwc/control/gate/bind.js';
 import { openGate } from 'hwc/control/gate/gate.js';
 import { arming, button, el, num, put, tag, textField, toggle } from 'hwc/control/ui.js';
 import { inlineNote } from 'hwc/control/notice/index.js';
-import { cmd } from '../proto/cmd.js';
+import { cmd } from 'hwc/control/proto/cmd.js';
 import { autoGroup, runFacts, runTitle } from '../routinefacts.js';
 
 const show = (node, on) => {

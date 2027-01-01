@@ -6,7 +6,10 @@
 //   balancer keeps the ball (plate frame mm); settle: the judge's settle (mm: this close is balanced), NaN when hello gives none (then
 //   balance says "not judged"). Both come from hello through balanceInputs. What is wrong is power/recovery.js trouble's, not this line's.
 import { num } from 'hwc/ui/format.js';
-import { machineView, outOfReach } from './power/view.js';
+import { makeView } from 'hwc/control/power/view.js';
+import { NO_MACHINE, rowOf } from './gate/boardstate.js';
+
+const { machineView, outOfReach } = makeView(rowOf, NO_MACHINE); // this machine's board words (gate/boardstate.js)
 import { holdOf } from './power/recovery.js';
 import { ang, dist } from 'hwc/control/units.js';
 import { WHY } from 'hwc/control/gate/gate.js';
@@ -69,7 +72,7 @@ function motionLine(h, mode, goal) {
   return mode === 'move' ? { text: 'ready', tone: 'cool' } : { text: 'following', tone: 'cool' };
 }
 
-export { has } from "./verbmsg.js"; // the verb rows live in verbmsg.js
+export { has } from 'hwc/control/verbmsg.js'; // the verb rows live in verbmsg.js
 // the Target's line under its sliders: what they do now (a reason when they are locked). A Move draft is not sent until Go: paused, it is
 // asked for its walls on Resume (page.js), so its line says that
 export const PAUSED_DRAFT = 'Paused';

@@ -14,7 +14,7 @@ globalThis.requestAnimationFrame ??= () => 0;
 globalThis.cancelAnimationFrame ??= () => {};
 globalThis.document.addEventListener ??= () => {};
 const { attachGesture } = await import('../web/control/disturb/gesture.js');
-const { cmd, NOT_CONNECTED } = await import('../web/control/proto/cmd.js');
+const { cmd, NOT_CONNECTED } = await import('hwc/control/proto/cmd.js');
 
 const rig = (o) => makeRig(attachGesture, { action: 'drag', ...o });
 // the log after the first refusal: nothing the page draws or sends

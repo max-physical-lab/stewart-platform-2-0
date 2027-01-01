@@ -7,15 +7,15 @@ import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from 'hwc/test-dom.mjs';
-import { useVerbRows } from './control_rows.mjs';
+import { useVerbRows, POWER_RIG } from './control_rows.mjs';
 useVerbRows();
 
 install();
 const { createGate, openGate, WHY, LEASED } = await import('hwc/control/gate/gate.js');
-const { rowOf } = await import('../web/control/verbmsg.js');
+const { rowOf } = await import('hwc/control/verbmsg.js');
 const { bindLock } = await import('hwc/control/gate/bind.js');
 const { scriptCard } = await import('../web/control/scriptcard.js');
-const { powerCard } = await import('../web/control/power.js');
+const { powerCard } = await import('hwc/control/power.js');
 
 // the page's facts, set per test; gate.changed() is what lock() does after a change
 const facts = { up: true, paused: false, state: 'on', lead: null, readiness: null };
@@ -38,7 +38,7 @@ test('bindLock: the node waits with the gate\'s reason and is free when the gate
 const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
 const MACHINE = (state) => ({ host: { power: { state, drives: ['on', 'on', 'on', 'on', 'on', 'on'], fault: null, motor: 'on' } },
   power_can: { enable: null, release: null, stop: null, clear: 'not_clearable' } });
-const machineCard = () => powerCard(desk, () => {}, { gate, clock: () => 0, later: () => 0 });
+const machineCard = () => powerCard(desk, () => {}, { ...POWER_RIG, gate, clock: () => 0, later: () => 0 });
 
 test('Script: Run waits for the pause and the power; Stop is never locked (DV8)', () => {
   const sent = [];
@@ -59,7 +59,7 @@ test('Script: Run waits for the pause and the power; Stop is never locked (DV8)'
 
 test('the Calibrate button waits for the lease and is free while off (its row: any power, the lease)', () => {
   const sent = [];
-  const c = powerCard(desk, (m) => sent.push(m), { gate, clock: () => 0, later: () => 0 });
+  const c = powerCard(desk, (m) => sent.push(m), { ...POWER_RIG, gate, clock: () => 0, later: () => 0 });
   const start = byLabel(c.root, 'Calibrate');
   apply({ state: 'off' });
   assert.equal(locked(start), false);
@@ -137,7 +137,7 @@ test('bindLock with a key function: the verb is asked at each change (the toggle
 // a control whose row is not on this rig is hidden (its absence is not a lock), and shown again on a rig that has the row; only what
 // bindLock hid is shown again (a node the page hides itself keeps its own state)
 test('a control with no row on this rig is hidden, not locked; a rig that has the row shows it again', async () => {
-  const { setVerbs } = await import('../web/control/verbmsg.js');
+  const { setVerbs } = await import('hwc/control/verbmsg.js');
   const { VERB_ROWS } = await import('./control_rows.mjs');
   const withoutMode = VERB_ROWS.filter((r) => r.type !== 'mode');
   const b = document.createElement('button');

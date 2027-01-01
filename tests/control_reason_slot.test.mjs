@@ -51,7 +51,7 @@ test('the Target window: Go (rank 1) and Run (rank 2) lock together; the one lin
   const { movePanel } = await import('../web/control/move.js');
   const { scriptCard } = await import('../web/control/scriptcard.js');
   const { createGate } = await import('hwc/control/gate/gate.js');
-  const { rowOf } = await import('../web/control/verbmsg.js');
+  const { rowOf } = await import('hwc/control/verbmsg.js');
   const slot = reasonSlot();
   const gate = createGate(() => ({ up: true, paused: false, off: true, state: 'off', lead: null, readiness: null, row: rowOf }));
   const move = movePanel({ running: () => true, go: () => {}, getTarget: () => [0, 0, 0, 0, 0, 0], check: () => {}, reason: slot.lane(1, { visible: () => true }) });

@@ -3,7 +3,7 @@
 // it is saved. The compiled routine is the host's (a compile is asked again at each pause: compileloop.js); the page keeps no copy of its table.
 import { bindLock, relock } from 'hwc/control/gate/bind.js';
 import { button, el, put, select, store, textField } from 'hwc/control/ui.js';
-import { cmd } from '../proto/cmd.js';
+import { cmd } from 'hwc/control/proto/cmd.js';
 import { makeForm } from './form.js';
 import { makeReadout } from './readout.js';
 

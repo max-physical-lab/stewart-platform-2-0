@@ -3,9 +3,9 @@
 // no message has come for a while, unless the session is paused (no frames).
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
-import { cmd } from '../web/control/proto/cmd.js';
+import { cmd } from 'hwc/control/proto/cmd.js';
 import { useVerbRows } from './control_rows.mjs';
-import { inflight } from '../web/control/proto/inflight.js';
+import { inflight } from 'hwc/control/proto/inflight.js';
 import { FakeSocket, sockets } from './control_fakes.mjs';
 useVerbRows();
 
@@ -14,7 +14,7 @@ globalThis.WebSocket = FakeSocket;
 globalThis.location = { protocol: 'http:', host: 'twin' };
 globalThis.document = { hidden: true, addEventListener() {} };
 globalThis.requestAnimationFrame = () => 0;
-const { makeLink } = await import('../web/control/link.js');
+const { makeLink } = await import('hwc/control/link.js');
 
 test('silence while the session runs drops the line and dials anew; before the hello or paused, silence is expected', () => {
   mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });

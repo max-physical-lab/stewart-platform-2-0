@@ -1,3 +1,5 @@
+import { HELP_TEXT } from '../web/control/plan.js';
+import { THEME_KEY } from '../web/shared/theme-key.js';
 // View ▾ (web/control/viewmenu.js) closes by Escape and by a press outside its popover and button, and its disclosure says so:
 // aria-expanded follows the popover ("true" open, "false" shut). The Escape walk (pointer.js pressEscape) and the document's
 // pointerdown are driven by hand: happy-dom has no event dispatch for the document.
@@ -14,11 +16,11 @@ const map = new Map();
 Object.assign(globalThis, { window: { innerWidth: 1280, addEventListener() {} },
   localStorage: { getItem: (k) => map.get(k) ?? null, setItem: (k, v) => map.set(k, String(v)), removeItem: (k) => map.delete(k) },
   matchMedia: () => ({ matches: false, addEventListener() {} }) });
-const { viewMenu } = await import('../web/control/viewmenu.js');
+const { viewMenu } = await import('hwc/control/viewmenu.js');
 const { pressEscape } = await import('hwc/control/pointer.js');
 
 function open() {
-  const { button, pop } = viewMenu({ show: [], feed: { span: () => 1, setSpan() {}, onSpan() {} }, onReset() {} });
+  const { button, pop } = viewMenu({ show: [], feed: { span: () => 1, setSpan() {}, onSpan() {} }, onReset() {}, help: HELP_TEXT, helpSummary: 'Help: mouse, keys, Disturb', themeKey: THEME_KEY });
   return { button, pop };
 }
 

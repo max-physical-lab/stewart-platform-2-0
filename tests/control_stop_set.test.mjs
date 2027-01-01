@@ -8,10 +8,11 @@ import { VERB_ROWS, useVerbRows } from './control_rows.mjs';
 
 install();
 useVerbRows();
-const { CONFIRM, confirmOf, keyOf } = await import('../web/control/proto/confirm.js');
-const { isStop } = await import('../web/control/proto/cmd.js');
+const { confirmOf, keyOf } = await import('hwc/control/proto/confirm.js');
+const { CONFIRM_TABLE: CONFIRM } = await import('../web/control/plan.js');
+const { isStop } = await import('hwc/control/proto/cmd.js');
 const { createGate, isStop: gateIsStop } = await import('hwc/control/gate/gate.js');
-const { rowOf } = await import('../web/control/verbmsg.js');
+const { rowOf } = await import('hwc/control/verbmsg.js');
 
 const act = (r) => r.action ?? null;
 const hostStops = VERB_ROWS.filter((r) => r.stop === true).map((r) => keyOf(r.type, act(r)));

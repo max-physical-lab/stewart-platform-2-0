@@ -1,3 +1,5 @@
+import { HELP_TEXT } from '../web/control/plan.js';
+import { THEME_KEY } from '../web/shared/theme-key.js';
 // The console (web/control/console.js) on happy-dom: no E-stop and no mode pills (user 11-30: the Power card's E-stop,
 // Pose control's mode switch: control_modeswitch.test.mjs); a refusal's words show in its status line; a sim has TIME and TOOL and no LINK, a real machine the other way round;
 // View ▾'s help is grouped (a heading and a list per group).
@@ -17,13 +19,15 @@ Object.assign(globalThis, { window: { matchMedia: mq, addEventListener: noop, in
   localStorage: { getItem: () => null, setItem: noop, removeItem: noop } });
 document.body.append = (...n) => appended.push(...n.filter((x) => x.getAttribute?.('data-kit') !== 'reasons')); // the kit's reason box is not the console's
 document.addEventListener = noop;
-const { makeConsole: makeBar } = await import('../web/control/console.js');
-const { machinePill } = await import('../web/control/machinepill.js');
+const { makeConsole: makeBar } = await import('hwc/control/console.js');
+const { machinePill } = await import('hwc/control/machinepill.js');
 const { icon } = await import('../web/control/disturb/gicons.js');
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 const feed = { span: () => 1, setSpan: noop, onSpan: noop };
-const bar = () => makeBar({ onGhost: noop, onRate: noop, feed, onReset: noop, show: [], pause: document.createElement('button') });
+const bar = () => makeBar({ onGhost: noop, onRate: noop, feed, onReset: noop, show: [], pause: document.createElement('button'),
+  icons: icon, toolWords: { move: 'Drag the plate to set the target (M)', disturb: 'Disturb: drag, rotate or hit the plate and the ball (D)' },
+  help: HELP_TEXT, helpSummary: 'Help: mouse, keys, Disturb', themeKey: THEME_KEY });
 const every = (root) => [root, ...root.querySelectorAll("*")];
 const find = (root, pred) => every(root).find(pred);
 const button = (label) => find(appended.find((n) => cls(n, 'console')), (n) => n.tagName === 'BUTTON' && n.textContent === label);
@@ -164,7 +168,7 @@ test('a double-click on the time scale on a machine that cannot run 1× asks for
 });
 
 test('a new session configures the console: a timescale ask that waits is ended (the hello drops it, the new session\'s rate is shown)', async () => {
-  const { inflight } = await import('../web/control/proto/inflight.js');
+  const { inflight } = await import('hwc/control/proto/inflight.js');
   inflight.clear();
   inflight.begin('sim.timescale', { k: 2 });
   bar().configure({ kMax: 8, disturb: false }, 'sim');

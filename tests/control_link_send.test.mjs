@@ -3,10 +3,10 @@
 // the throw itself), and what the page sends goes out on a line that is up, is refused to the sender when not.
 import assert from 'node:assert/strict';
 import test, { mock } from 'node:test';
-import { cmd } from '../web/control/proto/cmd.js';
-import { inflight } from '../web/control/proto/inflight.js';
+import { cmd } from 'hwc/control/proto/cmd.js';
+import { inflight } from 'hwc/control/proto/inflight.js';
 import { useVerbRows, VERB_ROWS } from './control_rows.mjs';
-import { setVerbs } from '../web/control/verbmsg.js';
+import { setVerbs } from 'hwc/control/verbmsg.js';
 import { noAsk } from './wire_ask.mjs'; // the wire's ask is not what these assert (web/control/proto/cmd.js)
 useVerbRows();
 import { FakeSocket, sockets } from './control_fakes.mjs';
@@ -15,7 +15,7 @@ globalThis.WebSocket = FakeSocket;
 globalThis.location = { protocol: 'http:', host: 'twin' };
 globalThis.document = { hidden: true, addEventListener() {} }; // hidden: no playout, every message as it comes
 globalThis.requestAnimationFrame = () => 0;
-const { makeLink } = await import('../web/control/link.js');
+const { makeLink } = await import('hwc/control/link.js');
 
 // a dialled line whose handlers log [name, message] into got; its watchdog interval on mock timers
 function dial() {
@@ -97,8 +97,10 @@ test('send goes out on a line that is up; down, it is refused to the page that s
 // bug (b): a refusal of a command sent while the line is down carries the row's action and widget, so it lands on the card the operator
 // pressed (refusals.js route): sim.pause → the Pause badge, sim.timescale → the rate, sim.disturb → the disturbance card, script → the script card
 test('a command refused while down routes to its own card (action and widget from its verb row)', async () => {
-  const { setVerbs } = await import('../web/control/verbmsg.js');
-  const { route } = await import('../web/control/refusals.js');
+  const { setVerbs } = await import('hwc/control/verbmsg.js');
+  const { ownerIndex, routeIn } = await import('hwc/control/window/defineWindow.js');
+  const { WINDOWS } = await import('../web/control/plan.js');
+  const route = (re, action, widget) => routeIn(ownerIndex(WINDOWS), re, action, widget); // the page's routing (refusals.js, over WINDOWS)
   setVerbs([
     { type: 'sim', action: 'pause', widget: 'bar.pause', args: { 'on': 'bool' } },
     { type: 'sim', action: 'timescale', widget: 'bar.rate', args: { k: 'num' } },

@@ -6,7 +6,7 @@
 import { log } from 'hwc/control/plain.js';
 import { policy } from 'hwc/control/policy.js';
 import { round, sig } from 'hwc/ui/format.js';
-import { cmd } from '../proto/cmd.js';
+import { cmd } from 'hwc/control/proto/cmd.js';
 
 export const CHARGE_S = policy.disturb.chargeS; // s held for the full hit
 export const MIN_PX = 4; // px a drag must travel to have a direction

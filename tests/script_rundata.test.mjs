@@ -10,8 +10,8 @@ install();
 const { hubsToRead, readHubs, readRun } = await import('../web/control/script/hubdata.js');
 const { makeRunData, poseSeries } = await import('../web/control/script/rundata.js');
 const { createGate } = await import('hwc/control/gate/gate.js');
-const { setVerbs, rowOf } = await import('../web/control/verbmsg.js');
-const { cmd } = await import('../web/control/proto/cmd.js');
+const { setVerbs, rowOf } = await import('hwc/control/verbmsg.js');
+const { cmd } = await import('hwc/control/proto/cmd.js');
 
 const HUBS = { hubs: [
   { name: 'sim', url: 'http://h:8730/control.html', port: 8730, view: null, self: true, up: true, kind: 'emu' },

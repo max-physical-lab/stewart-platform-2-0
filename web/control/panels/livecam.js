@@ -13,7 +13,7 @@ import { log } from 'hwc/control/plain.js';
 import { policy } from 'hwc/control/policy.js';
 import { el } from 'hwc/control/ui.js';
 import { stateWord } from 'hwc/control/notice/index.js';
-import { hubTarget } from '../hubtarget.js';
+import { hubTarget } from 'hwc/control/hubtarget.js';
 import { getJsonAny } from 'hwc/shared/fetch.js';
 
 const STREAM = '/api/camera/stream', STATUS = '/api/camera/status'; // this tab's machine's (hubtarget.js origin)

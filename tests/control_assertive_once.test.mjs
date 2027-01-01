@@ -1,23 +1,24 @@
+import { WINDOWS } from '../web/control/plan.js';
 // One assertive announcement per outcome (the page's safety rule): an E-stop or Script Stop that is not sent, refused, lapsed or dropped
 // is said once, by its sticky cue (stopcue.js); a Run, Enable, Release, Clear, Calibrate, Move or mode refusal is said once, by its owner's
 // line. The count is over the windows a page shows (the card, the Power window's cue area, Now, the console), via tests/control_assertive.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { install } from 'hwc/test-dom.mjs';
-import { useVerbRows } from './control_rows.mjs';
+import { useVerbRows, POWER_RIG } from './control_rows.mjs';
 import { mustSayOnce, assertiveIn } from './control_assertive.mjs';
 
 useVerbRows();
 install();
-const { powerCard, ARM_MS } = await import('../web/control/power.js');
+const { powerCard, ARM_MS } = await import('hwc/control/power.js');
 const { scriptCard } = await import('../web/control/scriptcard.js');
 const { reasonSlot } = await import('hwc/control/notice/index.js');
 const { createGate } = await import('hwc/control/gate/gate.js');
-const { rowOf } = await import('../web/control/verbmsg.js');
-const { inflight } = await import('../web/control/proto/inflight.js');
-const { cmd } = await import('../web/control/proto/cmd.js');
-const { stopCues } = await import('../web/control/stopcue.js');
-const { makeRefusals, consoleRefusal } = await import('../web/control/refusals.js');
+const { rowOf } = await import('hwc/control/verbmsg.js');
+const { inflight } = await import('hwc/control/proto/inflight.js');
+const { cmd } = await import('hwc/control/proto/cmd.js');
+const { stopCues } = await import('hwc/control/stopcue.js');
+const { makeRefusals, consoleRefusal } = await import('hwc/control/refusals.js');
 const { policy } = await import('hwc/control/policy.js');
 const { route } = await import('hwc/control/window/defineWindow.js');
 const { plainRefusal } = await import('hwc/control/plain.js');
@@ -49,7 +50,7 @@ function rig({ sendOk = true, up = true, state = 'off' } = {}) {
   const sent = [];
   const send = (m) => { sent.push(m); return sendOk; };
   const gate = createGate(() => ({ up, paused: false, off: state !== 'on', state, lead: null, readiness: null, row: rowOf }));
-  const power = powerCard(desk, send, { clock: () => clk.now(), later: () => 0, gate });
+  const power = powerCard(desk, send, { ...POWER_RIG, clock: () => clk.now(), later: () => 0, gate });
   power.hello(HELLO); power.frame({ host: { power: { ...P, state } }, power_can: CAN });
   const script = scriptCard(send, gate, reasonSlot().lane(2, { visible: () => true }));
   script.routines([{ name: 'sway', duration_us: 5e6 }]); // the saved routines: Run has one to run
@@ -59,7 +60,7 @@ function rig({ sendOk = true, up = true, state = 'off' } = {}) {
   consoleAlert.setAttribute('role', 'alert'); consoleRoot.append(consoleSay, consoleAlert);
   const nowAlert = document.createElement('p'); nowAlert.setAttribute('role', 'alert'); now.append(nowAlert);
   const refusals = makeRefusals({
-    windows: new Map([
+    registry: WINDOWS, windows: new Map([
       ['power', { refused: (t) => power.failed(t) }],
       ['target', { refused: (t) => script.failed(t) }],
       ['console', { refused: consoleRefusal({ say: (t) => { consoleSay.textContent = t; }, alert: (t) => { consoleAlert.textContent = t; }, pauseFailed: () => {} }) }],

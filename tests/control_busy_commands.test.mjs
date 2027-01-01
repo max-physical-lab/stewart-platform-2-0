@@ -7,10 +7,10 @@ const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); 
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
 import { install } from 'hwc/test-dom.mjs';
-import { useVerbRows, confirmed } from './control_rows.mjs';
-import { inflight } from '../web/control/proto/inflight.js';
+import { useVerbRows, confirmed, POWER_RIG } from './control_rows.mjs';
+import { inflight } from 'hwc/control/proto/inflight.js';
 import { policy } from 'hwc/control/policy.js';
-import { cmd } from '../web/control/proto/cmd.js';
+import { cmd } from 'hwc/control/proto/cmd.js';
 import { ARM_MS } from 'hwc/control/ui.js';
 import { refuseByHost } from './host_refusals.mjs';
 import { fakeClock } from './control_fakes.mjs';
@@ -21,8 +21,9 @@ const CLK = fakeClock();
 inflight.useClock(CLK); // the in-flight lapse runs on this clock (a test moves it)
 beforeEach(() => inflight.clear()); // each test is a fresh page
 
-const { powerCard } = await import('../web/control/power.js');
-const { makeLease, WHO } = await import('../web/control/lease.js');
+const { powerCard } = await import('hwc/control/power.js');
+const { makeLease } = await import('hwc/control/lease.js');
+const WHO = 'playground'; // this page's claim name (lease.js makeLease's who, as page.js passes it)
 const { scriptCard } = await import('../web/control/scriptcard.js');
 const { movePanel } = await import('../web/control/move.js');
 
@@ -40,7 +41,7 @@ const noAsk = ({ ask: _ask, ...m }) => m;
 
 test('power.enable: busy on the press frame; a second press is not sent; the frame that shows the drives enabling ends it', () => {
   const sent = [];
-  const c = powerCard(desk, (m) => sent.push(noAsk(m)), { clock: () => CLK.now(), later: () => 0 });
+  const c = powerCard(desk, (m) => sent.push(noAsk(m)), { ...POWER_RIG, clock: () => CLK.now(), later: () => 0 });
   c.hello({ powerWords: {}, verbs: [{ type: 'power', action: 'enable' }] });
   c.frame(live('off', ALLOW));
   const en = byVerb(c.root, 'power.enable');
@@ -59,7 +60,7 @@ test('power.enable: busy on the press frame; a second press is not sent; the fra
 });
 
 test('Enable says that the plate moves: its title before the press, the card\'s line while the drives come on', () => {
-  const c = powerCard(desk, () => {}, { clock: () => CLK.now(), later: () => 0 });
+  const c = powerCard(desk, () => {}, { ...POWER_RIG, clock: () => CLK.now(), later: () => 0 });
   c.hello({ powerWords: {}, verbs: [{ type: 'power', action: 'enable' }] });
   c.frame(live('off', ALLOW));
   assert.match(byVerb(c.root, 'power.enable').title, /the plate first moves about 3 mm and back/);
@@ -74,7 +75,7 @@ test('Enable says that the plate moves: its title before the press, the card\'s 
 
 test('power.enable: a host refusal ends the busy and the card says why; a lapse with no answer ends it too', () => {
   const sent = [];
-  const c = powerCard(desk, (m) => sent.push(noAsk(m)), { clock: () => CLK.now(), later: () => 0 });
+  const c = powerCard(desk, (m) => sent.push(noAsk(m)), { ...POWER_RIG, clock: () => CLK.now(), later: () => 0 });
   c.hello({ powerWords: {}, verbs: [{ type: 'power', action: 'enable' }] });
   c.frame(live('off', ALLOW));
   const en = byVerb(c.root, 'power.enable');
@@ -94,7 +95,7 @@ test('power.enable: a host refusal ends the busy and the card says why; a lapse 
 test('power.release: two presses (the first arms, no busy); the second is busy and ends on the frame that shows the drives off', () => {
   const sent = [];
   let t = 0;
-  const c = powerCard(desk, (m) => sent.push(noAsk(m)), { clock: () => t, later: () => 0 });
+  const c = powerCard(desk, (m) => sent.push(noAsk(m)), { ...POWER_RIG, clock: () => t, later: () => 0 });
   c.hello({ powerWords: {}, verbs: [{ type: 'power', action: 'release' }] });
   c.frame(live('on', ALLOW));
   const rel = byVerb(c.root, 'power.release');
@@ -117,7 +118,7 @@ test('power.release: two presses (the first arms, no busy); the second is busy a
 test('claim.take: two presses within ARM_MS send; busy on the sending press; the frame that shows this page holding it ends it', () => {
   const sent = [];
   let t = 0;
-  const l = makeLease({ send: (m) => sent.push(noAsk(m)), clock: () => t, every: () => 0 });
+  const l = makeLease({ who: 'playground', send: (m) => sent.push(noAsk(m)), clock: () => t, every: () => 0 });
   l.hello({ you: 3, leaseRenewS: 1 });
   const take = l.root.querySelector('button');
   l.frame({ lease: { holder: 7, who: 'bench', ttl: 4 } });
@@ -138,7 +139,7 @@ test('claim.take: two presses within ARM_MS send; busy on the sending press; the
 test('claim.take: another playground tab holding the lease does not end this page\'s busy; this page holding it (hello.you) does', () => {
   const sent = [];
   let t = 0;
-  const l = makeLease({ send: (m) => sent.push(noAsk(m)), clock: () => t, every: () => 0 });
+  const l = makeLease({ who: 'playground', send: (m) => sent.push(noAsk(m)), clock: () => t, every: () => 0 });
   l.hello({ you: 3, leaseRenewS: 1 });
   const take = l.root.querySelector('button');
   l.frame({ lease: { holder: 7, who: 'bench', ttl: 4 } });
@@ -158,7 +159,7 @@ test('claim.take: a host refusal ends the busy; the armed label reverts by the c
   let t = 0;
   const laters = [];
   const later = (fn, ms) => laters.push({ fn, ms }); // the label's one-shot revert (no standing timer for it)
-  const l = makeLease({ send: (m) => sent.push(noAsk(m)), clock: () => t, every: () => 0, later });
+  const l = makeLease({ who: 'playground', send: (m) => sent.push(noAsk(m)), clock: () => t, every: () => 0, later });
   l.hello({ you: 3, leaseRenewS: 1 });
   const take = l.root.querySelector('button');
   l.frame({ lease: { holder: 7, who: 'bench', ttl: 4 } });
@@ -240,7 +241,7 @@ test('Stop and E-stop: a click burst (50 in 100 ms) is one press; a press after 
   const sent = [];
   const sc = scriptCard((m) => sent.push(noAsk(m)), undefined, laneFor());
   sc.routines([{ name: 'sway', duration_us: 5e6 }]);
-  const pc = powerCard(desk, (m) => sent.push(noAsk(m)), { clock: () => CLK.now(), later: () => 0 });
+  const pc = powerCard(desk, (m) => sent.push(noAsk(m)), { ...POWER_RIG, clock: () => CLK.now(), later: () => 0 });
   pc.hello({ powerWords: {}, verbs: [{ type: 'power', action: 'stop' }] });
   pc.frame(live('on', ALLOW));
   const stop = byVerb(sc.root, 'stopScript'), run = byVerb(sc.root, 'script'), estop = byVerb(pc.root, 'power.stop');

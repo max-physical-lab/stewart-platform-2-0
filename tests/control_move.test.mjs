@@ -6,8 +6,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from 'hwc/test-dom.mjs';
 import { useVerbRows } from './control_rows.mjs';
-import { inflight } from '../web/control/proto/inflight.js';
-import { cmd } from '../web/control/proto/cmd.js';
+import { inflight } from 'hwc/control/proto/inflight.js';
+import { cmd } from 'hwc/control/proto/cmd.js';
 import { beforeEach } from 'node:test';
 
 install();

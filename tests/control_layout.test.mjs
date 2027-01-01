@@ -11,7 +11,7 @@ import { crankSense } from '../web/shared/crank.js';
 import { SPAN_MAX, SPAN_MIN, first, history, nice, scaler, sliderOf, spanOf, spread, stride }
   from 'hwc/control/chart/timeaxis.js';
 import { policy } from 'hwc/control/policy.js';
-import { LO, ceiling, rateText, settle } from '../web/control/timescale.js';
+import { LO, ceiling, rateText, settle } from 'hwc/control/timescale.js';
 
 const view = { w: 1400, h: 900 };
 

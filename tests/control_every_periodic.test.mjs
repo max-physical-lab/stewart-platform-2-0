@@ -14,8 +14,8 @@ globalThis.document.addEventListener ??= () => {};
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 globalThis.PerformanceObserver ??= class { observe() {} disconnect() {} };
 const { policy } = await import('hwc/control/policy.js');
-const { makeLease } = await import('../web/control/lease.js');
-const { hubSwitch } = await import('../web/control/hubswitch.js');
+const { makeLease } = await import('hwc/control/lease.js');
+const { hubSwitch } = await import('hwc/control/hubswitch.js');
 const { attachGesture } = await import('../web/control/disturb/gesture.js');
 
 // the fake clock: node's mock timers, with each fire of a repeating (setInterval) or one-shot (setTimeout) wait logged by its period, so a
@@ -77,7 +77,7 @@ test('the loader redraw: one per policy.loader.poll (500 ms), started when the m
 
 test('the lease renewal tick: one per quarter of the renewal interval (2 s / 4 = 500 ms)', (t) => {
   const c = clock(t);
-  const l = makeLease({ send: () => {}, clock: () => 0, visible: () => true, up: () => true });
+  const l = makeLease({ who: 'playground', send: () => {}, clock: () => 0, visible: () => true, up: () => true });
   l.hello({ you: 3, leaseRenewS: 2 });
   c.tick(2000);
   assert.equal(c.count(2000 / policy.lease.ticksPerRenewal), 4, 'four ticks over 2000 ms');

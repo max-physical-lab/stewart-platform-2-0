@@ -3,8 +3,8 @@
 import { bindLock } from 'hwc/control/gate/bind.js';
 import { rowOf, withLegs } from '../gate/boardstate.js';
 import { busy, busyAnnounce, button, tag } from 'hwc/control/ui.js';
-import { cmd } from '../proto/cmd.js';
-import { endWord, inflight } from '../proto/inflight.js';
+import { cmd } from 'hwc/control/proto/cmd.js';
+import { endWord, inflight } from 'hwc/control/proto/inflight.js';
 
 const STEP = Object.freeze({ look: 'Taking photo', home: 'Going home', settle: 'Finishing', level: 'Measuring the level' });
 const ENDED = Object.freeze({ stopped: null, no_camera: 'Camera offline', no_view: 'Camera can\'t see the plate', no_power: 'Motors didn\'t turn on',
@@ -35,6 +35,9 @@ const alarmOf = (name, legs) => {
   return row?.alarm ? { text: withLegs(row.alarm, legs), fix: row.out === 'calibrate', dismiss: row.out === 'dismiss' } : null;
 };
 /** The code of the hold (host/safety/powerrules.py held_code: a board state's name; the text after it is the CLI's) that refuses every motion, null while none stands. */
+/** The drives whose position is lost (none while a calibration runs): the Machine window's cells.
+ *  @param {any} f */
+export const lost = (f) => (calibrating(f) ? [] : f.host.zeros?.legs ?? []);
 export const holdOf = (f) => f.host.power?.held?.split(':', 1)[0] ?? null;
 
 // the leg angles are not to be trusted: the alarm that says so, null while they are

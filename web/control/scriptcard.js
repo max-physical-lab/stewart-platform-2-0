@@ -5,8 +5,8 @@
 import { busyAnnounce, button, checkbox, el, select, tag } from 'hwc/control/ui.js';
 import { endedWord, routineSub } from './routinefacts.js';
 import { bindReason, inlineNote, stateWord } from 'hwc/control/notice/index.js';
-import { cmd } from './proto/cmd.js';
-import { endWord, inflight } from './proto/inflight.js';
+import { cmd } from 'hwc/control/proto/cmd.js';
+import { endWord, inflight } from 'hwc/control/proto/inflight.js';
 import { bindLock } from 'hwc/control/gate/bind.js';
 import { openGate } from 'hwc/control/gate/gate.js';
 
