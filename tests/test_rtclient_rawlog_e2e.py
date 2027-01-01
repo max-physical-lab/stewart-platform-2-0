@@ -27,7 +27,7 @@ def test_a_real_daemon_session_keeps_a_raw_log_whose_clock_rows_map_it_to_wall_t
     q0 = CrankIK(rig_of()).solve(np.zeros(6))
     board = FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
     path = tmp_path / "link.jsonl"
-    log = EventLog(path, Clock(), raw=True, raw_by_daemon=True)
+    log = EventLog(path, Clock(), raw_by_daemon=True)
     time.sleep(HUB_AHEAD_S)
     machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3, log=log)
     try:
@@ -41,7 +41,6 @@ def test_a_real_daemon_session_keeps_a_raw_log_whose_clock_rows_map_it_to_wall_t
         machine.close()
         board.close()
     assert log.events("raw_segment_untimed") == [], "the daemon's anchor carried no time"
-    assert log.raw is None, "the host kept a raw writer beside the daemon's"
     assert segments(f"{path}.raw"), "the daemon wrote no raw segment"
     records = list(read_raw(f"{path}.raw"))
     assert records, "the raw segment holds no record of the link"

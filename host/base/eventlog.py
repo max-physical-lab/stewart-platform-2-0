@@ -1,53 +1,42 @@
 """What the real link records (lessons-from-1.0 E: everything kept, nothing filtered; analysis reads the files).
 
 `EventLog`: what happened on the link, in order: a ring in memory and, with a path, one JSON object a line.
-Thread-safe: `add(kind, **fields)` stamps the event with the link clock. With `raw=True` (and a path) it also owns
-a `RawLog` beside it (`<path>.raw.<n>...`), which `close()` closes.
+Thread-safe: `add(kind, **fields)` stamps the event with the link clock. With `raw_by_daemon=True` (and a path) `raw_base`
+names where the rtcore daemon writes the session's raw log (rtcore/crates/sp2-daemon/src/rawlog.rs); this process writes none.
 
-`RawLog`: every byte that crossed the wire, with its direction and link time: the TARGETs and POWER/CONFIG frames
-written (`down`, the exact frame) and what was read (`up`, the chunk as the pipe gave it, garbage included). Records
-are  <t f64, dir u8, n u32> + n bytes, appended to segment files of at most `segment` bytes. This log deletes nothing (#1002).
-This module is the one compressor of a link log: the segment being written is `<path>.raw.<n>.part` (locked; the backup and
-the retention skip `*.part`, so no disk ever gets a half segment), a closed one is `<path>.raw.<n>.gz`, proven to read back to
-the same bytes before the `.part` goes. A writer that died leaves its `.part`; the next one opened in the folder seals it.
+The raw log, as read here: every byte that crossed the wire, with its direction and link time: the TARGETs and POWER/CONFIG
+frames written (`down`, the exact frame) and what was read (`up`, the chunk as the pipe gave it, garbage included). Records
+are  <t f64, dir u8, n u32> + n bytes, in segment files: `<path>.raw.<n>.part` while written, `<path>.raw.<n>.gz` once closed.
 What leaves the disk is decided by the ops backup and retention (deploy/ops.json), only after the offload disk holds a copy
 with the same hash. `segments`/`read_raw(path)` read both disks: retention moves a log's segments one at a time.
 `read_raw(path)` yields (t, dir, bytes) in order.
 Link time is not wall time: the event log of a raw log carries a `clock` line at each segment's opening (`t` on this log's clock, UTC `wall`,
-`mono`, link seconds per second `scale`); `wall_time` maps with them (#1067; a log from before has only its name's stamp, to the second). When
-the rtcore daemon writes the raw log, its records are on the daemon's link time, and the line has that too (`link_t`, #1892).
+`mono`, link seconds per second `scale`); `wall_time` maps with them (#1067; a log from before has only its name's stamp, to the second). The
+daemon's records are on its own link time, and the line has that too (`link_t`, #1892).
 """
 
 from __future__ import annotations
 
-import fcntl
 import gzip
 import json
 import logging
-import os
 import queue
-import re
-import shutil
 import struct
 import threading
-import time
 from collections import deque
 from collections.abc import Callable
 from pathlib import Path
 from typing import IO, Any, Iterator
 
 from core import storage
-from hwc.ops import durable
 from hwc.ops import jsonlog
 from host.base.clock import Clock
 
 HEAD = struct.Struct("<dBI")
 DOWN, UP = 0, 1
-SEGMENT = 32 << 20
 
 
-BATCH = 512  # records the raw writer joins into one write at most
-QUEUE = 8192  # records the raw writer may be behind by (~4 s of a streaming link) before it drops, counted
+BATCH = 512  # lines the writer thread joins into one write at most
 EVENT_QUEUE = 4096  # event lines the event log's writer may be behind by (events are tens a second, so a disk stalled for minutes) before it drops, counted
 CLOSE_WAIT = 5.0  # s a log's close waits for its writer, once to hand it the end and once to join it: a writer still stuck then is abandoned, its queue counted
 
@@ -87,195 +76,6 @@ def _abandon(q: queue.Queue[Any], counted: Callable[[int], None], owner: str, no
         pass
     if lost:
         io_error(owner, f"stuck: {lost} queued {noun} not written", OSError("writer did not end within close"))
-
-
-def seal(seg: Path, level: int = 1) -> None:
-    """A finished segment (`<n>.part`, or a plain `<n>` an older writer left) -> `<n>.gz` with its mtime. The `.gz` is read back
-    and compared before the original goes; a failure keeps the original. Level 1 on the live host: 4.2x, 0.15 s of CPU for 32 MB."""
-    dst = seg.with_name(f"{seg.name.removesuffix('.part')}.gz")
-    tmp = dst.with_name(f"{dst.name}.part")
-    try:
-        data = seg.read_bytes()
-        with open(tmp, "wb") as f:
-            f.write(gzip.compress(data, level))
-            f.flush()
-            os.fsync(f.fileno())
-        if gzip.decompress(tmp.read_bytes()) != data:
-            raise OSError("the compressed copy does not read back to the same bytes")
-        shutil.copystat(seg, tmp)
-        durable.replace_path(tmp, dst, fullsync=False)  # fsynced above, before the read-back
-        seg.unlink()
-    except OSError as e:
-        io_error("the raw log", f"cannot compress {seg.name}", e)
-
-
-def sweep(directory: Path) -> None:
-    """Seal the segments a dead writer left open in `directory`: a `*.raw.<n>.part` nobody holds the lock of. An empty one stays
-    (a writer that has just created it has not locked it yet, and writes nothing before it does)."""
-    for part in directory.glob("*.raw.*.part"):
-        if not re.search(r"\.raw\.\d+\.part$", part.name):
-            continue
-        try:
-            with open(part, "rb") as held:
-                fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                if os.fstat(held.fileno()).st_size:
-                    seal(part)
-        except OSError:  # a live writer holds it, or it went since it was listed
-            continue
-
-
-class RawLog:
-    """Records are queued (never blocks the tick: a rotation or a slow disk costs the writer thread, not a TARGET) and written by
-    one thread. `add` never raises: a full queue drops the record (`dropped`), a write error (`errors`, the first one on stderr)
-    closes the file and every later record is dropped. `close()` writes what is queued first, or counts in `dropped` (and says
-    once) what a writer stuck past the wait left queued."""
-
-    def __init__(
-        self,
-        path: str | Path,
-        clock: Clock,
-        segment: int = SEGMENT,
-        queued: int = QUEUE,
-        opened: Callable[[int], None] | None = None,
-    ):
-        """`opened(n)`: told each segment as it opens (never raises)."""
-        self.base = Path(path)
-        self.clock = clock
-        self.segment = segment
-        self.opened = opened
-        self.base.parent.mkdir(parents=True, exist_ok=True)
-        self.file, self.size, self.n = None, 0, 0
-        self._count_lock = threading.Lock()  # leaf lock: guards `dropped` and `errors` across producers and writer
-        self.dropped = self.errors = 0
-        old = segments(self.base)
-        self.n = (
-            max((number(self.base, p.name) or 0 for p in old), default=-1) + 1
-        )  # (a restart appends new segments after the old ones)
-        self.packers: list[
-            threading.Thread
-        ] = []  # the closed segments being compressed, off the writer: the queue holds only ~4 s
-        self._rotate()
-        self._pack(sweep, self.base.parent)
-        self.q: queue.Queue = queue.Queue(queued)
-        self.thread = threading.Thread(target=self._run, name="raw-log", daemon=True)
-        self.thread.start()
-
-    def _rotate(self) -> None:
-        self._seal()
-        self.path = self.base.with_name(f"{self.base.name}.{self.n}.part")
-        self.file, self.size = open(self.path, "wb", buffering=0), 0
-        fcntl.flock(self.file, fcntl.LOCK_EX)  # (held until closed: `sweep` in another process leaves it alone)
-        if self.opened is not None:
-            self.opened(self.n)
-        self.n += 1
-
-    def _seal(self) -> None:
-        """Close the open segment and have it compressed."""
-        if self.file is None:
-            return
-        self.file.close()
-        self._pack(seal, self.path)
-        self.file = None
-
-    def _pack(self, work: Callable[[Path], None], path: Path) -> None:
-        packer = threading.Thread(target=work, args=(path,), name="raw-gzip")
-        packer.start()
-        self.packers = [p for p in self.packers if p.is_alive()] + [packer]
-
-    def add(self, direction: int, data: bytes) -> None:
-        try:
-            self.q.put_nowait(HEAD.pack(self.clock.now(), direction, len(data)) + data)
-        except queue.Full:
-            with self._count_lock:
-                self.dropped += 1
-
-    def dropped_count(self) -> int:
-        with self._count_lock:
-            return self.dropped
-
-    def _run(self) -> None:
-        """One write per drained batch (#325: a syscall per record fell behind 1 kHz STATUS plus 1 kHz ESP lines on a loaded host)."""
-        done = False
-        while not done:
-            batch = [self.q.get()]
-            while batch[-1] is not None and len(batch) < BATCH:
-                try:
-                    batch.append(self.q.get_nowait())
-                except queue.Empty:
-                    break
-            if batch[-1] is None:
-                batch.pop()
-                done = True
-            self._write_all(batch)
-
-    def _write_all(self, recs: list[bytes]) -> None:
-        """Whole records, joined up to where the segment rotates."""
-        chunk, size = [], self.size
-        for r in recs:
-            if chunk and size + len(r) > self.segment:
-                self._write(b"".join(chunk), len(chunk))
-                chunk, size = (
-                    [],
-                    0,
-                )  # (the next write starts a segment: _write rotates, r alone being past this one's end)
-            chunk.append(r)
-            size += len(r)
-        if chunk:
-            self._write(b"".join(chunk), len(chunk))
-
-    def _write(self, rec: bytes, n: int = 1) -> None:
-        """`rec`: `n` whole records."""
-        if self.file is None:
-            with self._count_lock:
-                self.dropped += n
-            return
-        try:
-            if self.size + len(rec) > self.segment and self.size:
-                self._rotate()
-            self.file.write(rec)  # (unbuffered: a crashed host loses nothing the writer had taken)
-            self.size += len(rec)
-        except Exception as e:  # noqa: BLE001 a full disk, a volume that went away: the writer thread must outlive it
-            with self._count_lock:
-                self.errors += 1
-                self.dropped += n
-            io_error("the raw log", "cannot write", e)
-            try:
-                self.file.close()
-            except (
-                OSError
-            ):  # the file failed on the write above (its error is said there): a close that fails too changes nothing
-                pass
-            self.file = None
-
-    def down(self, data: bytes) -> None:
-        self.add(DOWN, data)
-
-    def up(self, data: bytes) -> None:
-        self.add(UP, data)
-
-    def close(self) -> None:
-        if self.thread.is_alive():
-            try:
-                self.q.put(
-                    None, timeout=CLOSE_WAIT
-                )  # (waits only while the writer is behind: close is not on the tick)
-            except queue.Full:
-                pass
-            self.thread.join(CLOSE_WAIT)
-            if self.thread.is_alive():
-
-                def counted(n: int) -> None:
-                    with self._count_lock:
-                        self.dropped += n
-
-                _abandon(self.q, counted, "the raw log", "record(s)")
-        if not self.thread.is_alive():  # (a stuck writer still writes into the segment: sealing now would pack it mid-write; it stays a `.part` for the next sweep)
-            try:
-                self._seal()
-            except OSError:  # close after a failed write (said where it failed): nothing more to record
-                self.file = None
-        for packer in self.packers:
-            packer.join(5.0)
 
 
 def number(base: Path, name: str) -> int | None:
@@ -369,15 +169,13 @@ class EventLog:
         path: str | Path | None = None,
         clock: Clock | None = None,
         keep: int = 5000,
-        raw: bool = False,
-        raw_segment: int = SEGMENT,
-        raw_by_daemon: bool = False,  # the rtcore daemon writes the raw log (`--raw-base`): this process writes none (#1319)
+        raw_by_daemon: bool = False,  # the rtcore daemon writes the raw log (`--raw-base`, #1319)
     ):
         if clock is None:
             clock = Clock()
         self.clock, self.ring, self.lock = clock, deque(maxlen=keep), threading.Lock()
         self.file: IO[str] | None = None  # the event file (its one writer is `_write_loop`); None: none, or it failed
-        self.raw, self.errors, self.failed = None, 0, False
+        self.errors, self.failed = 0, False
         # the base the daemon writes this session's raw log under (rtcore `--raw-base`); None: no daemon raw log
         self.raw_base: str | None = None
         self.q: queue.Queue[str | None] = queue.Queue(
@@ -392,18 +190,8 @@ class EventLog:
             self.file = open(path, "a", buffering=1)
             self.thread = threading.Thread(target=self._write_loop, name="event-log", daemon=True)
             self.thread.start()
-            if raw and raw_by_daemon:
+            if raw_by_daemon:
                 self.raw_base = f"{path}.raw"
-            elif raw:
-                try:
-                    self.raw = RawLog(f"{path}.raw", self.clock, raw_segment, opened=self._anchor)
-                except OSError:
-                    self.file.close()
-                    raise
-
-    def _anchor(self, segment: int) -> None:
-        """The pair that ties link time to the wall clock, one a raw segment (#1067)."""
-        self.add("clock", wall=time.time(), mono=time.monotonic(), scale=self.clock.scale, segment=segment)
 
     def calibration(self, calib) -> None:
         """A `calibration` line when the session takes another rev, its opening one first: a shadow replay switches its zeros at these times
@@ -439,11 +227,10 @@ class EventLog:
         return ev
 
     def health(self) -> dict:
-        """What the logs lost: events not in the file after a write error, raw records dropped (queue full or file gone)."""
+        """What the logs lost: events not in the file after a write error. `raw_dropped` is always 0: the daemon's drops are `raw_dropped` lines."""
         with self.lock:
             log_errors = self.errors
-        raw = self.raw
-        return {"log_errors": log_errors, "raw_dropped": 0 if raw is None else raw.dropped_count()}
+        return {"log_errors": log_errors, "raw_dropped": 0}
 
     def events(self, kind: str | None = None) -> list[dict[str, Any]]:
         with self.lock:
@@ -507,5 +294,3 @@ class EventLog:
                 file.close()
             except OSError:  # closing at shutdown: a file that failed was said when it failed
                 pass
-        if self.raw is not None:
-            self.raw.close()

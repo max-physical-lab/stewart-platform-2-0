@@ -30,7 +30,7 @@ class Rig:
         assert self.emu.clock is not None
         self.clock = self.emu.clock
         try:
-            log = EventLog(log_path, clock=self.clock, raw=True, raw_by_daemon=True)
+            log = EventLog(log_path, clock=self.clock, raw_by_daemon=True)
             assert log.raw_base is not None
             self.raw_base = log.raw_base
             self.m = RtMachine(

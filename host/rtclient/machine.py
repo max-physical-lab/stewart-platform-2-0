@@ -233,7 +233,7 @@ class RtMachine:
             threading.Lock()
         )  # one reference computed and sent at a time: an older one never lands after a newer one
         self._rig_path, self.calib, self.clock = rig_path or (paths.ASSETS / "rig.json"), calib, clock or Clock()
-        self.log, self._link_lost = log or EventLog(None, self.clock, raw=False), "not opened"
+        self.log, self._link_lost = log or EventLog(None, self.clock), "not opened"
         self.lock_wait = 0.0
         self.silent_reboots = 0
         self._rises = Rises()

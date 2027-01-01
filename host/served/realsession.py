@@ -218,9 +218,8 @@ class Session:
             contextlib.ExitStack() as parts,
         ):  # own: until the open succeeds; parts: until the session has them
             clock = _clock(scale, spec.kind == "emu", parts)
-            # The daemon writes the raw log (`raw_by_daemon`): a Python writer beside it would number the same segments (#1319).
             log = EventLog(
-                log_path, clock, raw=spec.kind != "emu", raw_by_daemon=True
+                log_path, clock, raw_by_daemon=spec.kind != "emu"
             )  # (an emulator's wire bytes are its own model's, ~12 GB/day)
             own.callback(_quietly, log.close)
             own.callback(_quietly, _close_all, unread)
@@ -595,7 +594,7 @@ class Session:
         """A session with no machine behind it yet (host/machine/absent.py): what a hub serves while its device is not plugged in. Nothing is opened
         and nothing is driven; host/served/relink.py takes it over when the device comes (RealLive.adopt). `twin`: the hub's."""
         clock = Clock(1.0)
-        return cls(AbsentMachine(why, cause), IDENTITY, clock, EventLog(None, clock, raw=False), twin=twin)
+        return cls(AbsentMachine(why, cause), IDENTITY, clock, EventLog(None, clock), twin=twin)
 
     def close(self, stop: bool = True) -> None:
         """Stop the tick loop, stop the drives (braked and holding, never released) and let go."""

@@ -295,7 +295,7 @@ class Bench:
 
     def _make_session(self, calib: Calib, state: str) -> None:
         self.daemon = Daemon(self, calib, state)
-        log = EventLog(None, self.clock, raw=False)
+        log = EventLog(None, self.clock)
         plate = SimpleNamespace(geom=lambda name: SimpleNamespace(size=[0.15]))
         plant = SimpleNamespace(home=HOME, signature="sig", rig=rig_of(), ball=None, m=plate)
         twin = SimpleNamespace(

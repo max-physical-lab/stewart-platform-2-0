@@ -83,7 +83,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
 | 產物來源 | web/assets/provenance.json（`source/provenance.py`） | 生成器寫產物時記程式閉包與輸入雜湊；`Plant` 拒用過期的 build |
 | 表面處理 | `twin/catalog.py` 的 `FINISHES` | 顏色一律取 CAD；body 名含 `(transparent)` → `clear` |
 
-整份文件的寫入（校正檔與歷史、最後姿態、板紀錄、npz／json、可重生產物）一律走 hw-console 的 `hwc.ops.durable`（temp、flush、rename），本 repo 沒有別處 rename 覆蓋檔案。例外是邊寫邊附加的串流寫入者，崩潰時保留之前的每一筆，各自管 flush：`host/tapes/tape.py` `RunWriter`、`host/base/eventlog.py` `RawLog`、`vision/camd.py` 的 `rows.jsonl`、`host/cal/calhist.py` `append_log`（校正歷史索引與 `host/served/jobs.py` 的 jobs.jsonl）。
+整份文件的寫入（校正檔與歷史、最後姿態、板紀錄、npz／json、可重生產物）一律走 hw-console 的 `hwc.ops.durable`（temp、flush、rename），本 repo 沒有別處 rename 覆蓋檔案。例外是邊寫邊附加的串流寫入者，崩潰時保留之前的每一筆，各自管 flush：`host/tapes/tape.py` `RunWriter`、`rtcore/crates/sp2-daemon/src/rawlog.rs`、`vision/camd.py` 的 `rows.jsonl`、`host/cal/calhist.py` `append_log`（校正歷史索引與 `host/served/jobs.py` 的 jobs.jsonl）。
 
 ## CAD → 資產管線（`twin/`）
 
@@ -441,7 +441,7 @@ host 回應
 
 | 事件（來源） | sink | 誰讀 |
 |---|---|---|
-| stderr／stdout：`fatal`（`SessionEnd.die`）、host 死亡 traceback（`RtRunner._loop`）、raw log 寫入失敗（`host/base/eventlog.py` `io_error`，經 `RawLog._write`、`seal`）、啟動橫幅（`host/server.py` `_register` 之後的啟動流程）、emulator `EMU_DONE`（`host/emu/emulator.py` `main`） | launchd：`~/sp2-state/logs/<svc>.out.log`、`.err.log`（`deploy/launchd/com.stewart2.real.plist.in` 與 sim、camd 的 plist 的 `StandardOutPath`／`StandardErrorPath`）；超過 `SP2_LOG_MAX_MB`（預設 50 MB）輪替（`deploy/sp2-host.sh` 的日誌輪替段） | 人 |
+| stderr／stdout：`fatal`（`SessionEnd.die`）、host 死亡 traceback（`RtRunner._loop`）、事件紀錄寫入失敗（`host/base/eventlog.py` `io_error`）、啟動橫幅（`host/server.py` `_register` 之後的啟動流程）、emulator `EMU_DONE`（`host/emu/emulator.py` `main`） | launchd：`~/sp2-state/logs/<svc>.out.log`、`.err.log`（`deploy/launchd/com.stewart2.real.plist.in` 與 sim、camd 的 plist 的 `StandardOutPath`／`StandardErrorPath`）；超過 `SP2_LOG_MAX_MB`（預設 50 MB）輪替（`deploy/sp2-host.sh` 的日誌輪替段） | 人 |
 | session `log.add`（`EventLog`：環＋JSONL）：`session`（`Session.open`）、`rt_link_state`、`state`、`lost`、`reconnect_failed`、`stop_failed`、`closed`（`RtMachine.close`；`host/rtclient/machine.py`；daemon 事件見 `rtcore/crates/sp2-daemon/src/protocol.rs`）、`ticks`（`host/served/realsession.py`）、`camera_fault`（`host/served/realsensor.py`：記錄相機斷線，Balance 失去畫面後由 `realhold.py` 判斷何時回平並保持）、`frames_unposed`、`daemon_silent`、`host_died`（`host/served/rtrun.py`）、`watchdog_hold`（`host/served/realhold.py`）、`leader_left`（`host/served/reallive.py`）、`command_not_run`（`host/served/realcmd.py`）、`g474_boot`／`health`／`follow_diag`／`linkwatch_error`（`host/link/linkwatch.py`） | JSONL 只在給了 `--log` 時寫（`Session.open`；部署的每個 hub 都給：`deploy/hooks/launch.sh` 指向該 hub state 目錄的 `links/link-<utc>.jsonl`；raw 位元組只有非 emu 機器寫）；環保留最近 5000 筆（`EventLog.__init__`） | 人；程式只在測試讀 `events()`（`tests/test_real_emu.py`；daemon 側的對應測試見 #1561） |
 | raw 位元組（daemon 寫，每段 32 MB：寫入中 `<log>.raw.<n>.part`（flock，備份與 retain 都不碰），關段後 gzip 成 `<n>.gz` 並讀回比對才刪原檔，死掉的寫入者留下的 `.part` 由同資料夾下一個寫入者封存；唯一的壓縮者就是寫入端。記錄端不刪任何段，本機空間由備份的 archive／retain 在 offload 碟雜湊核對後釋放；`segments`／`read_raw` 兩顆碟一起讀；TARGET／POWER／CONFIG 寫出與讀入的 chunk）：`rtcore/crates/sp2-daemon/src/rawlog.rs`（`SEGMENT_BYTES` 32 MB） | daemon 的 raw-log 寫執行緒（`rawlog.rs`） | `read_raw`（`host/base/eventlog.py`）→ `host/shadow/events.py` |
 | tape `run-<stamp>.mcap`（每 tick 的 host 狀態、命令、感測器列；#1046 前是 `.jsonl`，照讀） | `RunWriter` 寫執行緒（`host/tapes/tape.py` `RunWriter._write`），由 `host/session/scriptrun.py` `begin` 建立；`line()` 只由 tick 呼叫 | `RunLog.from_tape`（`host/tapes/runlog.py`）→ `host/served/tape_export.py` `crank_check`、`host/calrun/calmarks.py` `collect_holds` |
