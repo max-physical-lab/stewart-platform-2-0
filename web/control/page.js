@@ -42,7 +42,7 @@ import { reasonSlot } from 'hwc/control/notice/index.js';
 import { makeBinder } from 'hwc/control/window/defineWindow.js';
 import { rowOf, setVerbs } from 'hwc/control/verbmsg.js';
 import { cmd } from 'hwc/control/proto/cmd.js';
-import { CONFIRM_TABLE, HELP_TEXT, modeNames, PLAN, phoneGroups, PLAIN_WORDS, registry, WINDOWS } from './plan.js';
+import { HELP_TEXT, modeNames, PLAN, phoneGroups, registry, WINDOWS } from './plan.js';
 import { BUS, layoutOf } from './plan.js';
 import { byLeg } from './frameq.js';
 import { instrumentsPanel } from './panels/instruments.js';
@@ -53,8 +53,7 @@ import { makeRouter } from 'hwc/control/pointer.js';
 import { posePanel } from './pose.js';
 import { show } from 'hwc/ui/format.js';
 import { heldWords, setWords, words } from 'hwc/control/hostwords.js';
-import { errorWords, log, setPlainWords } from 'hwc/control/plain.js';
-import { setConfirmTable } from 'hwc/control/proto/confirm.js';
+import { errorWords, log } from 'hwc/control/plain.js';
 import { calibrateButton, calibrating, dismissButton, failureOf, holdOf, lost, offered, restartButton, slidOf, stepOf, trouble } from './power/recovery.js';
 import { icon } from './disturb/gicons.js';
 import { THEME_KEY } from '../shared/theme-key.js';
@@ -76,8 +75,6 @@ import { hubTarget } from 'hwc/control/hubtarget.js';
 import { busFrom } from 'hwc/control/bus.js';
 import { createPageState } from 'hwc/control/state/pageState.js';
 export function build(app, link, first) {
-  setPlainWords(PLAIN_WORDS); // this machine's refusal and need words (plan.js), as main.js sets them before start
-  setConfirmTable(CONFIRM_TABLE); // this machine's confirmation table (plan.js), as main.js sets it
   const ghost = makeGhost(app), feed = makeFeed(); // the target
   // build()'s own, set once below and read by build's closures only (bar: the bar card; lib: the Components card)
   let bar = null, lib = null, playback = null; // playback: the Recorder's (web/control/playback/), made once the bus is
