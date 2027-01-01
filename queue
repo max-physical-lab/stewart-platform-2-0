@@ -1,3 +1,9 @@
+ccn-1 cmd control-client ccn-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work control-client --again /tmp/again
+ccn-2 cmd control-client ccn-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work control-client --again /tmp/again
+ccn-3 cmd control-client ccn-3 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work control-client --again /tmp/again
+ccn-4 cmd control-client ccn-4 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work control-client --again /tmp/again
+ccn-5 cmd control-client ccn-5 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work control-client --again /tmp/again
+ccn-6 cmd control-client ccn-6 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work control-client --again /tmp/again
 ccl-1 cmd control-core-land ccl-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work control-core-land --again /tmp/again
 ccl-2 cmd control-core-land ccl-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work control-core-land --again /tmp/again
 ccl-3 cmd control-core-land ccl-3 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work control-core-land --again /tmp/again
