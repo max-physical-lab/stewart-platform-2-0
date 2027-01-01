@@ -423,7 +423,7 @@ fn quiet_channels() -> IpcChannels {
         #[cfg(machine = "stewart")]
         ik: crate::machine::symmetric_ik(),
         #[cfg(machine = "gimbal")]
-        ik: Kinematics::new([-10.0; sp2_core::AXES], [10.0; sp2_core::AXES]).expect("a travel"),
+        ik: Kinematics,
         rate_hz: 800.0,
         cmd_tx: EventTx::new(rtrb::RingBuffer::new(1).0, Arc::clone(&events_refused)),
         traj_tx: rtrb::RingBuffer::new(1).0,

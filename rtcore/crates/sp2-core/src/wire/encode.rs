@@ -1,6 +1,7 @@
 //! Encoder for all PC <-> G474 wire frames (`host/link/wire.py`).
 
 use crate::AXES;
+use crate::machine::wire_rad;
 
 use super::diag::encode_diag;
 use super::framing::{WireError, frame};
@@ -80,7 +81,7 @@ fn encode_target(msg: &Target) -> Result<Vec<u8>, WireError> {
     let mut p = Vec::with_capacity(8 + 4 * AXES);
     p.extend_from_slice(&to_us(msg.tag_s)?.to_le_bytes());
     for &q in &msg.q {
-        p.extend_from_slice(&to_f32_finite(q)?.to_le_bytes());
+        p.extend_from_slice(&to_f32_finite(wire_rad(q))?.to_le_bytes());
     }
     frame(T_TARGET, &p)
 }

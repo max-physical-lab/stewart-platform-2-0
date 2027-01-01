@@ -95,7 +95,7 @@ pub(crate) fn handle_wire_msg(
             }
             let _ = ch.rt_tx.push(SerialToRt {
                 link_up: true,
-                status: Some(to_snapshot(&s)),
+                status: Some(to_snapshot(&s, &mut ch.turned)),
                 held: st.held.is_some(),
             });
         }
