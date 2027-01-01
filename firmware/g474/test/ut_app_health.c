@@ -107,7 +107,7 @@ static void an_ambiguous_leg_is_named_in_the_health_field_the_host_reads(void) {
     size_t n = 0;
     double q = 0.0;
     ua_start(FW_RESET_LOWPOWER, false);
-    const double turn = FW_TWO_PI / r.a.core.cfg.ratio;
+    const double turn = FW_TWO_PI / r.a.core.cfg.ratio[0];
     r.a.core.leg[2].q_ref = 0.40 * turn; /* 0.40 of a turn from the residue 0: past the window (AMBIGUOUS), so fw_turn_pick refuses leg 2 for real */
     CHECK(!fw_turn_pick(&r.a.core, 2, 0.0, &q) && r.a.core.leg[2].amb);
     r.nout = 0;
@@ -129,7 +129,7 @@ static void an_ambiguous_leg_is_named_after_the_fault_text_is_full_of_no_reply_c
     double q = 0.0;
     ua_start(FW_RESET_LOWPOWER, false);
     for (int i = 0; i < 8; i++) fw_say(&r.a.core, "legs [0, 1, 3, 4, 5]: no reply to the boot's request (it is asked again), the drive may be without power");
-    const double turn = FW_TWO_PI / r.a.core.cfg.ratio;
+    const double turn = FW_TWO_PI / r.a.core.cfg.ratio[0];
     r.a.core.leg[2].q_ref = 0.40 * turn;
     CHECK(!fw_turn_pick(&r.a.core, 2, 0.0, &q) && r.a.core.leg[2].amb);
     r.nout = 0;

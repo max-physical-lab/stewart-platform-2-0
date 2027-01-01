@@ -259,7 +259,7 @@ static unsigned timer_due(const fw_t *f) {
 /* a drive with no origin reads nothing worth reporting: while a boot is short, its slot asks the boot again (if it is due)
  * and only the booted drives' reads go on */
 static unsigned boot_filter(fw_t *f, unsigned due) {
-    if (!f->boot_sent || f->booted_mask == (1u << FW_N) - 1) return due;
+    if (!f->boot_sent || f->booted_mask == FW_ALL_LEGS) return due;
     for (int i = 0; i < FW_N; i++)
         if ((due >> i & 1) && f->now >= f->leg[i].quiet && !(f->booted_mask >> i & 1) && (f->state == FW_BOOTING || f->reboot_mask >> i & 1))
             fw_boot_retry(f, i); /* its slot asks again one given up on */

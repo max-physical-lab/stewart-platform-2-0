@@ -62,7 +62,7 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_HOLD_TIMER (FW_TICK / 2)
 #define FW_WIRES 12                   /* frames of a bus remembered (spans) */
 #define FW_UNLOCKED_EVERY 3 /* a drive not locked to its tick gets a timer F5 every this many ticks (bench 2026-11-24: 800 Hz of F5 off the drive's tick hangs the drive until a 24 V cycle) */
-#define FW_PATTERN 3                  /* drive ticks per pattern */
+#define FW_PATTERN 3                  /* drive ticks per pattern: a rate per drive (F5 at 800/3 Hz), not a count of the drives on a bus; a bus with fewer only has more room */
 #define FW_F5N 1                      /* of them with an F5, the first ones: the rest are gaps (F5N) */
 /* the locked slots (g474-delivery §4) */
 #define FW_AIM 0.75
@@ -163,6 +163,7 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_REWRITES 3
 #define FW_SLEW (FW_RPM_MAX * 2 * 3.14159265358979323846 / 60.0 / FW_RATIO) /* crank rad/s */
 #define FW_SLEW_DT 0.01          /* the time one TARGET may be credited with (s): after a gap the step is no larger than this */
+#define FW_SLEW_OF(i) (FW_RPM_MAX * 2 * 3.14159265358979323846 / 60.0 / FW_RATIO_OF(i)) /* the same per drive: what the core uses */
 /* a TARGET sequence whose second divided difference exceeds the machine's FW_ACCEL_LIM is a fault
  * (targets held at the measured pose, drives never released) */
 #define FW_ACCEL_LIM_RAD (FW_ACCEL_LIM * 3.14159265358979323846 / 180.0) /* crank rad/s^2 */

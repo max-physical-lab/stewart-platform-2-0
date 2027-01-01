@@ -10,6 +10,12 @@
 #define FW_NB 2      /* CAN buses: legs {0,1,2} {3,4,5} (hw/can.py BUSES) */
 #define FW_PER_BUS 3 /* drives on a bus (drive ids 1-3 on bus 0, 4-6 on bus 1: fw_config.c) */
 
+/* what the board carries beside the drives (0: its code is not in the image and its command is refused) */
+#define FW_SUPPLY_SWITCH 1 /* the motor supply's switch */
+#define FW_FAN 1
+#define FW_LIGHT 1
+#define FW_ESP 1 /* the ESP32-C3 link */
+
 /* the cooling fan (fw_fan.c; the DRG ST-10's PC7 -> the LR7843 low-side MOSFET gate, gate high = fan on,
  * 25 kHz PWM: board.h BOARD_FAN_*). Its measured run window (operator, 2026-11-14, commit 2937c4f0a):
  * under 11 % duty it does nothing and it saturates near 18 %; below ~15 % it only holds a speed it was
@@ -60,6 +66,7 @@
 #define FW_STALL_TIME 10
 #define FW_SILENCE_MS 300 /* 0x98 heartbeat ms (off too it hung as often: bench arm nosup 4/208) */
 #define FW_WORKMODE 5   /* 0x82: SR_vFOC (servo42d/04, 08) */
+#define FW_PID_WRITE 1  /* the boot writes 0x96 (FW_KP) */
 #define FW_CURRENT_MA_DEFAULT 3000 /* what a drive's flash holds: the sim's, until a CONFIG says another (host/base/currents.py CURRENT_DEFAULT) */
 #define FW_KP 1024         /* 0x96 vFOC [Kp, Ki, Kd, Kv] = [1024, 0, 0, 0] (lessons B) */
 
@@ -77,5 +84,16 @@
 #define FW_ACCEL_LIM 5000.0
 /* |whole turns| a CONFIG or ORIGIN may name (the full space spans -6.2..+3.8 turns) */
 #define FW_MAX_TURNS 40
+
+/* what the core asks per drive: here every leg has the same gear and thresholds, the odd ones mirrored.
+ * (c: where the leg's F5 coordinate is 0, crank rad; this machine's range does not depend on it) */
+#define FW_RATIO_OF(i) FW_RATIO
+#define FW_Q_LO_OF(i, c) ((i) % 2 ? -FW_Q_HI_EVEN : FW_Q_LO_EVEN)
+#define FW_Q_HI_OF(i, c) ((i) % 2 ? -FW_Q_LO_EVEN : FW_Q_HI_EVEN)
+#define FW_FOLLOW_MOVE_OF(i) FW_FOLLOW_MOVE
+#define FW_FOLLOW_SPAN_OF(i) FW_FOLLOW_SPAN
+#define FW_PROVE_DEG_OF(i) FW_PROVE_DEG
+#define FW_PROVE_LAG_OF(i) FW_PROVE_LAG
+#define FW_JUMP_TOL_OF(i) FW_JUMP_TOL
 
 #endif

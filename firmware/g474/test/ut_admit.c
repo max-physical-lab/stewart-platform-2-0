@@ -38,7 +38,7 @@ static void a_fault(const char *what) {
 /* the fault text for a crank outside its leg's range (the bounds are fw_q_range's: fw_cfg.h FW_Q_*, so the test follows them) */
 static const char *outside(int leg, double v, char *buf, size_t n) {
     double lo, hi;
-    fw_q_range(leg, &lo, &hi);
+    fw_q_range(&w.f, leg, &lo, &hi);
     snprintf(buf, n, "TARGET: q[%d] = %.3f rad is outside [%.3f, %.3f]", leg, v, lo, hi);
     return buf;
 }
@@ -71,8 +71,8 @@ static void nan_inf_huge_and_out_of_envelope_are_faults_with_the_reason(void) {
 #define CERTIFIED_HI_EVEN 2.00954
 static void the_certified_envelope_is_pinned_and_the_odd_legs_mirror_it(void) {
     double lo0, hi0, lo1, hi1;
-    fw_q_range(0, &lo0, &hi0);
-    fw_q_range(1, &lo1, &hi1);
+    fw_q_range(&w.f, 0, &lo0, &hi0);
+    fw_q_range(&w.f, 1, &lo1, &hi1);
     CHECK(fabs(lo0 - CERTIFIED_LO_EVEN) < 1e-9 && fabs(hi0 - CERTIFIED_HI_EVEN) < 1e-9);
     CHECK(fabs(lo1 + CERTIFIED_HI_EVEN) < 1e-9 && fabs(hi1 - (-CERTIFIED_LO_EVEN)) < 1e-9);
     CHECK(fabs(lo1 + hi0) < 1e-12 && fabs(hi1 + lo0) < 1e-12); /* leg 1 == -reverse(leg 0), whatever the constants */
@@ -86,7 +86,7 @@ static void the_envelope_edges_are_inside_and_the_mirror_legs_mirror(void) {
     for (int i = 0; i < FW_N; i++) CHECK(fabs(w.f.leg[i].cmd - q[i]) < 1e-12);
     for (int i = 0; i < FW_N; i++) { /* the other edge of each leg's range */
         double lo, hi;
-        fw_q_range(i, &lo, &hi);
+        fw_q_range(&w.f, i, &lo, &hi);
         r[i] = q[i] > 0 ? lo : hi;
     }
     int k = 100, steps = 640; /* smooth 0.8 s half-cosine across the full span (peak ~1,710 deg/s^2 < FW_ACCEL_LIM) */

@@ -34,12 +34,12 @@ void fw_prove_start(fw_t *f) {
     }
     for (int i = 0; i < FW_N; i++) {
         double lo, hi;
-        fw_q_range(i, &lo, &hi);
+        fw_q_range(f, i, &lo, &hi);
         fw_leg *l = &f->leg[i];
-        double at = f->cfg.sign[i] * l->target / f->cfg.ratio + l->c;
+        double at = f->cfg.sign[i] * l->target / f->cfg.ratio[i] + l->c;
         if (!f->pv_tries) l->pv_home = at;
         l->pv_off = at - l->pv_home;
-        l->pv_way = (l->pv_home > (lo + hi) / 2 ? -FW_PROVE_DEG : FW_PROVE_DEG) * DEG;
+        l->pv_way = (l->pv_home > (lo + hi) / 2 ? -FW_PROVE_DEG_OF(i) : FW_PROVE_DEG_OF(i)) * DEG;
     }
     f->en_mask = f->pv_late = 0;
     f->pv_s = 0.0;
@@ -69,8 +69,8 @@ void fw_prove_tick(fw_t *f, double t) {
 
 /* a position read r (motor rad) of leg i while proving */
 void fw_prove_got(fw_t *f, int i, double r) {
-    double behind = fabs(f->leg[i].target - r) / (f->cfg.ratio * DEG);
-    if (!(behind > FW_PROVE_LAG)) return;
+    double behind = fabs(f->leg[i].target - r) / (f->cfg.ratio[i] * DEG);
+    if (!(behind > FW_PROVE_LAG_OF(i))) return;
     char m[144];
     if (f->pv_tries < FW_PROVE_TRIES) {
         f->pv_tries++;

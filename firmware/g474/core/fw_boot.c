@@ -27,7 +27,11 @@
 #include "fw_log.h"
 
 enum { B_ENQ, B_VER, B_ACK, B_MODE, B_CUR, B_PID0, B_PID1, B_REACH, B_STALLQ, B_STALL, B_SILENCE, B_SYNC, B_AUTO, B_ORIGIN, B_ADOPT };
-static const uint8_t FULL[] = {B_ENQ, B_VER, B_ACK, B_MODE, B_CUR, B_PID0, B_PID1, B_REACH, B_STALLQ, B_STALL, B_SILENCE, B_SYNC, B_AUTO, B_ORIGIN};
+static const uint8_t FULL[] = {B_ENQ, B_VER, B_ACK, B_MODE, B_CUR,
+#if FW_PID_WRITE
+    B_PID0, B_PID1,
+#endif
+    B_REACH, B_STALLQ, B_STALL, B_SILENCE, B_SYNC, B_AUTO, B_ORIGIN};
 static const uint8_t ADOPT[] = {B_ENQ, B_SILENCE, B_ADOPT}; /* (index 0 is shared with FULL: the 0x3A decides) */
 
 /* a setting read back with 0x00 code [sub] and written if it differs; ne = the bytes it ends with */
@@ -36,8 +40,10 @@ static const cfgstep CFG[] = {
     [B_ACK] = {0x8C, -1, 2, {0, 0}, 3, {0x8C, 0, 0}},
     [B_MODE] = {0x82, -1, 1, {FW_WORKMODE}, 2, {0x82, FW_WORKMODE}},
     [B_CUR] = {0x83, -1, 2, {0, 0}, 4, {0x83, 0, 0, 0}}, /* (the current is the leg's: cfg_of) */
+#if FW_PID_WRITE
     [B_PID0] = {0x96, 0, 4, {FW_KP >> 8, FW_KP & 255, 0, 0}, 6, {0x96, 0, FW_KP >> 8, FW_KP & 255, 0, 0}},
     [B_PID1] = {0x96, 1, 4, {0, 0, 0, 0}, 6, {0x96, 1, 0, 0, 0, 0}},
+#endif
     [B_REACH] = {0x95, -1, 3, {1, 0, 200}, 4, {0x95, 1, 0, 200}},
     [B_SYNC] = {0x4A, -1, 1, {0}, 2, {0x4A, 0}},
     [B_AUTO] = {0x01, -1, 0, {0}, 4, {0x01, 0x31, 0, 0}}, /* written blind: 0x31 auto-report off */
@@ -210,7 +216,7 @@ static void leg_done(fw_t *f, int i) {
     f->booted_mask |= 1u << i;
     f->reboot_mask &= ~(1u << i);
     f->fresh_mask &= ~(1u << i); /* from here the core has acted on this drive: what it finds enabled later is not a power-up state */
-    if (f->booted_mask == (1u << FW_N) - 1) fw_boot_finished(f);
+    if (f->booted_mask == FW_ALL_LEGS) fw_boot_finished(f);
 }
 
 static double pymod(double a, double b) { /* Python's float % */
@@ -223,7 +229,7 @@ static double pymod(double a, double b) { /* Python's float % */
  * stop: where the 0x35 was read) */
 static void origin(fw_t *f, int i, double a, double t) {
     fw_leg *l = &f->leg[i];
-    double N = f->cfg.ratio, sg = f->cfg.sign[i];
+    double N = f->cfg.ratio[i], sg = f->cfg.sign[i];
     l->t_read = t;
     if (f->use_turns) { /* the crank is its residue in [0, 22.5 deg) plus a whole number of turns: the one nearest where it was when its drive went silent, else the host's (calibration JSON) */
         if (!fw_turn_pick(f, i, pymod(sg * (a - f->abs_zero[i]), FW_TWO_PI) / N, &l->q)) { /* ambiguous: its boot ends with no angle (qok 0), no 0x92; the fault says why */
@@ -292,7 +298,7 @@ void fw_diag_open(fw_t *f, int i) {
     d->leg = (uint8_t)i;
     d->t = f->now;
     d->done = d->origin = NAN;
-    d->cmd = (f->cfg.sign[i] * l->target / f->cfg.ratio + l->c) * (180.0 / M_PI);
+    d->cmd = (f->cfg.sign[i] * l->target / f->cfg.ratio[i] + l->c) * (180.0 / M_PI);
     d->read = l->q * (180.0 / M_PI);
     for (int s = DG_ERR; s < DG_END; s++) {
         d->rd[s - 1].code = DG_CODE[s];
@@ -310,7 +316,7 @@ static void diag_got(fw_t *f, int i, int kind, const fw_reply *r, double tr) {
     if (x->n > sizeof x->data) x->n = sizeof x->data;
     memcpy(x->data, r->body, x->n);
     if (kind == RQ_DORIGIN) { /* 0x35: the drive's own angle as a crank angle */
-        double N = f->cfg.ratio, sg = f->cfg.sign[i];
+        double N = f->cfg.ratio[i], sg = f->cfg.sign[i];
         double a = (double)(((r->val % FW_ABS_AXIS) + FW_ABS_AXIS) % FW_ABS_AXIS) / (FW_ABS_AXIS / FW_TWO_PI);
         double turn = FW_TWO_PI / N; /* the residue in the whole turn q is in (not the CONFIG window: a continuity pick may differ from it) */
         f->dg.origin = (pymod(sg * (a - f->abs_zero[i]), FW_TWO_PI) / N + turn * floor(l->q / turn)) * (180.0 / M_PI);
@@ -345,9 +351,9 @@ static void say_missing(char *m, size_t *n, const fw_diagrec *d) {
         if (!dg_in(d, s)) say_add(m, n, " 0x%02X", d->rd[s - 1].code);
 }
 
-static double dg_err_deg(const fw_t *f, const uint8_t *b) { /* 0x39: the position error, 51200 per turn of the motor, as crank deg */
+static double dg_err_deg(const fw_t *f, int i, const uint8_t *b) { /* 0x39: the position error, 51200 per turn of the motor, as crank deg */
     int32_t e = (int32_t)((uint32_t)b[0] << 24 | (uint32_t)b[1] << 16 | (uint32_t)b[2] << 8 | b[3]);
-    return (double)e / 51200.0 * 360.0 / f->cfg.ratio;
+    return (double)e / 51200.0 * 360.0 / f->cfg.ratio[i];
 }
 
 /* The diagnosis line, one field at a time in the order of what matters when the text is cut: ends[k] is where field k ends. Returns the fields. */
@@ -366,7 +372,7 @@ static int diag_line(const fw_t *f, const char *held, char *m, size_t *ends) {
         say_missing(m, &n, d);
         ends[k++] = n;
     }
-    FIELD(dg_in(d, DG_ERR), "0x39 error %.2f deg", dg_err_deg(f, d->rd[DG_ERR - 1].data))
+    FIELD(dg_in(d, DG_ERR), "0x39 error %.2f deg", dg_err_deg(f, d->leg, d->rd[DG_ERR - 1].data))
     FIELD(dg_in(d, DG_SPD), "0x32 %d rpm", (int16_t)((uint16_t)spd[0] << 8 | spd[1]))
     FIELD(dg_in(d, DG_STAT), "0x3E %d", d->rd[DG_STAT - 1].data[0]) /* (read here, not through fw_got_trip: the diagnosis changes no drive state) */
     if (dg_in(d, DG_IO)) {

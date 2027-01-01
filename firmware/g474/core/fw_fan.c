@@ -1,4 +1,7 @@
+#include "fw_cfg.h"
 #include "fw_fan.h"
+
+#if FW_FAN /* a machine without it (machine.h) has none of this in its image */
 
 unsigned fw_fan_pm(unsigned level) {
     if (level == 0) return 0;
@@ -31,3 +34,4 @@ fw_fan_state fw_fan_get(fw_fan *f, double now) {
     s.kick = f->kick;
     return s;
 }
+#endif

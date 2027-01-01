@@ -69,8 +69,8 @@ bool fw_restart_seen(fw_t *f, int i, double q, double t) {
     double el = t - l->t_read;
     el = el < 0.0 ? 0.0 : el;
     double d = fabs(q - l->q);
-    bool jump = d > FW_JUMP_MARGIN * FW_SLEW * (el > FW_TICK ? el : FW_TICK) + FW_JUMP_TOL; /* any state: a held or driven crank moves no faster than the ceiling */
-    bool drift = f->state == FW_OFF && gave && d > FW_REST * el + FW_JUMP_TOL; /* at rest only: OFF */
+    bool jump = d > FW_JUMP_MARGIN * FW_SLEW_OF(i) * (el > FW_TICK ? el : FW_TICK) + FW_JUMP_TOL_OF(i); /* any state: a held or driven crank moves no faster than the ceiling */
+    bool drift = f->state == FW_OFF && gave && d > FW_REST * el + FW_JUMP_TOL_OF(i); /* at rest only: OFF */
     if (!jump && !drift) return false;
     char m[144];
     fw_q_forget(f, 1u << i);
@@ -83,7 +83,7 @@ bool fw_restart_seen(fw_t *f, int i, double q, double t) {
  * it (said when it is not the window's); false: ambiguous, the leg gets no angle and the machine faults saying so */
 bool fw_turn_pick(fw_t *f, int i, double res, double *q) {
     fw_leg *l = &f->leg[i];
-    const double turn = FW_TWO_PI / f->cfg.ratio;
+    const double turn = FW_TWO_PI / f->cfg.ratio[i];
     int k = f->turns[i];
     if (isfinite(l->q_ref)) {
         double d = l->q_ref - res, kk = nearbyint(d / turn), r = d - kk * turn;

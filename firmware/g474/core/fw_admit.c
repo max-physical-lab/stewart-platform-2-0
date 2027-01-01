@@ -15,9 +15,9 @@
 #include "fw_core.h"
 #include "fw_log.h"
 
-void fw_q_range(int leg, double *lo, double *hi) { /* the legs' symmetry mirrors the odd ones */
-    *lo = leg % 2 ? -FW_Q_HI_EVEN : FW_Q_LO_EVEN;
-    *hi = leg % 2 ? -FW_Q_LO_EVEN : FW_Q_HI_EVEN;
+void fw_q_range(const fw_t *f, int leg, double *lo, double *hi) {
+    *lo = FW_Q_LO_OF(leg, f->leg[leg].c);
+    *hi = FW_Q_HI_OF(leg, f->leg[leg].c);
 }
 
 static void accel_reset(fw_t *f) {
@@ -37,7 +37,7 @@ static bool valid(fw_t *f, const double *q) { /* false: faulted */
     for (int i = 0; i < FW_N; i++) {
         double lo, hi;
         char m[96];
-        fw_q_range(i, &lo, &hi);
+        fw_q_range(f, i, &lo, &hi);
         if (!isfinite(q[i])) {
             snprintf(m, sizeof m, "TARGET: q[%d] is not finite", i);
         } else if (q[i] < lo || q[i] > hi) {
@@ -114,10 +114,9 @@ static bool order_current(fw_t *f, double now, double tag, bool chained) {
 
 static bool slew_clip(const fw_t *f, const double *q, double dt, double *a) {
     double d = dt < 0.0 ? 0.0 : dt > FW_SLEW_DT ? FW_SLEW_DT : dt;
-    double step = FW_SLEW * d;
     bool cut = false;
     for (int i = 0; i < FW_N; i++) {
-        double c = f->leg[i].cmd;
+        double c = f->leg[i].cmd, step = FW_SLEW_OF(i) * d;
         a[i] = q[i] > c + step ? c + step : q[i] < c - step ? c - step : q[i];
         cut = cut || a[i] != q[i];
     }

@@ -1,7 +1,7 @@
 /* The motor supply's switch (the 24 V to the drives, through the MOSFET on PE4: board.h BOARD_MPWR_*), plain C: the one place its rules are, so the
  * emulator (which runs this core) has them too. The port drives the pin when the state changes (fw_app_port.mpwr_set; firmware/g474/src/hal_mpwr.c).
  * Boot: OFF (the safe default; the host switches it on explicitly). OFF is accepted in every state; ON is accepted when it is off and the off-dwell
- * (FW_MPWR_DWELL_S, fw_cfg.h) has passed since it went off (or since the boot); ON when it is on is idempotent. The fault a switch-off makes is the
+ * (FW_MPWR_DWELL_S, machine.h) has passed since it went off (or since the boot); ON when it is on is idempotent. The fault a switch-off makes is the
  * fw_app's (fw_run.c fw_drives_silent), not this file's. */
 #ifndef FW_MPWR_H
 #define FW_MPWR_H

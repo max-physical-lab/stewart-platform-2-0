@@ -119,7 +119,7 @@ static void the_way_is_toward_the_middle(void) {
         run_to_the_stroke(FW_PROVE_T / 2);
         for (int i = 0; i < FW_N; i++) {
             double lo, hi, q = POSE[p][i], at = q + motor_deg(w.f.leg[i].target);
-            fw_q_range(i, &lo, &hi);
+            fw_q_range(&w.f, i, &lo, &hi);
             double mid = deg(lo + hi) / 2;
             CHECK(fabs(at - mid) < fabs(q - mid) && fabs(fabs(at - q) - FW_PROVE_DEG) < 0.001);
         }
