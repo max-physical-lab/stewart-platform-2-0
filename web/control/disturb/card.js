@@ -5,7 +5,7 @@ import { setVar } from 'hwc/control/style.js';
 import { timeChart } from 'hwc/control/chart/timechart.js';
 import { num } from 'hwc/ui/format.js';
 import { el, put, slider } from 'hwc/control/ui.js';
-import { inlineNote } from 'hwc/control/notice/index.js';
+import { inlineNote } from 'hwc/control/notice.js';
 import { mark, verdict } from './model.js';
 import { dockPx } from './guia.js';
 import { makeCard } from 'hwc/control/window/card.js';

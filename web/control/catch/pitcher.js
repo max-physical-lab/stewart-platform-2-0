@@ -21,7 +21,7 @@ import { policy } from 'hwc/control/policy.js';
 import { timing } from '../timing.js';
 import { show } from 'hwc/ui/format.js';
 import { button, el, lockNode, put, retitle, select, tag } from 'hwc/control/ui.js';
-import { inlineNote, reasonLine, stateWord } from 'hwc/control/notice/index.js';
+import { inlineNote, reasonLine, stateWord } from 'hwc/control/notice.js';
 import { BY, command, presets, randomShot } from './throwspec.js';
 import { makeCard } from 'hwc/control/window/card.js';
 import { pitchPad } from './pad.js';

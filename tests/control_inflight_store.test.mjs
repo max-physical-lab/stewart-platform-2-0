@@ -1,5 +1,5 @@
 import '../web/control/poseaxes.js'; // this machine's pose axes (hwc/control/axes.js)
-import { reasonSlot } from 'hwc/control/notice/index.js';
+import { reasonSlot } from 'hwc/control/notice.js';
 const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); // was tests/control_lane.mjs
 // This machine's confirmation table (web/control/plan.js) where a frame could confirm too early: a finished run of the same script, a
 // mode still certifying, a float timescale.

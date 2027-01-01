@@ -40,7 +40,7 @@ import { movePanel } from 'hwc/control/move.js';
 import { followPanel } from 'hwc/control/follow.js';
 import { pauseControl } from 'hwc/control/pause.js';
 import { consoleRefusal, makeRefusals } from 'hwc/control/refusals.js';
-import { reasonSlot } from 'hwc/control/notice/index.js';
+import { reasonSlot } from 'hwc/control/notice.js';
 import { makeBinder } from 'hwc/control/window/defineWindow.js';
 import { rowOf, setVerbs } from 'hwc/control/verbmsg.js';
 import { cmd } from 'hwc/control/proto/cmd.js';
@@ -115,7 +115,7 @@ export function build(app, link, first) {
     recorder = recorderPanel(desk, link.send, gate, { play: (n) => playback.enter(n), exit: () => playback.exit() }); // recorder: its window is in the Components menu, off the first desk
   const fan = fanPanel(desk, link.send, gate); // the cooling fan (panels/fan.js): in the Components menu, off the first desk
   let pose = null; // build()'s own, late-bound: built below, and the wiring above reads it only inside its callbacks
-  const targetReason = reasonSlot(); // the Target window's one reason line (notice/index.js): lanes by card order, top to bottom: pose 0, move 1, script 2, auto 3
+  const targetReason = reasonSlot(); // the Target window's one reason line (notice.js): lanes by card order, top to bottom: pose 0, move 1, script 2, auto 3
   const move = movePanel({ running: link.up, reason: targetReason.lane(1, { visible: () => modeOf() === 'move' }), go: (at, speed) => {
     target.sentOwn();
     cmd.run(link.send, 'move', null, { target: at, speed }, (r) => refusals.refused(r));
@@ -234,7 +234,7 @@ export function build(app, link, first) {
   viewCube(app.v, camera);
   desk.ready(); // bottom right
   const root = /** @type {HTMLElement} */ (document.querySelector('.desk'));
-  const phone = phoneShell({ desk: root, bar: bar.root, onCover: () => refit(), groups: phoneGroups(PLAN), key: 'stewart.phone' });
+  const phone = phoneShell({ desk: root, bar: bar.root, onCover: () => refit(), groups: phoneGroups(PLAN), key: 'stewart.phone', over: () => [both?.strip] });
   const free = uncovered({ desk: root, band, onChange: () => refit(true) });
   // the machine where no window lies over it: a phone's sheets (phone.js), else the desk's windows and band (uncovered.js)
   refit = frameIn(app.v, () => phone.cover() ?? free.cover()); // refit is read by the callbacks above only
