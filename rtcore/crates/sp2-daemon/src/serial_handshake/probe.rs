@@ -127,7 +127,7 @@ pub(super) fn wait_for_status_matching(
             let n = port.read_nonblock(&mut buf).map_err(|e| e.to_string())?;
             for msg in dec.feed(&buf[..n]) {
                 if let WireMsg::Status(s) = msg {
-                    let snap = to_snapshot(&s);
+                    let snap = to_snapshot(&s, &mut ch.turned);
                     if pred(&snap) {
                         return Ok(snap);
                     }

@@ -209,6 +209,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
                 sh_ser,
                 psp_ser,
                 SerialChannels {
+                    turned: Default::default(),
                     rt_rx: rt_to_ser_rx,
                     ipc_rx: ipc_to_ser_rx,
                     rt_tx: EventTx::new(ser_to_rt_tx, Arc::clone(&events_refused_ser)),

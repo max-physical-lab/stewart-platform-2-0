@@ -308,7 +308,6 @@ mod tests {
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod gimbal_tests {
     use rtrb::RingBuffer;
-    use sp2_core::machine::Kinematics;
 
     use super::*;
     use crate::client_out::OUT_QUEUE_BYTES;
@@ -323,7 +322,7 @@ mod gimbal_tests {
             of,
             recovery: false,
         };
-        // speed up at `a` deg/s^2 for a quarter second, then shed it for another: every sample inside the travel
+        // speed up at `a` deg/s^2 for a quarter second, then shed it for another: however far the axis turns
         let run = |a: f64| -> Vec<[f64; AXES]> {
             (0..=50)
                 .map(|k| {
@@ -341,7 +340,6 @@ mod gimbal_tests {
             let mut ch = quiet_channels();
             let (traj_tx, mut staged) = RingBuffer::new(1);
             ch.traj_tx = traj_tx;
-            ch.ik = Kinematics::new([-170.0; AXES], [170.0; AXES]).expect("a travel");
             let mut out = ClientOut::new(OUT_QUEUE_BYTES);
             let poses = run(a);
             assert!(take(&mut out, &mut ch, 1, path(poses.len()), 0, &poses));
@@ -355,5 +353,23 @@ mod gimbal_tests {
                 assert!(String::from_utf8_lossy(&wire).contains("more acceleration"));
             }
         }
+        // gentle all along, but it ends moving, just before a tick: the stop dead there is what is refused
+        let dt = 200.99 / 800.0 / 50.0;
+        let poses: Vec<[f64; AXES]> = (0..=50)
+            .map(|k| [50.0 * (dt * f64::from(k)).powi(2), 0.0])
+            .collect();
+        let mut ch = quiet_channels();
+        let (traj_tx, mut staged) = RingBuffer::new(1);
+        ch.traj_tx = traj_tx;
+        let mut out = ClientOut::new(OUT_QUEUE_BYTES);
+        let moving = Path {
+            dt,
+            ..path(poses.len())
+        };
+        assert!(take(&mut out, &mut ch, 1, moving, 0, &poses));
+        while ch.upload.judging() {
+            assert!(judge(&mut out, &mut ch));
+        }
+        assert!(staged.pop().is_err(), "a path that ends moving");
     }
 }

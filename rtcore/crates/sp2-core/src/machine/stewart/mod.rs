@@ -13,12 +13,17 @@ pub use region::TiltRegion;
 pub use tube::Tube;
 
 use crate::AXES;
-use crate::engine::TrajectoryStore;
 use crate::engine::crank_check::CrankMap;
-use crate::fw_cfg::{Q_HI, Q_LO};
+use crate::engine::{StatusSnapshot, TrajectoryStore};
+use crate::fw_cfg::{ACCEL_LIM, ENDLESS, Q_HI, Q_LO};
 use crate::safety::accel::JUMP_PER_TICK_RAD;
-use crate::tag_grid::{A_G, a_cap_at};
+use crate::tag_grid::{A_G, a_budget, a_cap_at};
 use kin::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, wrap};
+
+const _: () = assert!(
+    !ENDLESS,
+    "the Stewart's seam is written for cranks with ends"
+);
 
 /// The gains of a stream with no region: those near home, not a bound over the motion space.
 pub const FILTER_GAINS: [f64; AXES] = [0.50, 0.50, 0.50, 2.60, 2.60, 2.60]; // deg/mm and deg/deg
@@ -65,24 +70,40 @@ impl CrankIK {
 /// No cap beside the budget's: the plate's travel is too short for a crank to reach the jump guard.
 pub const SPEED_MAX: [f64; AXES] = [f64::INFINITY; AXES];
 
-/// Any pose: one out of reach is refused where it is solved.
-pub fn admit_pose(_ik: &Kinematics, pose: [f64; AXES]) -> [f64; AXES] {
-    pose
-}
-
 /// Every crank stops together, the fastest at the spacing-ratio cap, so the board reads at most `A_G` of the brake at any spacing in the window
 /// (`tag_grid`).
-pub fn brake_durations(
-    _ik: &Kinematics,
-    _q0: &[f64; AXES],
-    v0: &[f64; AXES],
-    rho: f64,
-) -> [f64; AXES] {
+pub fn brake_durations(v0: &[f64; AXES], rho: f64) -> [f64; AXES] {
     let vmax_deg = v0.iter().map(|v| v.abs().to_degrees()).fold(0.0, f64::max);
     [vmax_deg / a_cap_at(rho).min(A_G); AXES]
 }
 
 pub const JUMP_RAD: [f64; AXES] = [JUMP_PER_TICK_RAD; AXES];
+
+/// Each crank's guard limit less the ramps, the wire's rounding at its travel and the margin (`a_budget`).
+pub const ACCEL_BUDGET: [f64; AXES] = {
+    let mut of = [0.0; AXES];
+    let mut i = 0;
+    while i < AXES {
+        of[i] = a_budget(ACCEL_LIM[i], q_max_rad(i));
+        i += 1;
+    }
+    of
+};
+
+/// A crank angle goes on the wire as it is.
+pub fn wire_rad(q: f64) -> f64 {
+    q
+}
+
+/// A crank does not turn around: its reads are its angles.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Unwrap;
+
+impl Unwrap {
+    pub fn status(&mut self, st: StatusSnapshot) -> StatusSnapshot {
+        st
+    }
+}
 
 /// Nothing beside reach is judged at an upload: the host's plans are certified against the plate.
 pub fn first_over_accel(
