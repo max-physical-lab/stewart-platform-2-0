@@ -1,15 +1,17 @@
-"""What the six drives sit on, as the co-simulation world (host/emu/world.py) needs it: `drives` (DriveLinks), `t`, `dt`, `s`,
-`step()` and `run_to(s)` (steps up to step s, or to the end of a step a drive's Python callback ran in: the MuJoCo plant's kernel batches them), `cranks()` (crank rad from pose 0).
+"""What a machine's drives sit on, as the co-simulation world (host/emu/world.py) needs it: `Plant` below.
 
-    CrudePlant   a unit inertia on each drive's shaft, held by stops (a jammed leg): fast (the plant's mechanics are not what a
-                 firmware test compares), the Python Drive models
-    MujocoPlant  plant/plant.py's machine (the platform, the drives as the numba bank): the real mechanics, for the emulator
-                 the host drives (Balance on it, the platform's weight on the legs)
+CrudePlant   a unit inertia on each drive's shaft, held by stops (a jammed leg): fast (the plant's mechanics are not what a
+             firmware test compares), the Python Drive models
+MujocoPlant  plant/plant.py's machine (the platform, the drives as the numba bank): the real mechanics, for the emulator
+             the host drives (Balance on it, the platform's weight on the legs)
+MjcfPlant    a machine described by an MJCF the caller names (the gimbal's lives in the gimbal's repo): one hinge per drive
 """
 
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
+from typing import Protocol
 
 import numpy as np
 
@@ -22,17 +24,46 @@ from .drivelink import DriveLink
 from .record import Record
 
 
+class Plant(Protocol):
+    """The drives' shafts and what they move. A step takes each drive's torque command and gives back the shafts: every drive's
+    `theta`, `omega` (motor rad, rad/s) are its state at the last step."""
+
+    drives: list[DriveLink]
+    dt: float
+    s: int  # steps made
+
+    @property
+    def t(self) -> float: ...
+
+    def step(self) -> None: ...
+
+    def run_to(self, s: int) -> None:
+        """Steps toward step `s`, never past it; it may return sooner, after a step whose drive posted a frame."""
+
+    def cranks(self) -> np.ndarray:
+        """The output angles, rad from pose 0."""
+
+
+def servo_params() -> tuple[dict, dict]:
+    """(the drive model's parameters at the machine supply, the bench's fixed values)."""
+    p, fixed = load()
+    return with_vdc(p, fixed, MACHINE_VDC), fixed
+
+
+def _links(servo_p: dict, abs0, clocks, log: Record) -> list[DriveLink]:
+    return [DriveLink(i, log, Drive(servo_p, None, float(abs0[i]), clocks[i])) for i in range(len(abs0))]
+
+
 class CrudePlant:
     """Each shaft: a unit inertia driven by the drive's acceleration command, held by stops."""
 
     def __init__(self, abs0, clocks, theta0, log: Record, ratio: float | np.ndarray = RATIO):
-        p, fixed = load()
-        self.servo_p = with_vdc(p, fixed, MACHINE_VDC)
+        self.servo_p = servo_params()[0]
         self.dt = self.servo_p["dt"]
         self.n, self.ratio, self.s = len(abs0), ratio, 0
         self.q0 = np.zeros(self.n)
         self.m = SimpleNamespace(opt=SimpleNamespace(timestep=self.dt))
-        self.drives = [DriveLink(i, log, Drive(self.servo_p, None, float(abs0[i]), clocks[i])) for i in range(self.n)]
+        self.drives = _links(self.servo_p, abs0, clocks, log)
         self.theta, self.omega = np.array(theta0, float), np.zeros(self.n)
         self.lo, self.hi = np.full(self.n, -np.inf), np.full(self.n, np.inf)  # stops: a jammed shaft has both on itself
 
@@ -106,4 +137,41 @@ class MujocoPlant:
         return self.cranks() * self.ratio
 
 
-Plant = CrudePlant | MujocoPlant  # what World.p is
+class MjcfPlant:
+    """The MJCF at `path`, leg i being the hinge of its actuator i. The actuators are off (the drive models are the servo); a
+    drive's torque is ratio x rotor inertia x its acceleration command, on the joint. Gravity, link inertia, the rotors
+    (armature), friction, damping and joint ranges are the model's own."""
+
+    def __init__(self, path: str | Path, abs0, clocks, log: Record, ratio: tuple[float, ...]):
+        import mujoco  # lazy: only a machine with a model of its own loads it
+
+        servo_p, fixed = servo_params()
+        self.m = mujoco.MjModel.from_xml_path(str(path))
+        if self.m.nu != len(ratio):
+            raise ValueError(f"{path}: {self.m.nu} actuators for {len(ratio)} drives")
+        self.m.opt.timestep = self.dt = servo_p["dt"]
+        self.m.opt.disableflags |= int(mujoco.mjtDisableBit.mjDSBL_ACTUATION)
+        self.d, self.n, self.s = mujoco.MjData(self.m), self.m.nu, 0
+        self.ratio, self.j0 = np.array(ratio), fixed["j0"]
+        joints = self.m.actuator_trnid[:, 0]
+        self.adr, self.dof = self.m.jnt_qposadr[joints], self.m.jnt_dofadr[joints]
+        self.drives = _links(servo_p, abs0, clocks, log)
+        self._mj_step = mujoco.mj_step
+
+    @property
+    def t(self) -> float:
+        return self.s * self.dt
+
+    def step(self) -> None:
+        t, d = self.t, self.d
+        for dv, n, q, v in zip(self.drives, self.ratio, self.adr, self.dof, strict=True):
+            d.qfrc_applied[v] = n * self.j0 * dv.step(t, n * d.qpos[q], n * d.qvel[v])
+        self._mj_step(self.m, d)
+        self.s += 1
+
+    def run_to(self, s: int) -> None:
+        if self.s < s:
+            self.step()
+
+    def cranks(self) -> np.ndarray:
+        return self.d.qpos[self.adr].copy()

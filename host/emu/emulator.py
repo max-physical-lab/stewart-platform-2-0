@@ -1,6 +1,7 @@
 """The emulated G474 on a pty: the real link's code tested end to end without hardware.
 
     uv run python -m host.emu.emulator [--plant mujoco|crude] [--ball tennis] [--seed 0] [--booted] [--powered] [--timescale 1] [--camera-fd N]
+    uv run python -m host.emu.emulator --machine gimbal --mjcf <gimbal.xml> [--seed 0] [--timescale 1]
         EMU_DEVICE=/dev/ttys012      (printed once the machine is built: connect a host to it)
         EMU_CALIB={"turns": [...]}   (the CONFIG's homing turns of where its cranks landed: the host's calibration for it)
 
@@ -10,6 +11,16 @@ unit inertia on each shaft, for the link's own tests): host <-> pty <-> firmware
 (x `timescale`: host/base/clock.py Clock, the same scale the host uses): the world advances to the clock's time between reads and the
 firmware's bytes go out as it writes them. Cold by default as the live session builds one (lying on its stops, booting to `off`
 when the host's CONFIG comes); `--booted`: on at pose 0.
+
+`--machine` picks one of firmware/g474/machines/: its firmware, drive count, gears, buses and supply switch. Another machine than the
+Stewart runs the same process over the MJCF `--mjcf` names; the camera, ball, ESP32, world report, `--booted` and `relabel` are the
+Stewart's. A machine with no supply switch has its drives fed as the controller powers up.
+
+Not modelled for the gimbal:
+    camera picture          no frames are made
+    fan temperature         no fan and no temperature
+    IMU noise               no IMU at all
+    belt and gear backlash  the output follows the rotor rigidly, and the encoders read it exactly
 
 Faults for tests: SIGUSR1 toggles MUTE (the uplink goes silent, the downlink still works), SIGUSR2 DEAF (host frames are ignored: a
 G474 whose USB RX hung; its USB_FAULT then fires); and, as lines on stdin (host/emu/process.py: the host's side of this process; its EOF stops the emulator), the drives' (host/emu/drivelink.py):
@@ -58,6 +69,7 @@ from host.emu.timing import PassTiming
 from host.emu.worldwire import WorldWire
 from host.link import wire
 from host.link.calmodel import TURN
+from host.link.wireframe import cobs_decode, crc16, from_us
 from host.base.linkvocab import LinkClosed
 from host.base.clock import HOLD_MAX, Clock
 from host.emu.ptyio import FdTransport
@@ -107,6 +119,17 @@ def relabelled(out: bytes, turns: dict[int, int]) -> bytes:
             turns.clear()
             return b"\0".join(frames)
     return out
+
+
+def target_tag(raw: bytes, n: int) -> float | None:
+    """The host tag of `raw` (a frame's COBS body) if it is a good TARGET for `n` drives: type, i64 us tag, n x f32, crc16."""
+    try:
+        body = cobs_decode(raw)
+    except wire.WireError:
+        return None
+    if len(body) != 11 + 4 * n or body[0] != wire.T_TARGET or crc16(body[:-2]) != int.from_bytes(body[-2:], "little"):
+        return None
+    return from_us(int.from_bytes(body[1:9], "little", signed=True))
 
 
 class Emulator:
@@ -176,6 +199,8 @@ class Emulator:
 
     def _fault(self, a: list[str]) -> None:
         if a[2] == "relabel":
+            if self.board.world.m.n != wire.N:
+                raise ValueError("fault relabel: the Stewart's only (host/link/wire.py reads its STATUS)")
             if not 0 <= (leg := int(a[1])) < wire.N:
                 raise ValueError(f"fault relabel: leg {leg} is not in 0-{wire.N - 1}")
             self.relabel[leg] = self.relabel.get(leg, 0) + int(a[3])
@@ -406,12 +431,9 @@ class Emulator:
         read. The board receives in an interrupt as the host writes; this process reads when the computer lets it."""
         at = got
         if self.clock.path is not None and raw:
-            try:
-                m = wire.decode(raw)
-            except wire.WireError:
-                m = None
-            if isinstance(m, wire.Target):
-                at = min(got, self.base + m.tag - self.c0 + USB_ONE_WAY)
+            tag = target_tag(raw, self.board.world.m.n)
+            if tag is not None:
+                at = min(got, self.base + tag - self.c0 + USB_ONE_WAY)
             else:
                 at = min(got, self.board.world.p.t)
         self._rx_last = max(self._rx_last, at)
@@ -464,6 +486,8 @@ def _parse(argv) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
     ap.add_argument("--ball", default=BENCH)
     ap.add_argument("--plant", default="mujoco", choices=("mujoco", "crude"))
+    ap.add_argument("--machine", default="stewart", help="a directory of firmware/g474/machines/")
+    ap.add_argument("--mjcf", default=None, help="the model of a machine other than the Stewart (mujoco plant)")
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--booted", action="store_true", help="on at pose 0 instead of cold")
     ap.add_argument(
@@ -474,7 +498,7 @@ def _parse(argv) -> argparse.Namespace:
     ap.add_argument(
         "--addr",
         default=None,
-        help="the drive ID on each leg, comma-separated (default 1..6): a wiring other than the identity one, by ID",
+        help="the drive ID on each leg, comma-separated (default 1..n): a wiring other than the identity one, by ID",
     )
     ap.add_argument(
         "--timescale", type=float, default=1.0, help="link seconds per wall second (the host must use the same)"
@@ -505,6 +529,23 @@ def _parse(argv) -> argparse.Namespace:
     return ap.parse_args(argv)
 
 
+def _camera(args: argparse.Namespace, board: B.Board):
+    """The camera's wire (`--camera-fd`), or None."""
+    if args.camera_fd is None:
+        return None
+    if args.machine != "stewart":
+        raise SystemExit(f"--camera-fd: {args.machine} has no simulated camera")
+    plant = board.world.p
+    plant = (
+        plant.plant if isinstance(plant, MujocoPlant) else plant
+    )  # (the MuJoCo adapter's plant; the crude plant is its own)
+    if args.camera_marks:
+        from host.emu.markwire import MarkWire  # lazy: defers cv2/numba
+
+        return MarkWire(plant, args.camera_fd, args.seed)
+    return CamWire(plant, args.camera_fd, args.seed, args.camera_truth)
+
+
 def esp_wires(plant: str, board: B.Board, seed: int) -> list:
     """The ESP32-C3 and its plate IMU on USART3 (host/emu/espwire.py): on the mujoco plant (a plate to ride on); none on the crude one."""
     if plant != "mujoco":
@@ -517,7 +558,9 @@ def esp_wires(plant: str, board: B.Board, seed: int) -> list:
 def main(argv=None) -> None:
     jsonlog.configure()  # the host's one log format (hwc.ops.jsonlog): the emulator's stderr lines are JSON too
     args = _parse(argv)
-    ident = None if args.geometry == "cad" or args.plant != "mujoco" else geomsim.load_or_refuse(rig_of())
+    stewart = args.machine == "stewart"
+    twin = stewart and args.plant == "mujoco"  # plant/plant.py's machine, with the world around it
+    ident = None if args.geometry == "cad" or not twin else geomsim.load_or_refuse(rig_of())
     mech = None if ident is None else ident["legs"]
     lash = None if ident is None else ident["lash"]
     jsonlog.event(
@@ -536,27 +579,20 @@ def main(argv=None) -> None:
         keep=KEEP,
         addr=None if args.addr is None else [int(x) for x in args.addr.split(",")],
         powered=args.powered,
+        machine=args.machine,
+        mjcf=args.mjcf,
     )  # runs for days: bounded records
     clock = Clock(args.timescale, args.clock)
-    cam = None
-    plant = board.world.p
-    plant = (
-        plant.plant if isinstance(plant, MujocoPlant) else plant
-    )  # (the MuJoCo adapter's plant; the crude plant is its own)
-    if args.camera_fd is not None and args.camera_marks:
-        from host.emu.markwire import MarkWire  # lazy: defers cv2/numba
-
-        cam = MarkWire(plant, args.camera_fd, args.seed)
-    elif args.camera_fd is not None:
-        cam = CamWire(plant, args.camera_fd, args.seed, args.camera_truth)
+    cam = _camera(args, board)
     world = None
-    if args.plant == "mujoco":  # (a world to disturb and report; the crude plant is a unit inertia per shaft)
+    if twin:  # (a world to disturb and report; the other plants have none)
         assert isinstance(board.world.p, MujocoPlant)
         inner = board.world.p.plant  # plant/plant.py's Plant
         world = WorldWire(board.world, inner, inner.host_ik, board.err)  # (the host's frame: the machine's own IK)
     tp, device, slave = open_pty()
     emu = Emulator(board, clock, cam, world, pty_room(slave))
-    emu.wires += esp_wires(args.plant, board, args.seed)
+    if stewart:
+        emu.wires += esp_wires(args.plant, board, args.seed)
     stop = threading.Event()
     signal.signal(signal.SIGTERM, lambda *_: stop.set())
     signal.signal(signal.SIGINT, lambda *_: stop.set())
@@ -574,7 +610,8 @@ def main(argv=None) -> None:
     c = board.calib
     emu.publish()  # the hub's cap has its first world before the device is announced
     print(f"EMU_DEVICE={device}", flush=True)
-    print("EMU_CALIB=" + json.dumps({"legmap": c.legmap, "sign": c.sign, "turns": c.turns, "zero": c.zero}), flush=True)
+    said = {"legmap": c.legmap, "sign": c.sign, "turns": c.turns, "zero": c.zero, "current_ma": c.current_ma}
+    print("EMU_CALIB=" + json.dumps(said), flush=True)
     sys.setswitchinterval(
         5e-4
     )  # the receive thread gets the GIL within 0.5 ms of a plant step's, not 5 (the hub's is host/server.py main's)
