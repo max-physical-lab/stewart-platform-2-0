@@ -1,6 +1,6 @@
 """The camera's geometry the sense layer reads with: the pose change of a camera (`moved`), the lens slabs a board's light crosses
-(`lens`) and the pinhole PnP start pose of a plate (`pnp_pose`). Pure functions of the rig's camera; host/cal/boardfit.py and
-host/cal/extrinsics.py fit with them, host/sense/board.py reads with them."""
+(`lens`) and the pinhole PnP start pose of a plate (`pnp_pose`). Pure functions of the rig's camera; host/cal/boardfit.py
+fits with them, host/sense/board.py reads with them."""
 
 from __future__ import annotations
 

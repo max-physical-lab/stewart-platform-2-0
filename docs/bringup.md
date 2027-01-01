@@ -151,7 +151,7 @@ The lease (`hwc.serve.lease`, `host/session/leasing.py`) says who commands: ever
 | | Latency | Noise | Intrinsics |
 |---|---|---|---|
 | Measured | exposure → host (s) | marker/ball pixel scatter at rest (px) | focal length, principal point, board orientation, the acrylic |
-| How | `ident/latency.py`: plate moved by a 2.3/1.7/1.1 Hz multisine (6° roll, 5° pitch, 4° yaw, ~15 mm/s), markers seen; scan τ so the pixels at arrival match the encoder-driven prediction at arrival − τ (offset per marker removed), parabola through the minimum. 5 s | the pixels' scatter on a still plate, 50 frames | pixels vs the encoder-driven prediction at ≥ 10 poses (`host/cal/extrinsics.py`): f, cx, cy. The model (`hw/camera.py`) is the rig's pinhole + two acrylic slabs |
+| How | `ident/latency.py`: plate moved by a 2.3/1.7/1.1 Hz multisine (6° roll, 5° pitch, 4° yaw, ~15 mm/s), markers seen; scan τ so the pixels at arrival match the encoder-driven prediction at arrival − τ (offset per marker removed), parabola through the minimum. 5 s | the pixels' scatter on a still plate, 50 frames | pixels vs the encoder-driven prediction at ≥ 10 poses: f, cx, cy. The model (`hw/camera.py`) is the rig's pinhole + two acrylic slabs |
 | Safety | small amplitudes | none | none |
 | Sets | `CameraSpec.latency` | `CameraSpec.noise_px`, `noise_d_px` | `rig.json camera` (`twin/camera.py SPEC`) |
 | Accept | **τ ≤ 30 ms (H7): if the measured τ̂ is above it, stop and report.** sim: **|τ̂ − τ| ≤ 0.03 ms** for τ = 12, 31, 58 ms (frame = 8.3 ms); real: repeat gives ± 0.5 ms | rms within 10 % of the repeat | residual rms ≤ 0.3 px |
@@ -166,17 +166,7 @@ The frames reach the host as `hw.camera.Frame` from `vision.sensor.VisionSensor`
 
 ### 4.1 Camera extrinsics: where the ball camera is (needs ≪ 2 mm)
 
-Balance's sensitivity sweep (`cam_mm`): a camera 2 mm off leaves 2 of 400 trials unsettled (p90 +0.33 s), 5 mm leaves 241 of 400. The CAD places a camera to a few mm and a few tenths of a degree at best, so the camera is **resected** from the plate's own marker pattern at known places (`host/cal/extrinsics.py`): the pixels the target shows at, against where a camera at (eye + δ, axes turned by ρ, f·(1 + ε)) would show it; Gauss–Newton with a finite-difference Jacobian, covariance from the Jacobian. The result is judged by what the host does with it, not by the parameters (the eye and a turn of the camera trade): `plate_error` is how far off the plate-plane point the estimated camera reads from the pixel of a point the true camera sees (grid ±100 mm, at plate level and at ball height).
-
-| | Under-plate (ball) camera |
-|---|---|
-| Target | the plate's own marker pattern (`host/sense/marker.py`, §2's rows), no new hardware |
-| Where the plate stands | `calibrate.CAM_POSES`: **24 distinct poses** (`HOME`, the 7 `BASES`, the 4 other `TESTS`, 12 `SPREAD` poses: a 12-run Plackett–Burman design over x, y ±17.5 mm, z 7.5 ± 19, tilt ±4.2°, yaw ±10.5° home-relative, 0.7 of the box: at the full box one corner leaves the certified space; all 24 are certified, pinned in `tests/test_ident_sim.py`); 1 s move + 1.5 s hold each ≈ 60 s. The plate's pose is the *host's setpoint after the zero calibration* (0.05 mm / 0.008° rms, max 0.13 mm / 0.025°, §2), so no second camera is needed; that pose error (random per pose) limits the fit and averages down with the number of poses: 8 poses up to 0.33 mm, 12 up to 0.22, 24 **up to 0.12** (below). Real machine: level at home, still; a still frame averaged over ≥ 50 frames |
-| Solves | 9: eye (3), turn (3), focal scale, **principal point (2)**: left unfitted, a 5 px offset costs 0.45 mm and 10 px 0.6–0.85 mm on the plate plane (the eye absorbs it), so it is fitted |
-| Accept (sim, hidden offsets) | hidden offsets of the eye (σ 1.7 mm per axis), turn (σ 0.6°), f 0.3 %, **principal point 0–10 px**, pixels 0.03 px (a hold's mean), plate pose 0.1 mm / 0.01° random per pose; 6 draws, 24 poses: plate-plane rms **0.07 mm mean, ≤ 0.115 worst at plate level, ≤ 0.125 mm at ball height 80 mm** (8 poses: up to 0.33 / 0.21 mm), turn error ≤ 0.06°, from 0.6–10 mm before. With a perfectly known pose (the end-to-end sim test) 0.03 mm |
-| Pinned | `tests/test_ident_extrinsics.py` (hidden offsets; pixel-level with noise, and end to end on the simulated machine: `World.cam` hides the marker camera's offset, the host takes the plate through the holds, the fit comes back) |
-
-**What limits it on the real machine.** (1) The pose the plate stands at is only as good as §2's zero calibration; its 0.07 mm adds ≈ 0.3 px, the fit residual to expect is 0.3–0.6 px, not the sim's 0.06. (2) The principal point and f are fitted; lens distortion is not modelled (§8 #9). (3) The acrylic slabs' index and thickness are the rig's; a wrong one looks like a shifted eye and is absorbed in the same way. **Check on the real machine:** the residual per marker, and the plate-plane error between two fits from different pose subsets (should be < 0.3 mm); if it is not, the model (not the data) is missing something.
+Balance's sensitivity sweep (`cam_mm`): a camera 2 mm off leaves 2 of 400 trials unsettled (p90 +0.33 s), 5 mm leaves 241 of 400, and the CAD places a camera only to a few mm and a few tenths of a degree. In the sim, resecting it from the plate's marker pattern at 24 poses (eye, turn, focal scale and principal point) left plate-plane rms **0.07 mm mean, ≤ 0.125 mm worst at ball height 80 mm** and turn error ≤ 0.06° (8 poses: up to 0.33 mm). An unfitted 5 px principal-point offset costs 0.45 mm. That fit is not in the tree; the board fit (`host/cal/boardfit.py`) solves the camera's eye and turn from the board.
 
 ### 4.2 Geometric identification: zeros, backlash, the lens and the board from encoder ↔ vision stills (12-01)
 
@@ -268,7 +258,7 @@ What RL may assume it does not know after §1–§4, per parameter: the **1σ le
 | 2 | Camera board orientation (4:3 long edge) and 102° diagonal vs horizontal | Mounting is the user's; the intrinsics fit (§4) decides the second |
 | 3 | Marker pattern layout for pose rows (§2) | A printed pattern; 5 points over ≥ 60 mm with a non-symmetric arrangement works in the sim |
 | 4 | The real rolling dead band (`level.FLOOR`, 0.03° assumed) | Needs the ball on the real plate: a tilt ladder of 0.05–0.2° |
-| 5 | The camera's extrinsics (eye, axes, f) into `hw/camera.py` | Fitted in §4.1 (`host/cal/extrinsics.py`), applied by the user once the real residual is seen |
+| 5 | The camera's extrinsics (eye, axes, f) into `hw/camera.py` | Applied by the user once the real residual is seen (§4.1) |
 | 6 | Real values for: back-drive, friction, belt compliance, plate mass | No hardware data; placeholders in `simulation.md` stay randomized (§7) |
 | 7 | Task workspace size and centre (±25 mm, ±15°, ±20°) | Decides which camera poses are inside it: `CAM_POSES` (`BASES` use ±30 mm, yaw ±20°) are certified in today's motion space (`host/cal/calibrate.py`; regenerate them if the space changes) |
 | 8 | The camera's lens distortion and the acrylic's index/thickness | §4.1 fits the principal point and f but assumes the rig's distortion-free pinhole + slabs; a mismatch lands in the eye and the turn (the angle margin of §7) |

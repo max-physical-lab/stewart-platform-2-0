@@ -2,7 +2,7 @@
 (the "reference session", right after a calibration the encoders can be trusted for: bring-up §2's homing, or the per-leg
 protocol). What host/cal/boardhome.py needs to read the plate's true pose from one frame later.
 
-Unknowns (10): the camera's eye (3 mm) and turn (3, deg) about the rig's (host/cal/extrinsics.py `moved`, focal scale held at 1:
+Unknowns (10): the camera's eye (3 mm) and turn (3, deg) about the rig's (host/sense/geometry.py `moved`, focal scale held at 1:
 the lens is OpenCV's, vision/intrinsics.py), and the board's placement in the plate's plane (x, y mm, yaw deg, scale − 1:
 vision/target.py `placed`; its height and tilt are the plate's surface). The pixels are the model's ideal ones
 (`vision.intrinsics.to_model`), projected through the rig's refracting model (hw/camera.py; the cover dropped when the
