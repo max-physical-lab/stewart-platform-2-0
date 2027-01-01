@@ -3,7 +3,7 @@ host/safety/ladder.py. The meter reads only what the caller hands it: a watchdog
 lock, and nothing here plans. Pure: no I/O, no clock of its own.
 
 The ball's sightings are kept as a series (every camera frame's, `see`; a trial is at most
-TRIAL_MAX_S long): the trial's ball score is computed from it (host/base/tracking.py `ball_score`) and the recording keeps it (`meta.ball`),
+TRIAL_MAX_S long): the trial's ball score is computed from it (host/base/ballscore.py `ball_score`) and the recording keeps it (`meta.ball`),
 so the score can be computed again from the file.
 
 A trial that runs a ball test (`Trial.test`, control/balltests.py) is judged by the test's own marks instead (host/base/balljudge.py). Its time is first the
@@ -20,7 +20,7 @@ import numpy as np
 from numpy.typing import ArrayLike
 
 from control.balltests import Program
-from host.base import balljudge, tracking
+from host.base import balljudge, ballscore
 from host.cal.calfile import Check
 
 from .ladder import BALL_MM, Summary, checks
@@ -118,10 +118,10 @@ class Meter:
         return self.end < self.trial.t0 + self.trial.secs
 
     def ball(self) -> dict[str, Any]:
-        """What the recording keeps of the ball (`meta.ball`): {secs, off, unread, score}; score is tracking.ball_score of them at BALL_MM."""
+        """What the recording keeps of the ball (`meta.ball`): {secs, off, unread, score}; score is ballscore.ball_score of them at BALL_MM."""
         if self._ball is None:
             secs = round(self.end - self.trial.t0, 4)
-            score = tracking.ball_score(self.off, secs, BALL_MM, unread=self.unread)
+            score = ballscore.ball_score(self.off, secs, BALL_MM, unread=self.unread)
             self._ball = {"secs": secs, "off": self.off, "unread": self.unread, "score": score}
         return self._ball
 
@@ -174,15 +174,15 @@ class Meter:
 
     def seen_frac(self) -> float:
         """The share of the trial from the first sighting on that the camera had the ball, by the frames' own exposure times
-        (tracking.ball_score's `unseen_s` without `unread`: a sighting the gate did not take is no sight of the ball here): not by when a tick
+        (ballscore.ball_score's `unseen_s` without `unread`: a sighting the gate did not take is no sight of the ball here): not by when a tick
         looked, which a late frame reads as unseen (#652)."""
         first = self._first_seen()
-        score = {} if first is None else tracking.ball_score(self.off, self.end - self.trial.t0, BALL_MM, start=first)
+        score = {} if first is None else ballscore.ball_score(self.off, self.end - self.trial.t0, BALL_MM, start=first)
         return 1.0 - score["unseen_s"] / score["secs"] if score.get("secs") else 0.0
 
     def summary(self, ended: str, overrun: float) -> Summary:
         """What the checks read. `ended`: "done" | "stop" | "lost" | ...; `overrun`: the tick's late fraction (0..1)."""
-        half = tracking.ball_score(
+        half = ballscore.ball_score(
             self.off, self.trial.secs, BALL_MM, start=self.trial.secs / 2
         )  # (its checks judge the second half)
         return {

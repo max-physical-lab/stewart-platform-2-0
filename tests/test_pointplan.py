@@ -24,7 +24,7 @@ from control.pointplan import (
     throw,
 )
 from control.reference import path
-from host.base.tracking import RAIL_MM
+from host.base.ballscore import RAIL_MM
 from tests.estimates import ball_at, no_ball
 from tests.test_balancer import K_BALL, PIVOT, RATE, adversarial
 

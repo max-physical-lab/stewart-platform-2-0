@@ -2,7 +2,7 @@
 
 import numpy as np
 
-from host.base import tracking
+from host.base import ballscore, tracking
 
 HOME = [0.0] * 6
 
@@ -104,7 +104,7 @@ def test_the_worst_tracking_error_says_when_it_was_from_the_window_start():
         tracking.score(t, pose, [[0] * 6] * 3, start=1.5, end=2.0)["track_mm"]["at_s"] == 0.0
     )  # (from the stretch's own start)
     assert tracking.score(t, pose, [[0] * 6] * 3, t_cmd=1.25)["track_mm"]["at_s"] == 0.25
-    ball = tracking.ball_score([(0.0, 0, 0), (0.05, 3, 4), (0.1, 0, 0)], 0.1, 20.0)
+    ball = ballscore.ball_score([(0.0, 0, 0), (0.05, 3, 4), (0.1, 0, 0)], 0.1, 20.0)
     assert ball["ball_mm"]["at_s"] == 0.05
 
 
@@ -143,7 +143,7 @@ def test_the_oldest_reads_time_is_from_the_windows_start_and_skips_reads_not_the
 
 def _steps(x, t, marks=((0.0, 0.0), (1.0, 40.0))):
     """step_score of a ball on the x axis: `x(t)` mm, told `marks` [(t, x)]."""
-    return tracking.step_score(t, np.stack([x, np.zeros_like(x)], 1), [(w, to, 0.0) for w, to in marks])
+    return ballscore.step_score(t, np.stack([x, np.zeros_like(x)], 1), [(w, to, 0.0) for w, to in marks])
 
 
 T = np.arange(0.0, 4.0, 0.05)
@@ -163,7 +163,7 @@ def test_the_step_score_reads_each_target_change():
     assert (
         e["d_mm"] == 40.0 and 0.3 <= e["reach_s"] <= 0.55 and e["settle_s"] == e["reach_s"] and e["overshoot_mm"] == 4.0
     ), e
-    assert e["exits"] == 0 and e["final_mm"] == 0.0 and s["tol_mm"] == tracking.STEP_TOL_MM
+    assert e["exits"] == 0 and e["final_mm"] == 0.0 and s["tol_mm"] == ballscore.STEP_TOL_MM
 
 
 def test_a_ball_that_leaves_the_band_and_returns_counts_one_exit_and_settles_after_it():
@@ -201,7 +201,7 @@ def test_a_step_is_a_change_of_at_least_step_min_mm():
 
 def test_the_rail_counts_the_balls_that_came_to_it_after_they_were_inside():
     def rail(r):
-        return tracking.rail_score(np.arange(len(r)) * 0.1, np.outer(r, [0.6, -0.8]))
+        return ballscore.rail_score(np.arange(len(r)) * 0.1, np.outer(r, [0.6, -0.8]))
 
     never = {"contacts": 0, "secs": 0.0, "first_s": None}
     assert rail([124, 125, 124, 60, 5]) == never  # (it started there)
@@ -212,7 +212,7 @@ def test_the_rail_counts_the_balls_that_came_to_it_after_they_were_inside():
     # (over the edge of a plate without a rail)
     assert rail([5, 121, 124, 60, 5, 130, 150, 200]) == {"contacts": 2, "secs": 0.1, "first_s": 0.1}
     assert rail([]) == never
-    assert tracking.rail_totals([rail([5, 121, 121, 60, 125, 125]), rail([5, 5])]) == {
+    assert ballscore.rail_totals([rail([5, 121, 121, 60, 125, 125]), rail([5, 5])]) == {
         "runs": 1,
         "contacts": 2,
         "secs": 0.0,

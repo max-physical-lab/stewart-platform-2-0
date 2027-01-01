@@ -9,7 +9,7 @@ from typing import Any, cast
 import pytest
 
 from host import client as hc
-from host.base import tracking
+from host.base import ballscore
 from host.client import cli
 from host.client.envelope import Fail
 from host.client.trials import run_trial
@@ -55,7 +55,7 @@ def test_mode_balance_secs_returns_the_balls_score_and_its_recording_gives_it_ag
             assert (
                 ball["score"]
                 == score
-                == tracking.ball_score(ball["off"], ball["secs"], ball["score"]["tol"]["mm"], unread=ball["unread"])
+                == ballscore.ball_score(ball["off"], ball["secs"], ball["score"]["tol"]["mm"], unread=ball["unread"])
             )
 
     run(go(), 500)
@@ -65,4 +65,4 @@ def test_the_balance_commands_help_names_the_scores_fields(capsys):
     with pytest.raises(SystemExit):
         cli.parser(full=True).parse_args(["mode", "--help", "--full"])
     out = " ".join(capsys.readouterr().out.split())  # (argparse wraps the epilog)
-    assert " ".join(tracking.BALL_HELP.split()) in out
+    assert " ".join(ballscore.BALL_HELP.split()) in out

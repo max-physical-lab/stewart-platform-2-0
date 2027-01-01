@@ -11,7 +11,7 @@ from evals.agentbench import __main__ as bench
 from evals.agentbench.cases import CASES, SCRIPT, SECS
 from evals.agentbench.hub import Hub, HubAt, free_port
 from evals.agentbench.operate import read
-from host.base.tracking import ball_score
+from host.base.ballscore import ball_score
 from tests.rtstub import sp2_daemon_binary
 
 

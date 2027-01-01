@@ -9,7 +9,7 @@ from typing import Any, NamedTuple
 
 import numpy as np
 
-from host.base.tracking import RAIL_MM
+from host.base.ballscore import RAIL_MM
 
 STYLE_STEPS = ("-", "--", ":")
 

@@ -152,7 +152,7 @@ def test_observation_holds_no_truth(monkeypatch):
 
 
 def test_off_and_rail_from_sightings():
-    """The reward's distance is the sightings' own, and a crossing of the rail (host/base/tracking.py) is one contact."""
+    """The reward's distance is the sightings' own, and a crossing of the rail (host/base/ballscore.py) is one contact."""
     sightings = [
         (0.0, 0.0, 0.0, 0.0, 0.0),
         (0.1, 3.0, 4.0, 0.0, 0.0),

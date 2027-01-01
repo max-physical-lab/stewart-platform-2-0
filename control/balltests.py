@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from control.reference import Path
 
 CENTRE = (0.0, 0.0)  # mm, plate: where every run starts and ends
-REACH_MM = 100.0  # a point's or a path's farthest from the centre: 20 inside the rail (host/base/tracking.py RAIL_MM), for the approach's overshoot
+REACH_MM = 100.0  # a point's or a path's farthest from the centre: 20 inside the rail (host/base/ballscore.py RAIL_MM), for the approach's overshoot
 SECS = 24.0  # s a program lasts: four pushes, or six points at the slowest rate; a 30 s run with its start and end
 
 REST_MM, REST_S = 20.0, 0.5  # the ball rests at CENTRE: within this of it, for this long

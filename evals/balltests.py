@@ -47,7 +47,7 @@ from evals.scenarios import run
 from host.base.balljudge import judge, said
 from host.base.ballmarks import precision, precision_said
 from host.base.steady import travel
-from host.base.tracking import path_totals, rail_score, step_totals
+from host.base.ballscore import path_totals, rail_score, step_totals
 from hw.ball import BALLS, BENCH, Ball
 from hw.ballsample import RAND, is_unknown, resolve
 from source.provenance import commit

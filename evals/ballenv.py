@@ -22,7 +22,7 @@ by itself.
 Reward, per step and reported apart in `info["reward_terms"]` in its own unit: `off_mm`, the sightings' mean distance from the goal over the step (mm; the
 ball tests' own distance, host/base/ballmarks.py), scaled by the program's mark (arrive_mm, BACK_MM or the path's rms limit); `shake_deg_s`, tilt travelled
 for nothing over the step (deg/s, host/base/steady.py's spare, read causally), scaled by SPARE_MAX, the steady mark. The scalar is the step's seconds times
-the sum of the two scaled terms, negated. A rail contact (host/base/tracking.py rail_score on the sightings) ends the episode terminated and charges
+the sum of the two scaled terms, negated. A rail contact (host/base/ballscore.py rail_score on the sightings) ends the episode terminated and charges
 the rest of the episode's seconds at the mark (1/s of them, `rail_s`), so ending early cannot forgive the distance still to go; the program's end (or
 `episode_s`) ends it truncated, uncharged.
 
@@ -53,7 +53,7 @@ from evals import machines
 from evals.scenarios import run as _scenarios_run
 from host.base.rate import HOST_HZ
 from host.base.steady import SPARE_MAX
-from host.base.tracking import rail_score
+from host.base.ballscore import rail_score
 from host.session.simtrial import lag
 from hw.ball import BENCH
 from hw.ballsample import resolve

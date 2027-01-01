@@ -4,7 +4,7 @@
     SP2_STATE_DIR=~/sp2-state uv run python -m bench.ballrun 'bal-12131839-*' -o DIR     # a whole session, in one call
 
 TAPE: a tape file, a record name of this state dir, or a pattern of record names. `rail` comes first: how often the ball came to the plate's rail
-(host/base/tracking.py rail_score; each is a dropped ball). `test`: a run of a ball test (control/balltests.py) judged again from this tape's
+(host/base/ballscore.py rail_score; each is a dropped ball). `test`: a run of a ball test (control/balltests.py) judged again from this tape's
 sightings by the one judge (host/base/balljudge.py), `hub_said` what the hub had said of it. Distances are from the target in force (the centre until the
 tape's first `target` line, and from its `put_down` on, when the ball is taken home and left), or from where the path a test follows had the ball be.
 Outside force: the ball's velocity changed by more than the plate's tilt and motion could (`outside_force`).
@@ -28,7 +28,7 @@ from bench.balllink import add_stalls
 from control.balltests import CENTRE, Program
 from core import paths
 from core.units import G_M
-from host.base import tracking
+from host.base import ballscore
 from host.base.balljudge import judge, said
 from host.base.ballmarks import precision
 from host.served.recvideo import camd_name
@@ -284,7 +284,7 @@ def _tests(verdicts: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
         void, ok = sum(v["void"] is not None for v in of), sum(v["ok"] for v in of)
         out[name] = {"runs": len(of), "passed": ok, "void": void, "failed": [v["said"] for v in of if "fail" in v]}
         if off := [v["path"] for v in of if "path" in v and v["void"] is None]:
-            out[name]["path"] = tracking.path_totals(off)
+            out[name]["path"] = ballscore.path_totals(off)
     return out
 
 
@@ -295,14 +295,14 @@ def pooled(docs: list[dict[str, Any]]) -> dict[str, Any]:
     verdicts = [d["test"] for d in docs if "test" in d]
     return {
         "runs": len(docs),
-        "rail": tracking.rail_totals([d["rail"] for d in docs]),
+        "rail": ballscore.rail_totals([d["rail"] for d in docs]),
         "tests": _tests(verdicts),
         "precision": precision(verdicts),
         "seen_pct": [d["seen_pct"] for d in docs],
         "detector_jumps": sum(d["detector_jumps"] for d in docs),
         "lag_max_ms": [_oldest(d) for d in docs],
-        "steps": {"n": len(moves), **tracking.step_totals(moves)},
-        "steps_undisturbed": {"n": len(clean), **tracking.step_totals(clean)},
+        "steps": {"n": len(moves), **ballscore.step_totals(moves)},
+        "steps_undisturbed": {"n": len(clean), **ballscore.step_totals(clean)},
         "stalls": {k: sum(s["kind"] == k for s in held) for k in sorted({s["kind"] for s in held})},
     }
 
@@ -357,7 +357,7 @@ def analyse(name: str, cam: Camera, rig: dict[str, Any], radius_mm: float) -> tu
     doc: dict[str, Any] = {"tape": read.file.name}
     if kept is not None:
         doc["test"] = judged(kept, t, xy, camera_fps(rig), np.column_stack([run.tick_t, run.setpoint[:, 3:5]]))
-    doc["rail"] = tracking.rail_score(t[ok], xy[ok])
+    doc["rail"] = ballscore.rail_score(t[ok], xy[ok])
     line, late = lag(run, float(t[0]), float(t[-1]))
     doc |= {**summary(t, off, pose, [m[0] - t[0] for m in moves]), "lag": late}
     kicks = outside_force(t, xy, pose, rig["platform"]["radius"] - radius_mm) - t[0]
@@ -378,9 +378,9 @@ def analyse(name: str, cam: Camera, rig: dict[str, Any], radius_mm: float) -> tu
 def goal_steps(
     t: np.ndarray, xy: np.ndarray, marks: list[tuple[float, float, float]], kicks: np.ndarray
 ) -> dict[str, Any]:
-    """host/base/tracking.py step_score of the run, each step with when (s into it) something outside first pushed the ball."""
+    """host/base/ballscore.py step_score of the run, each step with when (s into it) something outside first pushed the ball."""
     ok = np.isfinite(xy[:, 0])
-    steps = tracking.step_score(t[ok], xy[ok], marks)
+    steps = ballscore.step_score(t[ok], xy[ok], marks)
     if not steps["each"]:
         return steps
     moves = np.array([m[0] for m in marks]) - t[0]
@@ -461,7 +461,7 @@ def write_session(
     docs = [r.doc for r in runs]
     out.mkdir(parents=True, exist_ok=True)
     if _every(docs, "steps", "each"):
-        ballplots.steps(runs, tracking.STEP_TOL_MM, out / "steps.png")
+        ballplots.steps(runs, ballscore.STEP_TOL_MM, out / "steps.png")
     if len(docs) > 1:
         (out / "all.json").write_text(json.dumps(pooled(docs), indent=1) + "\n")
         logs = {d.get("link_log") for d in docs}

@@ -136,7 +136,7 @@ PUT_DOWN_S = 10.0  # s from a trial's end to its verdict, at most: the ball is b
 
 def run_trial(c: Client, msg: dict, timeout: float) -> dict:
     """A timed trial (`mode balance --secs`) or a ball test (`--test`): holds the lease until it ends, prints its verdict and checks, the ball's score as
-    the hub measured it (`score`: host/base/tracking.py ball_score) and the recording, when asked. The hub says every trial's verdict to every client
+    the hub measured it (`score`: host/base/ballscore.py ball_score) and the recording, when asked. The hub says every trial's verdict to every client
     (the one this start replaced, another client's), so its own is told by the id the command gave."""
     rec, mine = msg.get("record"), uuid.uuid4().hex
     mark = len(c.trials)

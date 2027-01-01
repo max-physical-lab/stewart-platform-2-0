@@ -18,7 +18,7 @@ from typing import Any
 
 from core import paths
 from hwc.ops import durable
-from host.base import tracking
+from host.base import ballscore
 from host.tapes import tapename
 from host.served.runlocations import RunLocations
 
@@ -91,9 +91,9 @@ def write_manifest(
         "tracking": meta.get(
             "tracking"
         ),  # how far the plate was from its setpoint over the script (host/base/tracking.py), else null
-        "ball": tracking.kept_ball(
+        "ball": ballscore.kept_ball(
             (meta.get("ball") or {}).get("score")
-        ),  # a Balance trial's verdict (host/base/tracking.py ball_score), else null
+        ),  # a Balance trial's verdict (host/base/ballscore.py ball_score), else null
         "routine": meta.get(
             "routine"
         ),  # {name, id} of the saved routine this run played (host/served/routinerun.py), else null
@@ -129,7 +129,7 @@ def manifest_fields(doc: Path, files: RunLocations | None = None) -> dict | None
         or m["doc"].get("bytes") != size
     ):
         return None
-    return {**m, "ball": tracking.kept_ball(m["ball"])} if "ball" in m else m
+    return {**m, "ball": ballscore.kept_ball(m["ball"])} if "ball" in m else m
 
 
 STAMPED = re.compile(r"real-.+-\w+-\d{4}-\d{6}")  # a name the host made (realrecord.stamp_name), not one a person typed

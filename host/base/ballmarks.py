@@ -23,7 +23,7 @@ import numpy as np
 from control.balltests import BACK_MM, BACK_S, CENTRE, Program, round_speed
 from control.reference import Path
 
-from . import tracking
+from . import ballscore
 
 PUSH_MIN, PUSH_MAX = 0.75, 1.5  # of the speed asked: less is an easier push than the level's, more a harder one
 PUSH_OWN = 50.0  # mm/s more than asked are the level's at any speed: so much an uneven ball at 50 mm/s gains by itself as it rolls (SIM, tennis ball)
@@ -51,8 +51,8 @@ def read(p: Program, t: np.ndarray, xy: np.ndarray, pushed: np.ndarray) -> Asked
 
 
 def _goals(p: Program, t: np.ndarray, xy: np.ndarray) -> Asked:
-    """G: host/base/tracking.py step_score of the points the program told."""
-    score = tracking.step_score(t, xy, list(p.targets), p.arrive_mm)
+    """G: host/base/ballscore.py step_score of the points the program told."""
+    score = ballscore.step_score(t, xy, list(p.targets), p.arrive_mm)
     if p.arrive_s is None:
         return Asked([], {"steps": score})
     name = f"points kept within {p.arrive_mm:g} mm from {p.arrive_s:g} s on"
@@ -136,7 +136,7 @@ def _push(
     ]
     after = (t >= through) & (t < until)
     r = np.hypot(*off[after].T)
-    back = tracking.settle_at(t[after] - through, r, BACK_MM)
+    back = ballscore.settle_at(t[after] - through, r, BACK_MM)
     return {
         **out,
         "ok": back is not None and back <= BACK_S,
@@ -147,8 +147,8 @@ def _push(
 
 
 def _followed(p: Program, path: Path, t: np.ndarray, xy: np.ndarray) -> Asked:
-    """F: the root mean square and the largest distance off the path (host/base/tracking.py path_score), and a mark a push."""
-    score = tracking.path_score(t, xy, path)
+    """F: the root mean square and the largest distance off the path (host/base/ballscore.py path_score), and a mark a push."""
+    score = ballscore.path_score(t, xy, path)
     marks: list[dict[str, Any]] = []
     for name, key, limit in zip(("rms", "largest"), ("rms_mm", "max_mm"), p.off_mm, strict=True):
         value = score[key]
