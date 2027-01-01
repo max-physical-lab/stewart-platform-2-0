@@ -42,7 +42,7 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
   - 控制頁的控件由 hwc 的 ui kit 建（`hwc/web/ui/`：el、button、toggle、seg、slider、table、meter、format；`hwc/web/control/ui.js` 轉出它，另加 tag／settled／shut 與 band 滑桿）；不手寫按鈕、輸入、選項、可點節點、控件的 `role`／`tabindex`，也不自己寫 `disabled`、`aria-disabled` 或 `pointer-events: none` 來鎖（鎖走 gate 的 `bindLock`）。計時常數進 `policy.js`，動態樣式走 `style.js` 的 `setVar`，指令走 `cmd.run`（慣例，審查時看，沒有掃描）。
   - 瀏覽器模組（three.js viewer、FK、服務骨架、run 格式、軌道相機）在 hw-console（uv 套件 `hwc`，hw-console repo 的 `hwc/web/`，importmap `hwc/`）；本 repo 只留 Stewart 專屬部分。
 - **主機 `host.server`**（`host/server.py`）
-  - 唯一控制器。行程擁有機器；頁面與腳本都是它的 `/ws` 客戶端，所有人看同一份 frame；lease（`hwc.serve.lease`）決定誰能下指令。指令分類見 `host/session/policy.py`。
+  - 唯一控制器。行程擁有機器；頁面與腳本都是它的 `/ws` 客戶端，所有人看同一份 frame；lease（`hwc.serve.control.lease`）決定誰能下指令。指令分類見 `host/session/policy.py`。
   - 動詞：`host/contract/verbtable.py` 是唯一的表（一列一動詞）；hwc 的 `serve/verbtable.py`（`VerbTable`）由它派生 policy、型別、`hello.verbs`、允許與界線檢查。
   - 頁面閘門（`hwc/web/control/gate/gate.js`）只讀 `hello.verbs` 的列欄位：`lease`、`pausedOk`、`stop`（主機的停止列）、`power`（`any`／`on`／`off`／`off-or-stopped`／`on-or-stopped`；未知的需求鎖住，fail closed）。順序同主機：link → lease → pause → 機器狀態；停止（列的 `stop`）永不鎖（DV8：E-stop 永不停用）。修正後的行為：page 已知 link 斷線時在原處拒絕（「not connected to the host: not sent」，不排隊）；否則送出。成功由 frame 確認（`power.stop`：power 狀態非 on／enabling；`stopScript`：無腳本且無 `certifying`；取消中的認證在 worker 返回前仍見 `certifying`，此時等待延長至 `planning`）。只有 ask 等待（2 s）內既無 frame 也無回應，才在獨立的 `role=alert` 節點顯示「sent — no answer from the host」（靜默的死 socket 只能如此偵測）；之後 frame 顯示已停止即清除。`tests/control_gate_table.test.mjs` 由這些欄位派生期望，漂移測試確保閘門不讀未發布的欄位；`power` 由 `tests/test_gate_rows.py` 對主機 handler 探測。
   - 模式：`host/contract/modereg.py` 是唯一註冊表（hello 發布，頁面讀）；實作在 `host/session/host.py`（Hold／Follow、`Host`）、`host/session/modes.py`（Balance）、`host/rules/plan.py`（Move 規劃）、`host/session/scenarios.py`。
@@ -381,7 +381,7 @@ host 回應
 - `SP2_ALLOW` 未設 = 只有本機。允許清單可含 IP、CIDR、Tailscale 登入 `MaxChen228@github`、主機名。
 - **遠端存取的營運步驟**：服務綁 127.0.0.1，`tailscale serve --bg --https=443 http://127.0.0.1:<port>`，`SP2_ALLOW="<主機>.tail8c391d.ts.net MaxChen228@github"`。tailscaled 轉發時設 `Tailscale-User-Login` 與 `X-Forwarded-For`，從 loopback 進來、帶轉發標頭的請求只依這兩者比對允許清單。埠與 plist 見 [`entrypoints.md`](entrypoints.md)。
 
-**一次一頁開機器**（`hwc.serve.lease`；指令表 `host/session/policy.py`）：會動機器或改變整個 session 的命令只收持有者的；沒人持有、持有者 5 s 沒送命令、或它關掉時，下一個送命令的頁面拿到。Stop、Pause（不含 Resume）、script 的 Stop 每頁都能送，Release 不是；`ranges`、投球 `preview` 只回答自己，不需 lease。
+**一次一頁開機器**（`hwc.serve.control.lease`；指令表 `host/session/policy.py`）：會動機器或改變整個 session 的命令只收持有者的；沒人持有、持有者 5 s 沒送命令、或它關掉時，下一個送命令的頁面拿到。Stop、Pause（不含 Resume）、script 的 Stop 每頁都能送，Release 不是；`ranges`、投球 `preview` 只回答自己，不需 lease。
 
 **命令佇列**（`hwc.serve.inbox`）：訊息上限 64 KiB；Stop／Release 插到佇列最前面，之前排著的駕駛命令作廢並告知其頁面；同一頁的 stream 目標與 ranges 只留最新的；超過 256 個等待就丟並告知。輪到一個命令時再查一次控制權：送它的頁面從送出到這時一直持有才執行；頁面已關、或別頁拿走過（後來又拿回也算），就不執行，告知該頁並記入 session log 的 `command_not_run`（`hwc.serve.control` `check_run`）。不啟動任何東西、只結束動作、驅動電源或使用的命令（指令表 `only_ends`：`mode idle`、Release、`power motor off`、`park --after`）在頁面離開後照樣執行，因為它要結束的事（例如 Go）不會跟著頁面停；有別頁接手才不執行。Stop 誰接手都執行。`park --after` 只說等多久，不取得控制權（指令表 `unled`）：取得控制權會讓 idle park 自己正在走的 park 停下。
 
@@ -395,7 +395,7 @@ host 回應
 
 | 執行緒（建立處） | 擁有（寫入）的狀態 | 鎖 | 與其他執行緒的溝通 | 註 |
 |---|---|---|---|---|
-| asyncio 迴圈，主執行緒（`host/server.py` `main` 呼叫 `hwc.serve.lifecycle.serve_with_signals`（hw-console，內部 `hwc.serve.app.run_app`）） | 頁面集合、ws 任務、lease（hwc.serve.lease）、`live` 指標 | 無（單執行緒） | 收 session 的 `emit` 以 `call_soon_threadsafe`（`hw-console` 的 `hwc/serve/app.py` `emit`）；頁面命令在此同步呼叫 `RealLive.command`（`hwc/serve/app.py` `socket`，`hub.live.command`）；建立／停止 session 丟給執行緒池（`hwc/serve/app.py` 的 `run_in_executor`，含 `_stopped`） | |
+| asyncio 迴圈，主執行緒（`host/server.py` `main` 呼叫 `hwc.serve.lifecycle.serve_with_signals`（hw-console，內部 `hwc.serve.app.run_app`）） | 頁面集合、ws 任務、lease（hwc.serve.control.lease）、`live` 指標 | 無（單執行緒） | 收 session 的 `emit` 以 `call_soon_threadsafe`（`hw-console` 的 `hwc/serve/app.py` `emit`）；頁面命令在此同步呼叫 `RealLive.command`（`hwc/serve/app.py` `socket`，`hub.live.command`）；建立／停止 session 丟給執行緒池（`hwc/serve/app.py` 的 `run_in_executor`，含 `_stopped`） | |
 | 預設執行緒池（`run_in_executor`，`hwc/serve/app.py`） | 建立 session（`RealLive.start` 啟動下列常駐執行緒）；停止（`RealLive.stop` 逐條 `join(3.0)`） | 無 | 結果以 await 回到 loop | |
 | `real-frames`（`RealLive.__init__` 建立，目標 `_frames`） | `late_frames`；送出的畫面為快照 | 讀 host 時取 `run.lock`（`host/served/realframe.py` `frame`）；以 `RealLive.snapshot` 原子讀取 `(session, spec)` | `_stop` Event（`RealLive.stop` 設）；輸出經 `_out`（hub emit） | 已修 N1：`frame`/`hello`/`_frames` 以單一不可變 `_active` tuple 快照讀取 `(session, spec)`，不再撕裂 |
 | `real-commands`（`RealLive.__init__` 建立，目標 `_commands`） | `_stopped_here`；命令經 `RealLive.run_command` → `host/served/realcmd.py` `REAL_HANDLERS` 執行 | 驅動寫入各取 `RtRunner.lock`；Inbox 自有鎖（`hw-console` 的 `hwc/serve/inbox.py` `Inbox`）；`Session.mode` 讀 `host.mode.label`（無鎖，標籤在動作物件上，#843） | `_wake` Event（`RealLive.stop` 與 `command` 設）；Stop 的 admission 在 `host/served/stopadmission.py`（`StopAdmission`） | **無鎖多寫**：`_stopped_here` 在 `RealLive.command`（頁面執行緒）與此執行緒（`_commands`）互改，靠 Inbox 的順序（N8）；N12 已修 |

@@ -127,7 +127,7 @@ def test_a_person_takes_the_lease_an_agent_cannot():
             await gui.send_str(json.dumps({"type": "power", "action": "enable"}))
             assert (
                 f"(#{ya}) has control" in (await next_msg(gui, "refused", re="power"))["message"]
-            )  # hwc's words (hwc.serve.lease)
+            )  # hwc's words (hwc.serve.control.lease)
             await agent.send_str(json.dumps({"type": "claim", "action": "take"}))
             assert (await next_msg(agent, "refused", re="claim")).get("code") == "take_gui_only"
             await gui.send_str(json.dumps({"type": "claim", "action": "take", "who": "playground"}))

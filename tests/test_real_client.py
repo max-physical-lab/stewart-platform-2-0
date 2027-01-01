@@ -8,7 +8,7 @@ import pytest
 
 from host import client as hc
 from host.client import cli
-from hwc.serve import lease as hwc_lease
+from hwc.serve.control import lease as hwc_lease
 
 from tests.waiting import Budget, holds_within
 from tests.realws import emu_server, landed, run
@@ -111,7 +111,7 @@ def test_the_lease_is_renewed_and_a_second_client_is_refused_while_it_is_held():
                 )  # 1.5 s short of the lease running out: only a's renewal moves it on
                 seen = len(taken)
                 # Two renewals reach the server: one every ~1.3 s (a.renew 1.0 s + the 0.3 s settle in host/client/api.py `_renew`). The bound
-                # is the lease's own: a live page silent for LEASE s has lost it (hwc.serve.lease), so this waits for what the lease
+                # is the lease's own: a live page silent for LEASE s has lost it (hwc.serve.control.lease), so this waits for what the lease
                 # promises, not for a phase the loop may be slower than on a loaded computer.
                 assert await off_loop(holds_within, lambda: len(taken) >= seen + 2, hwc_lease.LEASE)
                 assert hub.lease.holder == a.you and a.lost is None

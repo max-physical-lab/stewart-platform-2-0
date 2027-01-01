@@ -15,7 +15,7 @@
 - **日期**：2026-11-30（commit `0475e611`，移除 agent 的 Arm 機制時的使用者決定）
 - **狀態**：已接受
 - **脈絡**：未記錄；一次只能有一個駕駛者由租約決定（見下）。
-- **決定**：`host.server` 是唯一控制器；頁面、腳本、agent 都經它的 `/ws` 送命令、看同一份 frame。駕駛權由租約（`hwc.serve.lease`）決定，一次只有一個持有者。
+- **決定**：`host.server` 是唯一控制器；頁面、腳本、agent 都經它的 `/ws` 送命令、看同一份 frame。駕駛權由租約（`hwc.serve.control.lease`）決定，一次只有一個持有者。
 - **理由**：`0475e611` 的說明：「an agent drives the real machine under the lease like any page; the user is told aloud before it moves」，即 agent 與人同樣受租約約束，不另開通道。
 - **後果**：不存在旁路；模擬與研究在行程內組同一台機器（`host/session/siminproc.py`）。
 
