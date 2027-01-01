@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import os
+import posixpath
 import re
 import shutil
 import subprocess
@@ -571,6 +572,6 @@ def test_every_input_file_is_in_lints_rust_stage_and_in_the_workflow_paths_and_t
         "firmware/g474/core/fw_cfg.h" in build_rs and "../../../" in build_rs
     )
     for name in re.findall(r'"([^"]+)"', headers.group(1)):
-        assert f"firmware/g474/core/{name}" in inputs, (
+        assert posixpath.normpath(f"firmware/g474/core/{name}") in inputs, (
             f"build.rs reads {name}, which deploy/rtcore-inputs.txt does not list"
         )

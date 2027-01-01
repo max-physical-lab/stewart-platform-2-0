@@ -1,6 +1,6 @@
 """The host's motor-speed cap (hw/servo.py rpm_cap, Dynamics.rpm_max):
 K8's smooth ceiling at the bench's supply scaled to the machine's, within the
-F5 speed field the G474 sends (fw_cfg.h FW_F5_RPM), and its stall trip derived from it."""
+F5 speed field the G474 sends (machine.h FW_F5_RPM), and its stall trip derived from it."""
 
 import math
 
@@ -38,7 +38,7 @@ def test_the_firmware_sends_an_f5_field_in_range_and_above_the_cap():
 
 
 def test_the_stall_trip_is_derived_from_the_cap():
-    """0x9D (fw_cfg.h FW_STALL_ERR, centidegrees) at ≥ 3× the steady lag running at the cap
+    """0x9D (machine.h FW_STALL_ERR, centidegrees) at ≥ 3× the steady lag running at the cap
     (acc = 0: ω/KP behind the reference, plus half an F5 step at 800 Hz): what
     the drive holds is what stall_err derives from the fit, a whole degree."""
     p, _ = load()

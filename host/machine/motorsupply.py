@@ -2,7 +2,7 @@
 
 `power motor on|off|ask` (host/contract/verbtable.py; served by host/session/powerverb.py) sends one MPWR and returns the state the G474 answers, never what was
 asked. OFF is the strongest stop and is accepted in every state: the G474 takes the drives' silence as the no-reply fault at once. ON is refused by the G474
-inside the off-dwell (FW_MPWR_DWELL_S: the bulk capacitor and the drives' restart; an assumption, fw_cfg.h), and the host's own rules (powerverb.py) refuse it
+inside the off-dwell (FW_MPWR_DWELL_S: the bulk capacitor and the drives' restart; an assumption, machine.h), and the host's own rules (powerverb.py) refuse it
 while a mode runs or a drive is on. A refusal is the G474's REPLY ok=0, raised as ValueError with its words. After an ON the G474 boots every drive
 again by itself (firmware/g474/core/fw_run.c fw_supply: each leg waits for its own drive's power-up, disables it, takes its origin; `booting`, then `off`):
 the host sends nothing, and a session that was waiting for the motor power (host/served/realpowerup.py) is finished by the look that finds every leg reading.
@@ -17,7 +17,7 @@ from host.base.fwcfg import const
 
 STATES = ("on", "off", "ask")  # the verb's values (`power motor on|off|ask`)
 LEVEL = {"on": wire.MPWR_ON, "off": wire.MPWR_OFF, "ask": wire.MPWR_QUERY}
-DWELL_S = float(const("MPWR_DWELL_S"))  # the off-dwell the G474 refuses an ON inside (fw_cfg.h FW_MPWR_DWELL_S)
+DWELL_S = float(const("MPWR_DWELL_S"))  # the off-dwell the G474 refuses an ON inside (machine.h FW_MPWR_DWELL_S)
 
 
 def supply(health: list) -> str | None:

@@ -143,7 +143,7 @@ STALL_MARGIN = 3  # 0x9D's error over the steady lag at the cap (servo42d-model 
 
 
 def stall_err(kp: float, tick: float, rpm: float = RPM_MAX) -> float:
-    """0x9D's error (rad, motor shaft) the G474 sets (firmware/g474/core/fw_cfg.h FW_STALL_ERR, tests/test_rpm_cap.py keeps them
+    """0x9D's error (rad, motor shaft) the G474 sets (firmware/g474/machines/stewart/machine.h FW_STALL_ERR, tests/test_rpm_cap.py keeps them
     equal): STALL_MARGIN × the steady lag running at the cap `rpm` with F5 acc = 0 — the speed loop's ω/KP behind the reference,
     plus the F5 staircase's half step ω·tick/2 — up to a whole degree (the bench's start value 23° tripped past ~1350 RPM sustained,
     inside the 2500 cap). BENCH: verify under load at 24 V (servo42d-model L6: the normal max lag, × 3)."""

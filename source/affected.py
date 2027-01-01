@@ -73,7 +73,7 @@ BUILDS = {
         ("tests/realws.py", "tests/emufix.py", "tests/rtstub.py", "tests/test_rtclient_e2e.py", "host/emu/process.py"),
     ),
     "g474-core": (
-        re.compile(r"firmware/(common/.*|g474/(core/.*|test/(sim_.*\.c|.*\.h)|Makefile))"),
+        re.compile(r"firmware/(common/.*|g474/(core/.*|machines/.*|test/(sim_.*\.c|.*\.h)|Makefile))"),
         ("tests/realws.py", "tests/emufix.py")
         + tuple(f"host/emu/{m}.py" for m in ("process", "emulator", "board", "world", "cmachine", "lib"))
         # the simulator runs the core in its own process

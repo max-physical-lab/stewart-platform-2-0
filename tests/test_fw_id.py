@@ -72,3 +72,11 @@ def test_a_change_inside_a_literal_changes_the_id(tmp_path):
 def test_the_build_flags_change_the_id(tmp_path):
     a = tree(tmp_path / "a", CODE)
     assert fw_id(a, FLAGS) != fw_id(a, FLAGS + ["-DFW_FLAG_EVERY=5"])
+
+
+def test_the_build_s_machine_header_is_part_of_the_id(tmp_path):
+    a = tree(tmp_path / "a", CODE)
+    (a / "machine.h").write_text("#define FW_N 6\n")
+    before = fw_id(a, FLAGS, extra=("machine.h",))
+    (a / "machine.h").write_text("#define FW_N 2\n")
+    assert fw_id(a, FLAGS, extra=("machine.h",)) != before

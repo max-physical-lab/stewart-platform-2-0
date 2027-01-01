@@ -18,7 +18,7 @@ from tests.built import _built
 from tests.test_g474c_app import go, heard, machine, stream
 from tests.test_repo_rules import ROOT
 
-HEADER = ROOT / "firmware" / "g474" / "core" / "fw_cfg.h"
+HEADER = ROOT / "firmware" / "g474" / "machines" / "stewart" / "machine.h"
 
 
 def on_machine():

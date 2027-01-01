@@ -1,12 +1,13 @@
-# Host-side build of the G474 firmware core (core/*.c: plain C99, no HAL): the unit tests (build/fwtest) and the
+# Host-side build of the G474 firmware core (core/*.c: plain C99, no HAL): the unit tests (build/<machine>/fwtest) and the
 # shared library the Python parity tests load (tests/test_g474c_*.py). The target firmware is built by PlatformIO
 # (platformio.ini). -D_DEFAULT_SOURCE: glibc hides M_PI under strict -std=c99 (macOS does not), so Linux builds need it. -ffp-contract=off: no fused multiply-add, so every double operation is the IEEE one the
 # Python model does (the parity tests compare bits).
 CC ?= cc
 MACHINE ?= stewart
 CFLAGS := -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Imachines/$(MACHINE) -Itest -Iinclude $(CFLAGS)
-B := build
-BP := build-prof
+# (one directory per machine: objects of one are never another's)
+B := build/$(MACHINE)
+BP := build-prof/$(MACHINE)
 CORE := $(wildcard core/*.c)
 OBJ := $(CORE:core/%.c=$(B)/%.o)
 # (BP: the core built with -DHAL_PROF, the measurement hooks in, #939)
@@ -57,10 +58,10 @@ test: $(B)/fwtest asan probe
 # the same unit tests under AddressSanitizer and UBSan (#564, #565: fw_boot's step_of read one past its table after a leg's boot was over, and only
 # a sanitizer saw it). CFLAGS from the environment is appended to the base flags above.
 asan:
-	CFLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined" $(MAKE) B=build-asan build-asan/fwtest
-	build-asan/fwtest
+	CFLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined" $(MAKE) B=build-asan/$(MACHINE) build-asan/$(MACHINE)/fwtest
+	build-asan/$(MACHINE)/fwtest
 
 clean:
-	rm -rf $(B) $(BP)
+	rm -rf build build-asan build-prof
 
 .PHONY: all test asan probe clean

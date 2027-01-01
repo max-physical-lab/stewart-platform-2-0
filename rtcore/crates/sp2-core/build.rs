@@ -213,7 +213,11 @@ fn main() -> Result<(), String> {
             }
             let value = value.split("//").next().unwrap_or("").trim();
             defs.insert(name.to_string(), value.to_string());
-            origins.insert(name.to_string(), file.to_string());
+            if let Some(other) = origins.insert(name.to_string(), file.to_string()) {
+                if other != *file {
+                    return Err(format!("{name} is defined in both {other} and {file}"));
+                }
+            }
         }
         texts.insert(file, clean);
     }
