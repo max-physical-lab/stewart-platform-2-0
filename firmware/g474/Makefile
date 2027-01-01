@@ -3,7 +3,8 @@
 # (platformio.ini). -D_DEFAULT_SOURCE: glibc hides M_PI under strict -std=c99 (macOS does not), so Linux builds need it. -ffp-contract=off: no fused multiply-add, so every double operation is the IEEE one the
 # Python model does (the parity tests compare bits).
 CC ?= cc
-CFLAGS := -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Itest -Iinclude $(CFLAGS)
+MACHINE ?= stewart
+CFLAGS := -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Imachines/$(MACHINE) -Itest -Iinclude $(CFLAGS)
 B := build
 BP := build-prof
 CORE := $(wildcard core/*.c)
@@ -17,7 +18,7 @@ SHLIB := $(if $(filter Darwin,$(shell uname -s)),dylib,so)
 # make compares modification times, so a source put back with its old time (cp -p, rsync -a, a backup copied over a mutation) looked up to date and
 # the stale binary ran: a mutation run kept its mutated build and printed its old result (2026-12-12). The stamp is named by the sources' content: any
 # change of content is a new stamp, newer than the objects, and everything rebuilds.
-HASH := $(shell cat $(wildcard core/*.c core/*.h test/*.c test/*.h src/*.c src/*.h include/*.h ../common/*.h) Makefile | cksum | cut -d' ' -f1)
+HASH := $(shell cat $(wildcard core/*.c core/*.h test/*.c test/*.h src/*.c src/*.h include/*.h ../common/*.h machines/*/*.h) Makefile | cksum | cut -d' ' -f1)
 STAMP := $(B)/stamp-$(HASH)
 $(STAMP): | $(B)
 	rm -f $(B)/stamp-*
@@ -25,10 +26,10 @@ $(STAMP): | $(B)
 
 all: $(B)/fwtest $(B)/libg474sim.$(SHLIB)
 
-$(B)/%.o: core/%.c $(wildcard core/*.h) $(wildcard ../common/*.h) $(STAMP) | $(B)
+$(B)/%.o: core/%.c $(wildcard core/*.h) $(wildcard ../common/*.h) $(wildcard machines/*/*.h) $(STAMP) | $(B)
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(BP)/%.o: core/%.c $(wildcard core/*.h) $(wildcard ../common/*.h) $(wildcard include/hal_skip.h) $(STAMP) | $(BP)
+$(BP)/%.o: core/%.c $(wildcard core/*.h) $(wildcard ../common/*.h) $(wildcard machines/*/*.h) $(wildcard include/hal_skip.h) $(STAMP) | $(BP)
 	$(CC) $(CFLAGS) -DHAL_PROF -c $< -o $@
 
 # the probe build's scenario against the plain build's (test/probe_scn.h): the hooks fill their fields and change nothing the core sends

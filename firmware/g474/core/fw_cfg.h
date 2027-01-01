@@ -1,6 +1,7 @@
-/* Constants of the G474 firmware core: each one's owner is the file named at its definition (hw/,
- * host/base/, the rig JSON); Python reads them through host/base/fwcfg.py, never copies. The core is
- * plain C99 with no HAL: times are G474 seconds (double), the port converts from its timer. Compile with
+/* Constants of the firmware core: what is a fact of the drive, the bus and the delivery lives here;
+ * what is a fact of the machine lives in machines/<name>/machine.h (included below, chosen by the
+ * include path). Python reads both through host/base/fwcfg.py, never copies. The core is plain C99
+ * with no HAL: times are G474 seconds (double), the port converts from its timer. Compile with
  * -ffp-contract=off: the host tests compare the core's IEEE operations one for one (a fused multiply-add
  * would differ in the last bit). */
 #ifndef FW_CFG_H
@@ -11,6 +12,8 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <string.h>
+
+#include "machine.h" /* the machine's facts (this machine's header, by the include path) */
 
 /* isfinite/isnan on the exponent bits: on the G474 (no double FPU) the libm macros are two soft-double compares each, hundreds of cycles, and the
  * scheduler tests them dozens of times an event. Same truth value for every double (NaN, infinities, finite). */
@@ -33,10 +36,6 @@ static inline int64_t fw_ord(double x) {
 #define fw_le(a, b) (!FW_UNORD(a, b) && fw_ord(a) <= fw_ord(b))
 #define fw_gt(a, b) (!FW_UNORD(a, b) && fw_ord(a) > fw_ord(b))
 #define fw_ge(a, b) (!FW_UNORD(a, b) && fw_ord(a) >= fw_ord(b))
-
-#define FW_N 6  /* drives (legs) */
-#define FW_NB 2      /* CAN buses: legs {0,1,2} {3,4,5} (hw/can.py BUSES) */
-#define FW_PER_BUS 3 /* drives on a bus (drive ids 1-3 on bus 0, 4-6 on bus 1: fw_config.c) */
 
 #define FW_CAN_RATE 500e3 /* bit/s (hw/can.py CAN_BIT_RATE) */
 /* a drive's reply whose first bit lies within this of another frame's end began where that frame ended: it waited for the bus (fw_reply_tick).
@@ -105,21 +104,9 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
  * a drive that answers is "back" (STATUS flags, fw_wire.h): the one place a drive coming back is detected. The host acts on that report and no longer asks by rebooting */
 #define FW_PING_PERIOD 0.5
 #define FW_BACK_WINDOW (FW_PING_PERIOD + FW_NO_REPLY + 0.05) /* s a heard drive stays back: a ping every FW_PING_PERIOD, its answer within FW_NO_REPLY (a drive that went away again is dropped within it) */
-/* the cooling fan (fw_fan.c; the DRG ST-10's PC7 -> the LR7843 low-side MOSFET gate, gate high = fan on, 25 kHz PWM: board.h BOARD_FAN_*). Its measured run window
- * (operator, 2026-11-14, commit 2937c4f0a: "Mapped 11-18 %"): under 11 % duty it does nothing and it saturates near 18 %; below ~15 % it only holds a speed it was
- * first spun above. So the wire's level (0-FW_FAN_LEVEL_MAX, per mille of the window) is 0 = off and anything above it FW_FAN_PM_LO..FW_FAN_PM_HI per mille of
- * the period, and a start from off to a duty under FW_FAN_KICK_PM runs FW_FAN_KICK_PM for FW_FAN_KICK_S first. The fan is no safety device: nothing here looks at the machine's state */
-#define FW_FAN_LEVEL_MAX 1000 /* the wire's level: 1000 = the top of the window */
-#define FW_LIGHT_LEVEL_MAX 1000 /* the lamp's level: its duty per mille of the period (fw_wire.h LIGHT) */
-#define FW_FAN_PM_LO 110      /* duty per mille at the smallest level above 0 */
-#define FW_FAN_PM_HI 180      /* duty per mille at level FW_FAN_LEVEL_MAX */
-#define FW_FAN_KICK_PM 160
-#define FW_FAN_KICK_S 1.0
-/* the motor supply's switch (fw_mpwr.c; the MOSFET on PE4, board.h BOARD_MPWR_*): the off-dwell before it may go on again. ASSUMED, not measured: the supply's
- * bulk capacitance must have discharged, and the drives must be off, before the next power-on (a host that cycles faster than this is refused, not served a
- * half-booted drive). Lower bound used: a drive's power-on to drivable is about one second (host/served/realpowerup.py, the bench); the dwell is three of
- * those. Bench item (docs/hardware/controller-g474.md, the motor supply): scope the 24 V rail's fall and the drives' first answer, then set this */
-#define FW_MPWR_DWELL_S 3.0
+/* the fan's window (machine.h FW_FAN_*), the lamp's level (FW_LIGHT_LEVEL_MAX) and the motor supply
+ * switch's off-dwell (FW_MPWR_DWELL_S) are the machine's facts (machine.h); the fan is no safety
+ * device: nothing here looks at the machine's state */
 /* the drives' power-up after the switch goes on (fw_run.c fw_supply, fw_boot.c). Measured on the bench 2026-12-11 (four power-ups of the six SERVO42Ds, the
  * 800 Hz STATUS and the console's U lines; docs/hardware/controller-g474.md, the motor supply): a drive acknowledges frames from 0.79-0.81 s after the
  * switch, answers 0x3A = 0 from then, says 0x3A = 1 from 1.03 s (first read so 1.032-1.037 s), and ends its power-up 2.475-2.493 s after the switch
@@ -156,58 +143,23 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 #define FW_BEAT_PATTERNS 0 /* n > 0 = the position beat is n patterns long (a whole number of F5 patterns: every read the same tick of the pattern, no 9..12 ms spread; 3 = 111.6 Hz, 4 = 83.7 Hz), 0 = 1/read_hz */
 #endif
 #define FW_FOLLOW_WIN 0.3 /* s: a drive whose read has not moved (FW_FOLLOW_MOVE) for this long while the F5s sent to it moved FW_FOLLOW_SPAN is not following them: a fault (bench 2026-11-25: a drive silently stops following F5 once in ~100 Enables, reports on and untripped, and only F3 0 then F3 1 brings it back) */
-#define FW_FOLLOW_MOVE 0.25 /* crank deg: the read moved less than this = not moving */
-#define FW_FOLLOW_SPAN 0.5 /* crank deg (= 2 × FW_FOLLOW_MOVE; a plain number: host/base/fwcfg.py reads it) of F5 travel in the window that a drive must answer with a move: two read steps
- * unanswered. Was 2.0: a hang under a slow, small move went unseen (11-30: leg 1 held still 5.7 s under 2.1 deg, the plate pulled
- * 2 mm / 1.1 deg off). Bounds, measured on the real machine's link log (11-30, ~1700 still-read windows, 11 moves and holds): a healthy
- * drive left at most 0.215 deg unanswered (the floor: no false fault); 2.0 deg crank cost 2 mm of pose there, so the most a hang may
- * pull unseen stays under the certified operating error E 1.5 mm (space/error.py) for spans up to ~1.4 deg (the ceiling) */
-/* the check stroke of an Enable (fw_prove.c, #341): 2.7 mm of height at home. The limit is over what a sound drive lags: at most 0.22 deg in 990 000 reads of the real machine's
- * link logs (12-13 to 12-25, target at 0.5 to 4.5 deg/s, legs loaded and not). The stroke is so long and so slow that the model of a drive with one phase only (hw/drive.py
- * phase_off, the law that fits the hangs seen; no current was measured) gets over the limit in all but 0.007 % of the cases tried (every place it can stand at, friction 0.03 to
- * 0.5 N·m and load to 0.6 N·m at the crank); of the strokes tried, 0.9 deg misses 8 times as many and 2 s gains little (1.0 deg / 2.0 s: none) */
-#define FW_PROVE_DEG 1.0 /* crank deg, one way */
-#define FW_PROVE_T 1.5   /* s, out and back */
-#define FW_PROVE_LAG 0.3 /* crank deg behind the target at any read of it */
-#define FW_PROVE_TRIES 3 /* legs enabled again in one Enable */
+/* FW_FOLLOW_MOVE/SPAN, the check stroke's numbers (FW_PROVE_*) and the restart jump's tolerance
+ * (FW_JUMP_*) are the machine's (machine.h) */
 #define FW_PROVE_CAP (FW_PROVE_T + 1.0) /* s: one stroke may take this long with legs read late */
 #define FW_READ_FRESH 0.1 /* s: a position read older than this is not where the leg is (nothing is zeroed, resumed or judged at rest on it) */
 #define FW_DIAG_CAP 0.08 /* s: how long a follow fault leaves its leg's hold waiting for the diagnosis reads (#341). Six reads, one per read period 1/read_hz (10 ms at 100 Hz, as a position
  * read is), take 60 ms; two periods more cover one read lost to a bus retry. Under FW_READ_FRESH: the hold then still stands on the position read of the fault, which the
  * diagnosis reads displace, and a leg whose read is older than FW_READ_FRESH keeps its command instead of being held. A reply that has not come by then is given up on
  * only after FW_NO_REPLY (150 ms), so the cap, not the C2 give-up, ends the wait */
-#define FW_JUMP_TOL 0.0087 /* crank rad (0.5 deg): a read's jump is no restart while within the physical bound plus this. A guess pending the bench's measured read noise. */
-#define FW_JUMP_MARGIN 2.0 /* x FW_SLEW: the ceiling for a driven crank's overshoot (the drive's lag and its transients are not measured; a guess pending the bench) */
-/* the boot's provisioning, in the drive's own register units (servo42d-model §6: 0x9D errors 36000 = 360 deg,
- * time 20.2 ms a unit; 129 deg = 12900, 0.202 s = 10; 0x98 in ms, the drive stops 302.6 ms after) */
-#define FW_STALL_ERR 12900
-#define FW_F5_RPM 3000 /* the F5 speed field (the bench hunt for the silent F5 hang tried 2500: no change) */
-#define FW_STALL_ON 1 /* the drive's own stall guard (0x9D); off it hung as often (2/301 vs ~1/50, bench 2026-11-25: not the cause of the silent F5 hang) */
-#define FW_STALL_TIME 10
-#define FW_SILENCE_MS 300 /* 0x98 heartbeat ms (off too it hung as often: bench arm nosup 4/208) */
-#define FW_F5_ACC 0 /* the F5 acc field: 0 = the reference jumps to each target */
+/* the boot's provisioning numbers (stall, silence, the F5 fields, the working current's range and
+ * default, the work mode and Kp), the TARGET envelope (FW_Q_*), the ratio and the motor-speed cap,
+ * and the acceleration ceiling are the machine's (machine.h). The slew below is the host's own
+ * certified motor ceiling at the crank, not a limit of ours: a faster step is cut to it, counted. */
 #define FW_REWRITES 3
-/* the boot's other settings (controller-g474 §6 step 2), the bench's values (servo42d-model) */
-#define FW_CURRENT_MA_MIN 100  /* 0x83, the no-save form: each drive's working current comes from the host's CONFIG (host/base/currents.py CURRENT_*), within */
-#define FW_CURRENT_MA_MAX 3000 /* the 42D's own range (servo42d/04: max 3000) */
-#define FW_CURRENT_MA_DEFAULT 3000 /* what a drive's flash holds: the sim's, until a CONFIG says another (host/base/currents.py CURRENT_DEFAULT) */
-#define FW_KP 1024         /* 0x96 vFOC [Kp, Ki, Kd, Kv] = [1024, 0, 0, 0] (lessons B) */
-/* what a TARGET may ask (controller-g474 6, B6). The envelope is each crank's range of motion_space JSON (generated in web/assets/)
- * "crank" (certified poses and tree nodes, +-10 deg, mirrored by the legs' symmetry): a target outside it is a host bug, a fault.
- * Copied here by hand, rounded outward at 1e-5 rad, whenever `npm run space` changes that range (tests/test_g474c_admit.py
- * compares; 12-01: the space of the 108.6 mm crank). The slew is the host's own certified motor
- * ceiling (hw/servo.py RPM_MAX 2500) at the crank, not a limit of ours: a faster step is cut to it, counted. */
-#define FW_Q_LO_EVEN (-2.36990)  /* legs 0 2 4: [-135.785, 115.138] deg */
-#define FW_Q_HI_EVEN (2.00954)
-/* the gearbox's ratio N and the motor-speed cap: the core's copies of rig JSON gearbox.ratio and hw/servo.py RPM_MAX (tests/test_fw_pins.py,
- * tests/test_rpm_cap.py pin them to their owners) */
-#define FW_RATIO 16.0
-#define FW_RPM_MAX 2500.0
 #define FW_SLEW (FW_RPM_MAX * 2 * 3.14159265358979323846 / 60.0 / FW_RATIO) /* crank rad/s */
 #define FW_SLEW_DT 0.01          /* the time one TARGET may be credited with (s): after a gap the step is no larger than this */
-/* crank acceleration ceiling (host/safety/accel.py A_LIM, pinned by tests/test_fw_pins.py): the belt clamp slips from 6,000 deg/s^2,
- * 5,000 ran clean; a TARGET sequence whose second divided difference exceeds this is a fault (targets held at the measured pose, drives never released) */
-#define FW_ACCEL_LIM 5000.0
+/* a TARGET sequence whose second divided difference exceeds the machine's FW_ACCEL_LIM is a fault
+ * (targets held at the measured pose, drives never released) */
 #define FW_ACCEL_LIM_RAD (FW_ACCEL_LIM * 3.14159265358979323846 / 180.0) /* crank rad/s^2 */
 #define FW_PLAY_REBASE 1.0      /* an arrival - tag this far above the held offset is a new host clock (its session began later, tags from 0), not latency: the offset takes it (the leaky minimum would keep the old epoch for hours) */
 #define FW_PLAY_AGE FW_USB_QUIET /* a frame that arrives this much later than the least latency after the host made it is a backlog, not what the host says now (fw_admit.c): dropped (#1116) */
@@ -215,8 +167,8 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
 /* the F5 frame: 16384 absAxis counts a motor turn (g474-delivery §4.3) */
 #define FW_ABS_AXIS 16384
 #define FW_NO_TURN INT16_MIN /* ORIGIN: this leg's turns are not changed */
-/* |whole turns| a CONFIG or ORIGIN may name (the full space spans -6.2..+3.8 turns); the host reads it (host/base/linkvocab.py MAX_TURNS) and the refusals quote it */
-#define FW_MAX_TURNS 40
+/* FW_MAX_TURNS (machine.h) is what a CONFIG or ORIGIN may name; the host reads it
+ * (host/base/linkvocab.py MAX_TURNS) and the refusals quote it */
 /* stringize a macro's value, so a refusal's text is built from the constant it names */
 #define FW_STR_(x) #x
 #define FW_STR(x) FW_STR_(x)

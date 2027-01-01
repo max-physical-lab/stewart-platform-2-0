@@ -1,5 +1,6 @@
 // The firmware's numbers the host mirrors, generated from the headers they are written in
-// (firmware/g474/core/fw_cfg.h, fw_wire.h, fw_fan.h, fw_mpwr.h, fw_app.h), never typed:
+// (firmware/g474/machines/stewart/machine.h for this machine's facts, firmware/g474/core/fw_cfg.h,
+// fw_wire.h, fw_fan.h, fw_mpwr.h, fw_app.h), never typed:
 // `OUT_DIR/fw_cfg_gen.rs`, included as `sp2_core::fw_cfg`.
 //
 // Only object-like `#define FW_<name> <number, or another FW_ name>` lines are read, plus the
@@ -14,8 +15,15 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
-/// The headers the mirrored numbers are written in (firmware/g474/core/).
-const HEADERS: &[&str] = &["fw_cfg.h", "fw_wire.h", "fw_fan.h", "fw_mpwr.h", "fw_app.h"];
+/// The headers the mirrored numbers are written in (firmware/g474/machines/stewart/, firmware/g474/core/).
+const HEADERS: &[&str] = &[
+    "../machines/stewart/machine.h",
+    "fw_cfg.h",
+    "fw_wire.h",
+    "fw_fan.h",
+    "fw_mpwr.h",
+    "fw_app.h",
+];
 
 /// (the Rust name, the header's name, the Rust type): every firmware number sp2-core mirrors —
 /// the accel and play limits `tag_grid` judges against, the silence the engine holds on, the
