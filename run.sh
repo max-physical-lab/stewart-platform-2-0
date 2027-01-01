@@ -34,7 +34,7 @@ push() { git -c core.hooksPath=/dev/null push -q "$@"; }
 # setup LOG: this checkout ready to run its tests. A branch cut before the bootstrap learned to do without jobdesk borrows the newer one (bootstrap.sh here)
 setup() {
   npm run bootstrap > "$1" 2>&1 && return 0
-  # npm 10 now and then ends with "Exit handler never called!" behind a proxy (3 of 11 machines, 2027-01-02): the same call again works
+  # npm 10 now and then ends with "Exit handler never called!" behind a proxy (two machines of one batch, 2027-01-02): the same call again works
   for again in 1 2; do grep -q 'Exit handler never called' "$1" || break; npm run bootstrap > "$1" 2>&1 && return 0; done
   git fetch -q origin +refs/heads/cloud/runner:refs/remotes/origin/cloud/runner
   git show refs/remotes/origin/cloud/runner:bootstrap.sh > tools/bootstrap.sh; npm run bootstrap >> "$1" 2>&1; r=$?
