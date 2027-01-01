@@ -5,14 +5,19 @@
 #define BOARD_H
 
 #define BOARD_NAME "DRG ST-10 STM32G474VET6 V1.1"
+#define BOARD_BKP_REGS 32 /* TAMP backup registers of the chip */
 
 /* ---- clocks ---- */
+#define BOARD_HSE 1               /* the PLL and the FDCANs run from the crystal */
 #define HSE_VALUE 8000000UL       /* the crystal (X2, 8 MHz: the vendor's page); FDCAN runs straight from it (controller-g474 §4) */
 #define BOARD_PLL_M 2U            /* HSE / M = 4 MHz into the PLL */
 #define BOARD_PLL_N 85U           /* x85 = 340 MHz VCO */
 #define BOARD_PLL_R 2U            /* / 2 = 170 MHz system clock (range 1 boost) */
 #define BOARD_SYSCLK_HZ 170000000UL
 #define BOARD_TICK_HZ 10000000UL  /* the time base TIM2 counts at (a divisor of SYSCLK) */
+#define BOARD_CAN_CLK_HZ HSE_VALUE /* the FDCAN kernel clock */
+#define BOARD_CAN_SAMPLE 0.8       /* as the bench's TWAI_TIMING_CONFIG_500KBITS */
+#define BOARD_CAN_ON_PINS          /* output pins that switch the transceivers on, X(port, pin, level): none */
 
 /* ---- the three FDCANs (one VP230 each): X(instance, rx port, rx pin, tx port, tx pin, AF) ----
  * (the bridge firmware's list: its bus number is the position here) FDCAN1 is on PD0/PD1 (header D0/D1): PB8 is BOOT0 on this package (jumper J3)
@@ -40,6 +45,8 @@
 /* ---- the debug console (text lines, fw_log.h): header A2/A3, a USB-UART adapter (the board has no bridge) ---- */
 #define BOARD_CONSOLE_UART USART2 /* PA2 TX, PA3 RX, AF7, 115200 8N1 */
 #define BOARD_CONSOLE_BAUD 115200U
+#define BOARD_CONSOLE_RING 1024 /* bytes waiting for the UART */
+#define BOARD_USB_RING 2048     /* bytes waiting for the USB */
 
 /* ---- the ESP32-C3 link (fw_aux.h, firmware/esp32c3-link): header B10 TX -> ESP GPIO4, B11 RX <- ESP GPIO10, 3V3 logic ---- */
 #define BOARD_AUX_UART USART3 /* PB10 TX, PB11 RX, AF7, 8N1; RX by DMA1 channel 1 (hal_aux.c) */

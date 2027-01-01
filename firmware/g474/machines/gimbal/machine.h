@@ -7,6 +7,7 @@
 #define FW_N 2
 #define FW_NB 1
 #define FW_PER_BUS 2
+#define FW_DIAG_TEXT_N 2816 /* LOG!'s text: two legs, then the console history in what is left */
 
 #define FW_SUPPLY_SWITCH 0 /* the motor supply is switched by the host computer, not by this board */
 #define FW_FAN 0

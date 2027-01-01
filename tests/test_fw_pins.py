@@ -144,7 +144,7 @@ def test_the_whole_turn_refusal_fraction_is_the_firmwares_and_the_hosts_continui
 
 # ---- the cooling fan on PC7 (firmware/g474/core/fw_fan.c, firmware/g474/src/hal_pwm.c): the pin and the timer are its alone; TIM2 (the clock) and TIM3 (the FDCAN timestamp counter) are untouched ----
 SRC = CORE.parent / "src"
-BOARD = CORE.parent / "include" / "board.h"
+BOARD = CORE.parent / "machines" / "stewart" / "board.h"
 
 
 def _src(name: str) -> str:
@@ -322,7 +322,7 @@ def test_the_motor_supply_levels_are_the_wires_and_the_dwell_is_the_firmwares():
 
 def test_the_esp_links_baud_is_the_g474s_aux_baud():
     """The ESP32-C3 link's Serial1 baud (firmware/esp32c3-link/src/main.cpp's default `baud`, the value `Serial1.begin(baud, ...)`
-    opens with) must equal the G474's BOARD_AUX_BAUD (firmware/g474/include/board.h): either side rebuilt at another rate silently
+    opens with) must equal the G474's BOARD_AUX_BAUD (firmware/g474/machines/stewart/board.h): either side rebuilt at another rate silently
     loses the link, and only the HEALTH aux counters show it. The ESP's rate is changeable at run time over USB; its default is the pin."""
     (g474,) = re.findall(r"#define BOARD_AUX_BAUD\s+(\d+)[uUlL]*\b", strip_c(BOARD.read_text()))
     esp = BOARD.parents[2] / "esp32c3-link" / "src" / "main.cpp"

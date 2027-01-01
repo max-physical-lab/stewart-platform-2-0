@@ -37,7 +37,7 @@ def test_the_bus_names_come_from_board_h():
     assert drive_can_buses() == (
         ("FDCAN2", "PB5", "PB6"),
         ("FDCAN1", "PD0", "PD1"),
-    )  # firmware/g474/include/board.h, bus 0 first
+    )  # firmware/g474/machines/stewart/board.h, bus 0 first
 
 
 def test_a_healthy_wiring_passes_and_says_what_it_could_not_see(healthy):

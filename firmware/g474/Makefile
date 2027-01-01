@@ -40,7 +40,7 @@ $(BP)/fwprobe: test/probe_prof.c test/probe_scn.h $(wildcard test/ut*.h) include
 probe: $(BP)/fwprobe
 	$(BP)/fwprobe
 
-$(B)/fwtest: $(UT) test/ut.h $(wildcard test/*.h) src/hal_pwm.c src/hal_mpwr.c src/hal_halt.c include/board.h $(OBJ) $(STAMP) | $(B)
+$(B)/fwtest: $(UT) test/ut.h $(wildcard test/*.h) src/hal_pwm.c src/hal_mpwr.c src/hal_halt.c machines/$(MACHINE)/board.h $(OBJ) $(STAMP) | $(B)
 	$(CC) $(CFLAGS) $(UT) $(OBJ) -lm -o $@
 
 $(B)/libg474sim.$(SHLIB): $(SIM) $(OBJ) $(wildcard test/*.h) $(STAMP) | $(B)

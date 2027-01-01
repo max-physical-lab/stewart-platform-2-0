@@ -9,6 +9,8 @@
 #define FW_N 6  /* drives (legs) */
 #define FW_NB 2      /* CAN buses: legs {0,1,2} {3,4,5} (hw/can.py BUSES) */
 #define FW_PER_BUS 3 /* drives on a bus (drive ids 1-3 on bus 0, 4-6 on bus 1: fw_config.c) */
+/* the LOG! text: six legs with ten-digit counters and the longest boot notes (about 3.9 KB), then the console history in what is left */
+#define FW_DIAG_TEXT_N 4736
 
 /* what the board carries beside the drives (0: its code is not in the image and its command is refused) */
 #define FW_SUPPLY_SWITCH 1 /* the motor supply's switch */

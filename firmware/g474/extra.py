@@ -15,11 +15,11 @@ from fwid import fw_id  # the one implementation of the id (firmware/g474/fwid.p
 
 # the build flags too (drg_st10_beat, ...): two arms of one source are two firmwares, and the host must tell them apart
 flags = list(env.get("CPPDEFINES", [])) + list(env.get("BUILD_FLAGS", []))  # noqa: F821 env is injected by PlatformIO (see line 8)
-# the header that is hashed is the one the include path compiles
+# the headers that are hashed are the ones the include path compiles
 _machines = re.findall(r"-I\s*machines/(\w+)", " ".join(str(f) for f in env.get("BUILD_FLAGS", [])))  # noqa: F821
 if len(_machines) != 1:
     sys.exit("extra.py: a build names exactly one machine with -Imachines/<name>, got %r" % _machines)
-crc = fw_id(here, flags, extra=("machines/%s/machine.h" % _machines[0],))
+crc = fw_id(here, flags, extra=tuple("machines/%s/%s" % (_machines[0], h) for h in ("machine.h", "board.h")))
 print("FW_ID 0x%08X (%d build flags)" % (crc, len(flags)))
 
 

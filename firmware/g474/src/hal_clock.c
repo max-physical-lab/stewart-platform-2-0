@@ -1,6 +1,6 @@
-/* Clocks and the reset cause. System clock 170 MHz from the HSE through the PLL (range 1 boost); the FDCANs run
- * straight from the HSE (a crystal, not the HSI's +-1 %: controller-g474 §4); USB from the HSI48 trimmed by the
- * CRS against the host's SOF. */
+/* Clocks and the reset cause. System clock 170 MHz from the PLL (range 1 boost), fed by the board's crystal where it has
+ * one (BOARD_HSE; the FDCANs then run straight from it: controller-g474 §4), else by the HSI16 (machines/<m>/board.h has
+ * the CAN tolerance); USB from the HSI48 trimmed by the CRS against the host's SOF. */
 #include "hal_port.h"
 
 static void fail(void) { hal_halt(); } /* (the IWDG, not a spin: hal_halt.c) */
@@ -8,11 +8,18 @@ static void fail(void) { hal_halt(); } /* (the IWDG, not a spin: hal_halt.c) */
 void hal_clock_init(void) {
     if (HAL_PWREx_ControlVoltageScaling(PWR_REGULATOR_VOLTAGE_SCALE1_BOOST) != HAL_OK) fail();
     RCC_OscInitTypeDef osc = {0};
+#if BOARD_HSE
     osc.OscillatorType = RCC_OSCILLATORTYPE_HSE | RCC_OSCILLATORTYPE_HSI48;
     osc.HSEState = RCC_HSE_ON;
+    osc.PLL.PLLSource = RCC_PLLSOURCE_HSE;
+#else
+    osc.OscillatorType = RCC_OSCILLATORTYPE_HSI | RCC_OSCILLATORTYPE_HSI48;
+    osc.HSIState = RCC_HSI_ON;
+    osc.HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT;
+    osc.PLL.PLLSource = RCC_PLLSOURCE_HSI;
+#endif
     osc.HSI48State = RCC_HSI48_ON;
     osc.PLL.PLLState = RCC_PLL_ON;
-    osc.PLL.PLLSource = RCC_PLLSOURCE_HSE;
     osc.PLL.PLLM = BOARD_PLL_M;
     osc.PLL.PLLN = BOARD_PLL_N;
     osc.PLL.PLLP = RCC_PLLP_DIV2;
@@ -28,7 +35,11 @@ void hal_clock_init(void) {
     if (HAL_RCC_ClockConfig(&clk, FLASH_LATENCY_8) != HAL_OK) fail();
     RCC_PeriphCLKInitTypeDef per = {0};
     per.PeriphClockSelection = RCC_PERIPHCLK_FDCAN | RCC_PERIPHCLK_USB;
+#if BOARD_HSE
     per.FdcanClockSelection = RCC_FDCANCLKSOURCE_HSE;
+#else
+    per.FdcanClockSelection = RCC_FDCANCLKSOURCE_PCLK1;
+#endif
     per.UsbClockSelection = RCC_USBCLKSOURCE_HSI48;
     if (HAL_RCCEx_PeriphCLKConfig(&per) != HAL_OK) fail();
     __HAL_RCC_CRS_CLK_ENABLE();

@@ -1,5 +1,5 @@
-/* The FDCANs (controller-g474 §4): classic CAN, standard ids, 500 kbit/s from the HSE with an 80 % sample point,
- * one VP230 each; a range filter for the drives' addresses 1-6 into RX FIFO0, the rest rejected; the TX FIFO in FIFO
+/* The FDCANs (controller-g474 §4): classic CAN, standard ids, 500 kbit/s from the board's CAN clock at its sample point;
+ * a range filter for the drives' addresses 1-FW_N into RX FIFO0, the rest rejected; the TX FIFO in FIFO
  * (not queue) mode, so frames leave in the order the core queued them; TIM3 as the external timestamp source, so
  * every RX frame and every TX event carries its start-of-frame time. */
 #include <string.h>
@@ -26,8 +26,9 @@ typedef struct {
 } pins;
 
 #define X(inst, rxp, rxpin, txp, txpin, af, irq) {inst, rxp, txp, rxpin, txpin, af, irq},
-static const pins PINS[CAN_N] = {BOARD_DRIVE_CAN_LIST};
+static const pins PINS[] = {BOARD_DRIVE_CAN_LIST};
 #undef X
+_Static_assert(sizeof PINS / sizeof PINS[0] == CAN_N, "board.h's bus list is the machine's");
 
 static void gpio_af(GPIO_TypeDef *port, uint16_t pin, uint32_t af) {
     GPIO_InitTypeDef g = {0};
@@ -80,7 +81,7 @@ static void init_bus(int k, const fw_bittime *bt) {
     FDCAN_FilterTypeDef f = {0};
     f.IdType = FDCAN_STANDARD_ID;
     f.FilterIndex = 0;
-    f.FilterType = FDCAN_FILTER_RANGE; /* the six drives' addresses; which are on THIS bus is the core's to say (a stray is counted) */
+    f.FilterType = FDCAN_FILTER_RANGE; /* the drives' addresses; which are on THIS bus is the core's to say (a stray is counted) */
     f.FilterConfig = FDCAN_FILTER_TO_RXFIFO0;
 #ifdef HAL_TRACE /* the recorder sees every frame on the wire, strays too */
     f.FilterID1 = 0;
@@ -108,8 +109,18 @@ static void init_bus(int k, const fw_bittime *bt) {
 void hal_can_init(void) {
     fw_bittime bt;
     fw_can_bits_init(); /* the stuffing and CRC tables, before any frame: the first one would build them inside an interrupt */
-    /* the kernel clock is the HSE (hal_clock.c); the chooser follows the board's crystal */
-    if (!fw_bittime_choose(HSE_VALUE, (uint32_t)FW_CAN_RATE, 0.8, &bt)) fail();
+    __HAL_RCC_GPIOA_CLK_ENABLE();
+    __HAL_RCC_GPIOC_CLK_ENABLE();
+#define X(port, pin, level) /* a transceiver's switch (board.h), on before its FDCAN starts */ \
+    do { \
+        GPIO_InitTypeDef g = {.Pin = (pin), .Mode = GPIO_MODE_OUTPUT_PP, .Pull = GPIO_NOPULL, .Speed = GPIO_SPEED_FREQ_LOW}; \
+        HAL_GPIO_WritePin(port, pin, level); \
+        HAL_GPIO_Init(port, &g); \
+    } while (0);
+    BOARD_CAN_ON_PINS
+#undef X
+    /* the kernel clock and sample point are the board's (hal_clock.c selects the source) */
+    if (!fw_bittime_choose(BOARD_CAN_CLK_HZ, (uint32_t)FW_CAN_RATE, BOARD_CAN_SAMPLE, &bt)) fail();
     __HAL_RCC_FDCAN_CLK_ENABLE();
     for (int k = 0; k < CAN_N; k++) init_bus(k, &bt);
 }

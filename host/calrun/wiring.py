@@ -2,7 +2,7 @@
 
 `check` reads the machine's STATUS and HEALTH over a short window (the link's own reads; nothing is commanded, nothing is written) and
 returns one line per fact: {name, ok, warn, value, expect, wire}. A failing line names the likely wire (the bus, the drive's ID and leg,
-the pins from firmware/g474/include/board.h). It runs the same on the simulated machine (host/emu/cmachine.py), the emulator behind its
+the pins from firmware/g474/machines/stewart/board.h). It runs the same on the simulated machine (host/emu/cmachine.py), the emulator behind its
 pty and the real link, since it only uses the Machine protocol (host/machine/machine.py).
 
 Two drives whose IDs are swapped: the drives answer with their own IDs, so the bus is silent about it, but a swap moves each crank by the

@@ -38,7 +38,7 @@ static nmea_rx rx;
 static uint32_t seq, g474_seq, last_tx_us, last_report, tx_bytes;
 static uint32_t drop_ans, drop_imu;  // lines not sent for no room in Serial1's TX buffer: answers, stream samples
 static bool g474_seen;
-static uint32_t rate_hz = 50, pad = 0, baud = 1000000;  // = the G474 BOARD_AUX_BAUD (firmware/g474/include/board.h)
+static uint32_t rate_hz = 50, pad = 0, baud = 1000000;  // = the G474 BOARD_AUX_BAUD (firmware/g474/machines/stewart/board.h)
 static char cmd[BODY + 1];
 static uint32_t reboot_at;  // 0: none due
 static size_t cmd_n;

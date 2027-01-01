@@ -48,8 +48,6 @@ typedef void (*fw_out_fn)(void *ctx, const char *s, size_t n);
 /* the thread's writer: the queued lines first (each into the history and out), then s (n bytes; n 0: the drain alone) */
 void fw_console_put(fw_hist *h, fw_irq_q *q, fw_out_fn out, void *ctx, const char *s, size_t n);
 
-/* The size of the LOG! text: six legs with ten-digit counters and the longest boot notes (about 3.9 KB), then the console history in what is left. */
-#define FW_DIAG_TEXT_N 4736
 
 /* The chip's own counters as LOG! reports them. */
 typedef struct {
