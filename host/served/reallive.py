@@ -449,9 +449,8 @@ class RealLive:
             self._out(realcmd.refused(msg, why, page))
             return False
         epoch = self.stops.take_admitted(key)
-        if (
-            not is_stop and (why := self.inbox.full(page, msg)) is not None
-        ):  # (before the stamp: a command never queued ends nothing)
+        # (before the stamp: a command never queued ends nothing; one that ends the starts before it ends them all the same, and the queue refuses it)
+        if not is_stop and not admission.supersedes(msg) and (why := self.inbox.full(page, msg)) is not None:
             self._out(realcmd.refused(msg, why, page))
             return False
         if is_stop:

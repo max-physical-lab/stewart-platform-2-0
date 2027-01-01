@@ -9,7 +9,7 @@ from host.calrun import calhandlers
 from host.contract.verbtable import VERBS as verbs
 from host.served import realcmd
 from host.base.linkvocab import Status
-from tests.livestub import double_live, host_stub, live_stub, resting_machine, session_stub
+from tests.livestub import double_live, host_stub, live_stub, resting_machine, session_stub, LeaseStub
 
 
 @pytest.mark.parametrize(
@@ -24,7 +24,7 @@ from tests.livestub import double_live, host_stub, live_stub, resting_machine, s
     ],
 )
 def test_retired_raw_commands_are_rejected_before_any_writer(action, source):
-    live = double_live(lambda msg: None)
+    live = double_live(lambda msg: None, lease=LeaseStub(holder=1))  # (the sender leads: only its verb is retired)
     live.policy = verbs.policy_for("real")
     live.session = session_stub(host=host_stub(cal=np.zeros(6)))
     msg = {

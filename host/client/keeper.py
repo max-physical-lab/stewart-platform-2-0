@@ -246,6 +246,9 @@ def main(argv: list[str] | None = None) -> int:
     except api.Refused as e:
         say(str(e))
         return holdrecord.REFUSED
+    except OSError as e:  # (aiohttp's "cannot connect" is one)
+        say(f"no hub at {keeper.url}: {e}")
+        return 1
     return _under_hold(keeper, args.command, hold_id, args.minutes)
 
 
