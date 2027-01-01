@@ -23,7 +23,7 @@ import numpy as np
 from .build import ASSETS, DEFAULT_STEP, assemble
 from .deflection import collision_arrays, colliding
 from .tessellation import KEYED, collision_stamp
-from core import durable
+from hwc.ops import durable
 
 SAME = KEYED  # what must not change (the key's); reversed may be new
 

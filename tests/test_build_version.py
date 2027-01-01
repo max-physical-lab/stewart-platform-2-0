@@ -50,9 +50,11 @@ from twin.buildterms import VERSION, build_terms
 # that cache through core.durable; the spec a run builds from is the one analyze() returns, so the built model is unchanged, VERSION kept.
 # 12-25: source/provenance.py terms_now loses its answer for a built servo.json that is missing (the file is hw/servo.json in git now): it judges
 # records, no build code calls it. Of the 56 syntax trees only that one differs from 19be10701: VERSION kept.
+# 01-02: core/durable.py was a re-export of hwc.ops.durable and is gone: the closure imports hwc's writer directly (the same code):
+# the built model is unchanged, VERSION kept.
 PIN = (
     6,
-    "c7beb92e0df8c89e",
+    "863ec9e13173884a",
 )  # (VERSION 6: the rig JSON's legs carry their CAN address; the rebuild is the deploy's prepare)
 
 

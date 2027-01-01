@@ -111,11 +111,9 @@ strict = [
     "control/reference.py",
     "core/__init__.py",
     "core/cpuuse.py",
-    "core/durable.py",
     "core/envvars.py",
     "core/fileid.py",
     "core/owner.py",
-    "core/proc.py",
     "core/rig.py",
     "core/stateformat.py",
     "core/tol.py",
@@ -149,7 +147,6 @@ strict = [
     "host/contract/calrows.py",
     "host/contract/routinerows.py",
     "host/emu/__init__.py",
-    "host/jsonlog.py",
     "host/link/__init__.py",
     "host/link/wireframe.py",
     "host/rtclient/__init__.py",
@@ -522,7 +519,7 @@ layers = [
     "cal",
     "emu : machine : rtclient : sense : world",
     "link",
-    "base : clock : jsonlog",
+    "base : clock",
 ]
 exhaustive = true
 ignore_imports = [

@@ -11,7 +11,8 @@ from pathlib import Path
 
 import numpy as np
 
-from core import durable, paths
+from core import paths
+from hwc.ops import durable
 
 MOVED = math.radians(
     0.3

@@ -20,7 +20,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from core import durable
+from hwc.ops import durable
 from .target import Target, detect, detector
 
 MIN_CORNERS = 12  # a view with fewer corners does not constrain its own pose: dropped

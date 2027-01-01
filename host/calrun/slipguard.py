@@ -11,7 +11,7 @@ import time
 
 import numpy as np
 
-from host import jsonlog
+from hwc.ops import jsonlog
 from host.cal.visionlimits import TRUST_PX
 from host.link.calmodel import TURN
 from host.calrun import calreads, consistency, zerocheck

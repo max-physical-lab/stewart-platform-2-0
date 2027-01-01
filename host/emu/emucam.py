@@ -18,7 +18,7 @@ import threading
 from collections import deque
 from collections.abc import Callable
 
-from host import jsonlog
+from hwc.ops import jsonlog
 import numpy as np
 
 from hw.camera import Frame

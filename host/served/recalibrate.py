@@ -22,7 +22,7 @@ from typing import Any
 
 import numpy as np
 
-from host import jsonlog
+from hwc.ops import jsonlog
 from host.base import tracking
 from host.base.fwcfg import QOK_ALL
 from host.base.linkvocab import Unanswered

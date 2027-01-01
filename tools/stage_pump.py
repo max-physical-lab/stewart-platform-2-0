@@ -10,7 +10,7 @@ import subprocess
 import threading
 from pathlib import Path
 
-from core.proc import group_alive, kill_group, leader_start
+from hwc.ops.proc import group_alive, kill_group, leader_start
 from jobreg import _now  # beside this file: tools/ is not a package
 from stage_status import _write_status
 

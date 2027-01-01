@@ -78,7 +78,7 @@ def test_a_set_that_cannot_be_saved_is_built_in_memory_and_leaves_nothing(cache,
 
     monkeypatch.setattr(
         arrays.durable, "write_file", full
-    )  # (the flush to the medium is core/durable.py's, tested there)
+    )  # (the flush to the medium is hwc.ops.durable's, tested there)
     a = np.arange(3.0)
     got = arrays.shared("t", OWNER, [a], lambda: (a.copy(),))
     assert np.array_equal(got[0], a) and not got[0].flags.writeable

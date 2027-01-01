@@ -32,7 +32,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from hwc.serve.inbox import Inbox
 
-from host import jsonlog
+from hwc.ops import jsonlog
 from host.base.linkvocab import LinkError
 from host.base.refused import SETPOINT_MOVED, Refused
 from host.calrun.consistency import Consistency

@@ -28,7 +28,8 @@ from pathlib import Path
 
 import numpy as np
 
-from core import durable, paths
+from core import paths
+from hwc.ops import durable
 from host.routines import compiled, model
 from host.routines.model import Routine, RoutineError
 

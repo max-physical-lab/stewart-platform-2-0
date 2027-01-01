@@ -34,7 +34,7 @@ from collections.abc import Mapping
 
 import numpy as np
 
-from host import jsonlog
+from hwc.ops import jsonlog
 from host.calrun.zerocheck import limit_deg
 from host.link.calmodel import TURN
 from host.base.linkvocab import LinkError

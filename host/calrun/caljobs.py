@@ -20,7 +20,7 @@ from pathlib import Path
 from host.calrun import camdctl
 from host.cal.calstore import CalStore
 from core import paths
-from core.proc import kill_group
+from hwc.ops.proc import kill_group
 from host.contract.calrows import LENS_SECONDS, LENS_SECONDS_DEFAULT
 
 PROGRESS = re.compile(r"^PROGRESS (\S+) ([0-9.]+)\s*$")

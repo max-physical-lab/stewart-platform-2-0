@@ -24,7 +24,8 @@ import time
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, cast
 
-from core import durable, paths
+from core import paths
+from hwc.ops import durable
 
 from . import camd_seconds
 from .camd import Busy, Camd, Unavailable

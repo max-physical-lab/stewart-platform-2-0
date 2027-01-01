@@ -32,7 +32,7 @@ import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 
-from host import jsonlog
+from hwc.ops import jsonlog
 import numpy as np
 
 from host.link import calmodel

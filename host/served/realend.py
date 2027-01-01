@@ -10,7 +10,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from host import jsonlog
+from hwc.ops import jsonlog
 from host.base.threadguard import guarded
 from . import realhold, realmodes, runfiles
 

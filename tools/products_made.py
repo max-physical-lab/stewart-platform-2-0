@@ -22,7 +22,8 @@ import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
-from core import durable, paths
+from core import paths
+from hwc.ops import durable
 from source import assetsfresh, provenance
 
 BRANCH = "cloud/made"

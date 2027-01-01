@@ -49,7 +49,7 @@ from pathlib import Path
 import numpy as np
 
 from core import procpool
-from core import durable
+from hwc.ops import durable
 from plant.plant import Plant
 from hw.drive import REPLY_LATE
 from hw.servo import load

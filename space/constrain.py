@@ -27,7 +27,7 @@ import xml.etree.ElementTree as ET
 
 from twin.mjcf import CHAIN, check
 from core.angle import DEG
-from core import durable
+from hwc.ops import durable
 
 from core.paths import ASSETS
 

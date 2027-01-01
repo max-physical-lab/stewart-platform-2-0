@@ -6,7 +6,7 @@ from __future__ import annotations
 import logging
 import os
 
-from host.jsonlog import JsonFormatter
+from hwc.ops.jsonlog import JsonFormatter
 from vision import camd, camopen
 from vision.source import CameraError
 from vision.target import Target

@@ -19,7 +19,8 @@ from typing import Any, cast
 
 import numpy as np
 
-from core import durable, paths
+from core import paths
+from hwc.ops import durable
 from core.rig import rig_of
 from host.base.eventlog import EventLog
 from host.calrun import zerocheck

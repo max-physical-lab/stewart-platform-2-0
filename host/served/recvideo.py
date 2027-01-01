@@ -8,7 +8,7 @@ import logging
 import re
 import threading
 
-from host import jsonlog
+from hwc.ops import jsonlog
 
 _LOG = logging.getLogger(__name__)
 

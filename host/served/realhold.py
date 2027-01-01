@@ -9,7 +9,7 @@ from __future__ import annotations
 from functools import partial
 import logging
 
-from host import jsonlog
+from hwc.ops import jsonlog
 from host.base import heap
 from host.base.linkvocab import LinkError
 from host.calrun import calcurrent

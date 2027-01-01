@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from functools import cache
 from typing import IO, cast
 
-from host import jsonlog
+from hwc.ops import jsonlog
 import numpy as np
 
 from core import paths

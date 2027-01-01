@@ -16,7 +16,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from core import durable, paths
+from core import paths
+from hwc.ops import durable
 from host.base import tracking
 from host.tapes import tapename
 from host.served.runlocations import RunLocations

@@ -7,7 +7,7 @@ said on stderr (the caller then decides what it may close). A thread that stops 
 from __future__ import annotations
 
 import logging
-from host import jsonlog
+from hwc.ops import jsonlog
 import threading
 
 STOP_S = 5.0  # s: a stop waits this long for its thread: a camd call waits its poll plus up to 2 s (camdfeed), a cold judge build takes seconds

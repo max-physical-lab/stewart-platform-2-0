@@ -19,7 +19,7 @@ from __future__ import annotations
 import logging
 import traceback
 
-from host import jsonlog
+from hwc.ops import jsonlog
 import numpy as np
 
 from host.base import progress

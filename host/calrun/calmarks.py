@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from core import durable
+from hwc.ops import durable
 from host.session.posehold import windows
 from host.tapes import tape as _tape
 

@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
-from core import durable
+from hwc.ops import durable
 
 INDEX = "index.jsonl"
 _SNAP = re.compile(r"^(\d{6})-[0-9TZ]+-.*\.json\.gz$")
@@ -88,7 +88,7 @@ def flock(lock_path: Path, timeout: float, tag: str):
 
 
 def _put(hdir: Path, name: str, data: bytes, fsync: bool) -> Path:
-    """gzip `data` into hdir/name through the durable writer (core/durable.py): the old file or the new one, never half."""
+    """gzip `data` into hdir/name through the durable writer (hwc.ops.durable): the old file or the new one, never half."""
     hdir.mkdir(parents=True, exist_ok=True)
     dest = hdir / name
     durable.replace_file(dest, gzip.compress(data, mtime=0), fullsync=fsync)

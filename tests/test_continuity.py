@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from core import durable
+from hwc.ops import durable
 from host.safety import continuity as c
 from host.safety.lastpose import Pacer
 

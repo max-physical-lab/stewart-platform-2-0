@@ -23,7 +23,7 @@ from typing import Any, cast
 
 import numpy as np
 
-from host import jsonlog
+from hwc.ops import jsonlog
 import aiohttp
 
 from core import paths

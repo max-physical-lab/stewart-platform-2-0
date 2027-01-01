@@ -33,7 +33,7 @@ from dataclasses import replace
 
 import numpy as np
 
-from host import jsonlog
+from hwc.ops import jsonlog
 from host.safety.accel import A_PLAN, guard_readings
 from hw.ball import BALLS, Ball
 from hw.camera import Camera

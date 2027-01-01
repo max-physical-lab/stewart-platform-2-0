@@ -17,7 +17,7 @@ import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from core import durable
+from hwc.ops import durable
 from source import float_env
 
 KEEP = 8  # signatures kept per product, the newest used

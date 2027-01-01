@@ -27,7 +27,8 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from core import durable, paths
+from core import paths
+from hwc.ops import durable
 from source import kept, provenance
 
 TABLE = "delivery.json"

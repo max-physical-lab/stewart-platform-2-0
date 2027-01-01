@@ -10,7 +10,7 @@ from typing import Any
 from hwc.serve.gate import Gate
 
 from host.session import machsel
-from host import jsonlog
+from hwc.ops import jsonlog
 from host.base import heap, progress
 from core import paths
 from ..cal.calstore import CalStore, Conflict

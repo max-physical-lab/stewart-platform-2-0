@@ -15,7 +15,7 @@ from typing import Any
 
 import pytest
 
-from core import durable
+from hwc.ops import durable
 from host.link.calmodel import IDENTITY
 from host.rtclient import protocol as proto
 from host.rtclient.conn import RtClient, RtDaemonProcess, RtError
@@ -67,7 +67,7 @@ def test_a_running_daemons_stderr_still_reaches_the_hubs_stderr(
 def test_the_daemon_config_is_written_through_the_one_atomic_writer(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """#1677: the spawn config is a whole document written through `core.durable.replace_file` like every other whole-document
+    """#1677: the spawn config is a whole document written through `hwc.ops.durable.replace_file` like every other whole-document
     write in the repo, not a bare `write_text`; the daemon still reads the same JSON."""
     calls: list[tuple[Path, bytes]] = []
     real = durable.replace_file

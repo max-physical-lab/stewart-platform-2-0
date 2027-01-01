@@ -21,7 +21,7 @@ stages = importlib.util.module_from_spec(spec)
 sys.modules["stages"] = stages
 spec.loader.exec_module(stages)
 jobreg = sys.modules["jobreg"]  # (stages puts tools/ on the path and imports it)
-from core.proc import group_alive
+from hwc.ops.proc import group_alive
 from tests.waiting import wait_until
 
 TOOLS = Path(__file__).resolve().parent.parent / "tools"

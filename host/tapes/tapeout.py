@@ -121,7 +121,7 @@ def _logs(events) -> Iterator[dict]:
 def write_run(path: Path, header: dict, run, *, trim, loop, ended, sent=None, events=None, events_dropped=0) -> Path:
     """The run as one tape (`sp2.tape/1` lines in MCAP, host/tapes/mcaptape.py): the header; a tick line per tick (unrounded, NaN as null); a frame and a health event
     per camera frame and HEALTH frame; the runner's sent samples when given; the session's event-log lines when given; the end line (`ended`, the loop over the run, the trim).
-    Written through core/durable.py as a stream (a temporary file, flushed, renamed): an existing <path> is FileExistsError, never replaced
+    Written through hwc.ops.durable as a stream (a temporary file, flushed, renamed): an existing <path> is FileExistsError, never replaced
     (a recording is not overwritten). Off the hot path: a recording is saved by the certify worker once per run."""
     from host.tapes import (
         mcaptape,

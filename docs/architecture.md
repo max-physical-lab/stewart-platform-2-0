@@ -83,6 +83,8 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
 | 產物來源 | web/assets/provenance.json（`source/provenance.py`） | 生成器寫產物時記程式閉包與輸入雜湊；`Plant` 拒用過期的 build |
 | 表面處理 | `twin/catalog.py` 的 `FINISHES` | 顏色一律取 CAD；body 名含 `(transparent)` → `clear` |
 
+整份文件的寫入（校正檔與歷史、最後姿態、板紀錄、npz／json、可重生產物）一律走 hw-console 的 `hwc.ops.durable`（temp、flush、rename），本 repo 沒有別處 rename 覆蓋檔案。例外是邊寫邊附加的串流寫入者，崩潰時保留之前的每一筆，各自管 flush：`host/tapes/tape.py` `RunWriter`、`host/base/eventlog.py` `RawLog`、`vision/camd.py` 的 `rows.jsonl`、`host/cal/calhist.py` `append_log`（校正歷史索引與 `host/served/jobs.py` 的 jobs.jsonl）。
+
 ## CAD → 資產管線（`twin/`）
 
 ```

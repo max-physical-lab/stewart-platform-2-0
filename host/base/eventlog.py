@@ -36,8 +36,9 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import IO, Any, Iterator
 
-from core import durable, storage
-from host import jsonlog
+from core import storage
+from hwc.ops import durable
+from hwc.ops import jsonlog
 from host.base.clock import Clock
 
 HEAD = struct.Struct("<dBI")

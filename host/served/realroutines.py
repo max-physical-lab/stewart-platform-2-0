@@ -33,7 +33,7 @@ from typing import Any
 import numpy as np
 
 from core import paths
-from host import jsonlog
+from hwc.ops import jsonlog
 from host.base import worker
 from host.routines import compiled, generators, model, store
 from host.routines.model import Routine

@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
-from core import durable
+from hwc.ops import durable
 from kin.crank import CrankIK
 from space.scene import home_pose
 

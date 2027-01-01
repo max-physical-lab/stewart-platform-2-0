@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from core.proc import group_alive
+from hwc.ops.proc import group_alive
 from host.calrun import caljobs
 from tests.waiting import holds_within
 

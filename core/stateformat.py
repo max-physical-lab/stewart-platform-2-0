@@ -7,7 +7,8 @@ Raise FORMAT in the commit that changes what is kept so that the version before 
 the others mean. A field an older version may ignore, and may drop when it writes the file, does not need it. Files that also travel alone
 (the calibration, a tape, a routine) name their own format besides."""
 
-from core import durable, paths
+from core import paths
+from hwc.ops import durable
 
 FORMAT = 1
 NAME = "state_format"

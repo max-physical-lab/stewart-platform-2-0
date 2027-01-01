@@ -39,7 +39,7 @@ from OCP.BRepBuilderAPI import BRepBuilderAPI_Transform
 from OCP.TopoDS import TopoDS
 from OCP.gp import gp_Ax2, gp_Dir, gp_Pln, gp_Pnt, gp_Trsf
 
-from core import durable
+from hwc.ops import durable
 from source import float_env
 from source.closure import code_fingerprint, imports
 

@@ -49,7 +49,7 @@ from .model import ACCESSORIES, DEFAULT_STEP, ROOT, load_model
 from .plate import design_plate, load_design, pair_centers
 from .rig import build_rig
 from .step_parts import Part
-from core import durable
+from hwc.ops import durable
 from core.paths import ASSETS, hardware_json
 
 PLATE_DESIGN = ROOT / "cad" / "plate_design.json"

@@ -16,7 +16,7 @@ from mcap.exceptions import McapError
 from mcap.reader import NonSeekingReader
 from mcap.writer import CompressionType, Writer
 
-from core import durable
+from hwc.ops import durable
 from host.tapes import pins
 from host.tapes import sources as src
 from host.tapes.jsonsafe import json_safe

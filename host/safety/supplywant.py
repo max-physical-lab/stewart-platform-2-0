@@ -12,8 +12,8 @@ from collections import deque
 from pathlib import Path
 from typing import TypeVar
 
-from core.durable import replace_file
-from host import jsonlog
+from hwc.ops.durable import replace_file
+from hwc.ops import jsonlog
 from host.machine import motorsupply
 
 RESTORES_MAX = 3  # restores within WINDOW_S, then none: a board that resets on every power-up is not fed for ever
@@ -35,7 +35,7 @@ def recorded_value(path: Path, key: str, default: _T) -> _T | None:
 
 
 def save_value(path: Path, key: str, value: object) -> None:
-    """The record at `path` holding `value` under `key`, written whole (core.durable.replace_file)."""
+    """The record at `path` holding `value` under `key`, written whole (hwc.ops.durable.replace_file)."""
     replace_file(path, json.dumps({key: value}).encode())
 
 

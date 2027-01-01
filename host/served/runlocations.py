@@ -7,7 +7,8 @@ from functools import cached_property
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from core import durable, paths, storage
+from core import paths, storage
+from hwc.ops import durable
 from host.tapes import tapename
 
 
