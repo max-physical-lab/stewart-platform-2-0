@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from hwc.serve.verbs import EMU
 from host.contract.verbtable import VERBS as verbs
-from host.session.policy import ACTED
+from hwc.serve.control.admission import ACTED
 
 
 def admit(live, msg) -> bool | str:

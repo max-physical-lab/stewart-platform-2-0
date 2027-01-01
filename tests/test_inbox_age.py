@@ -3,6 +3,8 @@ running command (or only ends something) is not; a start a `mode idle` came afte
 
 from __future__ import annotations
 
+from host.base.fwcfg import const
+from host.contract.verbtable import VERBS
 from types import SimpleNamespace
 from typing import Any
 
@@ -11,7 +13,7 @@ import pytest
 from host.contract.verbtable import VERBS as verbs
 from host.safety import certify
 from host.served import reallive, realscripts
-from host.served.inboxage import BOUND, Waiting
+from hwc.serve.inbox import Waiting
 from tests.manualclock import ManualClock
 from tests.certify_support import Call
 from tests.livestub import admitted, double_live, session_stub
@@ -20,6 +22,8 @@ POLICY = verbs.policy_for("real")
 DRIVE = {"type": sorted(t for t in POLICY.drives if t not in {v.type for v in verbs.rows() if v.stop_now})[0]}
 STOP = {"type": "power", "action": "stop"}
 
+BOUND = const("USB_QUIET")
+
 
 def test_the_bound_is_the_g474s_own_host_silence_budget():
     assert BOUND == 0.25  # FW_USB_QUIET (fw_cfg.h): the one source
@@ -27,7 +31,7 @@ def test_the_bound_is_the_g474s_own_host_silence_budget():
 
 def test_a_drive_that_waited_idle_past_the_bound_is_stale_and_a_fresh_one_is_not():
     clock = ManualClock(100.0)
-    w = Waiting(clock)
+    w = Waiting(BOUND, VERBS.only_ends, clock)
     old, new = dict(DRIVE), dict(DRIVE)
     w.queued(old)
     clock.t += 13.0  # the thread was starved for 13 s (#1109)
@@ -38,7 +42,7 @@ def test_a_drive_that_waited_idle_past_the_bound_is_stale_and_a_fresh_one_is_not
 
 def test_time_spent_running_another_command_is_not_waiting():
     clock = ManualClock(100.0)
-    w = Waiting(clock)
+    w = Waiting(BOUND, VERBS.only_ends, clock)
     first, second = dict(DRIVE), dict(DRIVE)
     w.queued(first)
     w.queued(second)
@@ -63,14 +67,14 @@ def test_time_spent_running_another_command_is_not_waiting():
 def test_a_command_that_only_ends_something_and_a_non_drive_are_never_stale(msg):
     """Refused for its age, a Hold leaves what it was sent to end running."""
     clock = ManualClock(100.0)
-    w = Waiting(clock)
+    w = Waiting(BOUND, VERBS.only_ends, clock)
     w.queued(msg)
     clock.t += 30.0
     assert w.refusal(msg, POLICY) == ""
 
 
 def test_a_dropped_command_leaves_nothing_behind():
-    w = Waiting(ManualClock(100.0))
+    w = Waiting(BOUND, VERBS.only_ends, ManualClock(100.0))
     msg = dict(DRIVE)
     w.queued(msg)
     w.forget(msg)
@@ -87,7 +91,7 @@ def test_the_command_loop_refuses_a_stale_drive_and_runs_a_fresh_one():
     live = double_live(said.append, body={"run_command": run_command})
     live.policy = POLICY
     clock = ManualClock(100.0)
-    live.waiting = Waiting(clock)
+    live.waiting = Waiting(BOUND, VERBS.only_ends, clock)
     old, new = dict(DRIVE, n=1), dict(DRIVE, n=2)
     for msg in (old, new):
         live.waiting.queued(msg)
@@ -106,7 +110,7 @@ def test_a_drive_queued_before_a_recalibration_does_not_run_in_the_middle_of_it(
     said: list = []
     live = double_live(said.append, body={"run_command": lambda self, page, msg: ran.append(msg)})
     live.policy = POLICY
-    live.waiting = Waiting(ManualClock(100.0))
+    live.waiting = Waiting(BOUND, VERBS.only_ends, ManualClock(100.0))
     msg = dict(DRIVE)
     live.waiting.queued(msg)
     live.inbox.put(7, msg)
@@ -123,7 +127,7 @@ def _ending_live(monkeypatch, said: list, ran: list) -> Any:
     monkeypatch.setattr(reallive.realcmd, "admit", lambda live, msg, page: True)  # (its gates are other tests')
     monkeypatch.setattr(reallive.realcmd.verbs, "handler_for", lambda table, msg: lambda live, page, m: ran.append(m))
     live = double_live(said.append, session=session_stub(log=SimpleNamespace(add=lambda kind, **f: None)))
-    live.waiting = Waiting(ManualClock(100.0))
+    live.waiting = Waiting(BOUND, VERBS.only_ends, ManualClock(100.0))
     return live
 
 

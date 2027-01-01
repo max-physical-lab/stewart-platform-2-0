@@ -19,12 +19,12 @@ stretch with no motion is dropped, not written. Neither the tap nor the export c
 
 from __future__ import annotations
 
+from hwc.serve.control import lease as leases
 from collections.abc import Callable
 import contextlib
 from functools import partial
 import time
 
-from host.session import leasing
 
 from . import realrecord, runfiles
 from .autorecord import Motion
@@ -67,7 +67,7 @@ def verb(live, page, msg: dict) -> None:
         live.recs.auto.set(msg["on"])  # (`watch` ends or begins it; a recording someone asked for goes on)
         live.session.log.add("rec_auto", on=msg["on"])
     elif msg.get("action") == "start":
-        start(live, msg.get("name"), msg.get("label"), leasing.owner_meta(live, page))
+        start(live, msg.get("name"), msg.get("label"), leases.owner_meta(live, page))
     elif auto(live.recs.session_rec):
         raise ValueError(
             f"rec end: no session recording is on (the automatic one, {live.recs.session_rec.name}, is ended by `rec auto --no-on`)"

@@ -1,16 +1,18 @@
 """The real machine as a hwc session (host/served/reallive.py), on the emulated G474 (`emu`: a pty and a child process; no serial device is
-ever opened): its hello and frames pass hwc's contract and carry the host's joints, it never parks, the lease is host/session/leasing.py's
+ever opened): its hello and frames pass hwc's contract and carry the host's joints, it never parks, the lease is hwc.serve.control's
 (the first command of a free lease takes it) and Stop is every page's. Loads the simulator twice (the twin, the emulator's plant): in the lane with n = 2."""
 
+from host.session.policy import new_lease
+from hwc.serve.control import lease as leases
 import json
 import time
 
 import numpy as np
 import pytest
 from hwc import wire
-from hwc.serve.lease import Lease
 
-from host.session import leasing, machsel
+
+from host.session import machsel
 from host.contract import modereg
 from host.rules import robotjson
 from hw.drop import judge_table
@@ -24,7 +26,7 @@ from tests.emufix import SCALE, dark_start
 
 @pytest.fixture(scope="module")
 def session():
-    out, lease = [], Lease(REAL_POLICY)
+    out, lease = [], new_lease(REAL_POLICY)
     built.fresh_delivery()
     with dark_start():
         live = reallive.build(machsel.parse("emu"), Opening(SCALE), out.append, lease)
@@ -87,7 +89,7 @@ def test_first_command_takes_a_free_lease_and_another_page_is_refused(session):
     live, out, lease = session
     assert (
         live.command({"type": "power", "action": "enable"}, 7) is True
-    )  # nobody holds the lease: taken (host/session/leasing.py rule 1)
+    )  # nobody holds the lease: taken (hwc.serve.control rule 1)
     lease.take(7, {"type": "power", "action": "enable"})  # what the hub does with a command the session took
     assert live.command({"type": "mode", "mode": "idle"}, 8) is False
     r = _wait(out, lambda m: m.get("type") == "refused" and m.get("to") == 8)
@@ -96,7 +98,7 @@ def test_first_command_takes_a_free_lease_and_another_page_is_refused(session):
         live.command({"type": "power", "action": "stop"}, 8) is True and live.command({"type": "stopScript"}, 8) is True
     )
     assert (
-        leasing.driver(live) == 7 and live.command({"type": "claim"}, 7) is True
+        leases.driver(live) == 7 and live.command({"type": "claim"}, 7) is True
     )  # a claim is taken (bool: the hub's contract; admit says "claimed")
     lease.leave(7)
 

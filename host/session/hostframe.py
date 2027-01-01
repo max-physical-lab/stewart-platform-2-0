@@ -28,7 +28,7 @@ from host.machine.absent import AbsentMachine
 from host.machine.silence import HEALTH_STALE_S, HostSilence
 from host.contract.verbtable import VERBS as verbs
 from host.safety import powerrules, powerview
-from host.session.leasing import LEASE_RENEW_S
+from hwc.serve.control.lease import LEASE_RENEW_S
 from hw.servo import RPM_MAX
 from host.base.aim import Aim
 from host.base.rigdata import REST_DEG, TORQUE_SHARE

@@ -1,16 +1,18 @@
 """Who reaches the host and who drives it (hwc.serve.access, hwc.serve.lease), and the commands
 queue a flood cannot hold a Stop behind (hwc.serve.inbox), with this machine's table (host/session/policy.py). No session: these are the server's."""
 
+from host.session.policy import new_lease
+from hwc.serve.control import admission
 from unittest import mock
 
 from aiohttp.test_utils import make_mocked_request
 
 from hwc.serve.access import ALLOW, Allow
 from hwc.serve.inbox import CAP, Inbox
-from hwc.serve.lease import LEASE, Lease
+from hwc.serve.control.lease import LEASE
 
 from host.contract.verbtable import VERBS as verbs
-from host.session.policy import admit_common
+
 from host.server import make_app
 from tests.livestub import live_stub
 
@@ -51,7 +53,7 @@ def test_this_computer_always_the_tailnet_only_as_listed():
 
 def test_a_hub_lets_in_the_other_hubs_page_and_another_server_does_not():
     """host/server.py make_app wires hubs.siblings: the real hub (8731) takes the sim hub's page (8730) as its own (its socket, its
-    lease, its GET answers: host/session/leasing.py, hwc sibling_cors); the dev preview (8710) and an unlisted port do not."""
+    lease, its GET answers: hwc.serve.control, hwc sibling_cors); the dev preview (8710) and an unlisted port do not."""
     page = {"Origin": "http://127.0.0.1:8730"}
     real = make_app(port=8731)[ALLOW]
     assert _why(real, "127.0.0.1:8731", "127.0.0.1", **page) is None
@@ -99,7 +101,7 @@ def test_behind_tailscale_serve_the_login_or_the_forwarded_client_decides():
 
 def test_one_page_drives_any_page_stops():
     now = [0.0]
-    lease = Lease(POLICY, clock=lambda: now[0])
+    lease = new_lease(POLICY, clock=lambda: now[0])
     go = {"type": "mode", "mode": "move"}
 
     def admit(page, msg):  # host/server.py: refuses, then take once the session took it
@@ -169,8 +171,8 @@ def test_a_message_that_is_not_a_command_is_refused_not_taken_apart():
     out = []
     live = live_stub(_out=out.append, lease=None)
     for msg in ([1, 2], {"type": ["power"]}, {"type": "power", "action": {"stop": 1}}, {"action": "stop"}, "stop"):
-        assert not admit_common(
-            live, msg, 7, "emu", POLICY
+        assert not admission.admit_common(
+            verbs, live, msg, 7, "emu", POLICY
         )  # a list type once raised TypeError on the loop, dropping the page
         t = msg.get("type") if isinstance(msg, dict) else None
         assert (

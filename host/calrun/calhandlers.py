@@ -4,10 +4,11 @@ the calibration verbs start, each its own module (loaded when its verb is asked 
 
 from __future__ import annotations
 
+from hwc.serve.control import lease as leases
 import logging
 
 from hwc.ops import jsonlog
-from host.session import leasing
+
 from host.calrun import calcurrent, calreads, calwrites
 from host.cal import calib as _calib
 from host.cal.calstore import origin_of
@@ -73,7 +74,7 @@ def wiring(live) -> dict:
 
 def issuer(live, page) -> tuple[str | None, str]:
     """Who asked: the lease holder's name for this page, and the page (its client id). Recorded on every write the page's verb makes."""
-    return leasing.who(live, page), f"page #{page}"
+    return leases.who(live, page), f"page #{page}"
 
 
 def drive_current(live, page, msg: dict) -> None:

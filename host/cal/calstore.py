@@ -6,6 +6,8 @@ can be read back or restored. Reading (`read`, `history`, ...) creates nothing: 
 
 from __future__ import annotations
 
+from hwc.ops.filelock import LockBusy
+from hwc.ops.filelock import flock
 import json
 import os
 import socket
@@ -150,9 +152,9 @@ class CalStore:
     @contextmanager
     def _lock(self, actor: str):
         try:
-            with calhist.flock(self.lock_path, self.lock_timeout, f"{os.getpid()} {actor}"):
+            with flock(self.lock_path, self.lock_timeout, f"{os.getpid()} {actor}"):
                 yield
-        except calhist.LockBusy as e:
+        except LockBusy as e:
             raise Conflict(f"calibration busy: {self.lock_path.name} is held by {e}", "locked") from None
 
     def held_path(self) -> Path:

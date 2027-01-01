@@ -1,4 +1,4 @@
-"""`sense`: what the machine's sensors say now, for anyone, at any time (a read: no lease, off the command thread, host/served/realreads.py).
+"""`sense`: what the machine's sensors say now, for anyone, at any time (a read: no lease, off the command thread, hwc.serve.control.reads).
 The plate IMU: its stream's newest sample (the daemon keeps the stream on: rtcore/crates/sp2-daemon/src/imu_range.rs), read through its stored calibration (host/cal/imucal.py). The ball: a frame of the camera sensor balance reads (host/served/realball.py).
 The camera: camd's health (the picture itself is the hub's /api/camera/snap, which `sense --out FILE` saves). A sensor that says nothing
 answers {why}."""

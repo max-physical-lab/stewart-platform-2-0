@@ -49,8 +49,8 @@ class Stop:
 
 
 def client(role: str, who: object) -> tuple[str, str]:
-    """A page's Stop, from its role (host/session/leasing.py: gui, agent) and its label: what the Stop says, else what its claim gave."""
-    who = str(who)[:40] if who else None  # (shown, never trusted: host/session/leasing.py WHO_MAX)
+    """A page's Stop, from its role (hwc.serve.control: gui, agent) and its label: what the Stop says, else what its claim gave."""
+    who = str(who)[:40] if who else None  # (shown, never trusted: hwc.serve.control WHO_MAX)
     cause, name = ("playground", "the playground") if role == "gui" else ("agent", "an agent")
     return cause, f"{name} {who!r} (power stop)" if who else f"{name} (power stop)"
 

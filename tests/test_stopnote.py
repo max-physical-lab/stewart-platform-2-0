@@ -3,7 +3,7 @@
 from host.link import stopnote
 from host.session import powerverb
 from host.session.host import Follow, Hold
-from host.served.realstops import StopQueue
+from hwc.serve.control.stops import StopQueue
 from tests.livestub import double_live, host_stub, live_stub, session_stub, stops_for
 import threading
 from tests.realws import emu_server, run

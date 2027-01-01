@@ -1,17 +1,18 @@
 """A script's or an agent's end of the hub: a /ws client of `host.server` (sim, emu or real) with a plain synchronous API (the CLI
 over it: host/client/cli.py).
 
-The server's one process owns the machine; this is one more page of it: everyone watches, and the hub's lease (host/session/leasing.py)
+The server's one process owns the machine; this is one more page of it: everyone watches, and the hub's lease (hwc.serve.control)
 says who commands. `claim()` takes the lease and renews it every hello.leaseRenewS (it lapses after 5 s of silence); a command is
 refused with `Refused` (its words are the server's) unless this client leads or nobody does. Stop and a script's Stop never claim
 (every page's). A success has no reply on the wire, so a command waits for what it is for (`power` its state, `move` its plan; the
-others a short settle for a refusal) and raises `Refused` when one comes. This client connects as `role=agent` (host/session/leasing.py).
+others a short settle for a refusal) and raises `Refused` when one comes. This client connects as `role=agent` (hwc.serve.control).
 
 The socket is read by a thread of its own (an asyncio loop): `frame()` is the latest one, `wait()` and `wait_for()` look at the frames
 as they come, and a fatal error from the server (its host died) raises in whatever is waiting."""
 
 from __future__ import annotations
 
+from host.session.holding import HOLDS as holding
 import logging
 import asyncio
 import json
@@ -27,7 +28,7 @@ from hwc.ops import jsonlog
 import aiohttp
 
 from core import paths
-from host.session import holding, policy
+from host.session import policy
 from host.base.fwcfg import const
 from host.base import tracking  # the one score of a motion (host/base/tracking.py)
 from host.base.rigdata import PARK_POSE  # (a park's target)

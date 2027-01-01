@@ -7,6 +7,7 @@ refuse with its ValueError; that wiring waits for p1-7 on main (the hot files)."
 
 from __future__ import annotations
 
+from hwc.serve.control import lease as leases
 import time
 from dataclasses import dataclass
 
@@ -18,7 +19,7 @@ from host.base.policyhooks import Policed, Targets
 from host.base import balljudge
 from hwc.serve.refused import is_number
 from host.cal import zerogate
-from host.session import leasing
+
 from host.session import modegate
 from host.session.policy import CERTIFY_S
 from host.contract.modereg import MODES, TRIAL_MODES
@@ -151,7 +152,7 @@ def start(live, page, msg: dict) -> None:
                 "scale": p.scale,
                 "machine": str(live.spec),
                 **({"ctl": p.ctl} if p.ctl else {}),
-                **leasing.owner_meta(live, page),
+                **leases.owner_meta(live, page),
             },
             video_s=min(
                 p.secs + balltests.START_S + 30.0, 600.0

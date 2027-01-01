@@ -3,6 +3,11 @@ or raised a hold while its way was certified refuses the install. What a Stop ma
 
 from __future__ import annotations
 
+from hwc.serve.control.work import Work
+from host.session.holding import HOLDS as holding
+from hwc.serve.control import lease as leases
+from hwc.serve.control import bench as benchctl
+from hwc.serve.control import admission
 import contextlib
 import threading
 import time
@@ -22,7 +27,7 @@ from host.rules.excite import home as stream_home
 from host.safety import certify
 from host.served import reallive, realmodes, realmove, realpark, realscripts
 from host.served.realmodes import Request
-from host.session import holding, leasing, streamverb
+from host.session import streamverb
 from host.session.host import Hold
 from host.session.modegate import Snapshot
 from host.session.scriptrun import AtHome
@@ -170,8 +175,8 @@ def start_with(monkeypatch, which, certified, hold=None):
     if hold is not None:
         holding.take(holding.record_path(), hold, "a job", "a window")
         request = SimpleNamespace(query={"hold": hold}, app={ALLOW: SimpleNamespace(own=lambda r: False)})
-        leasing.on_page(live.lease)(1, request)
-        leasing.watch_hold(live)
+        leases.on_page(live.lease)(1, request)
+        benchctl.watch_hold(live)
     sent = admitted(live, {"type": {"balance": "mode"}.get(which, which)})
     if which == "script":
         monkeypatch.setattr(realscripts.zerogate, "drive_gate", lambda *a, **k: None)
@@ -207,12 +212,12 @@ def start_with(monkeypatch, which, certified, hold=None):
 
 
 def _idles(live) -> None:
-    leasing.stamp(live, {"type": "mode", "mode": "idle"}, 1)
+    admission.stamp(live, {"type": "mode", "mode": "idle"}, 1)
 
 
 def _hold_ran_out(live) -> None:
     holding.take(holding.record_path(), "job-1", "a job", "a window", now=holding.clock() - 100)
-    leasing.watch_hold(live)
+    benchctl.watch_hold(live)
 
 
 @pytest.mark.parametrize(
@@ -242,7 +247,7 @@ def test_the_idle_parks_start_does_not_take_the_cancel_meant_for_a_pages(monkeyp
         if parks:
             return  # (the park's own certification, if it gets that far)
         parks.append("begun")
-        with contextlib.suppress(ValueError), live_.under(certify.Work(live_.stops)):
+        with contextlib.suppress(ValueError), live_.under(Work(live_.stops)):
             realmove.start(live_, None, GO, park=True)
         _idles(live_)
 
@@ -284,7 +289,7 @@ def test_a_start_is_not_run_once_another_page_took_the_lease_even_if_its_page_ha
 
     def lost_and_back(live_):
         for page in (2, 1):
-            assert leasing.admit_claim(live_, {"type": "claim"}, page) == "claimed"
+            assert benchctl.admit_claim(live_, {"type": "claim"}, page) == "claimed"
             live_.lease.hand(page)
 
     live, start, installed = start_with(monkeypatch, which, lost_and_back)
@@ -297,7 +302,7 @@ def test_a_start_is_not_run_once_another_page_took_the_lease_even_if_its_page_ha
 def test_a_pages_start_goes_ahead_while_the_idle_parks_is_certified(monkeypatch, which):
     """Only the idle park gives way: a person's command never waits for it."""
     live, start, installed = start_with(monkeypatch, which, lambda live_: None)
-    parks = certify.Work(live.stops)
+    parks = Work(live.stops)
     live.planning = certify.Watch(parks, {"kind": "move"})
     start()
     assert parks.over == ("another start took its place", None), "the park would be installed over the page's"

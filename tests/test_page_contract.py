@@ -5,6 +5,7 @@ which is the one list of what the page reads; and every read path in web/ exists
 a missing field (`?? null`), so a rename here would otherwise pass every test and break the screen. Loads the simulator twice (the
 twin, the emulator's plant): in the lane with n = 2."""
 
+from host.session.policy import new_lease
 import json
 import os
 import subprocess
@@ -15,7 +16,7 @@ from pathlib import Path
 import pytest
 from hwc import schemas, wire
 from hwc.robot import validate_robot
-from hwc.serve.lease import Lease
+
 from jsonschema import Draft202012Validator
 
 from host.world import launch
@@ -68,7 +69,7 @@ def errors(definition: str, doc) -> list[str]:
 def session():
     """(hello, a frame with the simulated world, the live session, its frames' list, its lease)."""
     out: list = []
-    lease = Lease(REAL_POLICY)
+    lease = new_lease(REAL_POLICY)
     built.fresh_delivery()
     live = reallive.build(machsel.parse("emu"), Opening(SCALE, camera="emu", powered=True), out.append, lease)
     live.start()

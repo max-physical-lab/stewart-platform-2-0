@@ -12,7 +12,7 @@ session's life are hw-console's (hwc.serve.app: `make_app(Config(...))`); this m
   (hwc.serve.gzipped: model GLB 37 → 15.8 MB);
 - /ws: the machine's session (host/served/reallive.py: the emulated machine's or the real one's), JSON both ways, speaking hwc/1
   (host/served/realframe.py). This process owns its link, never parks; every page sees the same machine, watches, and commands only
-  after `claim` (host/served/realcmd.py; the lease: host/session/leasing.py); scripts are clients of it too;
+  after `claim` (host/served/realcmd.py; the lease: hwc.serve.control); scripts are clients of it too;
 - /api/: the robot's id and hash (the pages' boot), the pages' geometry questions (host/tools/inspect.py: the collision report, a joint turned alone),
   answered by space/; the joints at a pose (host/rules/place.py: the pages run no IK, they draw from joints); a routine's
   predicted tracking (host/routines/predict.py: its run on a simulated machine);
@@ -23,6 +23,8 @@ DNS-rebound one), an Origin of its own, and a peer on loopback or on the allow-l
 
 from __future__ import annotations
 
+from host.session.policy import new_lease
+from hwc.serve.control import lease as leases
 import asyncio
 import logging
 import json
@@ -50,7 +52,7 @@ from host.served.runlocations import RunLocations
 from host.tools import deployinfo, hubs, inspect, latencyinfo, routetable, runsinfo
 from host.routines import predict
 from host.rtclient import env as rtenv
-from host.session import leasing, machsel, simulate
+from host.session import machsel, simulate
 from host.rules import place, robotjson
 from host.contract.verbtable import VERBS as verbs
 from core import paths, stateformat, threadqos
@@ -77,8 +79,9 @@ def config(spec: machsel.MachineSpec, opening: Opening | None = None) -> Config:
         return last[0]
 
     # max_msg: a legs.start trajectory (60 s at DT 0.005, ~650 kB) is past hwc's 64 KiB default
-    cfg = Config(build=build, policy=verbs.policy_for(spec.kind), allow_hint=ALLOW_HINT, max_msg=4 * 2**20)
-    cfg.on_page = leasing.on_page(cfg.lease)
+    lease = new_lease(verbs.policy_for(spec.kind))
+    cfg = Config(build=build, lease=lease, policy=lease.policy, allow_hint=ALLOW_HINT, max_msg=4 * 2**20)
+    cfg.on_page = leases.on_page(cfg.lease)
     return cfg
 
 

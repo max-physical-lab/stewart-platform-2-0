@@ -120,7 +120,7 @@ class _Bench:
 
 @pytest.fixture
 def bench(monkeypatch, tmp_path):
-    monkeypatch.setattr(realsessionrec.leasing, "owner_meta", lambda live, page: {})
+    monkeypatch.setattr(realsessionrec.leases, "owner_meta", lambda live, page: {})
     return _Bench(monkeypatch, tmp_path)
 
 

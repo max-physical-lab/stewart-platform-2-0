@@ -24,7 +24,7 @@ def test_a_stop_is_admitted_under_the_admission_lock_alone_while_the_runners_loc
     """Round 10 BLOCK (rewrite of round 9 nit 5, which took the runner's lock in admit): a Stop's epoch bump and token are written under the admission lock (`_stops`) alone, so a Stop is admitted at once while an install or a zero holds the runner's lock."""
 
     from host.served import reallive
-    from host.served.realstops import StopQueue
+    from hwc.serve.control.stops import StopQueue
     from host.contract.verbtable import VERBS as verbs
     from tests.livestub import real_live
 
@@ -66,7 +66,7 @@ def _real(h, *, ready=None):
     )
     live = real_live(s, lambda msg: None)
     live.vision = None
-    live.lease = _Lease()  # (a lease is a weak key: leasing.py)
+    live.lease = _Lease()  # (a lease is a weak key: hwc.serve.control.lease)
     return live
 
 

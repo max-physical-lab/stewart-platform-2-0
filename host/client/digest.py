@@ -62,7 +62,7 @@ def _facts(h: dict) -> dict[str, Any]:
     for key in SHOWN:
         if h.get(key):
             out[key] = h[key]
-    # the idle park waiting on a page's lease is no news (leasing.holder words it): the caller's own, or another's that `lease` already says. On a
+    # the idle park waiting on a page's lease is no news (benchctl.holder words it): the caller's own, or another's that `lease` already says. On a
     # hold of the bench it stays: that one refuses commands
     if str((out.get("park") or {}).get("waits_for", "")).startswith("page #"):
         del out["park"]
@@ -155,7 +155,7 @@ def ball_left(frame: dict) -> dict | None:
 
 def way_out(frame: dict, me: int | None = None, mine: str | None = None) -> str | None:
     """Who else holds the lease now, what it runs and the way past it; None while nobody else does. status, watch, every command's state and a
-    refused claim all say these words (the frame's lease block, host/session/leasing.py lease_frame; ttl 0: lapsed, any claim takes it). `mine`: the
+    refused claim all say these words (the frame's lease block, hwc.serve.control lease_frame; ttl 0: lapsed, any claim takes it). `mine`: the
     name this client claims under (Client.who: its session's), so the line says whose the holder is; None, or a holder with no name: it cannot tell."""
     lease = frame.get("lease") or {}
     if (page := lease.get("holder")) in (None, me) or not lease.get("ttl"):

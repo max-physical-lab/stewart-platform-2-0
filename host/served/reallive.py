@@ -6,10 +6,10 @@ host's tick loop on the wall clock, the power rules: not copied) and adds the th
 
 - frames: host/served/realframe.py's, FRAME_HZ a second, while a page watches;
 - commands: the hub's loop never waits on the G474's reply (a power action takes up to REPLY_TIMEOUT), they run here, Release first
-  (hwc.serve.inbox). A Stop does not wait behind an Enable's G474 reply: host/served/realstops.py runs Stops on a batch thread of their own (a Stop of
+  (hwc.serve.inbox). A Stop does not wait behind an Enable's G474 reply: hwc.serve.control.stops runs Stops on a batch thread of their own (a Stop of
   one kind joins the waiting call of that kind; another kind queues behind the batch, in order, so a power Stop can wait for a running stopScript). A platform Stop sends the G474 stop before any lock, and its trailing hold waits for the runner's lock
   at most STOP_WAIT_S (host/session/powerverb.py); what was queued before a Stop is dropped by the inbox, as in the simulated session. Inline (only when the
-  Stop's thread cannot start, realstops._spawn) the hub waits ~0.7 s at most for a power Stop (REPLY_TIMEOUT + STOP_WAIT_S).
+  Stop's thread cannot start, StopQueue._spawn) the hub waits ~0.7 s at most for a power Stop (REPLY_TIMEOUT + STOP_WAIT_S).
 - the drive and its watchdog (`drive`, `watchdog` below): a mode the page that started it no longer leads is replaced by Hold at the setpoint. Never a
   Release: the machine stays braked and holding (and the G474's own hold and release, the link's loss and a killed server's close(stop=True) are behind it).
 - companions: objects with start() and stop() the session runs with its own (stopped before the drives are told stop).
@@ -22,6 +22,10 @@ The construction is host/served/realbuild.py's (`build`, re-exported here)."""
 
 from __future__ import annotations
 
+from hwc.serve.control.work import Work
+from hwc.serve.control import lease as leases
+from hwc.serve.control import bench as benchctl
+from hwc.serve.control import admission
 import logging
 import threading
 import time
@@ -30,9 +34,10 @@ from contextlib import contextmanager
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
-from hwc.serve.inbox import Inbox
+from hwc.serve.inbox import Inbox, Waiting
 
 from hwc.ops import jsonlog
+from host.base.fwcfg import const
 from host.base.linkvocab import LinkError
 from host.base.refused import SETPOINT_MOVED
 from hwc.serve.refused import Refused
@@ -41,7 +46,8 @@ from host.contract.verbtable import VERBS as verbs
 from host.machine.absent import AbsentMachine
 from host.rules.opening import Opening
 from host.served.stopadmission import StopAdmission, TrimFreeze
-from host.session import leasing, machsel
+from host.session import machsel
+from host.session.basicmodes import cut
 from host.session.host import Hold
 from host.session.scriptrun import ScriptRun
 
@@ -60,7 +66,6 @@ from . import (
     realstart,
     recalibrate,
 )
-from .inboxage import Waiting
 from .livestate import RELEASE_WAIT, PortClaimState, RecordingState, TrialState
 from .realbuild import RealGate, build  # noqa: F401 (build: the server's entry, reallive.build)
 from .realend import SessionEnd
@@ -82,7 +87,7 @@ FATAL_EXIT: Callable[[], None] | None = (
 class _Given(threading.local):
     """The work a thread was given (`under`): None on a thread that has none (every thread starts there)."""
 
-    work: certify.Work | None = None
+    work: Work | None = None
 
 
 _LOG = logging.getLogger("host.served.reallive")
@@ -146,7 +151,8 @@ class RealLive:
         self.policy = verbs.policy_for(
             spec.kind
         )  # the rows on this machine's kind (an emulator's include its time: host/emu/emutime.py)
-        self.inbox, self.waiting = Inbox(self.policy), Waiting()  # (inboxage.py)
+        self.inbox = Inbox(self.policy)
+        self.waiting = Waiting(const("USB_QUIET"), verbs.only_ends)  # (the bound is the G474's own host-silence budget)
         self.throws, self.throw = (
             0,
             None,
@@ -382,12 +388,12 @@ class RealLive:
         return self.end.guarded(self.watchdog, "watchdog")
 
     @property
-    def work(self) -> certify.Work:
+    def work(self) -> Work:
         """What this thread was given to do (`under`); a thread that was given nothing: a Work of the hub's own, admitted now."""
-        return self._given.work or certify.Work(self.stops)
+        return self._given.work or Work(self.stops)
 
     @contextmanager
-    def under(self, work: certify.Work | None) -> Iterator[None]:
+    def under(self, work: Work | None) -> Iterator[None]:
         """This thread works on `work` within."""
         self._given.work = work
         try:
@@ -421,9 +427,9 @@ class RealLive:
 
     def command(self, msg, page=None) -> bool:
         """A page's command: whether the lease is the page's for it (hwc.serve.lease): the session took it, and it is one that takes the
-        lease (leasing.gives_lease). A claim is taken and nothing more.
+        lease (leases.gives_lease). A claim is taken and nothing more.
         A Stop voids only the starts admitted before it (admitted_epoch); a start admitted after a power Stop is still held by that Stop's
-        trailing hold, which runs after the G474's reply (realstops.py, pinned by tests/test_real_stop_batch.py)."""
+        trailing hold, which runs after the G474's reply (hwc.serve.control.stops, pinned by tests/test_real_stop_batch.py)."""
         verdict = realcmd.admit(self, msg, page)
         if verdict is not True:
             return bool(verdict)
@@ -444,7 +450,7 @@ class RealLive:
         if is_stop:
             self._stopped_here.add(key)  # (before it is queued: the command thread must find it marked)
         else:
-            leasing.stamp(self, msg, page, epoch)
+            admission.stamp(self, msg, page, epoch)
         try:
             self.waiting.queued(msg)
             dropped = self.inbox.put(page, msg)  # a Stop drops the drives queued before it
@@ -467,7 +473,7 @@ class RealLive:
             if is_stop:
                 self.stops.submit_stop(kind, page, msg)
             self._wake.set()
-        return leasing.gives_lease(self, msg, page)
+        return leases.gives_lease(self, msg, page)
 
     def tell_refused(self, page, msg, why: str) -> None:
         """A command's refusal to its page; an emit that raises is printed, not raised (the Stop's submit is already made, or still goes on)."""
@@ -514,12 +520,12 @@ class RealLive:
             nxt = max(nxt, now - period)
 
     def run_command(self, page, msg) -> str | None:
-        """One command under its Work (leasing.stamp; a Stop has none: nothing voids it), its refusal (anything it raises: a bug is a refusal, not a dead
+        """One command under its Work (admission.stamp; a Stop has none: nothing voids it), its refusal (anything it raises: a bug is a refusal, not a dead
         thread) said to its page (none: nobody to tell). Returns the refusal's words, or None when it went."""
         code: str | None = None
         job: str | None = None
         try:
-            with self.under(msg.pop(leasing.WORK, None)):
+            with self.under(msg.pop(admission.WORK, None)):
                 realcmd.run(self, page, msg)
             return None
         except Refused as e:
@@ -540,7 +546,7 @@ class RealLive:
 
     def run_queued(self) -> None:
         """Run what is queued, until it is empty: an urgent one first; one that waited with no command running, or that a recalibration keeps out, is
-        refused here, one whose work is over as it is run (leasing.check_run)."""
+        refused here, one whose work is over as it is run (admission.check_run)."""
         while not self.inbox.empty() and not self._stop.is_set():
             before = (
                 self.stops.epoch
@@ -573,7 +579,7 @@ class RealLive:
         mode,
         recording: realrecord.ServedRecording | None = None,
         since=None,
-        work: certify.Work | None = None,
+        work: Work | None = None,
         action: str = "move",
         rate_deg_s: float | None = None,
         trial: Callable[[], None] | None = None,
@@ -581,7 +587,7 @@ class RealLive:
         """A mode the page `page` started, the host's from now under that page's lease (host/served/realstart.py). `work`: this thread's, when none is given."""
         realstart.start(self, page, mode, recording, since, work or self.work, action, rate_deg_s, trial)
 
-    def check_install(self, s, page, work: certify.Work, since=None) -> None:
+    def check_install(self, s, page, work: Work, since=None) -> None:
         """What the start of a move, a script, a stream or a trial by `page` was let through on, looked at again where its mode replaces the hold, under
         `s`'s runner lock (ValueError: nothing is installed); it waits for nothing and changes nothing. Its `work` is not over: no Stop first, then
         nothing else that ended it. Then, with `since`, the setpoint it was certified from: on, the lease still the page's, no script, the setpoint
@@ -595,7 +601,7 @@ class RealLive:
             raise ValueError("not run: the lease moved on while it was certified")
         if page is None and not isinstance(h.mode, Hold):  # (the idle park gives way to whatever was started meanwhile)
             raise ValueError("not run: something else was started while it was certified")
-        if page is None and (has := leasing.holder(self)) is not None:  # (and to whoever took the machine)
+        if page is None and (has := benchctl.holder(self)) is not None:  # (and to whoever took the machine)
             raise ValueError(f"not run: {has}")
         if isinstance(h.mode, ScriptRun) or not np.allclose(h.setpoint, since):
             raise Refused("not run: the machine moved while it was certified", code=SETPOINT_MOVED)
@@ -619,7 +625,17 @@ class RealLive:
     def hold_after(self, end, why: str | None, session=None) -> None:
         realhold.after(self, end, why, session=session)
 
+    def end_motion(self, why: str, keep: Callable[[int | None], bool]) -> None:
+        """The motion under way stops and the host holds (`why`), unless `keep(the page that started it)`."""
+        s = self.snapshot()[0]
+        with s.runner.lock:  # (a start installs under it: what runs and who asked for it are one answer)
+            if keep(self.started_by):
+                return
+            ran = s.host.mode
+            cut(s.host, why)
+        self.hold(ends=ran)  # (outside the lock: the tape it ends must not hold up a Stop; a newer mode keeps going)
+
     def watchdog(self) -> None:
         while not self._stop.wait(1 / WATCH_HZ):
             realhold.watch(self)
-            leasing.watch_hold(self)
+            benchctl.watch_hold(self)

@@ -1,11 +1,12 @@
 """sim.reset and sim.kind on the emulated machine (host/emu/emureset.py): a new emulator opened as the hub's opening says (host/rules/opening.py),
 the ball and the power changed, the speed kept; the old session closed through demote (absent until the new one is adopted, held)."""
 
+from host.session.policy import new_lease
 import time
 from types import SimpleNamespace
 
 import pytest
-from hwc.serve.lease import Lease
+
 
 from tests import built
 from host.machine.absent import AbsentMachine
@@ -63,7 +64,7 @@ def test_a_new_ball_comes_back_as_a_new_emulator_adopted_and_the_old_one_is_gone
             machsel.parse("emu"),
             Opening(SCALE),
             out.append,
-            Lease(verbs.policy_for("emu")),
+            new_lease(verbs.policy_for("emu")),
         )
     live.start()
     try:

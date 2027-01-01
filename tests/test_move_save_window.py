@@ -1,6 +1,12 @@
 """What comes while a Move's intent is being saved (up to INTENT_WAIT_S, between its certification and its install: host/served/realmove.py `start`):
 each event runs inside the save, on the real install (RealLive.drive), and the test looks at what the host then drives and at what the journal says."""
 
+from hwc.serve.control.work import Work
+from host.session.holding import HOLDS as holding
+from hwc.serve.control import lease as leases
+from hwc.serve.control import bench as benchctl
+from hwc.serve.control import admission
+from host.session.holding import HOLDS
 import threading
 from types import SimpleNamespace
 
@@ -15,7 +21,7 @@ from host.rtclient.conn import RtRpcRefused
 from host.safety import certify
 from host.served import jobs, realhold, realpark
 from host.served.realmove import Go
-from host.session import holding, leasing
+
 from host.session.host import Hold
 from host.session.scriptrun import ScriptRun
 from tests.machinestub import Answer
@@ -43,7 +49,7 @@ def _hub(monkeypatch, tmp_path, during=lambda live: None):
 def _sent(live) -> str | None:
     """A Move of page 1's, run as the command queue runs it: why it was refused, None when it went."""
     msg = {"type": "move", "target": [0, 0, 33.5, 0, 0, 0], "speed": 0.5}
-    leasing.stamp(live, msg, 1)
+    admission.stamp(live, msg, 1)
     return live.run_command(1, msg)
 
 
@@ -55,13 +61,13 @@ def _raises(why: str):
 
 
 def _claimed_by_another(live) -> None:
-    leasing.admit_claim(live, {"type": "claim"}, 2)
+    benchctl.admit_claim(live, {"type": "claim"}, 2)
     live.lease.hand(2)
 
 
 def _claimed_and_back(live) -> None:
     _claimed_by_another(live)
-    leasing.admit_claim(live, {"type": "claim"}, 1)
+    benchctl.admit_claim(live, {"type": "claim"}, 1)
     live.lease.hand(1)
 
 
@@ -71,8 +77,8 @@ def _nudged(live) -> None:
 
 EVENTS = {
     "a Stop is admitted": (lambda live: setattr(live.stops, "epoch", 1), "a Stop came", None),
-    "a Release is queued": (lambda live: leasing.stamp(live, dict(RELEASE), 1), "superseded by release", None),
-    "mode idle is queued": (lambda live: leasing.stamp(live, dict(IDLE), 1), "superseded by mode idle", None),
+    "a Release is queued": (lambda live: admission.stamp(live, dict(RELEASE), 1), "superseded by release", None),
+    "mode idle is queued": (lambda live: admission.stamp(live, dict(IDLE), 1), "superseded by mode idle", None),
     "another page claims": (_claimed_by_another, "another page took the lease", None),
     "another page claims and the first has it back": (_claimed_and_back, "another page took the lease", None),
     "its page leaves": (lambda live: live.lease.leave(1), "the lease moved on", None),
@@ -104,7 +110,7 @@ def test_what_comes_while_the_intent_is_saved_refuses_the_move_and_the_journal_s
 def _named(live, page: int, hold: str) -> None:
     """`page` is a job's connection: it names its bench hold (`?hold=<id>`)."""
     request = SimpleNamespace(query={"hold": hold}, app={ALLOW: SimpleNamespace(own=lambda r: False)})
-    leasing.on_page(live.lease)(page, request)
+    leases.on_page(live.lease)(page, request)
 
 
 def _held(live, hold: str, expired: bool = False) -> None:
@@ -141,32 +147,32 @@ def test_a_bench_hold_that_ends_while_the_intent_is_saved_refuses_the_move_sent_
     def then(live):
         ends(live)
         for _ in range(3):
-            leasing.watch_hold(live)
+            benchctl.watch_hold(live)
             live.idle.watch()
 
     live, told = _hub(monkeypatch, tmp_path, then)
     _named(live, 1, "job-1")
     _held(live, "job-1")
-    leasing.watch_hold(live)
+    benchctl.watch_hold(live)
     refused = refused_move(live, told)
     assert isinstance(live.session.host.mode, Hold) and live.planning is None
     assert refused["code"] == HOLD_ENDED and "the hold on the bench" in refused["message"]
     assert status_of(live.jobs, refused["job"]) == "not_sent"
-    assert live.idle.pinned == (leasing.RAN_OUT if pinned else None)
+    assert live.idle.pinned == (HOLDS.words.ran_out if pinned else None)
 
 
 @pytest.mark.parametrize("seen", ["as its intent is saved", "once it runs"])
 def test_the_next_holders_own_start_is_not_ended_by_the_hold_before_it(monkeypatch, tmp_path, seen):
     """The watchdog looks 20 times a second: the next job may take the bench and send its Move before the pass that sees the last hold gone."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
-    live, _ = _hub(monkeypatch, tmp_path, *([] if seen == "once it runs" else [leasing.watch_hold]))
+    live, _ = _hub(monkeypatch, tmp_path, *([] if seen == "once it runs" else [benchctl.watch_hold]))
     _named(live, 1, "job-2")
     _held(live, "job-1")
-    leasing.watch_hold(live)
+    benchctl.watch_hold(live)
     _let_go(live)
     _held(live, "job-2")
     assert _sent(live) is None
-    leasing.watch_hold(live)
+    benchctl.watch_hold(live)
     go = live.session.host.mode
     assert isinstance(go, Go) and go.cut is None and live.idle.hold_id == "job-2"
 
@@ -177,9 +183,9 @@ def test_an_idle_park_under_a_hold_that_came_and_was_let_go_is_tried_again_not_p
 
     def came_and_went(live):
         _held(live, "job-1")
-        leasing.watch_hold(live)
+        benchctl.watch_hold(live)
         _let_go(live)
-        leasing.watch_hold(live)
+        benchctl.watch_hold(live)
 
     live, _ = _hub(monkeypatch, tmp_path, came_and_went)
     live.lease.leave(1)
@@ -274,7 +280,7 @@ def test_a_move_the_daemon_refuses_is_told_to_its_page_with_its_job_and_no_job_i
 
 def _park_refused(live) -> ValueError:
     """The refusal of the idle park's start (host/served/idlepark.py `_park`: no page, under the hub's own work)."""
-    with pytest.raises(ValueError) as e, live.under(leasing.begin(live, certify.Work(live.stops))):
+    with pytest.raises(ValueError) as e, live.under(leases.begin(live, Work(live.stops))):
         realpark.start(live, None, {})
     return e.value
 
@@ -298,7 +304,7 @@ def test_a_gate_that_closes_for_a_moment_refuses_the_idle_park_with_its_code(mon
 
 def test_the_idle_park_beside_another_start_is_refused_with_its_code_and_leaves_that_start_alone(monkeypatch, tmp_path):
     live, _ = _hub(monkeypatch, tmp_path)
-    other = certify.Watch(certify.Work(live.stops), {"kind": "script", "name": "a page's"})
+    other = certify.Watch(Work(live.stops), {"kind": "script", "name": "a page's"})
     with certify.certifying(live, other):
         refused = _park_refused(live)
     assert isinstance(refused, Refused) and refused.code == START_UNDER_WAY and other.work.over is None
@@ -335,7 +341,7 @@ def test_a_mode_idle_after_a_pages_start_took_the_idle_parks_place_still_ends_th
 
     def a_page_comes_and_goes(live):
         for msg in ({"type": "move", "target": [0, 0, 33.5, 0, 0, 0], "speed": 0.5, "dry": True}, dict(IDLE)):
-            leasing.stamp(live, msg, 1)
+            admission.stamp(live, msg, 1)
             assert live.run_command(1, msg) is None
         live.lease.leave(1)
 

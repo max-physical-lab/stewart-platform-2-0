@@ -4,6 +4,7 @@ when the start fails and kept by the trial it installs."""
 
 from __future__ import annotations
 
+from hwc.serve.control.work import Work
 from itertools import chain, repeat
 from types import SimpleNamespace
 from typing import Any, cast
@@ -313,7 +314,7 @@ def test_every_start_plans_the_same_fixed_way_from_the_same_pose(monkeypatch, tw
     realmodes.start(live, "page", {"type": "mode", "mode": "balance"})
     ways["balance"] = last_way()
     watch = certify.Watch(
-        certify.Work(cast(Any, SimpleNamespace(epoch=0))), {"kind": "script", "name": "routine", "mode": "script"}
+        Work(cast(Any, SimpleNamespace(epoch=0))), {"kind": "script", "name": "routine", "mode": "script"}
     )
     live.planning = watch
     try:

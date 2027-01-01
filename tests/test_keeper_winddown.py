@@ -6,6 +6,8 @@ the reason in `park.why_not`.
 
 All on the emulated machine through a hub (as tests/test_hold_hub.py); the keeper is the real process, `python -m host.client.keeper`."""
 
+from host.session.holding import HOLDS as holding
+from hwc.serve.control import holdrecord
 import asyncio
 import json
 import os
@@ -18,13 +20,13 @@ import pytest
 
 from host.client import keeper as keepermod
 from host.served import realcmd, realmove, realpark
-from host.session import holding, powerverb
+from host.session import powerverb
 
 from tests.realws import emu_server, enable_on, next_msg, pumping, run, until
 
 START_S = 20.0  # wall s from the end of the bench hold to the idle park's move being under way (PARK_AFTER is 600)
 PARKED_S = 150.0  # wall s the move to the park pose and the release take at most on the emulated machine (tests/test_idlepark_emu.py waits 120)
-EXPIRY_S = holding.TTL_S + 25.0  # wall s a hold left alone takes to run out and the hub to see it
+EXPIRY_S = holdrecord.TTL_S + 25.0  # wall s a hold left alone takes to run out and the hub to see it
 
 HOLD_WINDOW = "import time; time.sleep(600)"  # a command that holds the bench until it is stopped
 BEGAN = "import os\nopen(os.environ['W1112_STARTED'], 'w').close()\n"  # what every command says first: it is running
@@ -36,8 +38,8 @@ def _own_state(tmp_path, monkeypatch):
     monkeypatch.setenv(
         "SP2_STATE_DIR", str(tmp_path)
     )  # (the hold record and the park record are files of a hub's state directory)
-    monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
-    monkeypatch.delenv(holding.ENV, raising=False)
+    monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holdrecord.FILE)
+    monkeypatch.delenv(holding.env, raising=False)
 
 
 async def machine_on(c, hub):
@@ -76,7 +78,7 @@ async def keeper(c, command: str, tmp_path, *opts: str):
 
 async def held(tmp_path):
     """The hold is taken and the command has begun (a TERM before it would leave it unstarted, and its stderr open past the keeper's end)."""
-    await until(lambda: (tmp_path / holding.FILE).exists() and (tmp_path / "started").exists(), 90)
+    await until(lambda: (tmp_path / holdrecord.FILE).exists() and (tmp_path / "started").exists(), 90)
 
 
 def as_it_stands(live) -> dict:

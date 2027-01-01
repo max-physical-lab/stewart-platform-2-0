@@ -1,7 +1,14 @@
-"""#1868: a command that waited its turn runs only for the client that sent it, under the lease it was sent under (host/session/leasing.py
+"""#1868: a command that waited its turn runs only for the client that sent it, under the lease it was sent under (hwc.serve.control
 check_run, asked by host/served/realcmd.py run). One that only ends motion, drive power or the use of the machine (the verb table's `only_ends`)
 runs with its client gone too, unless another leads by then; a Stop runs whoever leads."""
 
+from host.session.policy import new_lease
+from host.session.holding import HOLDS as holding
+from hwc.serve.control import holdrecord
+from hwc.serve.control import lease as leases
+from hwc.serve.control import bench as benchctl
+from hwc.serve.control import admission
+from host.session.holding import HOLDS
 import contextlib
 import json
 import threading
@@ -9,12 +16,12 @@ from types import SimpleNamespace
 
 import pytest
 from hwc.serve.access import ALLOW
-from hwc.serve.lease import LEASE, Lease
+from hwc.serve.control.lease import LEASE
 
 from host.contract.verbtable import VERBS
 from host.served import realcmd
 from host.served.realmove import Go
-from host.session import holding, leasing
+
 from host.session.host import Hold
 from tests.livestub import real_live, session_stub
 from tests.manualclock import ManualClock
@@ -60,7 +67,7 @@ class Hub:
         self.ran: list[tuple] = []
         self.logged: list[tuple[str, dict]] = []
         log = SimpleNamespace(add=lambda kind, **fields: self.logged.append((kind, fields)))
-        self.lease = Lease(VERBS.policy_for("real"), clock=ManualClock(100.0))
+        self.lease = new_lease(VERBS.policy_for("real"), clock=ManualClock(100.0))
         self.live = real_live(session_stub(log=log), self.said.append, lease=self.lease)
         monkeypatch.setattr(
             realcmd.verbs, "handler_for", lambda table, msg: lambda live, page, m: self.ran.append((page, dict(m)))
@@ -69,11 +76,11 @@ class Hub:
     def join(self, page: int, **query: str) -> None:
         """`page` connects with this query: ?hold=<id> as `jobdesk real`'s clients do, ?role=gui as the playground does."""
         app = {ALLOW: SimpleNamespace(own=lambda request: True)}
-        leasing.on_page(self.lease)(page, SimpleNamespace(app=app, query=query))
+        leases.on_page(self.lease)(page, SimpleNamespace(app=app, query=query))
 
     def leave(self, page: int) -> None:
         self.lease.leave(page)
-        leasing.on_page(self.lease)(page, None)
+        leases.on_page(self.lease)(page, None)
 
     def send(self, page: int, msg: dict) -> None:
         assert self.lease.refuses(page, msg) is None
@@ -180,12 +187,12 @@ def test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and
 ):
     """The clients of one bench window come and go, each with the window's id (`jobdesk real`): one that left was still the holder's. The end of the window
     ends what was asked for under it, but not this: the keeper's last word (`park --after 0`) may be in the queue then."""
-    record = tmp_path / holding.FILE
+    record = tmp_path / holdrecord.FILE
     monkeypatch.setattr(holding, "record_path", lambda: record)
     monkeypatch.setattr(hub.live.session, "host", SimpleNamespace(mode=None))
     monkeypatch.setattr(hub.live, "hold", lambda *a, **k: None)
     holding.take(record, "h1", "me", "a window")
-    leasing.watch_hold(hub.live)
+    benchctl.watch_hold(hub.live)
     hub.join(A, hold="h1")
     hub.send(A, dict(msg))
     hub.leave(A)
@@ -193,7 +200,7 @@ def test_what_only_ends_something_runs_under_its_own_bench_hold_and_after_it_and
         holding.release(record, "h1")
     if bench == "another's":
         holding.take(record, "h2", "somebody", "their window")
-    leasing.watch_hold(hub.live)
+    benchctl.watch_hold(hub.live)
     hub.turn()
     if bench == "another's":
         assert hub.ran == [] and "held by somebody" in hub.refusals(A)[0]
@@ -205,7 +212,7 @@ def test_a_jobs_waiting_command_is_not_run_once_a_person_took_the_bench_over_tho
     hub, monkeypatch, tmp_path
 ):
     """#1870: the job's `mode idle` would hold the machine as the person left it; nobody leads, so only the hold it was sent under says so."""
-    record = tmp_path / holding.FILE
+    record = tmp_path / holdrecord.FILE
     monkeypatch.setattr(holding, "record_path", lambda: record)
     holding.take(record, "h1", "me", "a window")
     hub.join(A, hold="h1")
@@ -219,15 +226,15 @@ def test_a_jobs_waiting_command_is_not_run_once_a_person_took_the_bench_over_tho
 
 
 def test_a_command_waiting_when_somebody_takes_the_bench_is_not_run(hub, monkeypatch, tmp_path):
-    monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
+    monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holdrecord.FILE)
     hub.send(A, dict(ENABLE))
-    holding.take(tmp_path / holding.FILE, "h1", "somebody", "a window")
+    holding.take(tmp_path / holdrecord.FILE, "h1", "somebody", "a window")
     hub.turn()
     assert hub.ran == [] and "held by somebody" in hub.refusals(A)[0] and len(hub.logged) == 1
 
 
 def test_a_refused_command_leaves_nothing_for_its_pages_reads_to_wait_for(hub):
-    """A page's read waits behind the page's own unfinished command (host/served/realreads.py): one that will never run is finished."""
+    """A page's read waits behind the page's own unfinished command (hwc.serve.control.reads): one that will never run is finished."""
     hub.send(A, dict(ENABLE))
     assert list(hub.live.queued_by_page) == [A]
     hub.take_over(B)
@@ -275,7 +282,7 @@ def test_a_command_the_session_refuses_does_not_take_the_lease(hub):
 def test_a_persons_take_ends_what_the_page_before_it_had_queued(hub, monkeypatch, tmp_path):
     """`claim.take` hands the lease over at once, over a holder that is not silent. What that holder had waiting stays ended when the person
     leaves and it leads again."""
-    monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holding.FILE)
+    monkeypatch.setattr(holding, "record_path", lambda: tmp_path / holdrecord.FILE)
     hub.join(B, role="gui")
     hub.send(A, dict(ENABLE))
     hub.send(B, {"type": "claim", "action": "take"})
@@ -315,7 +322,7 @@ async def _long_command_running(monkeypatch):
     async with emu_server(booted=True) as (c, hub, live):
         a, me = await claimed_ws(c, hub)
         await frame_where(a, rested())
-        live.idle.pin(leasing.RAN_OUT)
+        live.idle.pin(HOLDS.words.ran_out)
         power = SlowEnable(live.session.machine)
         try:
             await a.send_str(json.dumps(LONG))
@@ -348,7 +355,7 @@ def test_emu_an_enable_whose_page_left_is_refused_and_recorded_and_the_machine_s
             [record] = _not_run(live)
             assert (record["re"], record["action"], record["page"]) == ("power", "enable", me)
             assert f"page #{me} no longer leads" in record["why"] and "left" in record["why"]
-            assert live.idle.pinned == leasing.RAN_OUT, "the Enable that never ran took the machine from the pin"
+            assert live.idle.pinned == HOLDS.words.ran_out, "the Enable that never ran took the machine from the pin"
             assert live.session.status().state == "stopped"
 
     run(go())
@@ -442,18 +449,18 @@ def test_saying_how_long_the_hold_waits_takes_no_lease(hub):
     """Whoever takes the lease stops the idle park's own move: the bench release that said `park --after 20` stopped the park of its own job's keeper."""
     hub.send(A, dict(WAIT))
     hub.turn()
-    assert hub.ran == [(A, WAIT)] and leasing.holder(hub.live) is None and hub.lease.holder is None
+    assert hub.ran == [(A, WAIT)] and benchctl.holder(hub.live) is None and hub.lease.holder is None
 
     hub.send(B, dict(CLAIM))
     hub.lease.clock.t += LEASE - 0.1
     hub.send(B, dict(WAIT))  # (from the page that leads it renews, as each of its commands does)
     hub.lease.clock.t += 0.2
-    assert hub.lease.holder == B and leasing.holder(hub.live) is not None
+    assert hub.lease.holder == B and benchctl.holder(hub.live) is not None
 
 
 def test_the_wait_is_refused_while_another_page_leads_and_leaves_a_lapsed_lease_as_it_is(hub):
     hub.send(B, dict(CLAIM))
-    assert not leasing.leads(hub.live, WAIT, A, hub.live.policy)
+    assert not admission.leads(hub.live, WAIT, A, hub.live.policy)
     hub.lease.clock.t += LEASE + 0.1
     hub.send(A, dict(WAIT))
     hub.turn()

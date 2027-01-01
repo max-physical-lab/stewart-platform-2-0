@@ -1,13 +1,15 @@
-"""A hold's scope (host/session/holding.py Hold.scope, hwc SCOPES): a `motion` hold admits its connections the motion, observe and routine verbs and
+"""A hold's scope (hwc.serve.control.holdrecord.Hold.scope, hwc SCOPES): a `motion` hold admits its connections the motion, observe and routine verbs and
 refuses power off, flash, calibration, zero, restore and inject, and the verb table is the one place that says which is which."""
 
+from host.session.holding import HOLDS as holding
+from hwc.serve.control import holdrecord
 import json
 
 import pytest
 
 from hwc.serve.verbtable import CODE
 from host.contract.verbtable import VERBS as verbs
-from host.session import holding
+
 
 # what the table refuses a `motion` hold (what the hub's refusal says is outside it); every other row of the table is admitted
 REFUSED = {
@@ -36,8 +38,8 @@ REFUSED = {
 }
 
 
-def hold(scope: str) -> holding.Hold:
-    return holding.Hold("h", "me", "a trial", 0.0, 99.0, 0.0, scope=scope)
+def hold(scope: str) -> holdrecord.Hold:
+    return holdrecord.Hold("h", "me", "a trial", 0.0, 99.0, 0.0, scope=scope)
 
 
 def test_under_a_motion_scope_every_verb_of_the_table_is_admitted_or_refused_as_the_table_says():
@@ -81,12 +83,12 @@ def test_a_refusal_names_the_scope_the_verb_and_the_way_out():
 
 
 def test_a_scope_is_one_of_the_table_and_a_narrow_hold_is_never_widened_by_its_own_connections(tmp_path):
-    path = tmp_path / holding.FILE
+    path = tmp_path / holdrecord.FILE
     with pytest.raises(ValueError, match="scope"):
         holding.take(path, "a", "me", "w", scope="everything")
     assert holding.take(path, "a", "me", "w", scope="motion").scope == "motion"
     assert holding.take(path, "a", "me", "w", scope="motion").since  # its own again, the same scope: renewed
-    with pytest.raises(holding.Held, match="cannot become bench"):
+    with pytest.raises(holdrecord.Held, match="cannot become bench"):
         holding.take(path, "a", "me", "w")  # (the default, a full hold: a connection under the id asked for more)
     kept = holding.read(path)
     assert kept is not None and kept.scope == "motion"
@@ -97,7 +99,7 @@ def test_a_record_without_a_scope_is_a_full_hold_and_check_refuses_a_narrow_one_
     tmp_path, monkeypatch, capsys
 ):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
-    monkeypatch.setenv(holding.ENV, "a")
+    monkeypatch.setenv(holding.env, "a")
     path = holding.record_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
@@ -106,10 +108,10 @@ def test_a_record_without_a_scope_is_a_full_hold_and_check_refuses_a_narrow_one_
         )
     )  # (written before scopes existed)
     old = holding.read(path)
-    assert old is not None and old.scope == "bench" and holding.main(["check"]) == 0
+    assert old is not None and old.scope == "bench" and holding.main("holding", ["check"]) == 0
     holding.release(path)
     holding.take(path, "a", "me", "trial", scope="motion")
     assert (
-        holding.main(["check"]) == holding.REFUSED
+        holding.main("holding", ["check"]) == holdrecord.REFUSED
     )  # (a flash tool needs the bench, and this holder has the motion only)
     assert "outside_scope" in capsys.readouterr().err

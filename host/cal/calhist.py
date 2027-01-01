@@ -7,15 +7,11 @@ an accelerator: the directory listing is the truth, a missing row is rebuilt fro
 
 from __future__ import annotations
 
-import contextlib
-import fcntl
 import gzip
 import hashlib
 import json
 import os
 import re
-import time
-from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
@@ -55,36 +51,6 @@ def now() -> str:
 
 def _tag(s: str) -> str:
     return re.sub(r"[^A-Za-z0-9._-]+", "_", s)
-
-
-class LockBusy(TimeoutError):
-    """The lock stayed taken for the whole timeout; str() names who holds it."""
-
-
-@contextmanager
-def flock(lock_path: Path, timeout: float, tag: str):
-    """An exclusive flock on `lock_path` (created on first use; `tag` is written into it, for a person looking: who holds it)."""
-    lock_path.parent.mkdir(parents=True, exist_ok=True)
-    fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o644)
-    try:
-        deadline = time.monotonic() + timeout
-        while True:
-            try:
-                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                break
-            except OSError:
-                if time.monotonic() >= deadline:
-                    raise LockBusy(os.pread(fd, 80, 0).decode(errors="replace").strip() or "unknown") from None
-                time.sleep(0.005)
-        try:
-            with contextlib.suppress(OSError):  # (a full disk takes no tag, and the lock needs none)
-                os.ftruncate(fd, 0)
-                os.write(fd, f"{tag}\n".encode())
-            yield
-        finally:
-            fcntl.flock(fd, fcntl.LOCK_UN)
-    finally:
-        os.close(fd)
 
 
 def _put(hdir: Path, name: str, data: bytes, fsync: bool) -> Path:

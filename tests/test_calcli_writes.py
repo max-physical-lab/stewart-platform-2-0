@@ -2,6 +2,7 @@
 every calibration write (CalStore, under its lock) is refused while another live process holds the serial port (core/owner.py), except
 the hub's own and its jobs' (SP2_CAL_HUB); the boardcal lens write is conditioned on the rev read before its fit."""
 
+from hwc.ops.filelock import flock
 import json
 import os
 import subprocess
@@ -17,7 +18,6 @@ from host.session import machsel
 from host.calrun import boardcal as BC
 from host.cal import boardstore as BS
 from host.tools import calcli
-from host.cal import calhist
 from host.link import calmodel
 from host.cal.calstore import CalStore, Conflict
 from host.served import relink as relink_mod
@@ -367,7 +367,7 @@ def test_the_hub_claim_waits_for_a_write_that_holds_the_lock(tmp_path):
     path = tmp_path / "cal.json"
     seed_cal(calmodel.validate(GOOD), path)  # rev 1
     lock = CalStore(path).lock_path
-    with calhist.flock(lock, 1.0, "a write in progress"):
+    with flock(lock, 1.0, "a write in progress"):
         with pytest.raises(Conflict) as e:
             CalStore(path, lock_timeout=0.05).claim_serial("/dev/x", "host.server real:/dev/x")
     assert e.value.kind == "locked" and owner.read() is None
@@ -376,7 +376,7 @@ def test_the_hub_claim_waits_for_a_write_that_holds_the_lock(tmp_path):
     released: list[float] = []
 
     def hold() -> None:
-        with calhist.flock(lock, 1.0, "a write in progress"):
+        with flock(lock, 1.0, "a write in progress"):
             holding.set()
             time.sleep(0.4)
             released.append(time.monotonic())  # just before the lock is let go (the with-block's exit)

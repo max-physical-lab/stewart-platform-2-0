@@ -1,6 +1,13 @@
 """The end of work (host/served/idlepark.py): a hold waits, then parks; `park --after` says how long; what stops it from parking by itself. The rules on a
 fake served machine with a clock of the test's own (the whole way on the emulated machine: tests/test_idlepark_emu.py)."""
 
+from host.session.policy import new_lease
+from hwc.serve.control.work import Work
+from host.session.holding import HOLDS as holding
+from hwc.serve.control import lease as leases
+from hwc.serve.control import bench as benchctl
+from hwc.serve.control import admission
+from host.session.holding import HOLDS
 import json
 import threading
 from contextlib import contextmanager
@@ -8,7 +15,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 from hwc.serve.access import ALLOW
-from hwc.serve.lease import LEASE, Lease
+from hwc.serve.control.lease import LEASE
 
 from host.base.refused import CAL_LATE, HOST_STALLED, JOURNAL_LATE, LOOK_STALE, SETPOINT_MOVED, START_UNDER_WAY
 from hwc.serve.refused import Reason, Refused, refused_for
@@ -17,7 +24,7 @@ from host.safety import certify
 from host.served import idlepark, realmove, realpark
 from host.served.jobs import JobRefused
 from host.served.realscripts import CertifyTimeout
-from host.session import holding, leasing
+
 from host.session.host import Hold
 
 
@@ -53,7 +60,7 @@ class Fake:
             stops=NS(epoch=0),
             started_by=None,
             _out=self.answers.append,
-            hold=lambda why=None, ends=None: self.held_still.append(why),  # (leasing.watch_hold)
+            hold=lambda why=None, ends=None: self.held_still.append(why),  # (benchctl.watch_hold)
             hold_locked=self.hold_locked,
             hold_after=lambda end, why, session=None: self.held_still.append(why),
             end=NS(guarded=lambda fn, name: lambda: fn()),  # (takes nothing: host/base/threadguard.py guarded)
@@ -73,10 +80,10 @@ class Fake:
     def join(self, page: int, **query: str) -> None:
         """`page` connects with this query: ?hold=<id>, as a job's clients do."""
         request = NS(app={ALLOW: NS(own=lambda request: True)}, query=query)
-        leasing.on_page(self.live.lease)(page, request)
+        leases.on_page(self.live.lease)(page, request)
 
     def claim(self, page: int) -> None:
-        leasing.admit_claim(self.live, {"type": "claim"}, page)
+        benchctl.admit_claim(self.live, {"type": "claim"}, page)
         self.live.lease.hand(page)
 
     def hold_locked(self, why, stopped, session=None, label="idle", spec=None) -> None:
@@ -84,7 +91,7 @@ class Fake:
 
     def restart(self) -> None:
         """A new hub process on the same state directory: the Stop count is its own again."""
-        self.live.stops.epoch, self.live.lease = 0, Lease(clock=lambda: self.t)
+        self.live.stops.epoch, self.live.lease = 0, new_lease(clock=lambda: self.t)
         self.idle = self.live.idle = idlepark.IdlePark(self.live)
 
     def said(self) -> dict:
@@ -175,7 +182,7 @@ def test_a_fault_or_the_drives_off_counts_nothing_and_a_stop_takes_after_back(mo
 
 
 def test_a_plain_command_from_another_page_ends_the_first_pages_park_after(monkeypatch):
-    """`power enable` moves nothing and starts nothing, but stamped for another page it takes the lease (`leasing.stamp`'s `_takes`): the
+    """`power enable` moves nothing and starts nothing, but stamped for another page it takes the lease (`admission.stamp`'s `_takes`): the
     turn changes, so what the first page said with `park --after` is over, as it is after a Stop."""
     f = Fake(monkeypatch)
     f.live.policy = VERBS.policy_for("real")
@@ -183,7 +190,7 @@ def test_a_plain_command_from_another_page_ends_the_first_pages_park_after(monke
     f.idle.watch()
     f.idle.say(3600)
     assert f.idle.after == 3600
-    leasing.stamp(f.live, {"type": "power", "action": "enable"}, 2)
+    admission.stamp(f.live, {"type": "power", "action": "enable"}, 2)
     assert f.live.lease.holder == 2 and f.idle.after is None
 
 
@@ -213,13 +220,13 @@ def test_nothing_parks_while_the_bench_is_held(monkeypatch):
     holding.take(
         holding.record_path(), "h1", "me", "hands on the plate", ttl_s=1e9, idle_s=1e9
     )  # (the test's clock jumps hours: the holder renews)
-    leasing.watch_hold(f.live)
+    benchctl.watch_hold(f.live)
     f.idle.say(1)
     f.join(4, hold="h1")
     f.claim(4)  # the holder's next connection: what the one before said stands
     assert f.after(idlepark.PARK_AFTER * 2) == [] and "held by me" in f.said()["waits_for"]
     holding.release(holding.record_path(), "h1")
-    leasing.watch_hold(f.live)
+    benchctl.watch_hold(f.live)
     assert len(f.after(1)) == 1
 
 
@@ -243,14 +250,14 @@ def test_nothing_parks_while_somebody_new_has_it_and_the_whole_wait_starts_when_
     else:
         f.join(3, hold="h1")
         take = {"type": "hold", "action": "take", "who": "agent1", "why": "a job"}
-        assert leasing.admit_hold(f.live, take, 3) is None
-    leasing.watch_hold(f.live)
+        assert benchctl.admit_hold(f.live, take, 3) is None
+    benchctl.watch_hold(f.live)
     f.idle.watch()
     assert f.parked == [] and taker in f.said()["waits_for"]
     f.t += LEASE + 1  # silent: its lease lapsed
     if taker != "page #3":
-        assert leasing.admit_hold(f.live, {"type": "hold", "action": "release"}, 3) is None
-    leasing.watch_hold(f.live)
+        assert benchctl.admit_hold(f.live, {"type": "hold", "action": "release"}, 3) is None
+    benchctl.watch_hold(f.live)
     assert f.after(idlepark.PARK_AFTER - 1) == [] and len(f.after(1)) == 1
 
 
@@ -317,7 +324,7 @@ def test_a_stop_before_the_parks_start_is_under_way_pins_whatever_refuses_that_p
 
     def stopped_then_refused(live, page, msg):
         live.stops.epoch += 1
-        live.planning = certify.Watch(certify.Work(live.stops), {"kind": "move"})
+        live.planning = certify.Watch(Work(live.stops), {"kind": "move"})
         if taken:
             holding.take(holding.record_path(), "h1", "me", "hands on the plate", ttl_s=1e9, idle_s=1e9)
         f.idle.watch()
@@ -394,12 +401,12 @@ def test_what_pins_a_hold_outlives_the_hub(monkeypatch, pin):
 def test_a_holder_gone_while_the_hub_was_down_is_still_a_fault(monkeypatch):
     f = Fake(monkeypatch)
     holding.take(holding.record_path(), "h1", "me", "a window")
-    leasing.watch_hold(f.live)
+    benchctl.watch_hold(f.live)
     f.restart()
     holding.take(
         holding.record_path(), "h1", "me", "a window", now=holding.clock() - 100
     )  # (ran out: the record stays)
-    leasing.watch_hold(f.live)
+    benchctl.watch_hold(f.live)
     assert "ran out" in (f.idle.pinned or "") and "ran out" in f.held_still[0]
 
 
@@ -471,18 +478,18 @@ def test_a_new_hold_after_one_that_ran_out_ends_the_work_and_the_machine_parks(m
     its wait (before, the old pin survived the next job and `park --after` from tools/safeexit.sh was refused)."""
     f = Fake(monkeypatch)
     holding.take(holding.record_path(), "h1", "agent9", "a window")
-    leasing.watch_hold(f.live)
+    benchctl.watch_hold(f.live)
     holding.take(
         holding.record_path(), "h1", "agent9", "a window", now=holding.clock() - 100
     )  # (killed: it ran out, the record stays)
-    leasing.watch_hold(f.live)
-    assert f.idle.pinned == leasing.RAN_OUT
+    benchctl.watch_hold(f.live)
+    assert f.idle.pinned == HOLDS.words.ran_out
     holding.take(holding.record_path(), "h2", "agent1", "the next job", ttl_s=1e9, idle_s=1e9)
-    leasing.watch_hold(f.live)
+    benchctl.watch_hold(f.live)
     f.idle.watch()
     assert f.idle.pinned is None and "held by agent1" in f.said()["waits_for"]
     holding.release(holding.record_path(), "h2")  # (its keeper lets go on purpose: hold.release)
-    leasing.watch_hold(f.live)
+    benchctl.watch_hold(f.live)
     f.idle.say(20)
     assert f.after(19) == [] and len(f.after(1)) == 1
 
@@ -494,7 +501,7 @@ def test_a_wind_down_said_under_a_hold_waits_until_the_end_of_that_hold_is_judge
     f = Fake(monkeypatch)
     holding.take(holding.record_path(), "h1", "agent1", "a job", ttl_s=1e9, idle_s=1e9)
     f.idle.watch()
-    leasing.watch_hold(f.live)
+    benchctl.watch_hold(f.live)
     f.idle.say(0)
     if let_go:
         holding.release(holding.record_path(), "h1")
@@ -503,8 +510,8 @@ def test_a_wind_down_said_under_a_hold_waits_until_the_end_of_that_hold_is_judge
     f.idle.watch()
     assert f.idle.worker is None, "a park was started"
     assert "just ended" in f.said()["waits_for"]
-    leasing.watch_hold(f.live)
-    assert f.idle.pinned == (None if let_go else leasing.RAN_OUT)
+    benchctl.watch_hold(f.live)
+    assert f.idle.pinned == (None if let_go else HOLDS.words.ran_out)
     assert f.after(0) == ([(None, {})] if let_go else [])
 
 
@@ -512,10 +519,10 @@ def test_a_move_the_let_go_hold_ends_keeps_that_as_its_reason(monkeypatch):
     f = Fake(monkeypatch)
     f.s.host.mode = go = realmove.Go(NS(T=1.0))
     holding.take(holding.record_path(), "h1", "agent1", "a job", ttl_s=1e9, idle_s=1e9)
-    leasing.watch_hold(f.live)
+    benchctl.watch_hold(f.live)
     assert go.cut is None and f.held_still == []
     holding.release(holding.record_path(), "h1")
-    leasing.watch_hold(f.live)
+    benchctl.watch_hold(f.live)
     assert f.held_still == [None] and go.cut == "the hold on the bench was let go"
 
 
@@ -523,7 +530,7 @@ def test_a_new_hold_lifts_only_the_ran_out_pin(monkeypatch):
     f = Fake(monkeypatch)
     f.idle.pin("held after a Stop: `park` parks it, `power enable` takes it again")
     holding.take(holding.record_path(), "h2", "agent1", "the next job")
-    leasing.watch_hold(f.live)
+    benchctl.watch_hold(f.live)
     assert "after a Stop" in (f.idle.pinned or "")
 
 

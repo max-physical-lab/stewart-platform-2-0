@@ -2,6 +2,7 @@
 statuses a lookup tells apart, an earlier boot's intent that never ended is `unknown` for good, a torn last line, `not_found` with the
 journal's coverage, the hold's and the watchdog's outcome rows, and the CLI's `job` command line."""
 
+from hwc.serve.control import admission
 import json
 import threading
 import time
@@ -23,7 +24,7 @@ from host.contract.verbtable import VERBS as verbs
 from host.rules.planning import Plan
 from host.served import jobs, realcmd, realhold, realmove
 from host.served.realmove import Go
-from host.session import leasing, powerverb
+from host.session import powerverb
 from host.session.host import Hold
 from host.session.streammode import Stream
 from tests.built import home, rig
@@ -90,7 +91,7 @@ def _move(live, z=33.5):
 def refused_move(live, told) -> dict:
     """The refusal the page hears of a Move that ran as the command queue runs it: under the lease it was sent with."""
     msg = {"type": "move", "target": [0, 0, 33.5, 0, 0, 0], "speed": 0.5}
-    leasing.stamp(live, msg, 1)
+    admission.stamp(live, msg, 1)
     assert live.run_command(1, msg) is not None
     (refused,) = [m for m in told if m["type"] == "refused"]
     return refused
@@ -191,7 +192,7 @@ def test_a_release_or_mode_idle_queued_while_the_intent_is_saved_refuses_the_mov
 
     def append(path, row):
         if row["event"] == "intent":
-            leasing.stamp(live, dict(msg), 1)
+            admission.stamp(live, dict(msg), 1)
         real(path, row)
 
     monkeypatch.setattr(calhist, "append_log", append)

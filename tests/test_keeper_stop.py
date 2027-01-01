@@ -1,6 +1,7 @@
 """The keeper (host/client/keeper.py) lets the hold go however often it is told to stop: a TERM to its task's whole tree arrives twice (`uv run`
 passes its own on), and a second one inside the release left the hold to run out, which the hub counts as a fault (#1171)."""
 
+from host.session.holding import HOLDS as holding
 import os
 import signal
 import threading
@@ -9,7 +10,6 @@ import time
 import pytest
 
 from host.client import keeper
-from host.session import holding
 
 
 def test_a_second_term_during_the_release_does_not_cut_it_short(monkeypatch):
@@ -24,7 +24,7 @@ def test_a_second_term_during_the_release_does_not_cut_it_short(monkeypatch):
     monkeypatch.setattr(keeper.Keeper, "renew", lambda self: True)
     monkeypatch.setattr(keeper.Keeper, "release", release)
     monkeypatch.setattr(keeper, "RENEW_S", 0.02)
-    monkeypatch.setenv(holding.ENV, "outer")  # (main sets it: put back after)
+    monkeypatch.setenv(holding.env, "outer")  # (main sets it: put back after)
     before = signal.getsignal(signal.SIGTERM)
     threading.Timer(0.2, os.kill, (os.getpid(), signal.SIGTERM)).start()  # the first: the task is cancelled
     try:

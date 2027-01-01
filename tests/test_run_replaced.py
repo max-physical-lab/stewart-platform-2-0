@@ -3,6 +3,7 @@ on the served machine's own start, install and demote with a stand-in session; t
 
 from __future__ import annotations
 
+from hwc.serve.control.work import Work
 import threading
 from types import SimpleNamespace
 from typing import Any
@@ -10,7 +11,6 @@ from typing import Any
 import pytest
 
 from host.rtclient.conn import RtRpcRefused
-from host.safety import certify
 from host.served import realcmd, realhold, realmodes, realrecord, realsessionrec, runfiles
 from host.served.realmodes import Request
 from host.served.realmove import Go
@@ -199,7 +199,7 @@ def test_a_start_that_fails_ends_nothing_of_what_took_the_machine_meanwhile(serv
 
 def test_a_refused_start_ends_nothing(served):
     served.trial("one")
-    work = certify.Work(served.live.stops)
+    work = Work(served.live.stops)
     served.live.stops.epoch += 1  # a Stop since the start was admitted
     with pytest.raises(ValueError, match="a Stop came"):
         served.live.drive(1, _mode(), work=work)

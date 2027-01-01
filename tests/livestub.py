@@ -1,6 +1,7 @@
 """The shared stand-ins of the served classes: each built from the product class it stands for, which is the one source of its fields and
 methods (tests/test_stub_conformance.py keeps it so)."""
 
+from host.session.holding import HOLDS
 from functools import partial
 from types import SimpleNamespace
 import time
@@ -26,7 +27,7 @@ class LeaseStub(Lease):
     """The hub's Lease (hwc.serve.lease), for the real machine's commands, with the fields a test passes."""
 
     def __init__(self, **fields: Any) -> None:
-        super().__init__(VERBS.policy_for("real"))
+        super().__init__(VERBS.policy_for("real"), table=VERBS, holds=HOLDS)
         self.__dict__.update(fields)
 
 
@@ -58,10 +59,10 @@ END_METHODS = {"_guarded": "guarded", "_die": "die", "_shutdown": "shutdown", "_
 
 def admitted(live: Any, msg: dict, page: Any = 1) -> Any:
     """`page` sends `msg` now; within what it returns, the calling thread runs it as the command thread would (RealLive.command, run_command)."""
-    from host.session import leasing  # lazy: the served session's import is heavy
+    from hwc.serve.control import admission  # lazy: the served session's import is heavy
 
-    leasing.stamp(live, msg, page)
-    return live.under(msg.pop(leasing.WORK))
+    admission.stamp(live, msg, page)
+    return live.under(msg.pop(admission.WORK))
 
 
 def stops_for(live: Any, run: Any = None, start: Any = None) -> Any:
