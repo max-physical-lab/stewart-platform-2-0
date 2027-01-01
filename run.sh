@@ -11,13 +11,6 @@
 # review/run-ID (review/run-NAME for a cmd): run-out/ holds rc, log, times, meter (what the machine used, a line every 2 s) and what the command wrote.
 D=${RUN_DIR:-/tmp/run}
 export SP2_NO_JOBDESK='cloud session: no jobdesk'
-# Since 2027-01-02 these machines list the package sites in NO_PROXY but have no route of their own (no name lookup): only the configured
-# proxy reaches anything. Where that is so, everything but the machine itself and Anthropic's own hosts goes through that proxy.
-if [ -n "${HTTPS_PROXY:-}" ] && ! getent hosts files.pythonhosted.org > /dev/null 2>&1; then
-  NO_PROXY=$(printf '%s' "${NO_PROXY:-}" | tr ',' '\n' | grep -E '^(localhost|::1?$|[0-9]|.*anthropic\.com$)' | paste -sd, -)
-  no_proxy=$NO_PROXY; export NO_PROXY no_proxy
-  echo "package sites through the proxy: $(curl -sS -m 20 -o /dev/null -w '%{http_code}' https://files.pythonhosted.org/ 2>&1 | cut -c1-120)"
-fi
 now() { date +%s; }
 # sample: what this machine has used by now: the time, CPU seconds of all processes, CPU seconds its host took away, MB of memory in use
 sample() {
