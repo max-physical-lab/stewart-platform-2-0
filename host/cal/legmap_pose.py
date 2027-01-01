@@ -99,8 +99,8 @@ def assign(dq_cmd, dq_obs, sigma_rad: float) -> tuple[np.ndarray, float]:
 
 if __name__ == "__main__":
     from core.rig import rig_of
-    from host.cal.calibrate import HOME
     from kin.crank import CrankIK
+    from space.scene import home_pose
 
-    for gap, off in search(CrankIK(rig_of()), HOME):
+    for gap, off in search(CrankIK(rig_of()), home_pose()):
         print(f"{gap:6.2f} σ  {off}")

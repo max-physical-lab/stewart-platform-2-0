@@ -34,10 +34,10 @@ from host.calrun.calroutine import holds
 from host.calrun.wiring import REST_SUFFIX, line, resolved_by_motion
 from host.cal import legmap_pose
 from host.cal.calfile import Outcome
-from host.cal.calibrate import HOME
 from host.base.refused import Refused
 from host.base.linkvocab import MOVING
 from host.served import runbundle
+from space.scene import home_pose
 
 PASS, FAIL, REFUSED = 0, 1, 2
 TAPE = "wiring_motion"  # a name of its own per run: a rerun is not refused
@@ -321,10 +321,11 @@ def run(url: str, out: Path, timeout: float = 30.0) -> tuple[list[dict], int]:
                 )
             ], REFUSED
         name = f"{TAPE}_{uuid.uuid4().hex[:8]}"
+        home = home_pose()
         probe = legmap_pose.probe_pose(
-            probe_ik(), HOME, legmap_pose.SIGMA_RAD
+            probe_ik(), home, legmap_pose.SIGMA_RAD
         )  # (before the claim: a pose it cannot reach refuses, nothing moved)
-        offsets = [[0.0] * 6, (np.asarray(probe, float) - HOME).tolist()]
+        offsets = [[0.0] * 6, (np.asarray(probe, float) - home).tolist()]
         cl.claim()
         if not cl.wait_for(lambda f: (f.get("power_can") or {}).get("enable") is None, 60.0):
             return [

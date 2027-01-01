@@ -5,7 +5,7 @@ camera sits a few mm and tenths of a degree off its CAD place). It is solved, no
 read q and the camera sees the board, and the rig's kinematics (kin/crank.py CrankIK, `rig JSON`) ties them through the
 unknowns: the cranks' zero error z (6, rad: the plate stands at FK(q + z)), the camera's pose (6) and the board's placement on
 the plate (4). 16 numbers from ~20 stills × ~70 corners; in the sim (hidden camera 1.7 mm / 0.6°, z 1.5° rms, 0.1 px) z comes
-back to 0.01° (σ 0.008°) at the full CAM_POSES spread and 0.05–0.08° at a quarter of it: small hand-made motions are enough.
+back to 0.01° (σ 0.008°) at the full spread (24 certified poses, ±4° tilt, ±10° yaw, z ± 19 mm) and 0.05–0.08° at a quarter of it: small hand-made motions are enough.
 What it cannot see: a kinematic model that is wrong (a rod or crank length, a joint off its CAD place) shows as a residual
 above the pixel noise (`rms`, the per-still table), not as a wrong z without a trace.
 

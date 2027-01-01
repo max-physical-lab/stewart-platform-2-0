@@ -9,7 +9,7 @@ from host.session import machsel
 from host.session.host import Follow
 from host.served.realsession import Session
 from host.rules.excite import FULL, excite
-from host.cal.calibrate import HOME
+from tests.poses import HOME
 from tests.realws import enable_at_rest
 from tests.emufix import SCALE, powered
 

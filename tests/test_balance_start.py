@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 from core.rig import rig_of
-from host.cal.calibrate import HOME
+from tests.poses import HOME
 from host.safety import certify
 from host.served import idlepark, jobs, realhold, realmodes, realmove, realpark, realscripts
 from host.served.realsensor import RealSensor

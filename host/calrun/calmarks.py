@@ -39,10 +39,10 @@ def collect_holds(tape: str, dest) -> str:
     from the saved routine's recipe (the run's meta names it by id). ValueError: the tape is not such a run, has no script time 0, or its routine is gone,
     or it did not end `done` (its poses are not where, or not when, the windows say)."""
     from core import paths  # lazy: importing source installs its recorder
-    from host.cal.calibrate import HOME  # lazy: defers numba
     from host.routines import store  # lazy: scipy
     from host.routines.model import AXES  # lazy: scipy
     from host.tapes.runlog import RunLog  # lazy: defers cv2/numba
+    from space.scene import home_pose  # lazy: defers numba
 
     rec = _tape.read(tape)
     m = _tape.run_meta(rec.header)
@@ -71,6 +71,6 @@ def collect_holds(tape: str, dest) -> str:
     offsets = np.array([[r[a] for a in AXES] for r in pts], float)
     run = RunLog.from_tape(tape)
     px, count = holds(run.frame_t, run.frame_px, float(t0), offsets, float(dwell), float(move))
-    poses = offsets + HOME
+    poses = offsets + home_pose()
     durable.write_file(dest, lambda f: np.savez_compressed(f, poses=poses, px=px, frames=count))
     return str(dest)

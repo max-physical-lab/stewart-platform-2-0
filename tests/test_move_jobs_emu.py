@@ -8,7 +8,7 @@ import threading
 from typing import Any
 
 from host.cal import calhist
-from host.cal.calibrate import HOME
+from tests.poses import HOME
 from host.rtclient.conn import RtRpcRefused
 from host.served import jobs
 from host.session.host import Hold

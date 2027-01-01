@@ -12,7 +12,7 @@ from hw.camera import Camera
 from kin.crank import CrankIK
 from host.cal import boardfit as BF
 from host.cal import boardhome as BH
-from host.cal.calibrate import CAM_POSES
+from tests.poses import CAM_POSES
 from host.sense.geometry import moved
 from host.sense.marker import BOARD, pixels
 from vision.target import Target, nominal, placed
@@ -29,7 +29,7 @@ def board_world(cam0, target, seed):
 
 
 def board_reference(cam, local, seed, px_sd=0.1, ids=None):
-    """The reference session: the board at CAM_POSES, the host's pose the FK of calibrated encoders (docs/bringup.md §2: 0.05 mm / 0.008°)."""
+    """The reference session: the board at tests/poses.py CAM_POSES, the host's pose the FK of calibrated encoders (docs/bringup.md §2: 0.05 mm / 0.008°)."""
     rng = np.random.default_rng(100 + seed)
     ids = np.arange(len(local)) if ids is None else ids
     out = []

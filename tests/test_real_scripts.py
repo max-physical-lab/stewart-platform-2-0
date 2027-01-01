@@ -15,7 +15,7 @@ from host.served import realrecord
 from host.served import realscripts
 from host.served import tape_export
 from host.rules import robotjson
-from host.cal.calibrate import HOME
+from tests.poses import HOME
 from host.emu.board import FW_ID
 from host.tapes.runlog import RunLog
 from host.session.host import Follow, Hold

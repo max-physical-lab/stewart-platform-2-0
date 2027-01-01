@@ -16,7 +16,7 @@ from host.base.rigdata import PARK_POSE
 from host.served import realpark, realsession
 from host.served.realmove import Go
 from host.session.host import Hold
-from host.cal.calibrate import HOME
+from tests.poses import HOME
 
 from tests.realws import claimed_ws, emu_server, enable_on, frame_where, loaded, next_msg, run, until
 from tests.livestub import host_stub, real_live, session_stub

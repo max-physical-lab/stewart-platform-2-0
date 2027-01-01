@@ -7,7 +7,7 @@ import pytest
 
 from kin.crank import CrankIK
 from host.cal import legmap_pose as LP
-from host.cal.calibrate import HOME
+from tests.poses import HOME
 from host.sense.marker import pixels
 from hw.camera import Camera
 from ident.wiring_motion import analyse_probe

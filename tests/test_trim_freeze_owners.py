@@ -10,7 +10,7 @@ import asyncio
 import json
 import time
 
-from host.cal.calibrate import HOME
+from tests.poses import HOME
 from host.session.host import Hold
 
 from tests.realws import claimed_ws, emu_server, enable_on, run, until

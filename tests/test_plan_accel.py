@@ -9,7 +9,7 @@ from host.safety.accel import A_PLAN
 from host.safety.accel import crank_path, peak_accel, ticks
 from host.session.homeplan import home_plan
 from host.served.realtwin import twin_of
-from host.cal.calibrate import HOME
+from tests.poses import HOME
 from core.rig import rig_of
 
 RATE = 800.0
