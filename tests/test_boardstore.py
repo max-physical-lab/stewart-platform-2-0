@@ -40,11 +40,11 @@ def test_a_board_yawed_past_five_degrees_is_the_twin_case():
     assert BS.twin_suspect(-120.4) and not BS.twin_suspect(3.0) and not BS.twin_suspect(-5.0)
 
 
-def test_selfcal_sections_flag_the_twin_and_carry_the_basis():
+def test_selfcal_section_flags_the_twin():
     p = np.zeros(16)
     p[8] = -120.0
     sd = np.full(16, 0.1)
-    sc, prop = BS.selfcal_sections(
+    sc = BS.selfcal_section(
         p,
         sd,
         0.5,
@@ -59,7 +59,7 @@ def test_selfcal_sections_flag_the_twin_and_carry_the_basis():
         0.5,
         "t",
     )
-    assert sc["twin_suspect"] and prop["twin_suspect"] and prop["from_rev"] == 7 and prop["applied_rev"] is None
+    assert sc["twin_suspect"]
     assert set(sc["params"]) == set(BS.PARAMS) and sc["noise_label"].startswith("corner noise")
 
 
@@ -81,7 +81,7 @@ def test_set_selfcal_marks_an_older_model_stale_through_the_store(tmp_path):
         lambda d: BS.set_model(d, {"cam": [0] * 6, "stale": None}),
         create=True,
     )
-    sc, prop = BS.selfcal_sections(
+    sc = BS.selfcal_section(
         np.zeros(16),
         np.ones(16),
         0.4,
@@ -96,6 +96,6 @@ def test_set_selfcal_marks_an_older_model_stale_through_the_store(tmp_path):
         0.4,
         "t",
     )
-    store.update(BS.ACTOR["selfcal"], "selfcal", lambda d: BS.set_selfcal(d, sc, prop, {"square": 19.5}))
+    store.update(BS.ACTOR["selfcal"], "selfcal", lambda d: BS.set_selfcal(d, sc, {"square": 19.5}))
     doc = store.read()
     assert doc["board"]["model"]["stale"] == "selfcal@rev 2"

@@ -12,8 +12,8 @@ above the pixel noise (`rms`, the per-still table), not as a wrong z without a t
 Steps (each prints what it found; `--rig` the build the machine runs, felix's ~/tmp/sp2/z-wt/web/assets/rig.json):
     lens    <rec>                    hand-held views -> the store's `lens` (OpenCV; the corners' rms; actor boardcal:lens)
     turns   <recs…>                  each still read with the camera at its CAD place: the whole turns only (±2–6°); report only
-    selfcal <recs…>                  all stills of every recording: z, the camera, the board -> `board.selfcal` and
-                                     `board.zero_proposal` in the store (actor boardcal:selfcal; nothing moves a leg)
+    selfcal <recs…>                  all stills of every recording: z, the camera, the board -> `board.selfcal` in the
+                                     store (actor boardcal:selfcal; nothing moves a leg)
     --calib PATH                     the store (default: the host's calibration file); --runs for an old recording's run files
 """
 
@@ -200,7 +200,7 @@ def selfcal(
 
 def main(argv: list[str] | None = None) -> None:
     """lens <rec>: the lens into the store. turns <recs…>: the legs' whole turns, report only. selfcal <recs…>: every recording is one
-    fit (the camera, the board, the zeros), written as board.selfcal and board.zero_proposal; nothing moves a leg."""
+    fit (the camera, the board, the zeros), written as board.selfcal; nothing moves a leg."""
 
     from host.cal import boardstore as BS  # lazy: defers cv2
 
@@ -283,7 +283,7 @@ def main(argv: list[str] | None = None) -> None:
         print(f"leg {i}: zero error {np.degrees(p[10 + i]):+.3f} ± {np.degrees(z_sd[i]):.3f} deg")
     basis = BS.basis_of(doc)
     rig_sha = hashlib.sha256(rig_raw).hexdigest()
-    selfcal_sec, proposal = BS.selfcal_sections(
+    selfcal_sec = BS.selfcal_section(
         p,
         np.sqrt(np.diag(cov)[:10]),
         rms,
@@ -303,7 +303,7 @@ def main(argv: list[str] | None = None) -> None:
         store.update(
             BS.ACTOR["selfcal"],
             f"selfcal over {len(a.recs)} recording(s)",
-            lambda d: BS.set_selfcal(d, selfcal_sec, proposal, tgt),
+            lambda d: BS.set_selfcal(d, selfcal_sec, tgt),
             expect_rev=basis["rev"],
         )
     except Conflict as e:
@@ -313,7 +313,7 @@ def main(argv: list[str] | None = None) -> None:
             else ""
         )
         raise SystemExit(f"boardcal: {hint}{e}") from None
-    print(f"zero proposal and board fit -> {store.path} rev {store.rev()} (a proposal: no zero source applies it)")
+    print(f"board fit and zero errors -> {store.path} rev {store.rev()} (report only: no zero source applies them)")
 
 
 if __name__ == "__main__":

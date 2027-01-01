@@ -150,7 +150,7 @@ def _store_with_lens(tmp_path, intr):
     return calib
 
 
-def test_selfcal_writes_the_zero_proposal_through_the_store(rig_json, tmp_path):
+def test_selfcal_writes_the_zeros_through_the_store(rig_json, tmp_path):
     from host.cal.calstore import CalStore
 
     rows, z, intr = _recording(rig_json, 0)
@@ -160,8 +160,8 @@ def test_selfcal_writes_the_zero_proposal_through_the_store(rig_json, tmp_path):
     calib = _store_with_lens(tmp_path, intr)
     BC.main(["selfcal", str(rec), "--calib", str(calib)])
     doc = CalStore(calib).read()
-    prop = doc["board"]["zero_proposal"]
-    assert np.abs(np.degrees(prop["z_rad"]) - np.degrees(z)).max() < 0.1  # the hidden zeros, with nothing trusted
+    z_rad = doc["board"]["selfcal"]["z_rad"]
+    assert np.abs(np.degrees(z_rad) - np.degrees(z)).max() < 0.1  # the hidden zeros, with nothing trusted
     assert doc["board"]["selfcal"]["twin_suspect"] is False
     assert sorted(p.name for p in rec.iterdir()) == ["rows.jsonl"]  # nothing written beside the recording any more
 

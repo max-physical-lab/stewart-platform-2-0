@@ -1,5 +1,5 @@
 """What the vision fit writes into the calibration store, and only through CalStore.update: `lens` (actor
-boardcal:lens), `board.selfcal` + `board.zero_proposal` (boardcal:selfcal), `board.model` (skipwatch:baseline), and the report-only
+boardcal:lens), `board.selfcal` (boardcal:selfcal), `board.model` (skipwatch:baseline), and the report-only
 import of skip-baseline JSON (import:skip-baseline). The functions here are pure: section builders, the basis, the twin gate, and
 the update functions CalStore runs on the document it has read under its lock."""
 
@@ -104,7 +104,7 @@ def params_of(p) -> dict:
     return {k: float(v) for k, v in zip(PARAMS, p, strict=True)}
 
 
-def selfcal_sections(
+def selfcal_section(
     p,
     sd,
     rms: float,
@@ -118,11 +118,11 @@ def selfcal_sections(
     basis: dict,
     noise_px: float,
     at: str,
-) -> tuple[dict, dict]:
-    """(board.selfcal, board.zero_proposal): the camera, the board and the zeros, from one fit over every given recording."""
+) -> dict:
+    """board.selfcal: the camera, the board and the zeros, from one fit over every given recording."""
     params = params_of(p[:10])
     twin = twin_suspect(params["place_yaw"])
-    selfcal = {
+    return {
         "params": params,
         "sd": {k: float(v) for k, v in zip(PARAMS, sd[:10], strict=True)},
         "z_rad": [float(x) for x in z_rad],
@@ -139,24 +139,15 @@ def selfcal_sections(
         "noise_label": "corner noise (per still, px), not ball noise",
         "at": at,
     }
-    proposal = {
-        "z_rad": [float(x) for x in z_rad],
-        "sd_rad": [float(x) for x in z_sd_rad],
-        "from_rev": basis["rev"],
-        "basis": basis,
-        "applied_rev": None,
-        "twin_suspect": twin,
-    }
-    return selfcal, proposal
 
 
 def set_lens(doc: dict, lens: dict) -> None:
     doc["lens"] = lens
 
 
-def set_selfcal(doc: dict, selfcal: dict, proposal: dict, target: dict) -> None:
+def set_selfcal(doc: dict, selfcal: dict, target: dict) -> None:
     board = doc.setdefault("board", {})
-    board["target"], board["selfcal"], board["zero_proposal"] = target, selfcal, proposal
+    board["target"], board["selfcal"] = target, selfcal
     if isinstance(
         board.get("model"), dict
     ):  # a model fitted before this selfcal no longer matches the camera it was for
