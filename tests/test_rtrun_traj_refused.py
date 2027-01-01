@@ -43,8 +43,8 @@ def test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_lea
     # (a move home on the camera's whole-turn proof, host/cal/zerogate.py arm_home_recovery)
     if asked == "start_recovery":
         s.machine = s.runner.machine
-        s.runner.machine.turns_proven = True
-        go.recovery_epoch, go.recovery_check = s.runner.machine.turns_epoch, lambda: None
+        s.runner.machine.turns_proof.proven = True
+        go.recovery_epoch, go.recovery_check = s.runner.machine.turns_proof.epoch, lambda: None
         go.recovery_deadline = lambda: time.monotonic() + 60.0
     if asked == "resume_motion":
 
@@ -64,7 +64,7 @@ def test_a_start_the_daemon_does_not_take_is_told_to_who_asked_said_once_and_lea
         (f"{what}_{'refused' if error is NO else 'unanswered'}", {"why": str(error)})
     ]
     if asked == "start_recovery":  # (whether the daemon played it is not known: the proof is used up)
-        assert s.runner.machine.turns_proven is False
+        assert s.runner.machine.turns_proof.proven is False
     if asked.startswith("start_"):  # (it had gone in: it ended, and not where a move stops short, #1525)
         verdict = realmove.ended(s, go)
         assert verdict["outcome"] == "dropped" and str(error) in verdict["why"]

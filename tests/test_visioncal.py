@@ -549,10 +549,10 @@ def test_recovery_lighting_follows_the_whole_turn_proof(tmp_path, store, monkeyp
         history.append("restore exposure")
 
     def check(_vc):
-        if not machine.turns_proven:
-            machine.prove_turns(True, machine.turns_epoch)
+        if not machine.turns_proof.proven:
+            machine.turns_proof.prove(True, machine.turns_proof.epoch)
             return {"ok": False, "msg": "whole turns confirmed, return to Home"}
-        machine.end_turns_proven()
+        machine.turns_proof.end()
         return {"ok": True, "msg": "Home verified"}
 
     monkeypatch.setattr(visioncal.light, "for_calibration", lamp)
@@ -563,12 +563,12 @@ def test_recovery_lighting_follows_the_whole_turn_proof(tmp_path, store, monkeyp
     vc.thread.start()
     try:
         until(lambda: not vc.busy)
-        assert machine.turns_proven and history == ["bright", "calibration exposure"]
+        assert machine.turns_proof.proven and history == ["bright", "calibration exposure"]
         if ending == "home":
             vc.check_zeros(0)
             until(lambda: not vc.busy)
         elif ending == "proof_lost":
-            machine.end_turns_proven()
+            machine.turns_proof.end()
         elif ending == "session_swap":
             live.session = session_stub(host=host_stub())
         if ending != "shutdown":

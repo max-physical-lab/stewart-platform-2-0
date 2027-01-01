@@ -63,7 +63,7 @@ def _runner(*zeros: Answer, **answers: list[Answer]) -> tuple[RtRunner, DaemonSt
         log=SimpleNamespace(add=lambda kind, **fields: rows.append((kind, fields))),
     )
     runner.machine.client = daemon = DaemonStub(lambda cmd: None, set_cal_zero=list(zeros), **answers)
-    runner.machine.turns_proven, runner.machine.turns_epoch = True, 0
+    runner.machine.turns_proof.proven, runner.machine.turns_proof.epoch = True, 0
     return runner, daemon, rows
 
 

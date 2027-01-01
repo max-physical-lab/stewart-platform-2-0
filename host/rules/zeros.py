@@ -180,22 +180,28 @@ def power_lost(prev: tuple[str, int], cur: tuple[str, int]) -> bool:
     return (ps != "off" and cs == "off") or (pq & ~cq) != 0
 
 
+class Proof(Protocol):
+    """The turns-proven state as its holder carries it (host/rtclient/turnsproof.py TurnsProof)."""
+
+    # in memory only (a hub restart clears it); ended by the keeper's events and the rtcore machine's commands
+    proven: bool
+    # counts every end of the state: a proof taken across an end is void (prove_turns_unless_ended)
+    epoch: int
+
+    def end(self) -> None:
+        """Ends the state and counts the end. The machine does it itself, so the rtcore client does not import this module."""
+
+    def prove(self, proven: bool, epoch: int) -> None:
+        """Sets the state unless an end counted since `epoch` (the count a check read before its still). The count and the set happen under one
+        lock on the machine, so no end lands between them."""
+
+
 @runtime_checkable
 class TurnsProvenHolder(Protocol):
     """The machine that carries the turns-proven state: the rtcore machine (host/rtclient/machine.py). The simulated one (host/emu/cmachine.py)
-    carries none of these fields, so it never takes the state."""
+    carries none, so it never takes the state."""
 
-    # in memory only (a hub restart clears it); ended by the keeper's events and the rtcore machine's commands
-    turns_proven: bool
-    # counts every end of the state: a proof taken across an end is void (prove_turns_unless_ended)
-    turns_epoch: int
-
-    def end_turns_proven(self) -> None:
-        """Ends the state and counts the end. The machine does it itself, so the rtcore client does not import this module."""
-
-    def prove_turns(self, proven: bool, epoch: int) -> None:
-        """Sets the state unless an end counted since `epoch` (the count a check read before its still). The count and the set happen under one
-        lock on the machine, so no end lands between them."""
+    turns_proof: Proof
 
 
 class ZeroTrust(StrEnum):
@@ -224,24 +230,24 @@ def trust_of(machine: ZeroEvidence) -> ZeroTrust:
     """Read the durable doubt and the live camera proof as one trust level."""
     if machine.zeros_unverified is None:
         return ZeroTrust.HOME_VERIFIED
-    if isinstance(machine, TurnsProvenHolder) and machine.turns_proven:
+    if isinstance(machine, TurnsProvenHolder) and machine.turns_proof.proven:
         return ZeroTrust.WHOLE_TURNS
     return ZeroTrust.UNCONFIRMED
 
 
 def end_turns_proven(m: object) -> None:
-    """Ends the state on a machine that carries it: the machine counts the end (its own end_turns_proven)."""
+    """Ends the state on a machine that carries it: the machine counts the end (its proof's end)."""
     if isinstance(m, TurnsProvenHolder):
-        m.end_turns_proven()
+        m.turns_proof.end()
 
 
 def turns_epoch(m: object) -> int:
     """The count of ends of the state on a machine that carries it (0 on any other)."""
-    return m.turns_epoch if isinstance(m, TurnsProvenHolder) else 0
+    return m.turns_proof.epoch if isinstance(m, TurnsProvenHolder) else 0
 
 
 def prove_turns_unless_ended(m: object, proven: bool, epoch: int) -> None:
     """Sets the state from a check that read `epoch` before its still; void if an end ran since. The machine counts and sets under its own lock,
     so an end cannot race the set (review #1030: a lock-free count could collapse two ends into one)."""
     if isinstance(m, TurnsProvenHolder):
-        m.prove_turns(proven, epoch)
+        m.turns_proof.prove(proven, epoch)

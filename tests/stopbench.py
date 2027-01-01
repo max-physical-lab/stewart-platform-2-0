@@ -492,7 +492,7 @@ class Bench:
             "host": host.cal,
             "runs": runs,
             "board": [m.expect, self.daemon.turns],
-            "doubt": [m.zeros_unverified, m.turns_proven, doc.get("zeros")],
+            "doubt": [m.zeros_unverified, m.turns_proof.proven, doc.get("zeros")],
             "held": [m.hold_enable, doc.get("pending")],
         }
         return json.loads(json.dumps(now, default=str))

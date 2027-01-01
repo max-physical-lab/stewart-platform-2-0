@@ -24,7 +24,6 @@ from host.base.clock import HOLD_MAX, Clock
 from host.base.fwcfg import const
 from host.base.eventlog import EventLog
 from host.base.linkvocab import LinkError, MpwrState, Status, Unanswered, board_refusal
-from hwc.serve.refused import Refused
 from host.machine import espaux, espota
 from host.machine.machine import DiagRefused, check_enable, enable_held_refusal
 from host.sense.imumount import RANGE as IM_RANGE
@@ -37,6 +36,7 @@ from .eventrows import EventRows, measured
 from .health import HealthFeed
 from .protocol import ENGINE_COUNTS, LINK_COUNTS, PROTOCOL, TapeSample, Telemetry, resume_params
 from .rises import Rises
+from .turnsproof import TurnsProof
 
 _DEFAULT_TTL_S = 0.05
 # the daemon's telemetry leaves every TELEM_STRIDE ticks of its loop (rtcore sp2-daemon rt_loop.rs TELEM_STRIDE; tests/test_rtclient_open_deadline.py
@@ -125,11 +125,6 @@ class RtMachine:
     enable_check: Callable[[], None] | None = None
     hold_enable: str | None = None
     zeros_unverified: str | None = None
-    turns_proven: bool = (
-        False  # in memory only (a hub restart clears it): the camera's whole-turn proof (host/rules/zeros.py)
-    )
-    turns_epoch: int = 0  # counts every end of the state: a proof taken across one is void (host/rules/zeros.py)
-    turns_writes: int = 0  # origin and set_calib in flight: no proof is set meanwhile (host/rules/zeros.py)
     last_trip: str | None = None
     board_fault: str | None = None
     _motor_supply: str | None = None
@@ -168,8 +163,7 @@ class RtMachine:
         self.lock_wait = 0.0
         self.silent_reboots = 0
         self._rises = Rises()
-        # guards the turns-proven state's count and flag: an end and a proof's set are serialized (host/rules/zeros.py prove_turns_unless_ended)
-        self.turns_lock = threading.Lock()
+        self.turns_proof = TurnsProof()  # (host/rules/zeros.py TurnsProvenHolder)
         self.rx = 0.0
         self._heard: float | None = None  # when the daemon's last telemetry came (host s); None: none yet
         # `jumps` (#1507): the daemon's count of whole-turn relabels, in every board state, read from the same telemetry frame as the reads
@@ -544,45 +538,13 @@ class RtMachine:
             ticket.cancel()
             raise
 
-    def end_turns_proven(self) -> None:
-        """Ends the turns-proven state and counts the end: a proof taken across one is void (host/rules/zeros.py). The count is read-modify-write:
-        it runs under the lock, so two ends always count twice."""
-        with self.turns_lock:
-            self.turns_epoch += 1
-            self.turns_proven = False
-
-    @contextlib.contextmanager
-    def _turns_write(self) -> Iterator[None]:
-        """Brackets a command that changes the daemon's turns or the host's calibration (origin, set_calib).
-        In flight no proof is set, and one taken across it is void, even if the command fails (host/rules/zeros.py)."""
-        with self.turns_lock:
-            self.turns_writes += 1
-            self.turns_epoch += 1
-            self.turns_proven = False
-        try:
-            yield
-        finally:
-            with self.turns_lock:
-                self.turns_writes -= 1
-                self.turns_epoch += 1
-                self.turns_proven = False
-
-    def prove_turns(self, proven: bool, epoch: int) -> None:
-        """Sets the proof unless an end counted since the check read `epoch`, or a turns write is in flight.
-        Under the lock, so an end cannot land between the epoch test and the set (host/rules/zeros.py)."""
-        with self.turns_lock:
-            if self.turns_epoch == epoch and not self.turns_writes:
-                self.turns_proven = proven
-
     @contextlib.contextmanager
     def proven_send(self, epoch: int) -> Iterator[RtClient]:
         """Yields the daemon client for one recovery lease write (start or renewal) made inside the block. Raises Refused when the
         turns-proven state the move was admitted under (`epoch`) has ended, and RtError when the client is not connected. The write is made
-        under turns_lock, so a caller that ends the state waits for the write, which never waits itself (conn.py `_send_raw`). Await the reply
+        under the proof's lock, so a caller that ends the state waits for the write, which never waits itself (conn.py `_send_raw`). Await the reply
         after the block, not inside it: the reply is read on the rx thread, which may end the state."""
-        with self.turns_lock:
-            if not (self.turns_proven and self.turns_epoch == epoch):
-                raise Refused("the camera's whole-turn proof ended")
+        with self.turns_proof.held(epoch):
             client = self.client
             if client is None or not client.connected:
                 raise RtError("sp2-daemon IPC not connected")
@@ -590,7 +552,7 @@ class RtMachine:
 
     def power(self, action: str, leg: int | None = None) -> None:
         if action != "enable":
-            self.end_turns_proven()  # any power command but Enable ends the state (host/rules/zeros.py)
+            self.turns_proof.end()  # any power command but Enable ends the state (host/rules/zeros.py)
         if action == "enable":
             check_enable(self)
             # Enable is not gated by the zeros: an enabled machine holds where its cranks are, read off the encoders (#1559). The zeros gate
@@ -673,7 +635,7 @@ class RtMachine:
             raise ValueError(f"origin: invalid turns {turns!r}")
         new = replace(self.calib, turns=tuple(turns.get(i, self.calib.turns[i]) for i in range(wire.N)))
         # a lost reply can follow an applied ORIGIN, and the host's turns are written with it (host/rules/zeros.py)
-        with self._turns_write():
+        with self.turns_proof.writing():
             # the row the ORIGIN writes: the turns, the CRC the board is to
             # hold after it, and who asked (`origin`: host/cal/calstore.py origin_of), so the event log says who moved a zero (#1526). No
             # wire seq: the daemon numbers the frame. Only with a client: an ORIGIN that cannot go out has no row (Python's _require_live first).
@@ -692,7 +654,7 @@ class RtMachine:
     def set_calib(self, new: Calib) -> None:
         """Publish only after the daemon acknowledges the change. A lost reply can follow an applied ORIGIN."""
         # the bracket covers the daemon's turns and zero, and the host's publish (host/rules/zeros.py)
-        with self._turns_write():
+        with self.turns_proof.writing():
             try:
                 ref = self._ref(new)
                 if tuple(new.turns) != tuple(self.calib.turns) and self.qok == 0x3F:
@@ -714,10 +676,10 @@ class RtMachine:
         set_calib gives it, writing no CONFIG (the firmware refuses one unless OFF or BOOTING); if the board later loses it, the daemon's
         CONFIG restores the adopted turns, not the old ones (#1331). False when the board holds another config: the daemon's expected config
         and this machine's calibration stay as they were and the daemon's reason is logged (`adopt_refused`), but the turns proof is void
-        even then, as for any turns write (`_turns_write`, set_calib's rule, host/rules/zeros.py). A link failure raises (LinkError): it
+        even then, as for any turns write (`TurnsProof.writing`, set_calib's rule, host/rules/zeros.py). A link failure raises (LinkError): it
         says nothing about the board's config."""
         # the bracket covers the daemon's turns and the host's publish, as set_calib's (host/rules/zeros.py)
-        with self._turns_write():
+        with self.turns_proof.writing():
             ref = self._ref(calib)
             try:
                 self._call_rpc("adopt", {"cfg": _cfg_patch(calib, ref)})
@@ -793,7 +755,7 @@ class RtMachine:
         if (
             level != wire.MPWR_QUERY
         ):  # the supply's switch ends the turns-proven state; asking the supply does not (host/rules/zeros.py)
-            self.end_turns_proven()
+            self.turns_proof.end()
         f = self._kv("mpwr", {"level": int(level)})
         self._kv_require("mpwr", f, "on", "ms", "dwell_ms")
         on, ms, dwell_ms = self._kv_bool("mpwr", f, "on"), int(f["ms"]), int(f["dwell_ms"])

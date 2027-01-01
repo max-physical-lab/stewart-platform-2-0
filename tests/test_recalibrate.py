@@ -60,7 +60,7 @@ class Camera:
 
 def turns(world, m):
     """A look away from home: the whole turns proven, the fraction not."""
-    m.zeros_unverified, m.turns_proven = DOUBT, True
+    m.zeros_unverified, m.turns_proof.proven = DOUBT, True
     return {"ok": True, "near": False}, {"ok": True}
 
 
@@ -71,7 +71,7 @@ def coarse(world, m):
 
 def trusted(world, m):
     near = bool(np.allclose(world.pose, HOME, atol=1.0))
-    m.zeros_unverified, m.turns_proven = (None, False) if near else (DOUBT, True)
+    m.zeros_unverified, m.turns_proof.proven = (None, False) if near else (DOUBT, True)
     return {"ok": True, "near": near}, {"ok": True}
 
 
@@ -103,10 +103,7 @@ class World:
             power=self._power,
             motor_supply=lambda: "on",
             zeros_unverified=DOUBT,
-            turns_proven=False,
-            turns_epoch=0,
-            prove_turns=lambda p, e: None,
-            end_turns_proven=lambda: None,
+            turns_proof=SimpleNamespace(proven=False, epoch=0, prove=lambda p, e: None, end=lambda: None),
         )
         self.machine = machine
         host = host_stub(mode=None, lost=None, measured=lambda: world.pose)
@@ -843,7 +840,7 @@ async def _level_run(monkeypatch, section=True, silent=False, stop_midway=False,
             return trusted(world, machine)
 
         cam.looks = [turns, at_pose]
-        m.zeros_unverified, m.turns_proven = DOUBT, False
+        m.zeros_unverified, m.turns_proof.proven = DOUBT, False
         monkeypatch.setattr(live, "vision", cam)
         if (
             session_rec
@@ -950,7 +947,7 @@ def test_through_the_hub_a_doubted_machine_ends_at_home_and_trusted(tmp_path, mo
                 await ws.send_str(json.dumps({"type": "power", "action": "enable"}))
                 await until(lambda: live.session.status().state == "fault", 60)
                 assert "leg 4: drive does not follow the check stroke" in live.session.status().fault
-            m.zeros_unverified, m.turns_proven = DOUBT, False
+            m.zeros_unverified, m.turns_proof.proven = DOUBT, False
             monkeypatch.setattr(live, "vision", cam)
             since = time.perf_counter()
             await ws.send_str(json.dumps({"type": "calrun", "action": "recalibrate"}))

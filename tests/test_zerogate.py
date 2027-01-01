@@ -76,7 +76,7 @@ def test_the_gate_asks_the_check_while_the_fraction_is_pending(clock, monkeypatc
 
     m = rt_machine(Calib(legmap=(0, 1, 2, 3, 4, 5), sign=(1,) * 6, turns=(0,) * 6, zero=(0.0,) * 6))
     m.zeros_unverified = "zeros doubted (test)"
-    m.turns_proven = True
+    m.turns_proof.proven = True
     monkeypatch.setattr(
         m, "status", lambda: Status(np.zeros(6), np.zeros(6), state="off")
     )  # (at rest: a check asked now will run, so the proof ends for it)
@@ -87,12 +87,12 @@ def test_the_gate_asks_the_check_while_the_fraction_is_pending(clock, monkeypatc
         admitted_epoch=lambda: 7,
     )
     why = zerogate.gate(live, "move")
-    assert why and "whole turns are proven" in why and v.asks == [7] and not m.turns_proven
+    assert why and "whole turns are proven" in why and v.asks == [7] and not m.turns_proof.proven
     assert zerogate.gate(live, "move") is not None and v.asks == [7]  # (the backoff holds: no second ask)
     zeros.prove_turns_unless_ended(m, True, zeros.turns_epoch(m))  # (a still proved the turns again)
     clock[0] += zerogate.KICK_BACKOFF_S
     assert (
-        zerogate.gate(live, "move_home") is None and v.asks == [7] and m.turns_proven
+        zerogate.gate(live, "move_home") is None and v.asks == [7] and m.turns_proof.proven
     )  # (permitted: no ask, proof intact)
 
 
@@ -113,7 +113,7 @@ def test_a_refused_drive_while_a_recovery_move_runs_ends_no_proof_and_asks_nothi
 
     m = rt_machine(Calib(legmap=(0, 1, 2, 3, 4, 5), sign=(1,) * 6, turns=(0,) * 6, zero=(0.0,) * 6))
     m.zeros_unverified = "zeros doubted (test)"
-    m.turns_proven = True
+    m.turns_proof.proven = True
     monkeypatch.setattr(
         m, "status", lambda: Status(np.zeros(6), np.zeros(6), state="on")
     )  # (the recovery move is running: the machine is on)
@@ -126,7 +126,7 @@ def test_a_refused_drive_while_a_recovery_move_runs_ends_no_proof_and_asks_nothi
     )
     why = zerogate.gate(live, "move")
     assert why and "whole turns are proven" in why
-    assert m.turns_proven and zeros.turns_epoch(m) == epoch  # (the running move's proof is intact)
+    assert m.turns_proof.proven and zeros.turns_epoch(m) == epoch  # (the running move's proof is intact)
     assert v.asks == []  # (no check is asked: none will run while the move runs)
 
 
@@ -139,11 +139,11 @@ def test_install_after_admission_finds_the_proof_it_was_admitted_under(clock):
 
     m = rt_machine(Calib(legmap=(0, 1, 2, 3, 4, 5), sign=(1,) * 6, turns=(0,) * 6, zero=(0.0,) * 6))
     m.zeros_unverified = "zeros doubted (test)"
-    m.turns_proven = True
+    m.turns_proof.proven = True
     epoch = zeros.turns_epoch(m)
     v = Vision()
     live = live_stub(session=session_stub(machine=m), vision=v, admitted_epoch=lambda: 7)
     assert zerogate.gate(live, "move_home") is None  # (admission)
-    assert v.asks == [] and m.turns_proven and zeros.turns_epoch(m) == epoch
+    assert v.asks == [] and m.turns_proof.proven and zeros.turns_epoch(m) == epoch
     assert zerogate.gate(live, "move_home", installing=True, rate_deg_s=0.0) is None  # (install, under the cap)
-    assert v.asks == [] and m.turns_proven
+    assert v.asks == [] and m.turns_proof.proven
