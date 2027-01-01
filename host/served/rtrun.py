@@ -1,4 +1,4 @@
-"""Thin runner delegating the 800 Hz tick loop to `sp2-daemon` (host/rtclient/)."""
+"""Thin runner delegating the 800 Hz tick loop to `sp2-daemon` (host/rtclient/), and how late the daemon's ticks ran (`LoopStats`)."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ import numpy as np
 
 from control.estimator import HISTORY
 from host.base.clock import Clock
+from host.base.fwcfg import const
 from host.base.linkvocab import LinkError
 from host.base.rate import HOST_HZ
 from host.base.threadguard import guarded
@@ -23,12 +24,37 @@ from host.rtclient.rises import Rises
 from host.session import heard
 from host.session.host import Reading
 
-from .loopstats import LoopStats
 from .orders import Orders
 from .realsensor import poll_sensor
 
 SYNC_HZ = 200.0
 Counters = tuple[int, int]  # RtRunner.mark: ticks, overruns
+_USB_QUIET_MS = const("USB_QUIET") * 1e3
+
+
+class LoopStats:
+    """How late the daemon's 800 Hz ticks ran, as its telemetry says, and the last stall among them (`RtRunner.period`, `RtRunner.stalls`)."""
+
+    def __init__(self) -> None:
+        self.p50_ms = 0.0
+        self.p99_ms = 0.0
+        self.max_ms = 0.0
+        self._stall: tuple[float, float] | None = None
+
+    def update(self, snap: Telemetry) -> None:
+        self.p50_ms, self.p99_ms, self.max_ms = snap.jitter_p50_ms, snap.jitter_p99_ms, snap.jitter_max_ms
+        if snap.jitter_max_ms >= _USB_QUIET_MS:
+            self._stall = (time.monotonic(), snap.jitter_max_ms)
+
+    def over(self, quiet_s: float, hold_s: float) -> tuple[float, float, str] | None:
+        stall = self._stall
+        if stall is None:
+            return None
+        at, ms = stall
+        ago = time.monotonic() - at
+        if ago >= hold_s or ms < quiet_s * 1e3:
+            return None
+        return (ms, ago, "sp2-daemon")
 
 
 class RtRunner:

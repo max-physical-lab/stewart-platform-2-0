@@ -111,7 +111,7 @@ def blind(live: Any) -> str | None:
 
 def kick(live: Any) -> None:
     """Ask the watches for a look now (a stale verdict at admission: the hub just started, camd came back): the tilt watch looks at once (its window is
-    ~1 s, and only at rest, restwindow.due); the camera's rows need no ask (1 Hz at rest, 15 Hz energized). Returns at once; the verdict shows the look."""
+    ~1 s, and only at rest, tiltwatch.due); the camera's rows need no ask (1 Hz at rest, 15 Hz energized). Returns at once; the verdict shows the look."""
     tilt = live.tilt
     if tilt is not None:
         tilt.look_now()

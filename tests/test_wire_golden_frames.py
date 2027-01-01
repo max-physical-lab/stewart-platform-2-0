@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from host.link import wire, wireamb, wirefan, wirempwr
+from host.link import wire, wirefan, wirehealth, wirempwr
 from host.base.linkvocab import Status
 
 GOLD = json.loads((Path(__file__).parent / "fixtures" / "wire_frames.json").read_text())
@@ -230,7 +230,7 @@ def test_health_of_the_layout_before_the_fan_decodes_with_no_fan_and_the_fan_is_
     assert (
         replace(mf, fan=None, mpwr=None, ambiguous=None, down=None, quiet=None, tgt=None) == m
         and len(wire.cobs_decode(full[:-1])) - len(wire.cobs_decode(raw[:-1]))
-        == wirefan.TAIL.size + wirempwr.TAIL.size + wireamb.TAIL.size + 16 + 7 + 12
+        == wirefan.TAIL.size + wirempwr.TAIL.size + wirehealth.AMB_TAIL.size + 16 + 7 + 12
     )  # (additive: the same fields, the fan's 7 bytes, the motor's 7, the ambiguity's 13, the downlink's 16, the host silences' 7 and the TARGET drops' 12 more (#1158))
 
 
@@ -245,7 +245,7 @@ def test_health_of_the_layout_before_the_motor_supply_decodes_with_no_motor_and_
     )  # (additive: the same fields, the motor tail's 7 bytes, the ambiguity's 13, the downlink's 16, the host silences' 7 and the TARGET drops' 12 more (#1158))
     assert (
         len(wire.cobs_decode(full[:-1])) - len(wire.cobs_decode(raw[:-1]))
-        == wirempwr.TAIL.size + wireamb.TAIL.size + 16 + 7 + 12
+        == wirempwr.TAIL.size + wirehealth.AMB_TAIL.size + 16 + 7 + 12
     )
     assert mf.mpwr == wire.MpwrState(False, 4000000000, 2500)
 
