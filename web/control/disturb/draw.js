@@ -4,11 +4,12 @@
 // and an arrow that flash out from a hit's point. An arrow is red only at its cap, else in its surface's colour (TARGETS). No input
 // handling (gesture.js has it); the hands' own marks are ghud.js's.
 import { policy } from 'hwc/control/policy.js';
+import { timing } from '../timing.js';
 import { token } from 'hwc/shared/tokens.js';
 import { plateEuler, plateToWorld } from '../../shared/kin/plate.js';
 import { arrowLength } from './model.js';
 
-const PULSE = policy.disturb.pulseMs; // ms a hit's ring takes to fade
+const PULSE = timing.disturb.pulseMs; // ms a hit's ring takes to fade
 const ARC_SHARE = 0.9; // the rotate's arc radius, of the plate's radius (rig JSON)
 const HIT_BASE = 0.3, HIT_FULL = 1; // a hit's arrow, of the plate's radius: at nothing, and at the full impulse
 const SURFACE = { force: '--accent', ball: '--pose-roll', torque: '--pose-yaw' }; // the colour of each thing acted on

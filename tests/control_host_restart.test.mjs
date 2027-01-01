@@ -77,7 +77,7 @@ test('the power card: a host restart clears the state the old session showed unt
   assert.equal(word(), 'on');
   card.forget(); // the line went away
   assert.equal(word(), '–', 'the old session\'s on is not shown');
-  assert.equal(card.root.querySelectorAll('.legcell').length, 0, 'nor its drives');
+  assert.equal(card.root.querySelectorAll('.actcell').length, 0, 'nor its drives');
   show('on'); // the same state again, from the new host: shown (the card does not skip it as unchanged)
   assert.equal(word(), 'on');
   card.forget();

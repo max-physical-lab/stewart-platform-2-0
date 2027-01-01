@@ -18,6 +18,7 @@
 // One card, one closure: the shot, the world and the gate are written by every control here, so the card stays whole (its pad, the
 // physical sliders and the distance words are the modules web/control/catch/pad.js and web/control/catch/range.js: neither holds a shot or the world).
 import { policy } from 'hwc/control/policy.js';
+import { timing } from '../timing.js';
 import { show } from 'hwc/ui/format.js';
 import { button, el, lockNode, put, retitle, select, tag } from 'hwc/control/ui.js';
 import { inlineNote, reasonLine, stateWord } from 'hwc/control/notice/index.js';
@@ -133,13 +134,13 @@ export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThr
     put(mini, k ?? '');
   }
   // a preview asked at most this often while a slider moves (the host solves it: ~10–300 ms)
-  function ask() { // the host's preview of this shot, at most every policy.pitcher.preview
+  function ask() { // the host's preview of this shot, at most every timing.pitcher.preview
     if (!world || timer)
       return;
     timer = policy.after(() => {
       timer = 0;
       sim('preview', command(shot));
-    }, policy.pitcher.preview);
+    }, timing.pitcher.preview);
   }
   function roll() {
     status.set('');

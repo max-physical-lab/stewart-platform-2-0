@@ -89,7 +89,7 @@ test('an enabled machine with a hold is holding, not ready, in every mode', () =
   }
 });
 
-const facts = (over = {}) => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, playback: null, calibrating: false, held: null, row: rowOf, ...over });
+const facts = (over = {}) => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, playback: null, calibrating: false, held: null, heldModes: ['balance'], row: rowOf, ...over });
 test('the hold locks what moves the plate, with its own words, and leaves the ways out open', () => {
   setWords({ powerWords: { rotation_alarm: 'Clear the warning first' } });
   const words = heldWords(holdOf(held(TURNED)));

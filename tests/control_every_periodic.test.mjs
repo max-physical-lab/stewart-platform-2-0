@@ -14,6 +14,7 @@ globalThis.document.addEventListener ??= () => {};
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 globalThis.PerformanceObserver ??= class { observe() {} disconnect() {} };
 const { policy } = await import('hwc/control/policy.js');
+const { timing } = await import('../web/control/timing.js');
 const { makeLease } = await import('hwc/control/lease.js');
 const { hubSwitch } = await import('hwc/control/hubswitch.js');
 const { attachGesture } = await import('../web/control/disturb/gesture.js');
@@ -83,7 +84,7 @@ test('the lease renewal tick: one per quarter of the renewal interval (2 s / 4 =
   assert.equal(c.count(2000 / policy.lease.ticksPerRenewal), 4, 'four ticks over 2000 ms');
 });
 
-test('the gesture beat: while a drag streams, one repeat per policy.gesture.beat (200 ms)', (t) => {
+test('the gesture beat: while a drag streams, one repeat per timing.gesture.beat (200 ms)', (t) => {
   const c = clock(t);
   const sent = [];
   const hud = { ring: () => {}, arrow: () => {}, twist: () => {}, hover: () => {}, say: () => {}, clearSay: () => {} };
@@ -103,5 +104,5 @@ test('the gesture beat: while a drag streams, one repeat per policy.gesture.beat
   const before = streams();
   c.tick(1000);
   assert.equal(streams() - before, 5, 'five beats over 1000 ms while the hand rests');
-  assert.equal(c.count(policy.gesture.beat), 5);
+  assert.equal(c.count(timing.gesture.beat), 5);
 });

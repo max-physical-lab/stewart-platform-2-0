@@ -1,5 +1,5 @@
 // The agent page's reach rule (CLAUDE.md rule 6). Read-only: web/agent.html's module entry (web/main.js) and every module under
-// web/shared and web/look must not reach hwc's ui kit (hwc/web/ui/) nor web/control/ui.js (which re-exports it).
+// web/shared and web/look must not reach hwc's ui kit (hwc/web/ui/) nor hwc/web/control/ui.js (which re-exports it).
 //
 // Threat model: a developer's ACCIDENTAL import, static or literal dynamic, written directly, through a relative path, through a link
 // (.hwc-web or any other: dependency-cruiser resolves symlinks to real paths) or through the bare `hwc/` prefix (aliased to the kit's
@@ -27,7 +27,7 @@ module.exports = {
       comment: 'Rule 6: the read-only agent page and the shared modules it loads take no UI kit, directly or transitively.',
       severity: 'error',
       from: { path: ['^web/main\\.js$', '^web/(shared|look)/'] },
-      to: { reachable: true, path: [KIT_UI, '^web/control/ui\\.js$'] },
+      to: { reachable: true, path: [KIT_UI, `(^|/)${esc(relative(ROOT, HWC_WEB))}/control/ui\\.js$`] },
     },
   ],
   options: {

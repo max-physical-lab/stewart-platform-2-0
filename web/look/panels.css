@@ -1,23 +1,4 @@
-/* This machine's panels' own rules (the general window rules are hwc's look/panes.css): the leg dots and
-   cells, the Pitcher's pad, the pose and drive charts, the ball dash, the Disturb responses, the six drives' hues. */
-
-/* a dot or a cell per drive */
-.cells.legs6 { grid-template-columns: repeat(6, 1fr); margin-bottom: var(--space-3); }
-
-.legdots { display: flex; gap: var(--space-1); margin-left: auto; }
-.legdots i { width: 6px; height: 6px; border-radius: 50%; background: var(--field-line); }
-.legdots i.on { background: var(--ok-ink); } .legdots i.tripped { background: var(--bad-ink); }
-.legdots i.clearing { background: var(--warn-ink); }
-.legcell { height: 28px; border-radius: var(--radius-field); background: var(--field); display: grid; place-items: center; position: relative;
-  font: var(--text-label) var(--font-mono); color: var(--ink-muted); }
-.legcell::after { content: ''; position: absolute; left: 7px; right: 7px; bottom: var(--space-1); height: 2px; border-radius: var(--radius-pill);
-  background: var(--field-line); }
-.legcell.on::after { background: var(--ok-ink); }
-.legcell.tripped { color: var(--bad-ink); } .legcell.tripped::after { background: var(--bad-ink); }
-.legcell.clearing::after { background: var(--warn-ink); }
-/* a leg whose position is lost: the one the alarm names */
-.legcell.lost { color: var(--bad-ink); font-weight: var(--weight-strong); box-shadow: inset 0 0 0 1px var(--bad-ink); }
-.legcell.lost::after { background: var(--bad-ink); } .legdots i.lost { background: var(--bad-ink); }
+/* This machine's panels' own rules (the general window rules are hwc's look/panes.css): the Pitcher's pad, the pose and drive charts, the ball dash, the Disturb responses, the six drives' hues. */
 
 /* Pitcher: the plate from above (the aim, the hand on the rim), the throw's sliders */
 /* the Pitcher's pick row: the preset (the die beside it) on the first row, the drops select across the second, so a 250 px window holds every control (issue 225) */

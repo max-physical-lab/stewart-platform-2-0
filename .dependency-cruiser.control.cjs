@@ -9,15 +9,10 @@ const path = require('path');
 // Every folder under web/control is one of two kinds, listed here once. A WINDOW folder is one window's code: it imports no other window.
 // A SUPPORT folder is code the windows share: it imports no window. A folder in neither list (or a listed one that is gone) makes this
 // config refuse to load, so `npm run lint` fails until a new folder is classified.
-const WINDOWS = ['catch', 'console', 'disturb', 'panels', 'power', 'script', 'win']; // `script` is the routines page's folder (web/script.html, a second entry point): it imports no other window, none imports it
+const WINDOWS = ['catch', 'disturb', 'panels', 'power', 'script']; // `script` is the routines page's folder (web/script.html, a second entry point): it imports no other window, none imports it
 const SUPPORT = {
-  chart: 'drawings: the timeline and the leg bars (chart/legbars.js), shared by Tracking and Compare',
-  gate: 'the page\'s one gate and its power vocabulary (gate.js, powerstate.js, bind.js)',
-  notice: 'the feedback lines (say, lock, refusal) every window draws with',
-  playback: 'a recording played in place: its frame feed, its bar and its entry (playback/frames.js, bar.js, index.js)',
-  proto: 'the command path: the confirmation table, the in-flight store, the command builder',
-  state: 'the page\'s shared state and its controllers (pageState, mode and target controllers)',
-  window: 'the window contract: defineWindow, the registry, the owner index',
+  chart: 'drawings: the leg bars (chart/legbars.js), shared by Tracking and Compare',
+  gate: 'the words of the board\'s states (gate/boardstate.js)',
 };
 const SUPPORT_DIRS = Object.keys(SUPPORT);
 

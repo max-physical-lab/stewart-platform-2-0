@@ -21,7 +21,7 @@ test('a frame runs its stages in order, and a stage in registration order', () =
   bus.add('late-pose', { frame: [FRAME.pose, () => log.push('late-pose')] });
   bus.add('power', { frame: [FRAME.power, () => log.push('power')] });
   bus.add('pose-b', { frame: [FRAME.pose, () => log.push('pose-b')] });
-  bus.add('ball', { frame: [FRAME.ball, () => log.push('ball')] });
+  bus.add('ball', { frame: [FRAME.props, () => log.push('ball')] });
   bus.frame({});
   assert.deepEqual(log, ['power', 'late-pose', 'pose-b', 'ball']);
 });

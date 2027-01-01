@@ -3,9 +3,9 @@
 // makes PLAN from the registry; hwc/control/plain.js setPlainWords takes the words below). page.js wires them in.
 import { makeRegistry, groupsOf as pureGroupsOf, defaultOf as pureDefaultOf } from 'hwc/control/window/registry.js';
 import { makePlan, modeNames, phoneGroups } from 'hwc/control/plan.js';
-import { ENABLING, OFF, ON, stateOf } from 'hwc/control/gate/powerstate.js';
+import { OFF, stateOf } from 'hwc/control/gate/powerstate.js';
 import { setPlainWords } from 'hwc/control/plain.js';
-import { setConfirmTable } from 'hwc/control/proto/confirm.js';
+import { BUILT_IN_CONFIRM, setConfirmTable } from 'hwc/control/proto/confirm.js';
 import { setEndedWords } from 'hwc/control/routinefacts.js';
 import './poseaxes.js';
 
@@ -42,7 +42,7 @@ const BUS = Object.freeze([
   { name: 'inflight', frame: 'inflight' }, { name: 'pitcher', hello: 'page' }, { name: 'tabs', hello: 'page' }, { name: 'forget', hello: 'page' },
   { name: 'stage', hello: 'page' }, { name: 'sim-windows', hello: 'page' }, { name: 'gate', hello: 'gate' }, { name: 'mode', frame: 'mode' },
   { name: 'pause', frame: 'pause' }, { name: 'gate', frame: 'gate' }, { name: 'refusals', frame: 'refusals' }, { name: 'world', frame: 'world' },
-  { name: 'sim-frames', frame: 'sim' }, { name: 'kin', frame: 'pose', view: true }, { name: 'adopt', frame: 'pose' }, { name: 'ball', frame: 'ball', view: true },
+  { name: 'sim-frames', frame: 'sim' }, { name: 'kin', frame: 'pose', view: true }, { name: 'adopt', frame: 'pose' }, { name: 'ball', frame: 'props', view: true },
   { name: 'readouts', frame: 'instruments', view: true }, { name: 'instruments', frame: 'instruments' },
 ].map((u) => Object.freeze(u)));
 export { BUS };
@@ -68,6 +68,7 @@ export const PLAIN_WORDS = { byCommand: BY_COMMAND, needs: NEEDS };
 // asked and confirmed under. frame(f): the frame's fields (host/session/hostframe.py): f.host.mode, f.host.certifying, f.host.script, f.paused, f.k.
 /** @typedef {{ by: string, timeout: string, shown?: (f: any, v: any, e: any, now: any) => any, stop?: boolean, rearm?: boolean }} ConfirmEntry */
 const CONFIRM_TABLE = /** @type {Record<string, ConfirmEntry>} */ (Object.freeze({
+  ...BUILT_IN_CONFIRM, // the stops and the power card's (hwc/control/proto/confirm.js)
   // a mode is shown when the host's mode is it; a certification of its way in (f.host.certifying) is pending, not the answer: the wait
   // is the planning one (5–27 s, 449-run-latency), a refusal ends it
   mode: { by: 'frame', timeout: 'planning', shown: (f, v) => f.host.mode === v.mode },
@@ -86,15 +87,6 @@ const CONFIRM_TABLE = /** @type {Record<string, ConfirmEntry>} */ (Object.freeze
     }
     return e.ran === true && !s;
   } },
-  // a Stop is shown when nothing runs and nothing is being certified: a certification the Stop cancels stays on the frame (`certifying`)
-  // until its worker call returns, so the frame shows the cancel's end (frame() waits for it, up to policy.inflight.planning)
-  // a frame without host says nothing about the script (undefined: no info, neither shown nor a change of the ask)
-  stopScript: { by: 'frame', timeout: 'ask', rearm: true, stop: true, shown: (f) => (f.host ? !f.host.script && !f.host.certifying : undefined) }, // a repeat is sent (stopRepeat)
-  'power.enable': { by: 'frame', timeout: 'ask', shown: (f) => [ENABLING, ON].includes(stateOf(f)) }, // the drives enabling (or on)
-  'power.release': { by: 'frame', timeout: 'ask', shown: (f) => stateOf(f) === OFF }, // the drives released
-  'power.motor': { by: 'frame', timeout: 'ask', shown: (f, v) => f.host?.power?.motor === v.state }, // the switch the G474 says (HEALTH)
-  // E-stop: the board's reply identifies this press; an already stopped frame cannot confirm a new Stop.
-  'power.stop': { by: 'reply', timeout: 'ask', rearm: true, stop: true },
   // Calibrate: the host answers at once with its job's view. Its Stop is shown when the job has ended, however long the reply takes
   'calrun.recalibrate': { by: 'reply', timeout: 'ask' },
   'calrun.job.stop': { by: 'frame', timeout: 'ask', rearm: true, stop: true, shown: (f) => (f.host?.recalibrate ? !f.host.recalibrate.running : undefined) },

@@ -1,6 +1,6 @@
 // The target pose as a ghost (hwc/control/ghost.js): every part that moves with the platform (plate, mounts, legs; not the frame or
 // the gearbox internals). What to show is decided elsewhere, and there is no IK here (CLAUDE.md rule 6).
-//   show({plate, legs}): the plate and its bolted mounts at a pose
+//   show({pose, joints}): the plate and its bolted mounts at a pose
 //     (placement.js bolted: a function of the pose alone), the legs (crank …
 //     fork) on the host's joints, or none (null). The Target sliders' ghost
 //     (hwc/web/control/target.js decides what: the legs the host answered, or the
@@ -44,9 +44,9 @@ export function makeGhost(app, options) {
   }));
   const same = (a, b) => !!a && b.length === a.length && b.every((x, k) => x === a[k]);
 
-  function show({ plate, legs: joints }) {
+  function show({ pose, joints }) {
     placed = null;
-    drawPlate(plate);
+    drawPlate(pose);
     if (joints)
       drawLegs(joints);
     ghost.groups.legs.visible = !!joints;
@@ -58,7 +58,7 @@ export function makeGhost(app, options) {
   function place(pose, joints) {
     if (!joints || (placed && same(placed.pose, pose) && joints.every((q, i) => same(placed.joints[i], q))))
       return;
-    show({ plate: pose, legs: joints });
+    show({ pose, joints });
     placed = { pose: [...pose], joints };
   }
 

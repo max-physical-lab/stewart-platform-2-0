@@ -15,7 +15,7 @@ test('an unverified zero says the leg it lost in the alarm line and marks that l
   const { c } = card();
   c.frame(liveFrame(P('on'), ON, { zeros: { unverified: true, legs: [2] } }));
   assert.equal(c.root.querySelector('.machine-alarm').textContent, 'Leg 2 position lost');
-  const cells = c.root.querySelectorAll('.legcell');
+  const cells = c.root.querySelectorAll('.actcell');
   assert.ok(cells[2].classList.contains('lost'), 'leg 2 is marked lost');
   assert.ok(![0, 1, 3, 4, 5].some((i) => cells[i].classList.contains('lost')), 'no other leg is marked lost');
 });

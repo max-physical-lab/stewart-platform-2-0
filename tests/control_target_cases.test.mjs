@@ -20,14 +20,14 @@ test('a sure pose that gets no answer leaves no legs up and says so; the next in
   await flush();
   reply(w.open()[0], 'timeout');
   await flush();
-  assert.equal(w.shown.legs, null);
+  assert.equal(w.shown.joints, null);
   assert.match(w.note, /Couldn't check the target/);
   w.T.input([21, 0, 0, 0, 0, 0], { sure: true });
   w.advance(40);
   await flush();
   reply(w.open()[0]);
   await flush();
-  assert.equal(legsOf(w.shown.legs), '21,0');
+  assert.equal(legsOf(w.shown.joints), '21,0');
   assert.equal(w.note, '');
 });
 
@@ -45,13 +45,13 @@ test('a question replaced before it is asked is asked once the shown pose needs 
   await flush();
   reply(w.open()[0]); // … and from pose 0
   await flush();
-  assert.deepEqual(w.shown.plate, [10, 0, 0, 0, 0, 0]); // the target, sure, never asked: asked now
+  assert.deepEqual(w.shown.pose, [10, 0, 0, 0, 0, 0]); // the target, sure, never asked: asked now
   w.advance(40);
   await flush();
   assert.equal(w.open()[0].body.pose[0], 10);
   reply(w.open()[0]);
   await flush();
-  assert.equal(legsOf(w.shown.legs), '10,0');
+  assert.equal(legsOf(w.shown.joints), '10,0');
 });
 
 test('question(): no answer is never a refusal; a refusal stays one when the try from pose 0 gets none', async () => {
@@ -82,10 +82,10 @@ test('back on the target that closed: its legs at once, nothing asked; the next 
   w.T.input([0, 0, 0, 0, 0, 0]); // back on the target
   await flush();
   assert.equal(w.open().length, 0); // its verdict is known
-  assert.equal(legsOf(w.shown.legs), '0,0');
+  assert.equal(legsOf(w.shown.joints), '0,0');
   assert.equal(w.note, '');
   w.T.input([5, 0, 0, 0, 0, 0]); // unsure, in reach: followed at once
-  assert.deepEqual(w.shown.plate, [5, 0, 0, 0, 0, 0]);
+  assert.deepEqual(w.shown.pose, [5, 0, 0, 0, 0, 0]);
 });
 
 test("a target refused while the input is the host's own goes back, as whose that pose was", async () => {
@@ -116,12 +116,12 @@ test('a late refusal of an overtaken input does not move the plate off the newer
   w.T.input([60, 0, 0, 0, 0, 0]);
   await flush(); // [60] in flight
   w.T.input([40, 0, 0, 0, 0, 0]); // drawn at once (nothing refused yet)
-  assert.deepEqual(w.shown.plate, [40, 0, 0, 0, 0, 0]);
+  assert.deepEqual(w.shown.pose, [40, 0, 0, 0, 0, 0]);
   reply(w.open()[0]); // [60] refused from home
   await flush();
   reply(w.open()[0]); // and from pose 0
   await flush();
-  assert.deepEqual(w.shown.plate, [40, 0, 0, 0, 0, 0]); // still the newer input
+  assert.deepEqual(w.shown.pose, [40, 0, 0, 0, 0, 0]); // still the newer input
   assert.equal(w.note, ''); // [60]'s verdict is not the latest input's
 });
 
@@ -140,18 +140,18 @@ test('a sure drag: the legs trail by one answer, the next question walks from it
     w.advance(40);
     w.T.input([x, 0, 0, 0, 0, 0], { sure: true }); // asked at once (the gap has passed)
     await flush();
-    assert.equal(legsOf(w.shown.legs), `${x - 1},0`); // the last answer's, under plate x
+    assert.equal(legsOf(w.shown.joints), `${x - 1},0`); // the last answer's, under plate x
     assert.equal(w.open()[0].body.from.pose[0], x - 1 > 0 ? x - 1 : 0); // walked from the pose the target passed
     w.T.input([x + 1, 0, 0, 0, 0, 0], { sure: true });
     reply(w.open()[0]); // x closes: overtaken, but the target was there
     await flush();
-    assert.equal(legsOf(w.shown.legs), `${x},0`);
+    assert.equal(legsOf(w.shown.joints), `${x},0`);
     w.advance(40);
     await flush();
     reply(w.open()[0]); // x + 1
     await flush();
   }
-  assert.equal(legsOf(w.shown.legs), '17,0');
+  assert.equal(legsOf(w.shown.joints), '17,0');
 });
 
 test("a sure input while the mode's first question flies: its refusal goes back to home, not left on it", async () => {
@@ -168,7 +168,7 @@ test("a sure input while the mode's first question flies: its refusal goes back 
   reply(w.open()[0]); // … and from pose 0
   await flush();
   assert.deepEqual(w.T.target(), [0, 0, 0, 0, 0, 0]);
-  assert.equal(legsOf(w.shown.legs), '0,0');
+  assert.equal(legsOf(w.shown.joints), '0,0');
 });
 
 test('after a revert the same input again is not the target: its standing says so', async () => {
