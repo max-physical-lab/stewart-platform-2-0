@@ -190,7 +190,9 @@ class World:
     def _acked(self, bus: int) -> bool:
         """A drive on `bus` has its supply: its controller acknowledges every frame, whoever it is addressed to."""
         return any(
-            self.p.drives[leg].supply is not Supply.DARK for leg in range(self.m.n) if (self.addr[leg] - 1) // self.m.per_bus == bus
+            self.p.drives[leg].supply is not Supply.DARK
+            for leg in range(self.m.n)
+            if (self.addr[leg] - 1) // self.m.per_bus == bus
         )
 
     def _set_tec(self, bus: int, tec: int) -> None:

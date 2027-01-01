@@ -281,7 +281,8 @@ def test_the_dfu_write_survives_a_sigterm_to_its_group_and_a_closed_pipe(tmp_pat
     _stub(
         bindir,
         "dfu-util",
-        SIZE + f'case "$1" in -l) echo "Found DFU: [0483:df11]" ;; *) echo start >> {log}; sleep 2; echo done >> {log}; echo "Download done." ;; esac\n',
+        SIZE
+        + f'case "$1" in -l) echo "Found DFU: [0483:df11]" ;; *) echo start >> {log}; sleep 2; echo done >> {log}; echo "Download done." ;; esac\n',
     )
     img = tmp_path / "img.bin"
     img.write_bytes(STEWART)
@@ -400,13 +401,19 @@ def test_flash_sh_tells_the_right_port_to_go_to_dfu_and_waits_for_the_right_one(
     _stub(
         bindir,
         "dfu-util",
-        SIZE + f'case "$1" in -l) [ ! -s {mine} ] || echo "Found DFU: [0483:df11]" ;; *) echo "Download done."; {after} ;; esac\n',
+        SIZE
+        + f'case "$1" in -l) [ ! -s {mine} ] || echo "Found DFU: [0483:df11]" ;; *) echo "Download done."; {after} ;; esac\n',
     )
     img = tmp_path / "img.bin"
     img.write_bytes(STEWART)
     env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "PYTHONPATH": str(tmp_path / "py")}
     p = subprocess.run(
-        ["sh", str(ROOT / "firmware/g474/flash.sh"), str(img)], env=env, capture_output=True, text=True, timeout=60, check=False
+        ["sh", str(ROOT / "firmware/g474/flash.sh"), str(img)],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
     )
     assert mine.read_text() == "DFU!\n" and other.read_text() == "", (p.stdout, p.stderr)
     assert (p.returncode == 0) == returns and (f"running: {mine}" in p.stdout) == returns, (p.stdout, p.stderr)
