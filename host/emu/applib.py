@@ -11,9 +11,10 @@ from functools import cache
 import numpy as np
 
 from hw import can
+from host.base import fwcfg
 from host.base.fwcfg import STEWART, MachineDef
 from host.link import wire
-from host.base.linkvocab import N, RATIO
+from host.base.linkvocab import N
 from host.base.rate import FIRMWARE_HZ
 
 from . import lib
@@ -369,8 +370,8 @@ class AppC:
         now: float,
         reset: int = 0,
         fw_id: int = 0xC0DE,
-        ratio=RATIO,
-        rpm=3000,
+        ratio=0,  # (0: the machine's)
+        rpm=None,  # (None: the machine's)
         acc=0,
         read_hz=100.0,
         pattern=3,
@@ -379,12 +380,15 @@ class AppC:
         fifo=0,
         lib=None,
         drives_switched=False,
+        machine="stewart",
     ):
         """fifo: the port's TX FIFO depth (the G474's is 3; 0: unbounded and no TX completion reported, as the Python mirror's world has it);
         lib: another build of the core (a mutant), bound with `bind`; drives_switched: the drives are fed through the motor supply's switch, the
         board's (#512): the core starts with it off, so a fresh machine says `motor power off` until the host's MPWR ON (default False: fed past it, as the
-        in-process tests have it; the emulator's build starts dark, host/emu/board.py build)."""
-        self.L, self.fifo = lib or L, fifo
+        in-process tests have it; the emulator's build starts dark, host/emu/board.py build). machine: whose build of the core and facts."""
+        core, self.machine = codec(fwcfg.machine(machine)), lib.machine(machine)
+        self.L, self.fifo = lib or core, fifo
+        rpm = self.machine.rpm if rpm is None else rpm
         self.cfg = (
             ratio,
             rpm,
@@ -414,7 +418,7 @@ class AppC:
     def __setstate__(self, d: dict) -> None:
         state = d.pop("state")
         self.__dict__.update(d)
-        self.L = L
+        self.L = L  # (only the Stewart's library is kept: __getstate__)
         self.h = L.sa_new((C.c_double * 11)(*self.cfg), 0.0, 0)  # (its own pointers; the rest is the bytes)
         L.sa_load(self.h, state)
         L.sa_set_aux(self.h, int(self.esp))  # (sa_load keeps the new object's port: the link is said again)
@@ -513,17 +517,18 @@ class AppC:
     def status(self, now: float) -> dict:
         v, fault = (C.c_double * 26)(), C.create_string_buffer(256)
         self.L.sa_core_status(self.h, now, v, fault, 256)
+        n = self.machine.n
         return {
-            "t": np.array(v[0:6]),
-            "q": np.array(v[6:12]),
+            "t": np.array(v[0:n]),
+            "q": np.array(v[6 : 6 + n]),
             "now": v[12],
             "off": v[13],
             "state": int(v[14]),
             "clearable": bool(v[15]),
-            "drives": [int(x) for x in v[16:22]],
+            "drives": [int(x) for x in v[16 : 16 + n]],
             "has_fault": bool(v[22]),
             "qok": int(v[23]),
-            "back": tuple(i for i in range(N) if int(v[24]) >> i & 1)
+            "back": tuple(i for i in range(n) if int(v[24]) >> i & 1)
             if v[25]
             else None,  # the drive heartbeat (fw_ping.c); None: the core runs none
             "fault": fault.value.decode(),

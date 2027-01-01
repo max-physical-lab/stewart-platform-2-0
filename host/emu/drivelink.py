@@ -211,7 +211,7 @@ class DriveLink:
         )  # (the drive model's own zero, hw/drive.py read_pos: its next 0x92 moves it as any other)
 
     def turn(self, k: int) -> None:
-        """The count is k whole turns off: one turn of the count is 2 pi motor rad, the crank's TURN (gear 16). The shaft does not move."""
+        """The count is k whole turns off: one turn of the count is 2 pi motor rad, the crank's TURN (the gear's). The shaft does not move."""
         if self._d.enabled:
             self.live_off += k * 2 * math.pi
         else:
