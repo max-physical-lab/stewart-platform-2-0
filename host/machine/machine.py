@@ -169,7 +169,7 @@ class MachineView(Protocol):
 
 class AuxLink(Protocol):
     """The link surface the ESP32-C3 tunnel (host/machine/espaux.py, espota.py) reads: the AUX lines, the link's clock, log, lock and
-    command seq. The facade of RtMachine (host/rtclient/machine.py `_AuxLink`) is its one implementation."""
+    command seq. `DaemonAuxLink` (host/rtclient/auxlink.py) is its one implementation."""
 
     clock: Clock
     log: EventLog

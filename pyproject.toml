@@ -150,6 +150,7 @@ strict = [
     "host/link/__init__.py",
     "host/link/wireframe.py",
     "host/rtclient/__init__.py",
+    "host/rtclient/auxlink.py",
     "host/rtclient/env.py",
     "host/rtclient/protocol.py",
     "host/served/rtrun.py",
