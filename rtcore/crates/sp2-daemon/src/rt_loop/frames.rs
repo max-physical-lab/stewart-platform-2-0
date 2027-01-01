@@ -7,7 +7,8 @@ use sp2_core::wire::{DriveState, QOK_ALL};
 use crate::link_stats::LinkCounts;
 use crate::protocol::{TapeSample, TelemetrySnapshot, board_state_code, pack_drives};
 
-use super::{JitterStats, LinkFlags};
+use super::LinkFlags;
+use super::pace::JitterStats;
 
 /// When a tick ran, on the two clocks its frames carry.
 #[derive(Clone, Copy)]
