@@ -6,6 +6,7 @@ use std::mem;
 
 use sp2_core::AXES;
 use sp2_core::engine::{MAX_TRAJ_SAMPLES, TrajectoryStore};
+use sp2_core::machine::first_over_accel;
 
 use crate::client_out::ClientOut;
 use crate::protocol::IpcEvent;
@@ -125,6 +126,15 @@ pub(super) fn judge(out: &mut ClientOut, ch: &mut IpcChannels) -> bool {
     let ticks = store.ticks(ch.rate_hz);
     let slice = *next..ticks.min(*next + SLICE_TICKS);
     *next = slice.end;
+    if let Some((t, axis)) = first_over_accel(store, ch.rate_hz, slice.clone()) {
+        let id = staged.ipc_id();
+        ch.upload = Upload::None;
+        return refuse(
+            out,
+            id,
+            &format!("trajectory asks axis {axis} for more acceleration than it may at {t:.3} s"),
+        );
+    }
     if let Some((t, near)) = store.first_unreachable_tick(&ch.ik, ch.rate_hz, slice) {
         let id = staged.ipc_id();
         ch.upload = Upload::None;
@@ -291,5 +301,59 @@ mod tests {
         assert_eq!(told, [(11, true), (12, false), (21, false)]);
         let staged = b.staged.pop().unwrap();
         assert_eq!((staged.ipc_id(), staged.stored().unwrap().id()), (22, 2));
+    }
+}
+
+#[cfg(all(test, machine = "gimbal"))]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod gimbal_tests {
+    use rtrb::RingBuffer;
+    use sp2_core::machine::Kinematics;
+
+    use super::*;
+    use crate::client_out::OUT_QUEUE_BYTES;
+    use crate::ipc::quiet_channels;
+
+    /// A path whose acceleration an axis cannot follow is refused at the upload; a gentle one is staged.
+    #[test]
+    fn a_path_over_an_axis_acceleration_is_refused_at_the_upload() {
+        let path = |of| Path {
+            traj_id: 1,
+            dt: 0.01,
+            of,
+            recovery: false,
+        };
+        // speed up at `a` deg/s^2 for a quarter second, then shed it for another: every sample inside the travel
+        let run = |a: f64| -> Vec<[f64; AXES]> {
+            (0..=50)
+                .map(|k| {
+                    let t = 0.01 * f64::from(k);
+                    let s = if t <= 0.25 {
+                        0.5 * a * t * t
+                    } else {
+                        a * 0.0625 - 0.5 * a * (0.5 - t) * (0.5 - t)
+                    };
+                    [s, 0.0]
+                })
+                .collect()
+        };
+        for (a, staged_one) in [(100.0, true), (1400.0, false)] {
+            let mut ch = quiet_channels();
+            let (traj_tx, mut staged) = RingBuffer::new(1);
+            ch.traj_tx = traj_tx;
+            ch.ik = Kinematics::new([-170.0; AXES], [170.0; AXES]).expect("a travel");
+            let mut out = ClientOut::new(OUT_QUEUE_BYTES);
+            let poses = run(a);
+            assert!(take(&mut out, &mut ch, 1, path(poses.len()), 0, &poses));
+            while ch.upload.judging() {
+                assert!(judge(&mut out, &mut ch));
+            }
+            assert_eq!(staged.pop().is_ok(), staged_one, "{a} deg/s^2");
+            if !staged_one {
+                let mut wire = Vec::new();
+                out.pump(&mut wire).unwrap();
+                assert!(String::from_utf8_lossy(&wire).contains("more acceleration"));
+            }
+        }
     }
 }

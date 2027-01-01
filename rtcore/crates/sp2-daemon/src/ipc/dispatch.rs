@@ -527,7 +527,9 @@ mod gimbal_tests {
                 &mut StopWaiters::default(),
             ));
         };
-        said(r#"{"cmd":"resume_motion","id":7,"cone":{"home":[0,0],"pivot":[0,0],"cap_deg":5}}"#);
+        said(
+            r#"{"cmd":"resume_motion","id":7,"cone":{"home":[0,0,32.5],"pivot":[0,0,94.925],"cap_deg":21.2}}"#,
+        );
         assert!(serial_rx.pop().is_err());
         said(r#"{"cmd":"resume_motion","id":8}"#);
         assert!(matches!(

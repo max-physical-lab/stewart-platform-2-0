@@ -51,7 +51,10 @@ mod tests {
         }
         let short = r#"{"kind":"axes","axes":[{"min_deg":-170,"max_deg":170}]}"#;
         assert!(parse_rig_json(short).is_err());
-        let config: DaemonConfigFile = serde_json::from_str(r#"{"lash_deg":[0,0]}"#).unwrap();
+        let config: DaemonConfigFile = serde_json::from_str(
+            r#"{"addr":[1,2],"sign":[1,1],"turns":[0,0],"current":[800,800],"lash_deg":[0,0]}"#,
+        )
+        .unwrap();
         assert!(config.validate().unwrap_err().contains("no backlash model"));
     }
 }
