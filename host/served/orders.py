@@ -339,7 +339,7 @@ class Orders:
         base, z, cal = r.host.trim_target(), r.z_geom(), self._calibration()
         cur = None
         if base is not None or np.any(z):
-            cur = tuple(float(x) for x in ((np.zeros(6) if base is None else np.asarray(base, float)) + z))
+            cur = tuple(float(x) for x in ((np.zeros_like(z) if base is None else np.asarray(base, float)) + z))
         if self._zeros.late is None and same_zeros(cur, self._driven_by):
             # (what was not told is not what the daemon has: zeros that creep are told once they have crept a change)
             self._told_cal = cal

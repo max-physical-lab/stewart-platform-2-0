@@ -479,7 +479,7 @@ class RtMachine:
         """The Status of host/base/linkvocab.py: each drive's encoder read time and the STATUS's now and off in G474
         s, the legs qok does not set unknown (NaN t and q). #1327: t was this snapshot's time for every valid drive, so a silent drive's
         reads seemed to advance until the G474 gave up on it."""
-        valid = np.array([(snap.qok >> i) & 1 for i in range(6)], dtype=bool)
+        valid = np.array([(snap.qok >> i) & 1 for i in range(len(snap.q_read))], dtype=bool)
         t_a, q_a = np.where(valid, snap.t_read, np.nan), np.where(valid, snap.q_read, np.nan)
         st = snap.board_state or ("fault" if not snap.link_up else "off")
         fault = self.last_trip if snap.tripped else (self.board_fault if snap.link_up else self._lost_fault())
@@ -631,9 +631,11 @@ class RtMachine:
             self._ref_sent = ref
 
     def origin(self, turns: dict[int, int], origin: dict[str, Any] | None = None) -> None:
-        if not turns or any(not 0 <= i < wire.N or type(k) is not int or abs(k) > 500 for i, k in turns.items()):
+        if not turns or any(
+            not 0 <= i < len(self.calib.turns) or type(k) is not int or abs(k) > 500 for i, k in turns.items()
+        ):
             raise ValueError(f"origin: invalid turns {turns!r}")
-        new = replace(self.calib, turns=tuple(turns.get(i, self.calib.turns[i]) for i in range(wire.N)))
+        new = replace(self.calib, turns=tuple(turns.get(i, k) for i, k in enumerate(self.calib.turns)))
         # a lost reply can follow an applied ORIGIN, and the host's turns are written with it (host/rules/zeros.py)
         with self.turns_proof.writing():
             # the row the ORIGIN writes: the turns, the CRC the board is to
@@ -642,7 +644,9 @@ class RtMachine:
             self._require_client()
             self.log.add("origin", turns=dict(turns), cfg=new.config().crc, **(origin or {}))
             try:
-                text = self._call_rpc("origin", {"turns": [turns.get(i, wire.NO_TURN) for i in range(wire.N)]})
+                text = self._call_rpc(
+                    "origin", {"turns": [turns.get(i, wire.NO_TURN) for i in range(len(self.calib.turns))]}
+                )
             except ValueError as e:
                 # the G474's refusal: the zero did not move, and the log says so after the row above (the reply row)
                 self.log.add("reply", action="origin", ok=False, text=str(e))
@@ -693,10 +697,11 @@ class RtMachine:
         return True
 
     def config_ref(self, q_ref: dict[int, float]) -> None:
-        if not q_ref or any(not 0 <= i < wire.N for i in q_ref):
+        n = len(self.calib.turns)
+        if not q_ref or any(not 0 <= i < n for i in q_ref):
             raise ValueError(f"config q_ref: invalid {q_ref!r}")
         try:
-            self._call_rpc("config", {"cfg": _cfg_patch(self.calib, tuple(q_ref.get(i) for i in range(wire.N)))})
+            self._call_rpc("config", {"cfg": _cfg_patch(self.calib, tuple(q_ref.get(i) for i in range(n)))})
         finally:
             # that CONFIG names these legs once; the daemon's later ones name the keeper's reference again (`refresh_ref`)
             self._ref_sent = None
