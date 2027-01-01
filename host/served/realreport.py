@@ -18,15 +18,15 @@ if TYPE_CHECKING:
 
 
 def runner_of(machine: object, emulated: bool) -> dict:
-    """Which runner drives a session's machine (#1285, #1383): `runner` (rtcore | python).
-    For rtcore, the fields describe the daemon the machine launched with, not a later resolution:
+    """Which runner drives a session's machine (#1285, #1383): `runner` is always rtcore, the only one (#1303).
+    The fields describe the daemon the machine launched with, not a later resolution:
     `daemon` (the key, None when not known), `daemon_source` (env | cache | root), and `daemon_stale`
     (its fault and fix; None when current), and the launch record: `daemon_sha` (the checkout's commit then), `daemon_launch_key` (the key that
     commit needs, so the daemon's own key can be compared with it) and `daemon_sha256` (its bytes). `runner_why` is the reason the startup line logs.
     The machine's class is the truth."""
     found = machine.binary if isinstance(machine, RtMachine) else None
     return {
-        "runner": "python" if found is None else "rtcore",
+        "runner": "rtcore",
         "daemon": None if found is None else found.key,
         "daemon_source": None if found is None else found.source,
         "daemon_stale": None if found is None else found.stale,
