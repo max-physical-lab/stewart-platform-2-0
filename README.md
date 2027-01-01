@@ -79,7 +79,7 @@ npm run serve              # 本機 hub（emu）；啟動行印出網址，操�
 | `tests/` | pytest（Python）與 node test（JS）；守衛與規則測試也在這裡 | [`workflow.md`](docs/workflow.md)（測試與推送閘） |
 | `typings/` | 原生模組的型別 stub（mujoco 為生成物、coal 手寫），給 basedpyright 讀；內容約數萬行，不手改 | `typings/README.md` |
 | `docs/` | 文檔：架構、機構、力學、模擬、實機、坑、硬體、過程紀錄 | 本頁〈文檔〉 |
-| `.dependency-cruiser.cjs` | 代理頁（`agent.html`）的 import 規則：不得觸及 hwc 的 ui kit 與 `web/control/ui.js`（CLAUDE.md 鐵律 6） | [`architecture.md`](docs/architecture.md)（控制頁守衛）、`CLAUDE.md` |
+| `.dependency-cruiser.cjs` | 代理頁（`agent.html`）的 import 規則：不得觸及 hwc 的 ui kit 與 `hwc/web/control/ui.js`（CLAUDE.md 鐵律 6） | [`architecture.md`](docs/architecture.md)（控制頁守衛）、`CLAUDE.md` |
 | `.dependency-cruiser.control.cjs` | 控制頁的模組圖：`web/control` 無循環、視窗資料夾互不 import（`tools/lint.sh` 的 depcruise 步驟） | [`architecture.md`](docs/architecture.md)（控制頁守衛）、[`workflow.md`](docs/workflow.md)（推送閘） |
 | `.github/` | CI 設定：`workflows/`（每個 workflow 的觸發與排程寫在它自己的 `on:`）、`dependabot.yml`、`codemap.toml`（地圖的 zone） | [`workflow.md`](docs/workflow.md)、[`compute.md`](docs/compute.md) |
 | `.gitignore` | 不進版控的生成物與本地目錄（`cad/out/`、`web/assets/`、`.venv/`、`node_modules/`、`.pio/`） | [`workflow.md`](docs/workflow.md)（生成物） |

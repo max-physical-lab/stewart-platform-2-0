@@ -51,7 +51,7 @@ const off = (cam) => cam.node.classList.contains('off');
 
 test('frames are drawn as they arrive, split by Content-Length, even across chunk edges, and each decoded picture is closed', async () => {
   const h = hub();
-  const cam = liveCam({ decode });
+  const cam = liveCam({ size: [640, 480], decode });
   drawn.length = 0;
   closed.length = 0;
   cam.show(true);
@@ -76,7 +76,7 @@ test('frames are drawn as they arrive, split by Content-Length, even across chun
 
 test('no picture is shown before a frame has come, nor after the panel was shut and opened again', async () => {
   const h = hub();
-  const cam = liveCam({ decode });
+  const cam = liveCam({ size: [640, 480], decode });
   assert.ok(off(cam), 'built: nothing to show');
   cam.show(true);
   await tick();
@@ -96,7 +96,7 @@ test('a frame that was being decoded when the panel was shut is not drawn', asyn
   const h = hub();
   let release = null;
   const slow = () => new Promise((resolve) => { release = () => resolve({ close() {} }); });
-  const cam = liveCam({ decode: slow });
+  const cam = liveCam({ size: [640, 480], decode: slow });
   cam.show(true);
   await tick();
   drawn.length = 0;
@@ -111,7 +111,7 @@ test('a frame that was being decoded when the panel was shut is not drawn', asyn
 
 test('every frame re-arms the stall watch: a healthy stream is not cut after policy.camera.stall', async () => {
   const h = hub();
-  const cam = liveCam({ decode });
+  const cam = liveCam({ size: [640, 480], decode });
   cam.show(true);
   await tick();
   h.push(Uint8Array.from([...part([1]), ...part([2])]));
@@ -124,7 +124,7 @@ test('every frame re-arms the stall watch: a healthy stream is not cut after pol
 test('a stream that cannot be read is let go, not left holding a slot', async () => {
   for (const how of ['no Content-Length', 'decode fails', 'no header at all']) {
     const h = hub();
-    const cam = liveCam({ decode: how === 'decode fails' ? async () => { throw new Error('bad jpeg'); } : decode });
+    const cam = liveCam({ size: [640, 480], decode: how === 'decode fails' ? async () => { throw new Error('bad jpeg'); } : decode });
     cam.show(true);
     await tick();
     h.push(how === 'decode fails' ? part([1]) : how === 'no header at all' ? new Uint8Array(2048).fill(65) : enc.encode('--frame\r\nContent-Type: image/jpeg\r\n\r\n'));
@@ -136,7 +136,7 @@ test('a stream that cannot be read is let go, not left holding a slot', async ()
 
 test('shut: the stream is aborted (the proxy slot freed) and nothing is retried', async () => {
   const h = hub();
-  const cam = liveCam({ decode });
+  const cam = liveCam({ size: [640, 480], decode });
   cam.show(true);
   await tick();
   cam.show(false);
@@ -149,7 +149,7 @@ test('shut: the stream is aborted (the proxy slot freed) and nothing is retried'
 
 test('a refused stream says why, asks again after policy.camera.retry, and recovers', async () => {
   const h = hub({ stream: 503, camera: 'down' });
-  const cam = liveCam({ decode });
+  const cam = liveCam({ size: [640, 480], decode });
   cam.show(true);
   await tick();
   assert.equal(note(cam), 'Camera offline');
@@ -164,7 +164,7 @@ test('a refused stream says why, asks again after policy.camera.retry, and recov
 test('the words: offline when camd is down or the hub does not answer, busy when another tab holds the stream', async () => {
   for (const [camera, words] of [['dead', 'Camera offline'], ['ok', 'Camera open in another tab'], ['throw', 'Camera offline']]) {
     hub({ stream: 503, camera });
-    const cam = liveCam({ decode });
+    const cam = liveCam({ size: [640, 480], decode });
     cam.show(true);
     await tick();
     assert.equal(note(cam), words, camera);
@@ -174,7 +174,7 @@ test('the words: offline when camd is down or the hub does not answer, busy when
 test('a stream that ends, or sends no frame for policy.camera.stall, leaves the words, not the last frame', async () => {
   for (const how of ['end', 'stall']) {
     const h = hub();
-    const cam = liveCam({ decode });
+    const cam = liveCam({ size: [640, 480], decode });
     cam.show(true);
     await tick();
     h.push(part([9, 9]));
@@ -190,7 +190,7 @@ test('a stream that ends, or sends no frame for policy.camera.stall, leaves the 
 
 test('a failure of a stream that was shut and opened again does not touch the new one', async () => {
   const h = hub({ stream: 503, camera: 'down' });
-  const cam = liveCam({ decode });
+  const cam = liveCam({ size: [640, 480], decode });
   cam.show(true);
   cam.show(false);
   cam.show(true); // the first stream's refusal and status are still in flight
@@ -201,7 +201,7 @@ test('a failure of a stream that was shut and opened again does not touch the ne
 
 test('a failure after the panel was shut is not retried', async () => {
   const h = hub({ stream: 503, camera: 'down' });
-  const cam = liveCam({ decode });
+  const cam = liveCam({ size: [640, 480], decode });
   cam.show(true);
   cam.show(false); // shut while the stream and the status are asked
   await tick();
@@ -211,7 +211,7 @@ test('a failure after the panel was shut is not retried', async () => {
 
 test('a status that never answers does not end the retries', async () => {
   const h = hub({ stream: 503, camera: 'hang' });
-  const cam = liveCam({ decode });
+  const cam = liveCam({ size: [640, 480], decode });
   cam.show(true);
   await tick();
   assert.equal(note(cam), 'Connecting…');
@@ -223,7 +223,7 @@ test('a status that never answers does not end the retries', async () => {
 
 test('shut while the retry is waiting: the retry does not fire', async () => {
   const h = hub({ stream: 503, camera: 'down' });
-  const cam = liveCam({ decode });
+  const cam = liveCam({ size: [640, 480], decode });
   cam.show(true);
   await tick();
   assert.equal(h.timers.filter((t) => t.ms === policy.camera.retry && t.fn).length, 1, 'a retry is waiting');
@@ -236,7 +236,7 @@ test('a frame decoded for a stream that was shut and opened again is not drawn o
   const h = hub();
   const pending = [];
   const slow = (blob) => new Promise((resolve) => { const pic = { blob, close() {} }; pending.push(() => resolve(pic)); });
-  const cam = liveCam({ decode: slow });
+  const cam = liveCam({ size: [640, 480], decode: slow });
   cam.show(true);
   await tick();
   drawn.length = 0;
@@ -253,7 +253,7 @@ test('a frame decoded for a stream that was shut and opened again is not drawn o
 
 test('the frame is drawn at the canvas size, and the connecting note is gone once a frame is shown', async () => {
   const h = hub();
-  const cam = liveCam({ decode });
+  const cam = liveCam({ size: [640, 480], decode });
   cam.show(true);
   await tick();
   assert.equal(note(cam), 'Connecting…');
@@ -267,7 +267,7 @@ test('the frame is drawn at the canvas size, and the connecting note is gone onc
 
 test('show(true) again on a live stream asks for nothing and keeps the picture', async () => {
   const h = hub();
-  const cam = liveCam({ decode });
+  const cam = liveCam({ size: [640, 480], decode });
   cam.show(true);
   await tick();
   h.push(part([1]));
@@ -289,7 +289,7 @@ test('the status of an old failed stream, arriving late, does not touch the new 
     if (++streams === 1) return first(url, init); // the first ask is refused
     return { ok: true, status: 200, body: new ReadableStream({ start(c) { h.push = (b) => c.enqueue(b); init.signal.addEventListener('abort', () => c.error(new DOMException('aborted', 'AbortError'))); } }) };
   };
-  const cam = liveCam({ decode });
+  const cam = liveCam({ size: [640, 480], decode });
   cam.show(true);
   await tick(); // refused; its status is pending
   cam.show(false);
@@ -311,7 +311,7 @@ test('overlay draws the live ball sighting on the stacked overlay canvas and cle
     return new Proxy({}, { get: (_, k) => (...a) => ops.push([k, ...a]), set: () => true });
   };
   try {
-    const cam = liveCam({ decode });
+    const cam = liveCam({ size: [640, 480], decode });
     ops.length = 0;
     cam.overlay({ ok: true, pos: [12.3, -4.5], px: [640, 480], d_px: 40, cam_size: [1280, 960] });
     assert.ok(ops.some(([k]) => k === 'clearRect'));

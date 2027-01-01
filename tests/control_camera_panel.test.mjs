@@ -44,10 +44,11 @@ globalThis.fetch = async (url, init) => {
   return { ok: true, status: 200, body: new ReadableStream({ start(c) { init?.signal?.addEventListener('abort', () => c.error(new DOMException('aborted', 'AbortError'))); } }) };
 };
 const held = () => asked.length > 0 && signal && !signal.aborted;
+const CAMERA = { model: 'DECXIN', size: [640, 480] };
 
 test('a real machine shows the camera stream and builds no model view', () => {
   const a = app(), d = desk();
-  cameraPanel(d, a, 'real');
+  cameraPanel(d, a, 'real', CAMERA);
   assert.equal(a.passes.length, 0, 'no render pass of the scene on the real machine');
   assert.ok(d.added.body[0].classList.contains('livecam-box'));
   assert.deepEqual(asked, [], 'no slot taken before the panel is seen');
@@ -60,7 +61,7 @@ test('a real machine shows the camera stream and builds no model view', () => {
 test('the sim and the emulator show the model view', () => {
   for (const kind of ['sim', 'emu']) {
     const a = app(), d = desk();
-    cameraPanel(d, a, kind);
+    cameraPanel(d, a, kind, CAMERA);
     assert.equal(a.passes.length, 1, kind);
     assert.equal(d.added.body[0].tagName, 'CANVAS', kind);
   }
@@ -68,7 +69,7 @@ test('the sim and the emulator show the model view', () => {
 
 test('the real stream is held only while the panel is open and on screen', () => {
   const d = desk();
-  cameraPanel(d, app(), 'real');
+  cameraPanel(d, app(), 'real', CAMERA);
   asked.length = 0;
   seen.fn([{ isIntersecting: true }]);
   assert.ok(held());
@@ -96,7 +97,7 @@ test('the real stream is held only while the panel is open and on screen', () =>
 
 test('a line moved to another machine shows that machine\'s picture, and the old stream is freed at once', () => {
   const a = app(), d = desk();
-  const panel = cameraPanel(d, a, 'sim');
+  const panel = cameraPanel(d, a, 'sim', CAMERA);
   const box = document.createElement('div');
   box.append(d.added.body[0]);
   const model = box.firstChild;

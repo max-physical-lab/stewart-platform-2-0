@@ -36,15 +36,15 @@ host.server（一個行程擁有機器）──── /ws（hwc/1）· /api/* ·
 - **介面**
   - `web/control.html`（playground，使用者操作頁）：操作面板，不是控制器。經 `/ws` 送命令、畫主機回報的 frame。
   - `web/agent.html`（agent 頁）：純觀看，沒有互動元件；只經 `window.twin` 與 URL 操作，只問主機（`/api/place`、`/api/report`）。
-  - `web/script.html`（Routine 規劃頁，程式在 `web/control/script/`）：選生成器與參數、看主機編譯出的預覽與曲柄檢查、存檔、看該動作的 run；**只規劃、編譯、存檔與讀紀錄，不下令給機器**：執行在 control.html 的 Script 卡（選已存的 Routine、Run／Stop，沒有參數；顯示該動作編譯時的條件；`web/control/scriptcard.js`）；與 control.html 共用同一條線路與動詞列（`routines`、`runs`；皆免租約、不看電源），兩台 hub 的 run 另由 `/api/runs`（`host/tools/runsinfo.py`）列出、跨 hub 讀取（`web/control/script/hubdata.js`），頁面不跑 IK。
-  - `web/replay.html`：回放 hwc.run/1 錄製檔（`host/served/tape_export.py` 匯出；實機與 emu 的錄製為 `host/served/realrecord.py`，先寫 sp2.tape/1（MCAP）再匯出）。control.html 的 Recorder 不再嵌它：Play 是頁內回放（「4D 影片」，`web/control/playback/`）。主機把 run 的 hwc.run/1 文件組成與即時 frame 同信封的 frames（`host/served/playframe.py`，`GET /api/runs/{name}/frames`，CLI `runs frames NAME [--t T] [--t0 A --t1 B] [--full]`：預設只印每幀的時間與命令／量測姿態，`--full` 印與頁面同一份的整幀），頁面的 hwc 播放器依時間走，每個 frame 交給 bus 的 view 步驟（`kin` 板、`ball`、`readouts` 讀數與時間圖：與即時 frame 同一條管線，只換來源；電源、租約、gate 仍跟即時 host）；播放中 `gate` 的 `playback` 事實鎖住所有指令，只留 stop 與 `data` 列（`routines.*`、`runs.*`），在 `web/control/gate/gate.js` 一處決定。run 只由同種機器的 hub 播（SIM 播 emu、REAL 播 real，主機拒絕另一種，`wrong_kind`）。`/replay.html` 保留僅供它獨有的用途：`?vs=` 比較、evals 試驗、legs-run、離線檔。
+  - `web/script.html`（Routine 規劃頁，程式在 `web/control/script/`）：選生成器與參數、看主機編譯出的預覽與曲柄檢查、存檔、看該動作的 run；**只規劃、編譯、存檔與讀紀錄，不下令給機器**：執行在 control.html 的 Script 卡（選已存的 Routine、Run／Stop，沒有參數；顯示該動作編譯時的條件；`hwc/web/control/scriptcard.js`）；與 control.html 共用同一條線路與動詞列（`routines`、`runs`；皆免租約、不看電源），兩台 hub 的 run 另由 `/api/runs`（`host/tools/runsinfo.py`）列出、跨 hub 讀取（`hwc/web/control/script/hubdata.js`），頁面不跑 IK。
+  - `web/replay.html`：回放 hwc.run/1 錄製檔（`host/served/tape_export.py` 匯出；實機與 emu 的錄製為 `host/served/realrecord.py`，先寫 sp2.tape/1（MCAP）再匯出）。control.html 的 Recorder 不再嵌它：Play 是頁內回放（「4D 影片」，`hwc/web/control/playback/`）。主機把 run 的 hwc.run/1 文件組成與即時 frame 同信封的 frames（`host/served/playframe.py`，`GET /api/runs/{name}/frames`，CLI `runs frames NAME [--t T] [--t0 A --t1 B] [--full]`：預設只印每幀的時間與命令／量測姿態，`--full` 印與頁面同一份的整幀），頁面的 hwc 播放器依時間走，每個 frame 交給 bus 的 view 步驟（`kin` 板、`ball`、`readouts` 讀數與時間圖：與即時 frame 同一條管線，只換來源；電源、租約、gate 仍跟即時 host）；播放中 `gate` 的 `playback` 事實鎖住所有指令，只留 stop 與 `data` 列（`routines.*`、`runs.*`），在 `hwc/web/control/gate/gate.js` 一處決定。run 只由同種機器的 hub 播（SIM 播 emu、REAL 播 real，主機拒絕另一種，`wrong_kind`）。`/replay.html` 保留僅供它獨有的用途：`?vs=` 比較、evals 試驗、legs-run、離線檔。
   - `host.client`（`host/client/`）：腳本與代理的同步 API 與 CLI，就是一個頁面的客戶端，沒有旁路。`python -m host.client verbs` 列出這個 hub 接受的動詞。
-  - 控制頁的控件由 hwc 的 ui kit 建（`hwc/web/ui/`：el、button、toggle、seg、slider、table、meter、format；`web/control/ui.js` 轉出它，另加 tag／settled／shut 與 band 滑桿）；不手寫按鈕、輸入、選項、可點節點、控件的 `role`／`tabindex`，也不自己寫 `disabled`、`aria-disabled` 或 `pointer-events: none` 來鎖（鎖走 gate 的 `bindLock`）。計時常數進 `policy.js`，動態樣式走 `style.js` 的 `setVar`，指令走 `cmd.run`（慣例，審查時看，沒有掃描）。
+  - 控制頁的控件由 hwc 的 ui kit 建（`hwc/web/ui/`：el、button、toggle、seg、slider、table、meter、format；`hwc/web/control/ui.js` 轉出它，另加 tag／settled／shut 與 band 滑桿）；不手寫按鈕、輸入、選項、可點節點、控件的 `role`／`tabindex`，也不自己寫 `disabled`、`aria-disabled` 或 `pointer-events: none` 來鎖（鎖走 gate 的 `bindLock`）。計時常數進 `policy.js`，動態樣式走 `style.js` 的 `setVar`，指令走 `cmd.run`（慣例，審查時看，沒有掃描）。
   - 瀏覽器模組（three.js viewer、FK、服務骨架、run 格式、軌道相機）在 hw-console（uv 套件 `hwc`，hw-console repo 的 `hwc/web/`，importmap `hwc/`）；本 repo 只留 Stewart 專屬部分。
 - **主機 `host.server`**（`host/server.py`）
   - 唯一控制器。行程擁有機器；頁面與腳本都是它的 `/ws` 客戶端，所有人看同一份 frame；lease（`hwc.serve.lease`）決定誰能下指令。指令分類見 `host/session/policy.py`。
   - 動詞：`host/contract/verbtable.py` 是唯一的表（一列一動詞）；`host/contract/verbs.py` 由它派生 policy、型別、`hello.verbs`、允許與界線檢查。
-  - 頁面閘門（`web/control/gate/gate.js`）只讀 `hello.verbs` 的列欄位：`lease`、`pausedOk`、`stop`（主機的停止列）、`power`（`any`／`on`／`off`／`off-or-stopped`／`on-or-stopped`；未知的需求鎖住，fail closed）。順序同主機：link → lease → pause → 機器狀態；停止（列的 `stop`）永不鎖（DV8：E-stop 永不停用）。修正後的行為：page 已知 link 斷線時在原處拒絕（「not connected to the host: not sent」，不排隊）；否則送出。成功由 frame 確認（`power.stop`：power 狀態非 on／enabling；`stopScript`：無腳本且無 `certifying`；取消中的認證在 worker 返回前仍見 `certifying`，此時等待延長至 `planning`）。只有 ask 等待（2 s）內既無 frame 也無回應，才在獨立的 `role=alert` 節點顯示「sent — no answer from the host」（靜默的死 socket 只能如此偵測）；之後 frame 顯示已停止即清除。`tests/control_gate_table.test.mjs` 由這些欄位派生期望，漂移測試確保閘門不讀未發布的欄位；`power` 由 `tests/test_gate_rows.py` 對主機 handler 探測。
+  - 頁面閘門（`hwc/web/control/gate/gate.js`）只讀 `hello.verbs` 的列欄位：`lease`、`pausedOk`、`stop`（主機的停止列）、`power`（`any`／`on`／`off`／`off-or-stopped`／`on-or-stopped`；未知的需求鎖住，fail closed）。順序同主機：link → lease → pause → 機器狀態；停止（列的 `stop`）永不鎖（DV8：E-stop 永不停用）。修正後的行為：page 已知 link 斷線時在原處拒絕（「not connected to the host: not sent」，不排隊）；否則送出。成功由 frame 確認（`power.stop`：power 狀態非 on／enabling；`stopScript`：無腳本且無 `certifying`；取消中的認證在 worker 返回前仍見 `certifying`，此時等待延長至 `planning`）。只有 ask 等待（2 s）內既無 frame 也無回應，才在獨立的 `role=alert` 節點顯示「sent — no answer from the host」（靜默的死 socket 只能如此偵測）；之後 frame 顯示已停止即清除。`tests/control_gate_table.test.mjs` 由這些欄位派生期望，漂移測試確保閘門不讀未發布的欄位；`power` 由 `tests/test_gate_rows.py` 對主機 handler 探測。
   - 模式：`host/contract/modereg.py` 是唯一註冊表（hello 發布，頁面讀）；實作在 `host/session/host.py`（Hold／Follow、`Host`）、`host/session/modes.py`（Balance）、`host/rules/plan.py`（Move 規劃）、`host/session/scenarios.py`。
   - 安全：`host/safety/guard.py`（目標先在運動空間內認證才執行；串流的牆由 `host/safety/wallgate.py` 的執行緒算（本行程唯一的 collider 的一條 lane，不佔 GIL））、`host/safety/certify.py`（運動空間外的脫困路徑，在 `host/safety/planner.py` 的規劃執行緒認證（同一個 collider 的另一條 lane））、`host/safety/powerrules.py`（電源規則，三種機器共用）、`host/safety/accel.py`（實機加速度界）、`host/safety/admission.py`（一個運動請求的判定：腳本的運動空間與 k、move 的加速度；served 與行程內模擬共用，見〈行程內的同一台機器〉）。
   - 校正：`host/cal/calstore.py` 是校正檔唯一寫入者；`host/cal/calib.py` 讀；`host/session/machsel.py` 的閘門沒有合法校正檔就拒絕啟動 real。
@@ -112,8 +112,8 @@ IK 只在主機（`space/ik.py`、`space/tracked_platform.py`）。頁面畫機�
 
 - `/api/place` 的分支追蹤無狀態：請求帶 `from`（頁面上一個答案），主機 `Platform.restore` 到那裡再走；沒有 `from` 就從零位。主機不存每頁狀態，重啟不丟。每個答案都驗閉合。
 - ws 契約是 hw-console 的 `hwc/schema/wire.schema.json`：hello 必備 `proto robot robot_hash rate joints q_home scene mode modes …`；frame 必備 `t w q base.pose mode paused k rt`。本機的 `host{}`／`sim{}` 原樣在旁邊。`host/rules/robotjson.py` 把 rig.json 讀成 hwc.robot/1。
-- **控制頁的 ghost**（`web/control/target.js`）：拖 Target 滑桿時，頂板與頂座由姿態直接擺（`web/shared/kin/placement.js` `bolted`，不需 IK），在輸入的同一個 animation frame 畫出；腿等主機的 `/api/place`。目標與判定狀態的完整規則寫在 `target.js` 檔頭，由 `tests/control_target.test.mjs`（3000 個隨機事件序列）守住。
-- **牆是可達性的充分保證**（`web/control/wall.js`）：主機的 ranges（`space/project.py` FAST 牆）認證每軸的整段區間，所以只差一軸、落在新鮮區間內的姿態一定可行。不涵蓋的情形（兩軸以上離牆、沒牆、adopted 的目標、Home）交給主機回答。
+- **控制頁的 ghost**（`hwc/web/control/target.js`）：拖 Target 滑桿時，頂板與頂座由姿態直接擺（`web/shared/kin/placement.js` `bolted`，不需 IK），在輸入的同一個 animation frame 畫出；腿等主機的 `/api/place`。目標與判定狀態的完整規則寫在 `target.js` 檔頭，由 `tests/control_target.test.mjs`（3000 個隨機事件序列）守住。
+- **牆是可達性的充分保證**（`hwc/web/control/wall.js`）：主機的 ranges（`space/project.py` FAST 牆）認證每軸的整段區間，所以只差一軸、落在新鮮區間內的姿態一定可行。不涵蓋的情形（兩軸以上離牆、沒牆、adopted 的目標、Home）交給主機回答。
 
 ## 頁面的幾何問題（`host/tools/inspect.py`，Python 回答）
 
@@ -188,23 +188,23 @@ agent 頁（`web/agent.html`）**畫面純觀看，沒有任何 UI 互動**，�
 
 ## 使用者操作頁（control.html）
 
-頁面是操作面板，不是控制器：唯一的控制器是主機 hub（`host/server.py`；800 Hz 即時迴圈在 `sp2-daemon`）。頁面經 `/ws` 送命令、畫主機回報的 frame；協議見 `host/served/realframe.py` 與 `host/session/hostframe.py` 檔頭，`readiness` 廣播在 `host/served/readypush.py`。所有頁面看同一台機器；命令的回覆（`refused`、`planned`）只回發命令的頁，錯誤、`trial`、`recorded` 每頁都收到。斷線重撥見 `web/control/link.js`。
+頁面是操作面板，不是控制器：唯一的控制器是主機 hub（`host/server.py`；800 Hz 即時迴圈在 `sp2-daemon`）。頁面經 `/ws` 送命令、畫主機回報的 frame；協議見 `host/served/realframe.py` 與 `host/session/hostframe.py` 檔頭，`readiness` 廣播在 `host/served/readypush.py`。所有頁面看同一台機器；命令的回覆（`refused`、`planned`）只回發命令的頁，錯誤、`trial`、`recorded` 每頁都收到。斷線重撥見 `hwc/web/control/link.js`。
 
 ### 每個職責一個擁有者
 
 | 職責 | 擁有者（檔） | 唯一做的事 |
 |---|---|---|
-| 送出 | `web/control/proto/cmd.js`（`cmd.run`） | 唯一的送出路徑。訊息由 verb row 建（`verbmsg.js`，args／bounds／defaults）；建不出或值越界就是本地拒絕，形狀同主機的 refusal |
-| 進行中 | `web/control/proto/inflight.js`（表在 `web/control/proto/confirm.js`） | 每個命令 `asking → shown｜refused｜timeout`；同一命令同值不重送 |
-| 閘門 | `web/control/gate/gate.js`（控件綁定 `web/control/gate/bind.js`） | `why(key)`：link、lease、power、paused、readiness、verb 列是否存在；鎖定理由只從這裡來 |
+| 送出 | `hwc/web/control/proto/cmd.js`（`cmd.run`） | 唯一的送出路徑。訊息由 verb row 建（`verbmsg.js`，args／bounds／defaults）；建不出或值越界就是本地拒絕，形狀同主機的 refusal |
+| 進行中 | `hwc/web/control/proto/inflight.js`（表在 `hwc/web/control/proto/confirm.js`） | 每個命令 `asking → shown｜refused｜timeout`；同一命令同值不重送 |
+| 閘門 | `hwc/web/control/gate/gate.js`（控件綁定 `hwc/web/control/gate/bind.js`） | `why(key)`：link、lease、power、paused、readiness、verb 列是否存在；鎖定理由只從這裡來 |
 | 通知 | `notice/`（`index.js` 列五形式；`role.js` 是唯一寫回饋 live region（role `status`／`alert`、aria-live）的地方；其餘靜態 role（`dialog`、`group`、`img`）由各模組設定，不是回饋） | 所有回饋的政策（見〈通知〉） |
-| 視窗 | `web/control/window/registry.js`（宣告）、`web/control/window/defineWindow.js`（契約、`route`）、`web/control/window/card.js`（卡片骨架） | 視窗只宣告一次；拒絕路由、bus、版面都由 registry 衍生 |
-| 頁面狀態 | `web/control/state/pageState.js`（store）、`web/control/state/modeController.js`、`web/control/state/targetController.js` | 跨窗口共享的值只在 store；模式與目標的副作用各有一個 owner |
+| 視窗 | `hwc/web/control/window/registry.js`（宣告）、`hwc/web/control/window/defineWindow.js`（契約、`route`）、`hwc/web/control/window/card.js`（卡片骨架） | 視窗只宣告一次；拒絕路由、bus、版面都由 registry 衍生 |
+| 頁面狀態 | `hwc/web/control/state/pageState.js`（store）、`hwc/web/control/state/modeController.js`、`hwc/web/control/state/targetController.js` | 跨窗口共享的值只在 store；模式與目標的副作用各有一個 owner |
 | 時間 | `policy.js` | 時間常數一張表；計時器呼叫只在 `policy.js`（`after`／`every`） |
-| 樣式 | `style.js`（`setVar`，唯一的 inline 寫入）、`web/look/geometry.css` | 動態值走 custom property；狀態走 class 或 hidden |
+| 樣式 | `style.js`（`setVar`，唯一的 inline 寫入）、`hwc/web/look/geometry.css` | 動態值走 custom property；狀態走 class 或 hidden |
 | 組裝 | `main.js`（9 行）→ `start.js` → `page.js` `build()` | `build()` 接線各窗口；只留 late-bound 的 handle（`ALLOW_BUILD`，見〈守衛〉） |
 
-控件本身由 hwc 的 ui kit 建（見上〈系統結構〉）；`web/control/ui.js` 轉出並加 `tag`：經它綁定的控件帶 `data-verb`、`data-widget`，調色盤靠它找控件。
+控件本身由 hwc 的 ui kit 建（見上〈系統結構〉）；`hwc/web/control/ui.js` 轉出並加 `tag`：經它綁定的控件帶 `data-verb`、`data-widget`，調色盤靠它找控件。
 
 ### 機器狀態：主機、CLI、頁面
 
@@ -265,7 +265,7 @@ host 回應
 
 ### 拒絕路由
 
-- **擁有者**：`route(re, action, widget)`（`web/control/window/defineWindow.js`）先比 widget 前綴（`power.reboot` 屬 `power.`），再比 `type.action`，再比 `type`；宣告在 `web/control/window/registry.js` 的 `owns`。
+- **擁有者**：`route(re, action, widget)`（`hwc/web/control/window/defineWindow.js`）先比 widget 前綴（`power.reboot` 屬 `power.`），再比 `type.action`，再比 `type`；宣告在 `hwc/web/control/window/registry.js` 的 `owns`。
 - **顯示**（`refusals.js`）：擁有者的 `refused(text)` 把字句放在它的卡片 note（tone bad，即 role=alert）；擁有者不在桌面上、或無擁有者，字句同時進 Now 面板的 alarm（assertive）。擁有者也會記下，它之後出現時仍在。
 - **模式被拒**：只在 Now 說一次（`consoleRefusal`）；頂列只保留模式鎖的狀態（polite）。
 - **串流被拒**：下一幀再判（頁面已離開 Stream，或剛有模式被拒，就不說）；沒有幀（暫停中）則 `policy.refusals.late`（300 ms）後判。
@@ -273,7 +273,7 @@ host 回應
 ### Stop 與 E-stop
 
 - **主機入口（E-stop 的呼叫路徑，頁面 → 主機）**：停止列送 `{type: power, action: stop}`，動詞列是 `host/contract/verbtable.py` 的 `_power("stop", …, stop=True)`（`stopScript` 另列，停腳本）。路徑：`host.server` 的 ws → `RealLive.command`（`host/served/reallive.py`；準入在 `host/served/stopadmission.py`，Stop 走兩條路：經 `StopAdmission.submit_stop` 入列 `StopQueue.submit` 立即執行；同一則也放進 inbox，只為丟掉排在它前面的驅動命令，命令執行緒見到 `_stopped_here` 的記號就跳過，不執行第二次）→ `real-stop` 執行緒（`host/served/realstops.py` `StopQueue._loop`）→ `StopAdmission.run_stop` → `RealLive.run_command` → `host/served/realcmd.py` 的 `REAL_HANDLERS["power"]` → **`host/session/powerverb.py` `power`** → `_platform_stop` → `Session.drive_power("stop")`（`host/served/realsession.py`）→ `RtMachine.power`（`host/rtclient/machine.py`）→ IPC（`rtcore/crates/sp2-daemon/src/ipc.rs`）→ daemon。安全性質：`_platform_stop` 先通知機器、才取任何鎖（`drive_power` 對 stop 不做 powerrules 檢查，Stop 不被拒）；之後的 hold（`hold_locked`）在 runner 鎖下、最多等 `STOP_WAIT_S`，拿不到鎖就交給 `platform-stop-hold` 執行緒，且 Stop 的 token 保留到 hold 套用完畢才歸還。曲柄平台的 Stop 走同一檔的 `_stop_state`（`crank-stop-state` 執行緒）。
-- **永不鎖**：停止列（主機 verb row 的 `stop: true`）不因 link、lease、狀態、暫停而鎖（`web/control/gate/gate.js` 的 `STOP_ROW`；`tests/control_gate_table.test.mjs` 釘住每一列）。只有 link 已知斷線時在本地拒絕，否則照送。
+- **永不鎖**：停止列（主機 verb row 的 `stop: true`）不因 link、lease、狀態、暫停而鎖（`hwc/web/control/gate/gate.js` 的 `STOP_ROW`；`tests/control_gate_table.test.mjs` 釘住每一列）。只有 link 已知斷線時在本地拒絕，否則照送。
 - **連按**：同一個 Stop 在 `policy.inflight.stopRepeat`（250 ms）內重按，視為同一次按壓，不重送。
 - **未回應的 cue**：超過 ask 等待仍沒有答覆，電源窗的 cue 區出現一條 sticky、assertive 的字句（`stopcue.js`；字句「sent — no answer from the host」）。主機拒絕或沒送出，也留下原因。
 - **清除**：只有「已顯示」的答覆清除 cue：幀顯示機器已停（`STOPPED_STATES`：off、stopped、fault），或遲到的已顯示幀（`inflight.frame`）。re-press 不清，模式切換不碰 cue（cue 不屬於任何卡）。
@@ -290,7 +290,7 @@ host 回應
 - 拖與轉在手放開（或 1 s 沒有串流）時結束，沒有常駐的負載，所以沒有「End loads」。
 - 工具與模式不混用：Drag、Disturb 指工具；Move、Stream、Script、Balance 指模式與它的指令。
 
-### 通知（五形式，`web/control/notice/`）
+### 通知（五形式，`hwc/web/control/notice/`）
 
 | 形式 | 檔 | 用途 | 播報 |
 |---|---|---|---|
@@ -305,16 +305,16 @@ host 回應
 
 ### 窗口與版面
 
-- **桌面**：卡片與面板都是可移動的視窗，右上握把拖曳，Shift 吸附。版面由 `web/control/window/registry.js` 的 `layout`（欄、尺寸、最小尺寸、收縮順序）排出（`web/control/win/desk.js`、`web/control/win/geometry.js`、`plan.js` 只排欄位），使用者動過就記住（localStorage）；Reset layout 回計畫。≤ 640 px 或高 ≤ 520 px 為手機（`web/control/win/phone.js`），以分組的 sheet 呈現。
+- **桌面**：卡片與面板都是可移動的視窗，右上握把拖曳，Shift 吸附。版面由 `hwc/web/control/window/registry.js` 的 `layout`（欄、尺寸、最小尺寸、收縮順序）排出（`hwc/web/control/win/desk.js`、`hwc/web/control/win/geometry.js`、`plan.js` 只排欄位），使用者動過就記住（localStorage）；Reset layout 回計畫。≤ 640 px 或高 ≤ 520 px 為手機（`hwc/web/control/win/phone.js`），以分組的 sheet 呈現。
 - **元件三類**（`hwc/web/look/kinds.css` 在 hw-console 的 hwc 套件內）：控制（淺色卡：Power、Pose control（含 Script）、Disturb、Pitcher、Legs）、觀測（深色儀表：Now、Pose · Cranks、Drives、Tracking、Ball、Camera）、系統（頂列、Show、視角方塊、零件卡）。
 
 ### 其餘行為（主機事實，細節在各檔）
 
 - **啟動條**（`loader.js`、`startup.js`）：只依真實訊號前進（頁面程式 → 資產下載 → 解析 GLB → 建場景 → 主機 session 的 `warming` 進度 → 第一幀）。
 - **機台**：實體 = 機器回報的位置（模擬時 `base.pose` 與 `q` 真值；實機是編碼器 FK 與 `host.joints`），半透明 ghost = 目標（`ghost.js`）。同剛體零件合併成一個 mesh。
-- **時間圖表**（`web/control/chart/timechart.js`）：Pose、Cranks、Drives、Tracking、Ball 共用同一份歷史、同一時鐘與時間窗（WINDOW 滑桿，1–60 s，`policy.chart`）。
-- **倍速**（頂部 SIM）：模擬時間 ÷ 真實時間，log2 滑桿到 `hello.sim.kMax`；超過這台電腦的 `rtMax` 只標示、不擋（`web/control/console/rate.js`；`host/emu/emutime.py`、`host/emu/emuworld.py`）。
-- **Now／Pose · Cranks**：Now 是一個字加一圈，顏色依狀態類別（`web/control/gate/powerstate.js` 的 `stateOf`；`page.js` 與 `web/control/proto/confirm.js` 引用）。Pose 是相對 home 的六軸；Cranks 是六腿曲柄角（`host.q` 實際、`host.qTarget` 指令），極限來自 `hello.crank`，JS 不寫死。
+- **時間圖表**（`hwc/web/control/chart/timechart.js`）：Pose、Cranks、Drives、Tracking、Ball 共用同一份歷史、同一時鐘與時間窗（WINDOW 滑桿，1–60 s，`policy.chart`）。
+- **倍速**（頂部 SIM）：模擬時間 ÷ 真實時間，log2 滑桿到 `hello.sim.kMax`；超過這台電腦的 `rtMax` 只標示、不擋（`hwc/web/control/console/rate.js`；`host/emu/emutime.py`、`host/emu/emuworld.py`）。
+- **Now／Pose · Cranks**：Now 是一個字加一圈，顏色依狀態類別（`hwc/web/control/gate/powerstate.js` 的 `stateOf`；`page.js` 與 `hwc/web/control/proto/confirm.js` 引用）。Pose 是相對 home 的六軸；Cranks 是六腿曲柄角（`host.q` 實際、`host.qTarget` 指令），極限來自 `hello.crank`，JS 不寫死。
 - **電源**（`power.js`，Power 視窗，每個模式都在）：冷開機（躺在擋塊上）→ Enable（就地致能）→ 主機以量到的姿態 Hold → 再選模式；Release（靜止時才收）、Stop（E-stop：F7 煞住保持）、Clear。按鈕依韌體狀態啟用（`host/safety/powerrules.py`），每腿一個狀態標，故障訊息照 `host.power.fault`。
 - **模式**（頂部列；Auto = Balance ┆ Manual = Script、Move、Stream）。只有一個 home（`hello.home`）。**換模式本身不動機器**：Balance、Script 先由主機認證並規劃回 home；Stream、Move 不送目標，滑桿採用主機的 `host.target`（`sync.js`）。
   - **Script**：選主機的腳本，Run 後主機 min-jerk 回 home 再照軌跡串流；Stop 停在原處。
