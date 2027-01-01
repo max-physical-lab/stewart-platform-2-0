@@ -9,13 +9,6 @@
  * step over one byte is a function of the state and the byte alone: stuff bits it adds, state after. The CRC's step over a byte is the
  * textbook one (the register's top 8 bits against the byte, through a table of the remainder). firmware/g474/test/ut_canbits.c checks both against
  * the bit-at-a-time definition for every length and a wide spread of ids and data. */
-static uint8_t stuff_t[8][256]; /* [state][byte]: stuff bits added << 3 | state after */
-static uint16_t crc_t[256];
-/* secs_t[n] = n / FW_CAN_RATE, the same division a frame's wire time was (fw_send.c fw_tx, fw_reads.c rx_start), done once per n here: on the
- * G474 a soft-double divide is ~650 cycles and a frame paid it twice or more. No classic frame is 256 bits long: fw_bits_secs divides for any count past the table */
-static double secs_t[256];
-static int ready;
-
 static unsigned bit_step(unsigned st, unsigned b, unsigned *added) { /* one bit through the stuffer */
     unsigned last = st >> 2, run = (st & 3U) + 1U;
     if (b == last) run++;
@@ -27,6 +20,18 @@ static unsigned bit_step(unsigned st, unsigned b, unsigned *added) { /* one bit 
     }
     return last << 2 | (run - 1U);
 }
+
+#if FW_CANBITS_CONST
+#include "fw_canbits_tables.h"
+static const int ready = 1;
+void fw_can_bits_init(void) {}
+#else
+static uint8_t stuff_t[8][256]; /* [state][byte]: stuff bits added << 3 | state after */
+static uint16_t crc_t[256];
+/* secs_t[n] = n / FW_CAN_RATE, the same division a frame's wire time was (fw_send.c fw_tx, fw_reads.c rx_start), done once per n here: on the
+ * G474 a soft-double divide is ~650 cycles and a frame paid it twice or more. No classic frame is 256 bits long: fw_bits_secs divides for any count past the table */
+static double secs_t[256];
+static int ready;
 
 void fw_can_bits_init(void) {
     for (unsigned st = 0; st < 8; st++)
@@ -47,6 +52,7 @@ void fw_can_bits_init(void) {
     for (unsigned n = 0; n < 256; n++) secs_t[n] = (double)n / FW_CAN_RATE;
     ready = 1;
 }
+#endif
 
 double fw_bits_secs(unsigned nb) {
     if (!ready) fw_can_bits_init();

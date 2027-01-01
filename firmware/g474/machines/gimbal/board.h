@@ -9,11 +9,11 @@
 
 /* ---- clocks: canable2-fw uses no crystal. HSI16 -> PLL -> 170 MHz, the FDCAN from PCLK1 ----
  * CAN tolerance at 500 kbit/s. HSI16 (DS12589 table "HSI16 oscillator characteristics"): 15.88..16.08 MHz at 30 degC
- * (-0.75/+0.5 %), drift -1/+1 % over 0..85 degC, so -1.75/+1.5 % at worst. With 20 quanta a bit (prescaler 17), sample
- * point 0.70 (seg1 13, seg2 6) and SJW 4 (fw_bittime.c), each node may be off by min(SJW/(20 NBT), seg2/(2 (13 NBT - seg2)))
- * = min(1.00 %, 1.18 %), so two nodes may differ by 2.0 %: the board's 1.75 % fits, beside a drive within 0.25 %. At the
- * Stewart's 0.80 sample point (seg2 4) the limit is 1.56 % and it does not fit. The drives' own clock and bit timing are not
- * measured; the adapter has driven these drives at 500 kbit/s from this clock, at room temperature only */
+ * (-0.75/+0.5 %), over 0..85 degC -1/+1 % more and over the supply 0.1 % more: -1.85/+1.6 % at worst; beside a drive within
+ * 0.25 % (assumed, not measured) two nodes are 2.10 % apart. 20 quanta a bit (prescaler 17), sample point 0.60 (seg1 11,
+ * seg2 8), SJW 6. A node may be off by min(SJW/(20 NBT), min(PS1, PS2)/(2 (13 NBT - PS2))): with 4 of seg1's quanta taken
+ * for the loop delay (PS1 7) that is min(1.50 %, 1.39 %), so two nodes 2.78 % apart are tolerated. canable2-fw runs other
+ * timing (prescaler 20, 14/2, SJW 1), so nothing about this one is proven by that firmware working */
 #define BOARD_HSE 0
 #define HSE_VALUE 8000000UL       /* unused (no crystal): the HAL's sources need the name */
 #define BOARD_PLL_M 4U            /* HSI16 / 4 = 4 MHz into the PLL */
@@ -22,7 +22,13 @@
 #define BOARD_SYSCLK_HZ 170000000UL
 #define BOARD_TICK_HZ 10000000UL
 #define BOARD_CAN_CLK_HZ BOARD_SYSCLK_HZ /* PCLK1 = SYSCLK */
-#define BOARD_CAN_SAMPLE 0.7
+#define BOARD_CAN_SAMPLE 0.6
+#define BOARD_CAN_SJW_MAX 6
+#define BOARD_FLASH_LATENCY FLASH_LATENCY_4 /* 170 MHz in range 1 boost (RM0440 Rev 3 and later) */
+#define BOARD_FLASH_PREFETCH 1              /* the code runs from flash */
+/* PB8 is BOOT0 and CAN RX: `flash.sh --lock-boot` makes the chip ignore the pin, and then an image that runs but never
+ * gets a USB host has no button to fall back on, so after this long without one it goes to the ROM's DFU by itself */
+#define BOARD_USB_DEADMAN_S 60
 
 /* ---- the one CAN bus: PB8 RX (also BOOT0) / PB9 TX; PA0 low = transceiver out of standby, PC13 high = its IO supply ---- */
 #define BOARD_DRIVE_CAN_LIST \
@@ -46,6 +52,7 @@
 #define BOARD_LED_PORT GPIOA
 #define BOARD_LED_PIN GPIO_PIN_15
 #define BOARD_LED_CLK_ENABLE() __HAL_RCC_GPIOA_CLK_ENABLE()
+#define BOARD_LED_ON GPIO_PIN_SET /* versions differ (PA15 may be active low, PA0 may be a LED, PC13 may go nowhere): nothing relies on it */
 
 #define BOARD_DRIVES_SWITCHED 0 /* the drives' supply is the host computer's to switch */
 

@@ -87,6 +87,7 @@ void hal_mpwr_set(void *ctx, bool on);
 
 /* USB (usb_cdc.c, usb_conf.c, usb_desc.c) */
 void hal_usb_init(void);
+bool hal_usb_up(void); /* a host has configured the device */
 bool hal_usb_write(void *ctx, const uint8_t *p, size_t n, bool droppable);
 size_t hal_usb_space(void); /* bytes the link's queue takes now */
 /* the wire's flight recorder (hal_trace.c): bench diagnosis, built only into the env drg_st10_trace (-DHAL_TRACE) */

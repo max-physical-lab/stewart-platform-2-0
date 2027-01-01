@@ -103,4 +103,5 @@
 #define FW_PROVE_LAG_OF(i) FW_PROVE_LAG
 #define FW_JUMP_TOL_OF(i) FW_JUMP_TOL
 
+#define FW_CANBITS_CONST 0 /* the frame-length tables (fw_canbits.c): in RAM, built at start */
 #endif

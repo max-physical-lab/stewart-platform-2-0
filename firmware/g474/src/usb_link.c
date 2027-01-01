@@ -141,6 +141,13 @@ static void watch_log(uint8_t c) {
     if (fw_word_feed(&log_w, c)) log_dump();
 }
 
+void dfu_enter(void) {
+    __HAL_RCC_PWR_CLK_ENABLE();
+    HAL_PWR_EnableBkUpAccess();
+    TAMP->BKP0R = DFU_MAGIC;
+    NVIC_SystemReset();
+}
+
 // DFU!: into the ROM's bootloader, only while the machine is off, faulted or booting (nothing is being moved)
 static void watch_dfu(uint8_t c) {
     static size_t at;
@@ -148,10 +155,7 @@ static void watch_dfu(uint8_t c) {
     if (at == sizeof DFU_WORD - 1) {
         at = 0;
         if (g_app.core.state == FW_OFF || g_app.core.state == FW_FAULT || g_app.core.state == FW_BOOTING) {
-            __HAL_RCC_PWR_CLK_ENABLE();
-            HAL_PWR_EnableBkUpAccess();
-            TAMP->BKP0R = DFU_MAGIC;
-            NVIC_SystemReset();
+            dfu_enter();
         }
     }
 }

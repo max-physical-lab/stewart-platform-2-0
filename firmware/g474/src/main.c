@@ -102,10 +102,15 @@ int main(void) {
             boot_ok = true;
             if (TAMP->BKP0R != 0) TAMP->BKP0R = 0;
         }
+#if BOARD_USB_DEADMAN_S
+        static bool usb_seen;
+        usb_seen = usb_seen || hal_usb_up();
+        if (!usb_seen && HAL_GetTick() - loop_t0 >= BOARD_USB_DEADMAN_S * 1000U) dfu_enter();
+#endif
         if (heartbeat != seen) { /* the timer interrupt has run since (the watchdog is fed by SysTick, systick_c) */
             seen = heartbeat;
             if ((seen & 0x3FU) == 0) { /* ~12 Hz: the LED blinks; steady when the machine is in fault */
-                if (g_app.core.state == FW_FAULT) HAL_GPIO_WritePin(BOARD_LED_PORT, BOARD_LED_PIN, GPIO_PIN_SET);
+                if (g_app.core.state == FW_FAULT) HAL_GPIO_WritePin(BOARD_LED_PORT, BOARD_LED_PIN, BOARD_LED_ON);
                 else HAL_GPIO_TogglePin(BOARD_LED_PORT, BOARD_LED_PIN);
             }
         }

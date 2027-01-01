@@ -23,6 +23,7 @@ uint32_t usb_lost; /* replies that did not fit, or went nowhere */
 static size_t used(void) { return (head - tail + sizeof ring) % sizeof ring; }
 
 static bool configured(void) { return h_usb.dev_state == USBD_STATE_CONFIGURED; }
+bool hal_usb_up(void) { return configured(); }
 
 static void kick(void) {
     if (busy || head == tail) return;

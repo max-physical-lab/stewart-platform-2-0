@@ -64,7 +64,16 @@ static void the_first_target_after_an_enable_is_held_to_the_acceleration_limit(d
     CHECK(fw_usb(&w.f, 0.01, q, 0.0, false) == taken);
 }
 
+static void bus_offs_while_the_transceiver_comes_up_are_no_fault(double since_boot, bool fault) {
+    uw_init(&w);
+    w.f.up_at = 100.0;
+    for (int k = 0; k < 3; k++) fw_bus_off(&w.f, 100.0 + since_boot + 0.1 * k, 0);
+    CHECK((w.f.state == FW_FAULT) == fault);
+}
+
 void ut_boards(void) {
+    bus_offs_while_the_transceiver_comes_up_are_no_fault(1.0, false);
+    bus_offs_while_the_transceiver_comes_up_are_no_fault(FW_BOOT_UP_S + 1.0, true);
     boards();
     config_current_and_turns();
     rest_speed_is_a_motor_speed();

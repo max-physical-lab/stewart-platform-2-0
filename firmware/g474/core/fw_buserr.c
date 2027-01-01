@@ -22,6 +22,9 @@ void fw_bus_off(fw_t *f, double now, int bus) {
     fw_txq_clear(b);
     b->free = b->quiet_until;
     FW_PROBE_FREE(bus, 0x106);
+#if !FW_SUPPLY_SWITCH
+    if (now < f->up_at + FW_BOOT_UP_S) return; /* the adapter's transceiver may come up seconds after power: not a fault */
+#endif
     for (int k = 0; k < BUS_OFF_MAX - 1; k++) b->bus_offs[k] = b->bus_offs[k + 1];
     b->bus_offs[BUS_OFF_MAX - 1] = (uint32_t)(now * 1e3);
     int recent = 0;

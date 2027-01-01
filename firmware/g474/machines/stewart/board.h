@@ -17,6 +17,10 @@
 #define BOARD_TICK_HZ 10000000UL  /* the time base TIM2 counts at (a divisor of SYSCLK) */
 #define BOARD_CAN_CLK_HZ HSE_VALUE /* the FDCAN kernel clock */
 #define BOARD_CAN_SAMPLE 0.8       /* as the bench's TWAI_TIMING_CONFIG_500KBITS */
+#define BOARD_CAN_SJW_MAX 4
+#define BOARD_FLASH_LATENCY FLASH_LATENCY_8
+#define BOARD_FLASH_PREFETCH 0
+#define BOARD_USB_DEADMAN_S 0      /* (PB8 is BOOT0 and no drive CAN pin: the jumper is the way back) */
 #define BOARD_CAN_ON_PINS          /* output pins that switch the transceivers on, X(port, pin, level): none */
 
 /* ---- the three FDCANs (one VP230 each): X(instance, rx port, rx pin, tx port, tx pin, AF) ----
@@ -62,6 +66,7 @@
 #define BOARD_LED_PORT GPIOC
 #define BOARD_LED_PIN GPIO_PIN_0
 #define BOARD_LED_CLK_ENABLE() __HAL_RCC_GPIOC_CLK_ENABLE()
+#define BOARD_LED_ON GPIO_PIN_SET
 
 /* ---- the cooling fan (firmware/g474/core/fw_fan.c, firmware/g474/src/hal_pwm.c): PC7 -> the LR7843 low-side MOSFET gate (gate high = fan on), 25 kHz PWM from TIM8 CH2 ----
  * PC7 is TIM8_CH2 on AF4 (DS12288 Rev 6, Table 13, row PC7: AF2 TIM3_CH2, AF3 HRTIM1_FLT5, AF4 TIM8_CH2). TIM3 is the FDCAN timestamp counter and TIM2 the clock (hal_time.c): neither is the fan's */
