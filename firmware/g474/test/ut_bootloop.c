@@ -14,6 +14,9 @@ static uint32_t reset_n(uint32_t stored, int times, fw_reset cause, bool *dfu_an
 }
 
 void ut_bootloop(void) {
+    CHECK(!fw_usb_deadman(true, false, false));                                         /* a power-on: the host may still be starting */
+    CHECK(fw_usb_deadman(false, true, false) && fw_usb_deadman(false, false, false));   /* a reset */
+    CHECK(fw_usb_deadman(true, false, true) && fw_usb_deadman(true, true, false));      /* a flash over BOOT: the ROM's leave after a power-on */
     bool dfu = false;
     uint32_t w = reset_n(0, FW_BOOTLOOP_N - 1, FW_RESET_WATCHDOG, &dfu);
     CHECK(!dfu && fw_bootloop_count(w) == FW_BOOTLOOP_N - 1);

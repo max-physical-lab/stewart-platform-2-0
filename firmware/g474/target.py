@@ -1,6 +1,6 @@
 """What firmware/g474/flash.sh asks before it writes: both boards have the same USB id and both DFU devices look alike, so
-an image is matched to its target by name (the USB product string, in the image and on the port) and by size. Also the two
-first-contact commands of the CANable2 that go through DFU: `--read-only <dir>` (uploads only) and `--lock-boot <bin>`."""
+an image is matched to its target by name (the USB product string, in the image and on the port) and by size. Also the
+first contact with a board through DFU: `--read-only <dir>` (uploads only)."""
 
 from __future__ import annotations
 
@@ -10,18 +10,14 @@ import struct
 import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parents[1]))
 
 FLASH_SIZE_ADDR = 0x1FFF75E0  # the chip's flash size in KB, 16 bits (RM0440)
 IDCODE_ADDR = 0xE0042000  # DBGMCU_IDCODE; the ROM may refuse to read it
-OPTION_ADDR, OPTION_BYTES = 0x1FFF7800, 48  # a G431's option area (RM0440); the read back tells if it is not
+OPTION_ADDR = 0x1FFF7800  # the option area (RM0440); its length is the ROM's DFU layout's
 FLASH_ADDR = 0x08000000
-N_SWBOOT0, N_BOOT0 = 1 << 26, 1 << 27  # FLASH_OPTR
-STATUS = 0x81  # host/base/linkvocab.py T_STATUS
 
 
 class Refused(Exception):
@@ -58,13 +54,13 @@ def image_machine(image: bytes, named: str = "") -> str:
 
 
 def pick_port(name: str, ports: list[tuple[str, str]]) -> str:
-    """The serial port (device, product) whose board says it is `name`; "" when there is no usbmodem port at all."""
+    """The serial port (device, product) whose board says it is `name`; "" when there is none: another device's port is never taken."""
     mine = [d for d, product in ports if product == machine(name)["product"]]
     if mine:
         return mine[0]
     if ports:
         said = ", ".join(f"{d} ({product})" for d, product in ports)
-        raise Refused(f"no serial port is the {name}'s: {said}. Put the intended board into DFU and name the machine")
+        print(f"not the {name}'s, left alone: {said}", file=sys.stderr)
     return ""
 
 
@@ -84,17 +80,31 @@ def upload(dfu: str, alt: int, addr: int, size: int) -> bytes | None:
     return data if len(data) == size else None
 
 
+def dfu_list(dfu: str) -> str:
+    return subprocess.run([dfu, "-l"], capture_output=True, text=True, check=False).stdout
+
+
+def layout_bytes(listing: str, alt: int, addr: int) -> int | None:
+    """The length of the area at `addr` as the ROM's DFU names it in `dfu-util -l` (DfuSe layout, e.g. `/0x08000000/256*02Kg`)."""
+    found = re.search(rf'alt={alt}, name="[^"]*?/0x{addr:08X}/([^/"]+)', listing, re.I)
+    parts = re.findall(r"(\d+)\*(\d+)\s*([KMB]?)[a-g]", found[1]) if found else []
+    return sum(int(n) * int(size) * {"K": 1024, "M": 1 << 20}.get(unit, 1) for n, size, unit in parts) or None
+
+
 def flash_kb(dfu: str) -> int | None:
+    """The chip's flash size: its register, else the DFU layout (a G474's ROM may refuse to read the register)."""
     data = upload(dfu, 0, FLASH_SIZE_ADDR, 2)
-    return None if data is None else struct.unpack("<H", data)[0]
+    if data is not None:
+        return struct.unpack("<H", data)[0]
+    size = layout_bytes(dfu_list(dfu), 0, FLASH_ADDR)
+    return size // 1024 if size else None
 
 
-def check_fits(size: int, name: str, kb: int | None, identified: bool) -> None:
-    """A board already named by its serial port may go on without a size reading; one only known to be in DFU may not."""
+def check_fits(size: int, name: str, kb: int | None) -> None:
     if kb is None:
-        if not identified:
+        if name != "stewart":
             raise Refused("the chip's flash size cannot be read, so the board in DFU cannot be told (by hand: dfu-util)")
-        print("flash size not readable; the serial port already named the board", file=sys.stderr)
+        print("flash size not readable (register and DFU layout): written unchecked", file=sys.stderr)
         return
     # G474VE 512 KB; G431 128 KB, 64 KB on a CB-marked clone that carries a C8
     if kb not in {"stewart": (512,), "gimbal": (64, 128)}[name]:
@@ -105,10 +115,11 @@ def check_fits(size: int, name: str, kb: int | None, identified: bool) -> None:
 
 # ---- first contact with a CANable2 (DFU by its BOOT button) ----
 def read_only(dfu: str, out: Path) -> None:
-    listing = subprocess.run([dfu, "-l"], capture_output=True, text=True, check=False).stdout
+    listing = dfu_list(dfu)
     kb = flash_kb(dfu)
     idcode = upload(dfu, 0, IDCODE_ADDR, 4)
-    option = upload(dfu, 1, OPTION_ADDR, OPTION_BYTES)
+    area = layout_bytes(listing, 1, OPTION_ADDR)
+    option = upload(dfu, 1, OPTION_ADDR, area) if area else None
     image = upload(dfu, 0, FLASH_ADDR, kb * 1024) if kb else None
     out.mkdir(parents=True, exist_ok=True)
     report = [
@@ -124,80 +135,8 @@ def read_only(dfu: str, out: Path) -> None:
             report.append(f"{file}: NOT READ")
     (out / "report.txt").write_text("\n".join(report) + "\n")
     print("\n".join(report))
-    if image is None:
-        raise Refused("the old firmware was not read out: there is no way back to it; do not flash (read protection?)")
-
-
-def running_fw_id(port: str, seconds: float = 2.0) -> int | None:
-    """The FW_ID the running image reports in its STATUS frames."""
-    import serial
-
-    from host.link.wireframe import WireError, cobs_decode, crc16
-
-    with serial.Serial(port, 115200, timeout=0.1) as link:
-        buf, end = b"", time.monotonic() + seconds
-        while time.monotonic() < end:
-            buf += link.read(512)
-            for raw in buf.split(b"\0")[:-1]:
-                try:
-                    body = cobs_decode(raw)
-                except WireError:
-                    continue
-                if len(body) > 11 and body[0] == STATUS and crc16(body[:-2]) == struct.unpack("<H", body[-2:])[0]:
-                    return struct.unpack_from("<I", body, 5)[0]
-            buf = buf[-1024:]
-    return None
-
-
-def boot_from_flash(option: bytes) -> bytes:
-    """The option bytes with BOOT0 taken from nBOOT0 = 1 (main flash), not from PB8: two bits and their complements."""
-    value, complement = struct.unpack_from("<II", option)
-    if complement != value ^ 0xFFFFFFFF:
-        raise Refused(f"option word 0x{value:08X} is not followed by its complement: not the layout this writes")
-    new = (value & ~N_SWBOOT0) | N_BOOT0
-    return struct.pack("<II", new, new ^ 0xFFFFFFFF) + option[8:]
-
-
-def lock_boot(dfu: str, image: Path) -> None:
-    data = image.read_bytes()
-    name = image_machine(data)
-    if name != "gimbal":
-        raise Refused("only the CANable2 shares BOOT0 with CAN RX; the Stewart's board keeps its jumper")
-    want = int(Path(f"{image}.fw_id").read_text().split()[0], 16)
-    port = pick_port(name, serial_ports())
-    got = running_fw_id(port) if port else None
-    if got != want:
-        running = "nothing" if got is None else f"0x{got:08X}"
-        raise Refused(f"flash this image and let it run first: wanted FW_ID 0x{want:08X}, the board shows {running}")
-    print(f"running: FW_ID 0x{got:08X} on {port}")
-
-    def into_dfu() -> None:
-        with open(pick_port(name, serial_ports()), "wb", buffering=0) as link:
-            link.write(b"DFU!\n")
-        for _ in range(50):
-            time.sleep(0.2)
-            if "0483:df11" in subprocess.run([dfu, "-l"], capture_output=True, text=True, check=False).stdout:
-                return
-        raise Refused("the running image did not go to DFU: nothing was written, and the boot pin must stay as it is")
-
-    into_dfu()
-    old = upload(dfu, 1, OPTION_ADDR, OPTION_BYTES)
-    if old is None:
-        raise Refused("the option bytes cannot be read: nothing was written")
-    new = boot_from_flash(old)
-    print(f"option bytes before: {old.hex()}\noption bytes after:  {new.hex()}")
-    if new != old:
-        with tempfile.TemporaryDirectory() as d:
-            file = Path(d) / "option.bin"
-            file.write_bytes(new)
-            # its status tells nothing: loading option bytes resets the chip under dfu-util; the read back is the check
-            subprocess.run([dfu, "-a", "1", "-s", f"0x{OPTION_ADDR:08X}:force", "-D", str(file)], check=False)
-        time.sleep(3.0)
-        into_dfu()
-        back = upload(dfu, 1, OPTION_ADDR, OPTION_BYTES)
-        if back != new:
-            raise Refused(f"read back {back.hex() if back else 'nothing'}: do not unplug; write option-bytes.bin back")
-    print("done: the board boots flash whatever PB8 does; the BOOT button no longer works. Unplug and plug it back")
+    if option is None or image is None:
+        raise Refused("the backup is incomplete: there is no way back; do not flash (read protection?)")
 
 
 VERBS = {
@@ -205,9 +144,8 @@ VERBS = {
     "image": lambda bin, named="": print(image_machine(Path(bin).read_bytes(), named)),
     # <machine> -> its serial port, or nothing
     "port": lambda name: print(pick_port(name, serial_ports())),
-    "fits": lambda bin, name, dfu, seen: check_fits(Path(bin).stat().st_size, name, flash_kb(dfu), seen == "1"),
+    "fits": lambda bin, name, dfu: check_fits(Path(bin).stat().st_size, name, flash_kb(dfu)),
     "read-only": lambda dfu, out: read_only(dfu, Path(out)),
-    "lock-boot": lambda dfu, bin: lock_boot(dfu, Path(bin)),
 }
 
 

@@ -1,5 +1,7 @@
 #include "fw_bootloop.h"
 
+bool fw_usb_deadman(bool power_on, bool software_reset, bool from_rom) { return from_rom || software_reset || !power_on; }
+
 unsigned fw_bootloop_count(uint32_t stored) {
     return (stored & 0xFF000000U) == FW_BOOTLOOP_TAG ? stored & 0xFFU : 0U;
 }

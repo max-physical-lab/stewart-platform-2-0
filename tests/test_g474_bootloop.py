@@ -19,7 +19,7 @@ G474 = Path(__file__).resolve().parent.parent / "firmware" / "g474"
 
 
 def outside_drill(text: str) -> bool:
-    """True when the drill's escape (fw_bootdrill, hal_drill_csr) appears on a line that is not inside an `#ifdef HAL_BOOT_DRILL` block (comments ignored)."""
+    """True when the drill's escape (fw_bootdrill) appears on a line that is not inside an `#ifdef HAL_BOOT_DRILL` block (comments ignored)."""
     stack: list[bool] = []  # per open #if: is it the drill's
     for line in re.sub(r"/\*.*?\*/|//[^\n]*", "", text, flags=re.S).splitlines():
         word = line.strip()
@@ -27,7 +27,7 @@ def outside_drill(text: str) -> bool:
             stack.append(bool(re.match(r"#\s*ifdef\s+HAL_BOOT_DRILL\b", word)))
         elif re.match(r"#\s*endif", word) and stack:
             stack.pop()
-        elif re.search(r"fw_bootdrill|hal_drill_csr|FW_BOOTDRILL", line) and not any(stack):
+        elif re.search(r"fw_bootdrill|FW_BOOTDRILL", line) and not any(stack):
             return True
     return False
 
@@ -72,15 +72,15 @@ def drill_findings(root: Path) -> list[str]:
     elif (
         not re.search(r"if\s*\(trap\)\s*DRILL_FAULT\(\)", main)
         or "fw_bootdrill_next(TAMP->BKP31R," not in main
-        or "hal_drill_csr" not in main
+        or "hal_reset_csr" not in main
     ):
         bad.append(
-            "main.c: the drill does not fault only while its own count (BKP31R, fw_bootdrill_next, the raw flags hal_drill_csr) says so: a failed breaker would leave a loop"
+            "main.c: the drill does not fault only while its own count (BKP31R, fw_bootdrill_next, the raw flags hal_reset_csr) says so: a failed breaker would leave a loop"
         )
     clock = code((src / "hal_clock.c").read_text())
-    if not re.search(r"#ifdef HAL_BOOT_DRILL\s*hal_drill_csr = csr;\s*#endif\s*__HAL_RCC_CLEAR_RESET_FLAGS", clock):
+    if not re.search(r"hal_reset_csr = csr;\s*__HAL_RCC_CLEAR_RESET_FLAGS", clock):
         bad.append(
-            "hal_clock.c: the raw RCC->CSR is not kept (for the drill only) before hal_reset_cause clears the flags"
+            "hal_clock.c: the raw RCC->CSR is not kept before hal_reset_cause clears the flags"
         )
     for path in sorted(src.glob("*.[ch]")) + sorted((root / "include").glob("*.h")):
         if outside_drill(path.read_text()):
@@ -160,7 +160,7 @@ def test_a_drill_that_always_faults_is_caught(copy: Path) -> None:
 def test_a_drill_escape_that_reads_the_breakers_cause_is_caught(copy: Path) -> None:
     mutate(
         copy / "src" / "main.c",
-        "(hal_drill_csr & (RCC_CSR_IWDGRSTF | RCC_CSR_WWDGRSTF)) != 0U",
+        "(hal_reset_csr & (RCC_CSR_IWDGRSTF | RCC_CSR_WWDGRSTF)) != 0U",
         "reset == FW_RESET_WATCHDOG",
     )
     assert any("own count" in f for f in findings(copy))
@@ -169,8 +169,8 @@ def test_a_drill_escape_that_reads_the_breakers_cause_is_caught(copy: Path) -> N
 def test_the_raw_flags_kept_after_they_are_cleared_are_caught(copy: Path) -> None:
     mutate(
         copy / "src" / "hal_clock.c",
-        "    hal_drill_csr = csr;\n#endif\n    __HAL_RCC_CLEAR_RESET_FLAGS();",
-        "#endif\n    __HAL_RCC_CLEAR_RESET_FLAGS();\n    hal_drill_csr = csr;",
+        "    hal_reset_csr = csr;\n    __HAL_RCC_CLEAR_RESET_FLAGS();",
+        "    __HAL_RCC_CLEAR_RESET_FLAGS();\n    hal_reset_csr = csr;",
     )
     assert any("raw RCC->CSR" in f for f in findings(copy))
 

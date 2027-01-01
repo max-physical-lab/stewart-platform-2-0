@@ -60,14 +60,10 @@ void hal_clock_init(void) {
  * each drive 0x3A, because the drives keep their power through every reset but a power-on). LPWRRSTF is the
  * low-power reset (an illegal entry to Stop/Standby/Shutdown with the option bytes set against it), not a CPU lockup:
  * a lockup is a hard fault that runs into the watchdog. */
-#ifdef HAL_BOOT_DRILL
-uint32_t hal_drill_csr;
-#endif
+uint32_t hal_reset_csr;
 fw_reset hal_reset_cause(void) {
     uint32_t csr = RCC->CSR;
-#ifdef HAL_BOOT_DRILL
-    hal_drill_csr = csr;
-#endif
+    hal_reset_csr = csr;
     __HAL_RCC_CLEAR_RESET_FLAGS();
     if (csr & (RCC_CSR_IWDGRSTF | RCC_CSR_WWDGRSTF)) return FW_RESET_WATCHDOG;
     if (csr & RCC_CSR_SFTRSTF) return FW_RESET_SOFTWARE;

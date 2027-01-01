@@ -4,7 +4,6 @@
 # (target.py): by the serial port's product string, or in DFU by SP2_MACHINE=<stewart|gimbal> and the flash size.
 #   sh firmware/g474/flash.sh <firmware.bin>     (build: pio run -d firmware/g474 -e drg_st10 | canable2)
 #   sh firmware/g474/flash.sh --read-only <dir>  (a board in DFU: id, option bytes, the whole old firmware; writes nothing)
-#   sh firmware/g474/flash.sh --lock-boot <bin>  (CANable2, once, after this image has run: boot flash whatever PB8 says)
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 target() { uv run --frozen --no-sync --project "$here/../.." python "$here/target.py" "$@"; }
@@ -12,8 +11,8 @@ target() { uv run --frozen --no-sync --project "$here/../.." python "$here/targe
 wait_port=1
 if [ "${1:-}" = --no-port-wait ]; then wait_port=0; shift; fi
 verb=
-case "${1:-}" in --read-only | --lock-boot) verb=${1#--}; shift ;; esac
-bin=${1:?usage: flash.sh [--no-port-wait | --lock-boot] <firmware.bin> | --read-only <dir>}
+if [ "${1:-}" = --read-only ]; then verb=read-only; shift; fi
+bin=${1:?usage: flash.sh [--no-port-wait] <firmware.bin> | --read-only <dir>}
 [ "$verb" = read-only ] || [ -f "$bin" ] || { echo "no such file: $bin (pio builds to firmware/g474/.pio/build/<env>/firmware.bin)" >&2; exit 1; }
 # dfu-util: the PATH's, else PlatformIO's own (tool-dfuutil: felix has no other; 11-30 a missing one read as "never entered DFU")
 dfu=$(command -v dfu-util || echo "$HOME/.platformio/packages/tool-dfuutil/bin/dfu-util")
@@ -24,7 +23,6 @@ if [ "$verb" = read-only ]; then
     target read-only "$dfu" "$bin"
     exit
 fi
-[ "$verb" != lock-boot ] || { target lock-boot "$dfu" "$bin"; exit; }
 named=${SP2_MACHINE:-}
 machine=$(target image "$bin" "$named")
 identified=0
@@ -34,7 +32,7 @@ if ! in_dfu; then
         i=0
         until in_dfu; do
             i=$((i + 1))
-            [ $i -le 60 ] || { echo "no board: neither DFU nor /dev/cu.usbmodem* in 30 s (unplugged? an image that does not loop: the J3 jumper once)" >&2; exit 1; }
+            [ $i -le 60 ] || { echo "no board: neither DFU nor the $machine's serial port in 30 s (unplugged? an image that does not loop: the J3 jumper once)" >&2; exit 1; }
             sleep 0.5
         done
     else
@@ -50,7 +48,7 @@ if ! in_dfu; then
     done
 fi
 [ "$identified" = 1 ] || [ -n "$named" ] || { echo "a board in DFU does not say which it is: SP2_MACHINE=$machine sh $0 $bin, if it is the $machine's" >&2; exit 1; }
-target fits "$bin" "$machine" "$dfu" "$identified"
+target fits "$bin" "$machine" "$dfu"
 # the write is not the caller's to cut (#954: a killed caller or a closed pipe stopped dfu-util half way, the board stayed in DFU): the signals a caller's end brings are ignored (dfu-util inherits that),
 # and its words go to a file, not into a pipe that may close; a flash that is cut anyway (SIGKILL, power) leaves a board in DFU, which this script writes again as it is
 trap '' HUP INT TERM PIPE
@@ -68,9 +66,9 @@ fi
 rm -f "$out"
 [ "$wait_port" = 1 ] || { echo "written: no serial port awaited"; exit 0; }
 i=0
-until ls /dev/cu.usbmodem* >/dev/null 2>&1; do
+until [ -n "$(target port "$machine" 2>/dev/null)" ]; do
     i=$((i + 1))
-    [ $i -le 25 ] || { echo "flashed, but no serial port came back (press RST)" >&2; exit 1; }
+    [ $i -le 25 ] || { echo "flashed, but the $machine's serial port did not come back (press RST)" >&2; exit 1; }
     sleep 0.2
 done
-echo "running: $(ls /dev/cu.usbmodem* | head -1)"
+echo "running: $(target port "$machine" 2>/dev/null)"
