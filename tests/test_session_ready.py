@@ -260,7 +260,7 @@ def test_a_release_the_machine_finds_off_is_done_without_a_second_ask(cold, refu
 
 
 def test_a_release_the_rules_refuse_while_the_platform_moves_is_asked_again(cold, refusing, monkeypatch):
-    from host.base.refused import Refused
+    from hwc.serve.refused import Refused
     from host.served import realsession
 
     r = refusing(refusals=0)
@@ -277,7 +277,7 @@ def test_a_release_the_rules_refuse_while_the_platform_moves_is_asked_again(cold
 
 
 def test_a_release_the_rules_refuse_for_another_reason_is_raised_at_once(cold, refusing, monkeypatch):
-    from host.base.refused import Refused
+    from hwc.serve.refused import Refused
     from host.served import realsession
 
     r = refusing(refusals=0)

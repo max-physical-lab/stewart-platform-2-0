@@ -18,7 +18,7 @@ import math
 
 import numpy as np
 
-from host.base.refused import Refused, is_number  # the one refusal (host/base/refused.py)
+from hwc.serve.refused import Refused, is_number
 
 KINDS = ("drag", "rotate", "hit")
 TARGETS = ("plate", "ball")

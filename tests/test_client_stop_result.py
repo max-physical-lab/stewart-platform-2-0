@@ -8,7 +8,7 @@ from typing import cast
 
 import pytest
 
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 from host.client.api import Client
 from host.client.cli import failure_doc
 

@@ -15,7 +15,8 @@ import aiohttp
 import numpy as np
 from aiohttp.test_utils import TestClient, TestServer
 
-from host.base.refused import PASSING, Refused
+from host.base.refused import PASSING
+from hwc.serve.refused import Refused
 from host.base.rigdata import HOME_TOL
 from host.session import machsel
 from host.served import reallive, realbuild

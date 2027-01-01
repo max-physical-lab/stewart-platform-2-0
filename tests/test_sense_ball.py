@@ -17,7 +17,7 @@ import pytest
 from core.rig import rig_of
 from host.calrun import camdctl
 from host.camera import camproxy
-from host.contract import verbs
+from host.contract.verbtable import VERBS as verbs
 from host.served import realball, realcmd, realsensor
 from host.served.realsensor import RealSensor
 from hw.camera import Camera, Frame

@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from host.calrun import calhandlers
-from host.contract import verbs
+from host.contract.verbtable import VERBS as verbs
 from host.served import realcmd
 from host.base.linkvocab import Status
 from tests.livestub import double_live, host_stub, live_stub, resting_machine, session_stub

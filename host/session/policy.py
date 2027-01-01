@@ -18,13 +18,13 @@ from collections.abc import Callable
 from hwc.serve.policy import Policy
 
 from host.session import leasing
-from host.contract import verbs
+from host.contract.verbtable import VERBS as verbs
 
 # The machine's (host/served/reallive.py), derived from the verb table (host/contract/verbtable.py): Stop and a script's Stop are every page's;
 # `claim` takes or renews the lease (host/served/realcmd.py). emu and real share it.
 REAL_POLICY = verbs.policy_for("real")
 DRIVES = REAL_POLICY.drives
-refusal = verbs.refusal  # the one refusal shape (host/contract/verbs.py), re-exported for the machines' callers
+refusal = verbs.refusal  # the one refusal shape (hwc/serve/verbtable.py), re-exported for the machines' callers
 KINDS = (
     verbs.message_types()
 )  # every type of every kind: one not on this kind is refused by verbs.allowed, naming where it is

@@ -20,7 +20,7 @@ from dataclasses import replace
 
 import numpy as np
 
-from host.base.refused import refused_for
+from hwc.serve.refused import refused_for
 from host.cal import zerogate
 from host.routines import compiled
 from host.session.basicmodes import cut

@@ -13,12 +13,13 @@ import pytest
 from host.base.buildid import BUILD
 from host.base.clock import Clock
 from host.base.linkvocab import Status
-from host.base.refused import JOURNAL_LATE, SETPOINT_MOVED, Refused
+from host.base.refused import JOURNAL_LATE, SETPOINT_MOVED
+from hwc.serve.refused import Refused
 from host.base.rigdata import PARK_POSE, PARK_TOL
 from host.base.tracking import MOVE_TOL_DEG, MOVE_TOL_MM
 from host.cal import calhist
 from host.client import cli
-from host.contract import verbs
+from host.contract.verbtable import VERBS as verbs
 from host.rules.planning import Plan
 from host.served import jobs, realcmd, realhold, realmove
 from host.served.realmove import Go

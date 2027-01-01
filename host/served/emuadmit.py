@@ -5,7 +5,8 @@ of this (host/emu/emutime.py)."""
 
 from __future__ import annotations
 
-from host.contract import verbs
+from hwc.serve.verbs import EMU
+from host.contract.verbtable import VERBS as verbs
 from host.session.policy import ACTED
 
 
@@ -19,7 +20,7 @@ def admit(live, msg) -> bool | str:
         return ACTED
     if clock.scale > 0:
         return True
-    if key not in verbs.taken(verbs.EMU):
+    if key not in verbs.taken(EMU):
         raise ValueError("the simulation is paused: Resume first")
     if (v := verbs.find(msg)) is not None and v.drives:
         clock.pause(False)  # (Stop and Release are never held back by a pause)

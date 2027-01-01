@@ -11,7 +11,7 @@ import pytest
 
 from host.cal import calib as calibio
 from host.calrun import calreads, calwrites
-from host.contract import verbs
+from host.contract.verbtable import VERBS as verbs
 from host.served import realcmd
 from host.cal.calstore import CalStore
 from tests import calfixtures

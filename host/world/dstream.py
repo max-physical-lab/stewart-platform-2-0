@@ -7,7 +7,7 @@ import math
 
 import numpy as np
 
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 from plant.loads import NR
 from host.world.ballcaps import hit_cap as ball_hit, stream_cap as ball_stream
 from host.world.kinds import HIT, STREAM, TTL, phrase

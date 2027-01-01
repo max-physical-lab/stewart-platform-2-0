@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 from host.link import wire
 from host.safety import supplywant
 from host.safety.supplywant import SupplyWant

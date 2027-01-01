@@ -25,7 +25,7 @@ def test_a_stop_is_admitted_under_the_admission_lock_alone_while_the_runners_loc
 
     from host.served import reallive
     from host.served.realstops import StopQueue
-    from host.contract import verbs
+    from host.contract.verbtable import VERBS as verbs
     from tests.livestub import real_live
 
     runner_lock = threading.Lock()

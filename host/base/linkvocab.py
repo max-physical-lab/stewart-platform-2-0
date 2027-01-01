@@ -12,7 +12,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from host.base.fwcfg import CORE, QOK_ALL, const, enum
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 
 
 @dataclass(frozen=True)

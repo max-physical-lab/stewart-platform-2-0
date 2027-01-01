@@ -2,7 +2,7 @@
 
 import pytest
 
-from host.contract import verbs
+from host.contract.verbtable import VERBS as verbs
 from host.machine import fan, light
 from host.machine.absent import AbsentMachine
 from tests.emufix import cold_fixture

@@ -10,18 +10,9 @@ import pytest
 from hwc.serve.access import ALLOW
 from hwc.serve.lease import LEASE, Lease
 
-from host.base.refused import (
-    CAL_LATE,
-    HOST_STALLED,
-    JOURNAL_LATE,
-    LOOK_STALE,
-    SETPOINT_MOVED,
-    START_UNDER_WAY,
-    Reason,
-    Refused,
-    refused_for,
-)
-from host.contract.verbs import policy_for
+from host.base.refused import CAL_LATE, HOST_STALLED, JOURNAL_LATE, LOOK_STALE, SETPOINT_MOVED, START_UNDER_WAY
+from hwc.serve.refused import Reason, Refused, refused_for
+from host.contract.verbtable import VERBS
 from host.safety import certify
 from host.served import idlepark, realmove, realpark
 from host.served.jobs import JobRefused
@@ -187,7 +178,7 @@ def test_a_plain_command_from_another_page_ends_the_first_pages_park_after(monke
     """`power enable` moves nothing and starts nothing, but stamped for another page it takes the lease (`leasing.stamp`'s `_takes`): the
     turn changes, so what the first page said with `park --after` is over, as it is after a Stop."""
     f = Fake(monkeypatch)
-    f.live.policy = policy_for("real")
+    f.live.policy = VERBS.policy_for("real")
     f.claim(1)
     f.idle.watch()
     f.idle.say(3600)

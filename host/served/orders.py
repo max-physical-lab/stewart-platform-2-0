@@ -29,7 +29,8 @@ import numpy as np
 
 from host.base.linkvocab import LinkError, board_refusal
 from host.base.policyhooks import Coned
-from host.base.refused import CAL_LATE, Reason, Refused, refused_for
+from host.base.refused import CAL_LATE
+from hwc.serve.refused import Reason, Refused, refused_for
 from host.link.calmodel import same_zeros
 from host.rtclient.conn import RpcTicket, RtClient, RtError, RtRpcRefused
 from host.rtclient.protocol import CMD_FREEZE_TRIM

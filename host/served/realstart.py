@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from host.base.refused import refused_for
+from hwc.serve.refused import refused_for
 from host.cal import zerogate
 from host.rules import zeros
 from host.safety import certify

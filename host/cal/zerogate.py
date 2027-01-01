@@ -15,7 +15,8 @@ import weakref
 import numpy as np
 
 from host.base.fwcfg import const
-from host.base.refused import HOST_STALLED, Reason
+from host.base.refused import HOST_STALLED
+from hwc.serve.refused import Reason
 from host.rules.planning import NULL_MOVE
 from host.rules.zeros import (
     RECOVERY_EVIDENCE_MAX_S,

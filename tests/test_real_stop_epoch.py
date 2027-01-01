@@ -14,8 +14,9 @@ import pytest
 from hwc.serve.access import ALLOW
 
 from core.rig import rig_of
-from host.base.refused import SETPOINT_MOVED, Refused
-from host.contract import verbs
+from host.base.refused import SETPOINT_MOVED
+from hwc.serve.refused import Refused
+from host.contract.verbtable import VERBS as verbs
 from host.rules import streambudget
 from host.rules.excite import home as stream_home
 from host.safety import certify

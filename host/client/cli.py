@@ -26,7 +26,9 @@ from typing import Any
 import aiohttp
 
 from core import paths
-from host.contract import verbs
+from host.base.rigdata import rig_of_hello
+from hwc.serve.verbs import Arg, Verb
+from host.contract.verbtable import VERBS as verbs
 from host.tools.routetable import ROUTES, Route
 import host.client.envelope as envelope  # (the module itself: `from host.client import` would make the package and this module import each other)
 from .argtypes import TYPES, JsonOrPairs, bounded, pose_target, blob_file, params
@@ -64,7 +66,7 @@ ARG_HELP = {  # what a value is (its unit), by the verb row's type
 }
 
 
-def _arg_help(a: verbs.Arg) -> str | None:
+def _arg_help(a: Arg) -> str | None:
     """The line `--help` gives an argument: what it is, its range and its default (the verb row's own)."""
     parts = [
         ARG_HELP.get(a.type, ""),
@@ -74,7 +76,7 @@ def _arg_help(a: verbs.Arg) -> str | None:
     return "; ".join(p for p in parts if p) or None
 
 
-def _add(sp: argparse.ArgumentParser, a: verbs.Arg, usage: str) -> None:
+def _add(sp: argparse.ArgumentParser, a: Arg, usage: str) -> None:
     if a.type == "params":
         sp.add_argument("params", nargs="*", metavar="k=v", default=[])
     elif a.type == "bool":
@@ -93,7 +95,7 @@ def _add(sp: argparse.ArgumentParser, a: verbs.Arg, usage: str) -> None:
         kw: dict[str, Any] = (
             {"choices": a.choices()} if a.type == "enum" else {"type": bounded(TYPES[a.type], a), "help": _arg_help(a)}
         )
-        if a.default is not None:  # a verb's pre-fill (verbs.Arg.default): the CLI sends it when none is given
+        if a.default is not None:  # a verb's pre-fill (Arg.default): the CLI sends it when none is given
             kw["default"] = a.default
         flag = f"--{a.name.replace('_', '-')}"
         if a.pos:
@@ -106,9 +108,9 @@ def _add(sp: argparse.ArgumentParser, a: verbs.Arg, usage: str) -> None:
             sp.add_argument(flag, dest=a.name, required=not a.optional and a.default is None, **kw)
 
 
-def commands() -> list[tuple[list[str], verbs.Verb | Route]]:
+def commands() -> list[tuple[list[str], Verb | Route]]:
     """Every generated command: (its words, its row). A row without `cli`, or a person's alone (gui_only "*"), has none."""
-    out: list[tuple[list[str], verbs.Verb | Route]] = [
+    out: list[tuple[list[str], Verb | Route]] = [
         (command_words(v.cli), v) for v in verbs.rows() if v.cli and "*" not in v.gui_only
     ]
     return out + [(command_words(r.cli), r) for r in ROUTES if r.cli]
@@ -183,10 +185,10 @@ def parser(full: bool = False) -> argparse.ArgumentParser:
         sp.set_defaults(row=row)
         for a in row.args:
             _add(sp, a, row.cli or "")
-        if isinstance(row, verbs.Verb) and (row.type, row.action) == ("routines", "compile"):
+        if isinstance(row, Verb) and (row.type, row.action) == ("routines", "compile"):
             help_with_generators(sp)
         for o in (
-            row.client_opts if isinstance(row, verbs.Verb) else ()
+            row.client_opts if isinstance(row, Verb) else ()
         ):  # (the client's own, never in the message: the row names them, #725)
             kw: dict[str, Any] = (
                 {"action": "store_true"}
@@ -206,7 +208,7 @@ def _full(sp: argparse.ArgumentParser) -> None:
 
 def message(ns: argparse.Namespace) -> dict:
     """A verb's command line -> its message (the type, the action, the arguments given; k=v pairs at the top level)."""
-    v: verbs.Verb = ns.row
+    v: Verb = ns.row
     msg: dict = {"type": v.type, **({"action": v.action} if v.action else {})}
     for a in v.args:
         if a.type == "params":
@@ -249,7 +251,7 @@ def kind_of(hello: dict) -> tuple[str, str]:
 
 def banner(hello: dict) -> str:
     kind, dev = kind_of(hello)
-    return f"[{kind.upper()} {dev} rig={verbs.rig_of_hello(hello)} sha={str(hello.get('build') or '-')[:12]}]"
+    return f"[{kind.upper()} {dev} rig={rig_of_hello(hello)} sha={str(hello.get('build') or '-')[:12]}]"
 
 
 def _out_usable(out: str) -> None:
@@ -517,7 +519,7 @@ def joined(argv: list[str]) -> list[str]:
 
 def _label(ns: argparse.Namespace, row) -> str:
     """The verb's name in the document: its command words (`power enable`, `mode`), or the built-in's."""
-    if isinstance(row, (verbs.Verb, Route)) and row.cli:
+    if isinstance(row, (Verb, Route)) and row.cli:
         return " ".join(command_words(row.cli))
     return ns.cmd
 
@@ -550,7 +552,7 @@ def _state(c: Client | None) -> dict | None:
 def _run(c: Client, ns: argparse.Namespace, row, msg: dict | None, label: str) -> None:
     """One command on a connected client: the claim a lease verb needs, the verb, and its document."""
     print(banner(c.hello()), file=sys.stderr, flush=True)
-    if msg is None or not isinstance(row, verbs.Verb):
+    if msg is None or not isinstance(row, Verb):
         result = _builtin(c, ns)
         if ns.cmd not in ("hello", "frame", "verbs"):
             envelope.emit(envelope.success(label, result, _state(c)))
@@ -613,7 +615,7 @@ def main(argv=None) -> None:
         ap.error(str(e))
     label = _label(ns, row)
     try:
-        msg = message(ns) if isinstance(row, verbs.Verb) else None
+        msg = message(ns) if isinstance(row, Verb) else None
     except (argparse.ArgumentTypeError, ValueError) as e:
         ap.error(str(e))
     c: Client | None = None

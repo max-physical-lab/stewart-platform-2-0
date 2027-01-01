@@ -17,7 +17,7 @@ from host.cal import calib as calibio
 from host.cal.calstore import LOCK_WAIT_S, Conflict, origin_of
 from host.calrun.calwrites import _conflict, _no_file, _precheck, _undo
 from host.link import calmodel, wire
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 
 
 @dataclass(frozen=True)

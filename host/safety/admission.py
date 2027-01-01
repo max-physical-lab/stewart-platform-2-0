@@ -23,7 +23,7 @@ from typing import TYPE_CHECKING, TypedDict
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 from .accel import Plan, check_poses, ticks
 from host.rules.scriptmath import offsets, speed
 from host.rules.scriptmath import stretched

@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from host.contract import verbs
+from host.contract.verbtable import VERBS as verbs
 from host.link import wire
 from host.machine import fan
 from tests.emufix import cold_fixture

@@ -27,7 +27,7 @@ from host.base.fwcfg import const
 from host.base.eventlog import EventLog
 from host.link.linkwatch import LinkWatch
 from host.base.linkvocab import FanState, LinkError, MpwrState, Status, Unanswered, board_refusal
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 from host.machine import espaux, espota
 from host.machine.machine import DiagRefused, check_enable, enable_held_refusal
 from host.sense.imumount import RANGE as IM_RANGE

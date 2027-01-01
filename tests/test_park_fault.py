@@ -12,7 +12,7 @@ import time
 
 import pytest
 
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 from host.client.api import Client
 from host.served.realmove import Go
 from tests.realws import emu_server, rested, run

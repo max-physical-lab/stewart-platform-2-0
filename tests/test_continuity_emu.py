@@ -11,7 +11,7 @@ import os
 import numpy as np
 import pytest
 
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 from host.machine.machine import check_enable
 from host.safety import continuity as c
 from host.session import hostframe, machsel

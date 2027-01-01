@@ -249,7 +249,7 @@ def test_the_last_row_is_held_past_the_end_not_stretched():
 
 def test_the_compile_verb_names_every_generator_to_a_cold_agent():
     """`routines compile --help` is where an agent learns GEN (cold-agent run: it learnt the names from a refusal): every generator is named in the row."""
-    from host.contract import verbs
+    from host.contract.verbtable import VERBS as verbs
 
     row = next(v for v in verbs.rows() if (v.type, v.action) == ("routines", "compile"))
     assert all(name in row.summary for name in generators.GENERATORS), (sorted(generators.GENERATORS), row.summary)

@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from host.client import cli
-from host.contract import verbs
+from host.contract.verbtable import VERBS as verbs
 from host.world.actions import BALL_ACTIONS, BALL_KEYS, DISTURB_ACTIONS, FLICK, PUSH_S, SIM_HELP
 from host.world.kinds import FIELDS, TTL
 from hw.ball import BALLS

@@ -260,7 +260,7 @@ def camd(c, action: str, **kw) -> dict:
     a refusal as {ok: False, msg}."""
     from typing import cast
 
-    from host.base.refused import Refused  # lazy: --wide only
+    from hwc.serve.refused import Refused
 
     try:
         return cast(dict, c.ask({"type": "camd", "action": action, **kw}))

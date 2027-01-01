@@ -31,7 +31,7 @@ from numpy.typing import ArrayLike
 
 from core import paths
 from hw.servo import SERVO_JSON
-from host.base.refused import is_number
+from hwc.serve.refused import is_number
 from host.safety.accel import A_PLAN
 from source import closure
 

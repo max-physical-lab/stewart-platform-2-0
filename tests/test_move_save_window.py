@@ -8,7 +8,8 @@ import numpy as np
 import pytest
 from hwc.serve.access import ALLOW
 
-from host.base.refused import HOLD_ENDED, HOST_STALLED, PASSING, SETPOINT_MOVED, START_UNDER_WAY, Reason, Refused
+from host.base.refused import HOST_STALLED, PASSING, SETPOINT_MOVED, START_UNDER_WAY
+from hwc.serve.refused import HOLD_ENDED, Reason, Refused
 from host.cal import calhist, zerogate
 from host.rtclient.conn import RtRpcRefused
 from host.safety import certify

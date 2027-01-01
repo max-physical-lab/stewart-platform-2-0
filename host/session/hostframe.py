@@ -26,7 +26,7 @@ from host.base.fwcfg import const
 from host.cal import calib
 from host.machine.absent import AbsentMachine
 from host.machine.silence import HEALTH_STALE_S, HostSilence
-from host.contract import verbs
+from host.contract.verbtable import VERBS as verbs
 from host.safety import powerrules, powerview
 from host.session.leasing import LEASE_RENEW_S
 from hw.servo import RPM_MAX

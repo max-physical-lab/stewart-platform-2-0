@@ -17,8 +17,9 @@ import pytest
 from host.base import rigdata
 from host.base.fwcfg import QOK_ALL, const
 from host.base.linkvocab import MOVING
-from host.base.refused import CAL_LATE, HOST_STALLED, LOOK_STALE, Reason, Refused, refused_for
-from host.contract import verbs
+from host.base.refused import CAL_LATE, HOST_STALLED, LOOK_STALE
+from hwc.serve.refused import Reason, Refused, refused_for
+from host.contract.verbtable import VERBS as verbs
 from host.rtclient.conn import RtRpcRefused
 from host.rules import zeros
 from host.safety import certify

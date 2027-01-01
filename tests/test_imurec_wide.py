@@ -77,7 +77,7 @@ def test_a_recording_reaches_camd_with_its_name_mode_and_seconds(monkeypatch):
     import threading
     from http.server import ThreadingHTTPServer
 
-    from host.base.refused import Refused
+    from hwc.serve.refused import Refused
     from host.calrun import camdctl
     from host.camera import camproxy
     from vision import camd_http

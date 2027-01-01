@@ -9,8 +9,9 @@ import re
 import textwrap
 from typing import Any
 
+from hwc.serve.verbs import Verb
 from host.base import ballscore, tracking
-from host.contract import verbs
+from host.contract.verbtable import VERBS as verbs
 from host.tools.routetable import ROUTES
 
 BUILTIN_USAGE = (
@@ -160,7 +161,7 @@ SCORE_POINTER = "What the fields of result.score mean: `--help --full`."
 def listed(row, full: bool) -> dict:
     """A command's line in a listing (`--help`, `<head> --help`): its usage after its words; with --full, its summary's first line."""
     if full:
-        text = row.summary.split("\n")[0] if isinstance(row, verbs.Verb) else ""
+        text = row.summary.split("\n")[0] if isinstance(row, Verb) else ""
     else:
         text = " ".join((row.cli or "").split()[len(command_words(row.cli or "")) :])
     return (
@@ -171,7 +172,7 @@ def listed(row, full: bool) -> dict:
 def about(row, full: bool) -> dict:
     """A command's help: its line in the listing, the verb row's summary at the top of its own --help, and, for the verbs that return one, the score's
     fields (--full; else the line that says where they are)."""
-    if not isinstance(row, verbs.Verb):
+    if not isinstance(row, Verb):
         return listed(row, full)
     lines = row.summary.split("\n")  # (a summary with lines keeps them in its own --help; the listing takes the first)
     score = SCORED.get((row.type, row.action))

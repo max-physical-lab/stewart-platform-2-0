@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 from host.camera import visioncal
 from host.calrun import calcurrent, calhandlers
 from host.link.calmodel import Calib

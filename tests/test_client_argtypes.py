@@ -4,9 +4,9 @@ import argparse
 
 import pytest
 
+from hwc.serve.verbs import Arg
 from host.client import argtypes, cli
 from host.client.help import unsplit
-from host.contract import verbs
 from host.routines import generators
 
 
@@ -33,14 +33,14 @@ def test_a_target_is_home_or_a_six_value_pose():
 
 
 def test_a_bound_is_inclusive_at_both_ends_and_checks_every_value_of_a_list():
-    a = verbs.Arg("x", "pose", lo=-1.0, hi=2.0)
+    a = Arg("x", "pose", lo=-1.0, hi=2.0)
     checked = argtypes.bounded(argtypes.floats(2), a)
     assert checked("-1,2") == [-1.0, 2.0]  # the bounds themselves are inside
     with pytest.raises(argparse.ArgumentTypeError, match="not 2.5"):
         checked("0,2.5")
     with pytest.raises(argparse.ArgumentTypeError, match="not -1.5"):
         checked("-1.5,0")
-    assert argtypes.bounded(float, verbs.Arg("y", "num")) is float  # no bound: the converter itself
+    assert argtypes.bounded(float, Arg("y", "num")) is float  # no bound: the converter itself
 
 
 def test_a_missing_or_malformed_file_is_a_usage_error_with_its_path(tmp_path):

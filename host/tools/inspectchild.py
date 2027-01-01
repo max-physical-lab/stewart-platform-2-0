@@ -11,7 +11,7 @@ import traceback
 from typing import TYPE_CHECKING
 
 from host.base.poseio import body_pose, number
-from host.base.refused import Refused  # the one refusal (host/base/refused.py)
+from hwc.serve.refused import Refused
 
 if TYPE_CHECKING:  # the meshes load on the first question: the imports at its use
     from space.report import Inspector

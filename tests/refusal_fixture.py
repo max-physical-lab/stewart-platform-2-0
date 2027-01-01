@@ -1,4 +1,4 @@
-"""The page's refused-command fixtures, produced by the host's own refusal builder (host/contract/verbs.py refusal), never written by
+"""The page's refused-command fixtures, produced by the host's own refusal builder (hwc/serve/verbtable.py refusal), never written by
 hand: `tests/fixtures/refusals.json` is `build()`'s output. tests/test_refusal_fixture.py fails when the file drifts from the host;
 `sh tools/regen.sh` rewrites it."""
 
@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))  # run as a script, the host package is found from the repo root
-from host.contract import verbs
+from host.contract.verbtable import VERBS as verbs
 
 FIXTURE = ROOT / "tests/fixtures/refusals.json"
 PAGE = "page-1"

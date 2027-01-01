@@ -18,7 +18,7 @@ import aiohttp
 import numpy as np
 
 from core import paths
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 from host.cal.visionlimits import BOX_HI, BOX_LO, TRUST_PX
 from host.calrun import slipguard, zerocheck
 from host.client.api import Client

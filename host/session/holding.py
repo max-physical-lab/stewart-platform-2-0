@@ -32,7 +32,7 @@ from urllib.parse import quote
 from core import paths
 from hwc.ops import durable
 from host.cal.calhist import flock
-from host.contract.verbs import SCOPES, admits
+from hwc.serve.verbs import SCOPES, admits
 
 FILE = "hold.json"
 TAKEN_FILE = "hold-taken.json"  # {hold id: {by, at}}, oldest first: the holds a person took the machine over from
@@ -44,7 +44,7 @@ IDLE_S = 600.0  # s without the holder's command after which the hold ends (an a
 LOCK_WAIT_S = 2.0
 ENV = "SP2_HOLD"  # the holder's id, in the environment of what it runs
 REFUSED = 3  # `check`: somebody else has the bench, or the caller holds it with a narrower scope than the tool needs
-FULL = SCOPES[0]  # a hold's scope unless it says narrower (host/contract/verbs.py SCOPES): every verb
+FULL = SCOPES[0]  # a hold's scope unless it says narrower (hwc/serve/verbs.py SCOPES): every verb
 
 
 def clock() -> float:

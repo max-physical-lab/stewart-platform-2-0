@@ -16,7 +16,7 @@ import pytest
 
 from evals import balltests as bt
 from evals import legs, spare
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 from host.camera import visioncal
 from space.scene import home_pose
 from tests.livestub import host_stub, live_stub, session_stub

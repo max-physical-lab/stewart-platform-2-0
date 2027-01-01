@@ -13,14 +13,14 @@ from hwc.serve.lease import LEASE, Lease
 from host.session import holding, leasing
 from host.served import realcmd
 from host.base.clock import Clock as LinkClock
-from host.contract.verbs import policy_for
+from host.contract.verbtable import VERBS
 from tests.manualclock import ManualClock
 from tests.livestub import host_stub, live_stub, runner_stub, snapshot_of
 
 
 def _live(kind: str, paused: bool = False):
     out: list = []
-    lease = Lease(policy_for(kind), clock=ManualClock(100.0))
+    lease = Lease(VERBS.policy_for(kind), clock=ManualClock(100.0))
     gate = SimpleNamespace(paused=paused, pause=lambda on: None)
     live = live_stub(
         _out=out.append,
@@ -29,7 +29,7 @@ def _live(kind: str, paused: bool = False):
         gate=gate,
         still=None,
         spec=SimpleNamespace(kind=kind),
-        policy=policy_for(kind),
+        policy=VERBS.policy_for(kind),
         session=SimpleNamespace(
             clock=LinkClock(), machine=None, host=host_stub(), runner=runner_stub()
         ),  # (a connected machine: not an AbsentMachine)
@@ -94,7 +94,7 @@ def test_lapsed_lease_is_taken_by_a_claim_only(kind, monkeypatch):
 
 
 def test_gui_role_needs_its_own_origin_or_a_sibling_hubs():
-    lease = Lease(policy_for("real"))
+    lease = Lease(VERBS.policy_for("real"))
     seen, live = leasing.on_page(lease), SimpleNamespace(lease=lease)
     for page, req, role in (
         (1, _req("gui"), "gui"),

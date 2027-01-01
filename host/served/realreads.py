@@ -7,7 +7,7 @@ from __future__ import annotations
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
-from host.contract import verbs
+from host.contract.verbtable import VERBS as verbs
 
 _POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="real-read")
 _LOCK = threading.Lock()

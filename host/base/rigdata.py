@@ -54,3 +54,8 @@ MAP_SIGN = (-1.0, 1.0, -1.0, 1.0, -1.0, 1.0)
 # host/session/hostframe.py, and the skip monitor's rest read it too). At q = 0 a leg reads θ = REST_DEG: that is the map's offset.
 REST_DEG = float(json.loads(hardware_json().read_text())["crank_rest_deg"])
 MAP_OFFSET = (REST_DEG, -REST_DEG, REST_DEG, -REST_DEG, REST_DEG, -REST_DEG)
+
+
+def rig_of_hello(hello: dict) -> str:
+    """The rig a hub's hello names (hello.machineInfo.rig, host/session/hostframe.py), else the platform."""
+    return (hello.get("machineInfo") or {}).get("rig") or hello.get("rig") or PLATFORM

@@ -1,4 +1,4 @@
-"""host/contract/verbs.py + host/contract/verbtable.py: one table derives the policies, KINDS, TAKEN and hello.verbs."""
+"""hwc/serve/verbtable.py + host/contract/verbtable.py: one table derives the policies, KINDS, TAKEN and hello.verbs."""
 
 import json
 import subprocess
@@ -7,7 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from host.contract import verbs, verbtable
+from hwc.serve.verbs import ARG_TYPES
+from host.contract import verbtable
+
+from host.contract.verbtable import VERBS as verbs
 
 ROOT = Path(__file__).resolve().parents[1]
 STOP, REL, SS = ("power", "stop"), ("power", "release"), ("stopScript", None)
@@ -207,7 +210,7 @@ def test_rows_unique_and_type_level_flags_are_uniform():
         assert len({(v.drives, v.coalesced) for v in rows if v.type == t}) == 1, t
     assert all(v.lease in ("free", "lease") for v in rows)
     assert all(
-        t in verbs.ARG_TYPES for v in rows for a in v.args for t in a.type.split("|")
+        t in ARG_TYPES for v in rows for a in v.args for t in a.type.split("|")
     )  # a rig-typed argument names each of its types
 
 
@@ -259,7 +262,7 @@ def test_hello_verbs_filtered_by_kind():
 
 def test_verbs_imports_nothing_heavy():
     code = (
-        "import sys; sys.path.insert(0, %r)\nimport host.contract.verbs, host.contract.verbtable\nhost.contract.verbs.rows()\n"
+        "import sys; sys.path.insert(0, %r)\nfrom host.contract.verbtable import VERBS\nVERBS.rows()\n"
         "a = sorted(m for m in ('mujoco', 'coal', 'numpy') if m in sys.modules)\nimport host.safety.powerrules\n"
         "print(a, sorted(m for m in ('mujoco', 'coal') if m in sys.modules))"
     ) % str(ROOT)
@@ -273,7 +276,7 @@ def test_real_dispatch_has_no_shadowed_branch():
     old `calrun` branch and function were, behind `cal or calrun`). Every calrun action resolves to host/calrun/calhandlers.py's own handler."""
     from host.calrun import calhandlers
     from host.served import realcmd
-    from host.contract import verbs
+    from host.contract.verbtable import VERBS as verbs
 
     assert not hasattr(realcmd, "calrun")
     for action in ("current", "restore", "vision.apply"):

@@ -21,7 +21,7 @@ class _Machine(MachineStub):
 def test_a_stop_script_holds_a_pending_token_until_its_state_is_applied_so_a_drive_is_refused_meanwhile(monkeypatch):
     """Round 10 (d): stopScript takes the same pending token as a power Stop (every Stop does). A drive admitted after it and before its state
     applies is refused (the trim's thaw would otherwise run before the trailing hold re-freezes); the token is given back once applied."""
-    from host.contract import verbs
+    from host.contract.verbtable import VERBS as verbs
     from host.served import realcmd
     from tests.livestub import double_live
 

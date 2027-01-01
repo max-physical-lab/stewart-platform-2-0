@@ -34,7 +34,7 @@ from aiohttp import web
 
 
 from host.base.poseio import body_pose, number
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 from core import paths
 from core.rig import rig_of
 

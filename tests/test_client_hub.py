@@ -6,8 +6,8 @@ from typing import cast
 
 import pytest
 
+from host.base.rigdata import rig_of_hello
 from host.client import cli
-from host.contract import verbs
 from host.client.api import Client
 from host.client.envelope import Fail
 from space.scene import home_pose
@@ -104,8 +104,8 @@ def test_a_value_starting_with_a_minus_reaches_its_option():
 
 
 def test_the_rig_is_read_where_hello_carries_it():
-    assert verbs.rig_of_hello({"machineInfo": {"rig": "platform"}}) == "platform"
-    assert verbs.rig_of_hello({"rig": "platform"}) == "platform" and verbs.rig_of_hello({}) == "platform"
+    assert rig_of_hello({"machineInfo": {"rig": "platform"}}) == "platform"
+    assert rig_of_hello({"rig": "platform"}) == "platform" and rig_of_hello({}) == "platform"
 
 
 def test_a_move_without_a_speed_leaves_the_servers_default_to_the_server():

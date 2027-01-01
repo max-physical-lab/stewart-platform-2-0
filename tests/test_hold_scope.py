@@ -1,11 +1,12 @@
-"""A hold's scope (host/session/holding.py Hold.scope, verbs.SCOPES): a `motion` hold admits its connections the motion, observe and routine verbs and
+"""A hold's scope (host/session/holding.py Hold.scope, hwc SCOPES): a `motion` hold admits its connections the motion, observe and routine verbs and
 refuses power off, flash, calibration, zero, restore and inject, and the verb table is the one place that says which is which."""
 
 import json
 
 import pytest
 
-from host.contract import verbs
+from hwc.serve.verbtable import CODE
+from host.contract.verbtable import VERBS as verbs
 from host.session import holding
 
 # what the table refuses a `motion` hold (what the hub's refusal says is outside it); every other row of the table is admitted
@@ -73,7 +74,7 @@ def test_what_a_trial_does_is_admitted_and_a_stop_or_a_read_never_refused():
 def test_a_refusal_names_the_scope_the_verb_and_the_way_out():
     why = holding.scope_refusal(hold("motion"), verbs.find({"type": "power", "action": "release"}))
     assert why and why.startswith("outside_scope: power.release") and "`motion`" in why and "`bench`" in why
-    assert verbs.CODE.match(why)  # (a stable code the client reads as a result, not a crash)
+    assert CODE.match(why)  # (a stable code the client reads as a result, not a crash)
     assert (
         holding.scope_refusal(hold("motion"), None) is None
     )  # (a message with no row is the admit's business, not the scope's)

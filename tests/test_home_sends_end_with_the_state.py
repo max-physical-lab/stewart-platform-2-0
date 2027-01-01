@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 from host.rules import zeros
 from host.served.realmove import Go
 from host.served.rtrun import RtRunner

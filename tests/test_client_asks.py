@@ -5,7 +5,7 @@ from typing import Any, cast
 
 import pytest
 
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 from host.client import asks, prediction, reasons, trials
 from host.client.api import Client
 from host.contract import verbtable

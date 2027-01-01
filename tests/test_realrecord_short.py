@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 
 from core import paths
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 from host.cal.calhist import LockBusy, flock
 from host.client.api import Client
 from host.served import realrecord, runfiles

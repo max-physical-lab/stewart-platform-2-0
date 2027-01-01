@@ -30,7 +30,7 @@ import traceback
 from collections.abc import Callable
 
 from aiohttp import web
-from host.base.refused import Refused  # the one refusal (host/base/refused.py)
+from hwc.serve.refused import Refused
 from host.base.worker import (
     Worker,
     idle_after,

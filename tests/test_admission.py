@@ -8,7 +8,7 @@ import pytest
 
 from host.rules.excite import home as stream_home
 from host.base.rate import HOST_HZ
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 from host.safety import accel, admission
 from host.safety.admission import in_process
 from host.safety.guard import Safety

@@ -33,6 +33,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
+from hwc.serve.verbs import REAL
 from hwc.ops import jsonlog
 from host.base import heap
 from host.base.buildid import BUILD
@@ -51,7 +52,7 @@ from host.routines import predict
 from host.rtclient import env as rtenv
 from host.session import leasing, machsel, simulate
 from host.rules import place, robotjson
-from host.contract import verbs
+from host.contract.verbtable import VERBS as verbs
 from core import paths, stateformat, threadqos
 from .served import reallive
 from host.rules.opening import Opening
@@ -118,7 +119,7 @@ Handlers = dict[tuple[str, str], Handler]  # (path, method) -> the handler a mou
 
 def _simulate(c: MountCtx) -> Handlers:
     simulate.add_routes(
-        c.app, predict.simulator(c.machine.kind == verbs.REAL)
+        c.app, predict.simulator(c.machine.kind == REAL)
     )  # the simulator's state (its child process, host/session/simulate.py)
     return {
         ("/api/simulate", "POST"): inspect.handler(

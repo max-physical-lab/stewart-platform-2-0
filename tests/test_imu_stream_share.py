@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 from host.cal import imucal
 from host.calrun import tiltwatch
 from host.sense import imumount as IM

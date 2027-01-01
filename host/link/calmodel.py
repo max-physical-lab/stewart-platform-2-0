@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from host.base.fwcfg import const
-from host.base.refused import is_int
+from hwc.serve.refused import is_int
 from host.base.currents import CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN
 from host.base.linkvocab import ConfigCmd
 from host.base.linkvocab import MAX_TURNS, N, RATIO

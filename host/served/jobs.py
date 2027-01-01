@@ -39,7 +39,8 @@ from typing import Any
 from core import paths
 from hwc.ops import jsonlog
 from host.base.buildid import BUILD
-from host.base.refused import JOURNAL_LATE, Refused, is_int
+from host.base.refused import JOURNAL_LATE
+from hwc.serve.refused import Refused, is_int
 from host.base.rigdata import PARK_TOL
 from host.base.tracking import MOVE_TOL_DEG, MOVE_TOL_MM
 from host.cal import calhist

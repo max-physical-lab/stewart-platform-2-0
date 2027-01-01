@@ -2,7 +2,7 @@
 
 import re
 
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 
 
 def behind(h: dict, since: list) -> str | None:

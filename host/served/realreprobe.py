@@ -13,7 +13,7 @@ import numpy as np
 from hwc.ops import jsonlog
 from host.base.fwcfg import const
 from host.base.linkvocab import LinkError, Unanswered
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 from host.session.ready import NotReady, missing
 from host.safety.powerrules import WaitingLike, wait_refusal
 from . import realturn

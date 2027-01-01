@@ -27,14 +27,6 @@
   "cc": 19,
   "stmts": 65
  },
- "host/contract/verbs.py::hello_verbs": {
-  "cc": 19,
-  "stmts": 0
- },
- "host/contract/verbs.py::refusal": {
-  "cc": 18,
-  "stmts": 0
- },
  "host/emu/world.py::World.snap": {
   "cc": 19,
   "stmts": 0

@@ -17,7 +17,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Protocol
 
-from host.base.refused import START_UNDER_WAY, Refused
+from host.base.refused import START_UNDER_WAY
+from hwc.serve.refused import Refused
 from host.base.worker import CallFuture
 from host.safety.planner import Planner
 

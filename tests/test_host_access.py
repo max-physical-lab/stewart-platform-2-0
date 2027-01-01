@@ -9,9 +9,8 @@ from hwc.serve.access import ALLOW, Allow
 from hwc.serve.inbox import CAP, Inbox
 from hwc.serve.lease import LEASE, Lease
 
-from host.contract import verbs
+from host.contract.verbtable import VERBS as verbs
 from host.session.policy import admit_common
-from host.contract.verbs import refusal
 from host.server import make_app
 from tests.livestub import live_stub
 
@@ -156,7 +155,7 @@ def test_a_pages_stream_targets_coalesce_and_a_flood_is_bounded():
     assert p == 1 and m["n"] == "last" and "behind" in why and box.qsize() == CAP
     moot = box.put(1, {"type": "power", "action": "stop"})  # never dropped: first, page 2's target moot
     assert [(p, m["type"]) for p, m, _ in moot] == [(2, "stream")] and box.get()[1]["action"] == "stop"
-    assert refusal(m, why, 1, "emu") == {
+    assert verbs.refusal(m, why, 1, "emu") == {
         "type": "refused",
         "to": 1,
         "re": "sim",

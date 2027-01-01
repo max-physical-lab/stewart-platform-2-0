@@ -14,12 +14,13 @@ from __future__ import annotations
 import base64
 import binascii
 
+from hwc.serve.verbs import EMU
 from host.base.poseio import as_pose
-from host.base.refused import Refused
+from hwc.serve.refused import Refused
 from host.calrun import calhandlers, camdctl
 from host.emu import emureset, emutime, emuworld
 from host.session import leasing, powerverb, settle, streamverb
-from host.contract import verbs
+from host.contract.verbtable import VERBS as verbs
 from host.link import stopnote
 from . import emuadmit, idlepark
 from host.machine import espaux, fan as fanmod, light as lightmod
@@ -64,7 +65,7 @@ def _admit(live, msg, page) -> bool | str:
     if verdict is None and (why := live.recal.refusal(msg, live.policy, is_stop(msg))) is not None:
         live._out(refused(msg, why, page))
         return False
-    if verdict is not None or spec.kind != verbs.EMU:
+    if verdict is not None or spec.kind != EMU:
         return True if verdict is None else verdict
     try:
         return emuadmit.admit(

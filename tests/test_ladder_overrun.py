@@ -1,6 +1,8 @@
 """The trial's `overrun` check (host/safety/ladder.py OVERRUN_MAX, #606): its ceiling is the one derivation, and the verb table's words say the same number."""
 
-from host.contract import verbs, verbtable
+from host.contract import verbtable
+
+from host.contract.verbtable import VERBS as verbs
 from host.safety import ladder
 
 REAL_RUNS = (
