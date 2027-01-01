@@ -21,6 +21,8 @@ DLC=3: `[82, mode, CRC]`
 | 0x04 | SR_CLOSE (Bus closed-loop) |
 | 0x05 | SR_vFOC (Bus FOC) |
 
+> 🧪 **實測：** 低速時 SR_CLOSE 比 SR_vFOC 穩（雲台 5 RPM，速度漣波 22.8 % 對 2.6–5.4 %）→ [model §3](../servo42d-model.md)。
+
 ## 0x83 — Set Working Current
 
 **Save to flash** (DLC=4): `[83, current_hi, current_lo, CRC]`
