@@ -1,6 +1,6 @@
 """`--shard i/k`: this run does every k-th job of the tool's job list, starting at the i-th (0 ≤ i < k).
 
-The convention of the heavy tools (evals/servedbalance.py, tools/colliderproof.py), so a scheduler can split one
+The convention of the heavy tools (evals/servedbalance.py), so a scheduler can split one
 into k runs on k boxes or fill the gaps of a box. A shard writes `<name>.<i>-of-<k>.json` next to where the whole run
 writes `<name>.json` (and no figure, no Markdown). No merge tool is kept. Jobs are dealt round-robin
 (items[i::k]), so shards get a mix of the list's cheap and dear jobs; each tool's job list is deterministic and does not

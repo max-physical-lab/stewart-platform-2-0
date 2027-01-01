@@ -1,7 +1,7 @@
 """Part-level collision at any platform state on the exact triangle meshes, in trees of spheres over single triangles (space/nbtree.py;
 space/nbmesh.py walks them, compiled, without the GIL): a sphere has no frame, so a part tilted in the CAD frame prunes as well as an
 aligned one (axis-aligned boxes need per-part frames and split facets for that: docs/pitfalls.md#obb-bvh). It answers what coal's OBBRSS
-BVHs answered (tests/test_nbmesh.py; tools/colliderproof.py), with none of its 278 MB of C++ heap a process.
+BVHs answered (tests/test_nbmesh.py), with none of its 278 MB of C++ heap a process.
 
 Every pair of parts that can move relative to each other (space/pairs.py)
 is tested on its meshes: triangle–triangle intersections give contact

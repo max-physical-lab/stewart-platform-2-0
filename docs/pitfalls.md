@@ -85,7 +85,7 @@
 - **對齊座標軸的 BVH 包圍盒，零件歪著放就會失效**：斜放的細長面包圍盒遠大於面本身（連桿 99 mm 的長條面對上 15.6k 面的齒形輸出輪，曾經佔一次檢查 92 % 的時間），CAD 座標裡歪著的平行面剪不掉（fork 在頂板下 2.0 mm，佔 37 ms 中的 20 ms）。舊 JS 版（three-mesh-bvh）為此把每個零件轉到自己的座標再切開長斜面；`space/nbtree.py` 的球樹在各零件自己的座標切成單一三角形，旋轉不變，沒有這個問題（舊的 coal 有向盒 `BVHModelOBBRSS` 同理，2026-12-07 已移出執行期）——換樹類型前先想到這條。效能問題先逐對量測（`space/collide.py` `check` 的 `subset`），不要用猜的。
 
 <a id="sphere-tree-loose"></a>
-- **執行期的精確網格查詢（`space/nbmesh.py`）只用球樹會慢三個數量級，要有向盒（`space/nbobb.py`）**：球樹（`space/nbtree.py`，一個三角形一葉）圍細長三角形的球半徑可達數十 mm，與貼近的零件（夾具對頂板 1.56 mm 的 margin）處處相交，剪不掉：一對 1.5 s、一個姿態 2.9 s（coal 的有向盒 10 µs）。節點另配有向盒（三角形角點的主軸、各軸伸展），一對節點用 15 條分離軸的最大間隙剪（任一單位軸上的間隙是距離的下界）：同一姿態 36 µs／次 within、0.2 ms／次 distance，400 姿態 15.7 s（coal 版 19.7 s）。誤差只在樹的節點界：葉上的三角形對三角形距離是精確的（`nbmesh.tri_dist`），所以與 coal 的判定逐位一致（`tests/test_nbmesh.py`、`tools/colliderproof.py`）。
+- **執行期的精確網格查詢（`space/nbmesh.py`）只用球樹會慢三個數量級，要有向盒（`space/nbobb.py`）**：球樹（`space/nbtree.py`，一個三角形一葉）圍細長三角形的球半徑可達數十 mm，與貼近的零件（夾具對頂板 1.56 mm 的 margin）處處相交，剪不掉：一對 1.5 s、一個姿態 2.9 s（coal 的有向盒 10 µs）。節點另配有向盒（三角形角點的主軸、各軸伸展），一對節點用 15 條分離軸的最大間隙剪（任一單位軸上的間隙是距離的下界）：同一姿態 36 µs／次 within、0.2 ms／次 distance，400 姿態 15.7 s（coal 版 19.7 s）。誤差只在樹的節點界：葉上的三角形對三角形距離是精確的（`nbmesh.tri_dist`），所以與 coal 的判定逐位一致（`tests/test_nbmesh.py`）。
 
 <a id="penetration-depth"></a>
 - **coal 的接觸深度（`Contact.penetration_depth`）在網格上不能用**：BVH 對 BVH 是逐三角面的 EPA，兩片交叉的扁三角面病態，零件只互穿 0.3 mm 卻回 16.8 mm（R1 擋塊，z −20.6）。互穿深度改用 `space/depth.py`：交線附近 10 mm 內、在對方裡面（winding number）的頂點到對方表面的最遠距離（下界；同一條線 z −20.6 → −23：0.07 → 1.05 mm），一對 15–100 ms。**它只在淺時單調**：到對方表面的距離最多半個薄件厚度，壓過去反而變小（clamp_a × end_plate_a：z −26 2.33 mm、−36 1.16 mm），沒有頂點在裡面的面交叉讀 0（motor_block × rod：z −30 起）——拿來當棘輪時一定要另有上界（`host/safety/wayout.py` 的 SEPARATE）。
