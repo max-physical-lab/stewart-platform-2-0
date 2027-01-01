@@ -28,7 +28,8 @@ from hwc.serve.refused import Reason, Refused, refused_for
 from host.contract.verbtable import VERBS as verbs
 from host.rtclient.conn import RtRpcRefused
 from host.rules import zeros
-from host.served import jobs, realmove, recalibrate, realrecord, realscripts
+from host.served import jobs, realmove, recalibrate, recallevel, recalwait, realrecord, realscripts
+from host.served.recalwait import Wait
 
 from space.scene import home_pose
 from tests.livestub import LeaseStub, host_stub, live_stub, resting_machine, session_stub
@@ -405,7 +406,9 @@ def test_the_level_motion_opens_its_own_recording_over_the_automatic_one(monkeyp
     w = World(monkeypatch, looks=(trusted,), pose=HOME)
     auto = SimpleNamespace(name="auto-1", meta={"auto": True})
     w.live.recs.session_rec = auto
-    _loaded, rec, srec = w.job._level_setup(None)
+    _loaded, rec, srec = recallevel.Level(
+        w.live, w.session, None, (None, None), Wait(w.live, w.session, None)
+    )._level_setup(None)
     assert rec is not None and rec.name != auto.name and srec is auto
 
 
@@ -493,7 +496,7 @@ def test_the_wait_between_move_tries_ends_at_once_on_a_stop(monkeypatch):
 
 def test_a_passing_refusal_that_outlasts_its_bound_ends_the_job(monkeypatch):
     monkeypatch.setattr(recalibrate, "PASSING_S", 0.3)
-    monkeypatch.setattr(recalibrate, "POLL_S", 0.01)
+    monkeypatch.setattr(recalwait, "POLL_S", 0.01)
     w = World(monkeypatch, looks=(trusted,), pose=NEAR_HOME)
     w.refuse_starts = [HOST_STALLED] * 999
     got = w.run()
@@ -547,7 +550,7 @@ def test_the_boards_own_refusal_while_it_moves_is_named_as_the_hosts_is():
 
 
 def test_a_platform_that_never_settles_ends_no_power(monkeypatch):
-    monkeypatch.setattr(recalibrate, "POLL_S", 0.01)
+    monkeypatch.setattr(recalwait, "POLL_S", 0.01)
     w = World(monkeypatch)
     w.settling = 10**6
     assert w.run()["code"] == "no_power" and not w.moves
@@ -771,13 +774,13 @@ def test_every_code_it_ends_with_is_declared():
     import ast
     import inspect
 
-    tree = ast.parse(inspect.getsource(recalibrate))
     said = {
         n.args[0].value
-        for n in ast.walk(tree)
+        for module in (recalibrate, recallevel, recalwait)
+        for n in ast.walk(ast.parse(inspect.getsource(module)))
         if isinstance(n, ast.Call)
         and isinstance(n.func, ast.Name)
-        and n.func.id == "_End"
+        and n.func.id == "End"
         and isinstance(n.args[0], ast.Constant)
     }
     assert said and said <= set(recalibrate.CODES)
