@@ -29,102 +29,102 @@ def row(at, **changes):
 
 def test_deadline_inherits_frame_time_and_expires(monkeypatch, tmp_path):
     v, now, _ = camera(monkeypatch, tmp_path)
-    v.coverage_row(row(99.9), v.live.session)
-    epoch = v.recovery_epoch()
-    assert v.recovery_deadline(epoch, 0.3) == 100.2
+    v.coverage.row(row(99.9), v.live.session)
+    epoch = v.coverage.epoch()
+    assert v.coverage.deadline(epoch, 0.3) == 100.2
     now[0] = 100.21
-    assert v.recovery_deadline(epoch, 0.3) is None
+    assert v.coverage.deadline(epoch, 0.3) is None
 
 
 def test_gap_and_queued_old_frame_cannot_restore_old_epoch(monkeypatch, tmp_path):
     v, now, _ = camera(monkeypatch, tmp_path)
-    v.coverage_row(row(99.9), v.live.session)
-    epoch = v.recovery_epoch()
-    assert v.recovery_evidence(epoch, 0.3) is None
-    v.coverage_gap()
-    v.coverage_row(row(99.95), v.live.session)
+    v.coverage.row(row(99.9), v.live.session)
+    epoch = v.coverage.epoch()
+    assert v.coverage.evidence(epoch, 0.3) is None
+    v.coverage.gap()
+    v.coverage.row(row(99.95), v.live.session)
     now[0] = 100.1
-    v.coverage_row(row(100.05), v.live.session)
-    assert v.recovery_evidence(epoch, 0.3) is not None
+    v.coverage.row(row(100.05), v.live.session)
+    assert v.coverage.evidence(epoch, 0.3) is not None
 
 
 def test_untrusted_row_never_renews_and_existing_deadline_still_expires(monkeypatch, tmp_path):
     v, now, _ = camera(monkeypatch, tmp_path)
-    v.coverage_row(row(99.9), v.live.session)
-    epoch = v.recovery_epoch()
-    assert v.recovery_evidence(epoch, 0.3) is None
-    deadline = v.recovery_deadline(epoch, 0.3)
-    v.coverage_row(row(100.0, trusted=False, why="judge was uncertain"), v.live.session)
-    assert v.recovery_epoch() == epoch and v.recovery_deadline(epoch, 0.3) == deadline
+    v.coverage.row(row(99.9), v.live.session)
+    epoch = v.coverage.epoch()
+    assert v.coverage.evidence(epoch, 0.3) is None
+    deadline = v.coverage.deadline(epoch, 0.3)
+    v.coverage.row(row(100.0, trusted=False, why="judge was uncertain"), v.live.session)
+    assert v.coverage.epoch() == epoch and v.coverage.deadline(epoch, 0.3) == deadline
     now[0] = 100.21
-    why = v.recovery_evidence(epoch, 0.3)
+    why = v.coverage.evidence(epoch, 0.3)
     assert why is not None and "judge was uncertain" in why
-    assert v.recovery_deadline(epoch, 0.3) is None
-    v.coverage_row(row(100.2), v.live.session)
-    assert v.recovery_evidence(epoch, 0.3) is not None
+    assert v.coverage.deadline(epoch, 0.3) is None
+    v.coverage.row(row(100.2), v.live.session)
+    assert v.coverage.evidence(epoch, 0.3) is not None
 
 
 def test_unusable_frame_then_good_frame_renews_before_deadline(monkeypatch, tmp_path):
     v, now, _ = camera(monkeypatch, tmp_path)
-    v.coverage_row(row(99.9), v.live.session)
-    epoch = v.recovery_epoch()
-    assert v.recovery_evidence(epoch, 0.3) is None
-    v.coverage_row(row(100.0, ok=False, e_deg=None, why="no encoder pair"), v.live.session)
+    v.coverage.row(row(99.9), v.live.session)
+    epoch = v.coverage.epoch()
+    assert v.coverage.evidence(epoch, 0.3) is None
+    v.coverage.row(row(100.0, ok=False, e_deg=None, why="no encoder pair"), v.live.session)
     now[0] = 100.1
-    v.coverage_row(row(100.05), v.live.session)
-    assert v.recovery_epoch() == epoch
-    assert v.recovery_deadline(epoch, 0.3) == 100.35
+    v.coverage.row(row(100.05), v.live.session)
+    assert v.coverage.epoch() == epoch
+    assert v.coverage.deadline(epoch, 0.3) == 100.35
 
 
 def test_one_missing_frame_keeps_only_the_original_authorization_until_a_good_frame(monkeypatch, tmp_path):
     v, now, _ = camera(monkeypatch, tmp_path)
-    v.coverage_row(row(100.0), v.live.session)
-    epoch = v.recovery_epoch()
+    v.coverage.row(row(100.0), v.live.session)
+    epoch = v.coverage.epoch()
     now[0] = 100.1
-    v.coverage_row(row(100.1, ok=False, e_deg=None, why="too few corners"), v.live.session)
+    v.coverage.row(row(100.1, ok=False, e_deg=None, why="too few corners"), v.live.session)
     now[0] = 100.202
-    assert v.recovery_evidence(epoch, RECOVERY_EVIDENCE_MAX_S) is None
-    assert v.recovery_deadline(epoch, RECOVERY_EVIDENCE_MAX_S) == 100.3
-    v.coverage_row(row(100.1997), v.live.session)
-    assert v.recovery_deadline(epoch, RECOVERY_EVIDENCE_MAX_S) == 100.4997
+    assert v.coverage.evidence(epoch, RECOVERY_EVIDENCE_MAX_S) is None
+    assert v.coverage.deadline(epoch, RECOVERY_EVIDENCE_MAX_S) == 100.3
+    v.coverage.row(row(100.1997), v.live.session)
+    assert v.coverage.deadline(epoch, RECOVERY_EVIDENCE_MAX_S) == 100.4997
     now[0] = 100.5
-    assert v.recovery_evidence(epoch, RECOVERY_EVIDENCE_MAX_S) is not None
-    v.coverage_row(row(100.49), v.live.session)
-    assert v.recovery_evidence(epoch, RECOVERY_EVIDENCE_MAX_S) is not None
+    assert v.coverage.evidence(epoch, RECOVERY_EVIDENCE_MAX_S) is not None
+    v.coverage.row(row(100.49), v.live.session)
+    assert v.coverage.evidence(epoch, RECOVERY_EVIDENCE_MAX_S) is not None
 
 
 def test_out_of_order_untrusted_frame_revokes_immediately(monkeypatch, tmp_path):
     v, _, _ = camera(monkeypatch, tmp_path)
-    v.coverage_row(row(99.9), v.live.session)
-    epoch = v.recovery_epoch()
-    v.coverage_row(row(99.8, trusted=False), v.live.session)
-    why = v.recovery_evidence(epoch, 0.3)
+    v.coverage.row(row(99.9), v.live.session)
+    epoch = v.coverage.epoch()
+    v.coverage.row(row(99.8, trusted=False), v.live.session)
+    why = v.coverage.evidence(epoch, 0.3)
     assert why is not None and "out of order" in why
 
 
 def test_unset_deadline_never_authorizes(monkeypatch, tmp_path):
     v, _, _ = camera(monkeypatch, tmp_path)
-    v.coverage_row(row(99.9), v.live.session)
-    assert v.recovery_evidence(v.recovery_epoch(), None) is not None
+    v.coverage.row(row(99.9), v.live.session)
+    assert v.coverage.evidence(v.coverage.epoch(), None) is not None
 
 
 def test_adverse_row_revokes_proof_on_first_look(monkeypatch, tmp_path):
     v, _, session = camera(monkeypatch, tmp_path)
     session.machine.turns_proof.proven = True
     before = session.machine.turns_proof.epoch
-    v.coverage_row(row(99.9), v.live.session)
-    epoch = v.recovery_epoch()
-    v.coverage_row(row(99.95, e_deg=[visioncal.zerocheck.OFF_HOME_DEG, 0, 0, 0, 0, 0]), v.live.session)
+    v.coverage.row(row(99.9), v.live.session)
+    epoch = v.coverage.epoch()
+    v.coverage.row(row(99.95, e_deg=[visioncal.zerocheck.OFF_HOME_DEG, 0, 0, 0, 0, 0]), v.live.session)
     assert not session.machine.turns_proof.proven and session.machine.turns_proof.epoch > before
-    assert v.recovery_evidence(epoch, 0.2) is not None
+    assert v.coverage.evidence(epoch, 0.2) is not None
 
 
 def test_the_cameras_own_error_away_from_home_keeps_the_proof_and_near_home_ends_it(monkeypatch, tmp_path):
     v, _, session = camera(monkeypatch, tmp_path)
     session.machine.turns_proof.proven = True
-    v.coverage_row(row(99.9, e_deg=[0, 0, -14.5, 0, 0, 0]), v.live.session)
-    assert session.machine.turns_proof.proven and v.recovery_evidence(v.recovery_epoch(), 0.3) is None
-    v.coverage_row(row(99.95, e_deg=[0, 0, -14.5, 0, 0, 0], plate=home_pose().tolist()), v.live.session)
+    v.coverage.row(row(99.9, e_deg=[0, 0, -14.5, 0, 0, 0]), v.live.session)
+    assert session.machine.turns_proof.proven and v.coverage.evidence(v.coverage.epoch(), 0.3) is None
+    v.coverage.row(row(99.95, e_deg=[0, 0, -14.5, 0, 0, 0], plate=home_pose().tolist()), v.live.session)
     assert not session.machine.turns_proof.proven
 
 
@@ -135,27 +135,27 @@ def test_gap_during_recovery_revokes_proof(monkeypatch, tmp_path):
     go = Go(None)
     go.recovery_epoch = 1
     session.host.mode = go
-    v.coverage_gap()
+    v.coverage.gap()
     assert not session.machine.turns_proof.proven and session.machine.turns_proof.epoch > before
 
 
 def test_session_cutover_refuses_old_rows_and_accepts_only_a_new_session_exposure(monkeypatch, tmp_path):
     v, now, old = camera(monkeypatch, tmp_path)
-    v.coverage_row(row(99.9), old)
-    old_epoch = v.recovery_epoch()
-    assert v.recovery_evidence(old_epoch, 0.3) is None
+    v.coverage.row(row(99.9), old)
+    old_epoch = v.coverage.epoch()
+    assert v.coverage.evidence(old_epoch, 0.3) is None
     now[0] = 100.1
     new = session_stub(host=host_stub(), machine=resting_machine())
     v.live.session = new
-    assert v.recovery_evidence(old_epoch, 0.3) is not None
-    epoch = v.recovery_epoch()
+    assert v.coverage.evidence(old_epoch, 0.3) is not None
+    epoch = v.coverage.epoch()
     now[0] = 100.2
-    v.coverage_row(row(100.15, t_exp=100.05), old)
-    assert v.recovery_evidence(epoch, 0.3) is not None
-    v.coverage_row(row(100.16, t_exp=100.05), new)
-    assert v.recovery_evidence(epoch, 0.3) is not None
-    v.coverage_row(row(100.19, t_exp=100.12), new)
-    assert v.recovery_evidence(epoch, 0.3) is None
+    v.coverage.row(row(100.15, t_exp=100.05), old)
+    assert v.coverage.evidence(epoch, 0.3) is not None
+    v.coverage.row(row(100.16, t_exp=100.05), new)
+    assert v.coverage.evidence(epoch, 0.3) is not None
+    v.coverage.row(row(100.19, t_exp=100.12), new)
+    assert v.coverage.evidence(epoch, 0.3) is None
 
 
 def test_session_switch_during_row_judgement_cannot_accept_that_row(monkeypatch, tmp_path):
@@ -168,14 +168,14 @@ def test_session_switch_during_row_judgement_cannot_accept_that_row(monkeypatch,
             v.live.session = new
             return super().__iter__()
 
-    v.coverage_row(row(100.0, t_exp=99.99, e_deg=SwitchingResiduals([0.0] * 6)), old)
-    assert v.recovery_evidence(v.recovery_epoch(), 0.3) is not None
+    v.coverage.row(row(100.0, t_exp=99.99, e_deg=SwitchingResiduals([0.0] * 6)), old)
+    assert v.coverage.evidence(v.coverage.epoch(), 0.3) is not None
 
 
 def test_row_without_source_cannot_authorize_recovery(monkeypatch, tmp_path):
     v, _, _ = camera(monkeypatch, tmp_path)
-    v.coverage_row(row(99.9))
-    assert v.recovery_evidence(v.recovery_epoch(), 0.3) is not None
+    v.coverage.row(row(99.9))
+    assert v.coverage.evidence(v.coverage.epoch(), 0.3) is not None
 
 
 def test_adopted_session_cannot_start_recovery_on_old_session_row(monkeypatch, tmp_path):
@@ -191,7 +191,7 @@ def test_adopted_session_cannot_start_recovery_on_old_session_row(monkeypatch, t
     import threading
 
     monkeypatch.setattr(threading.Thread, "start", lambda self: None)
-    v.coverage_row(row(99.9), old)
+    v.coverage.row(row(99.9), old)
     machine = resting_machine(zeros_unverified="unverified")
     new = session_stub(host=host_stub(), machine=machine)
     now[0] = 100.1
@@ -200,10 +200,10 @@ def test_adopted_session_cannot_start_recovery_on_old_session_row(monkeypatch, t
     with pytest.raises(ValueError, match="camera"):
         zerogate.arm_home_recovery(live, new, Go(None), "move_home")
     now[0] = 100.2
-    v.coverage_row(row(100.15, t_exp=100.05), old)
+    v.coverage.row(row(100.15, t_exp=100.05), old)
     with pytest.raises(ValueError, match="camera"):
         zerogate.arm_home_recovery(live, new, Go(None), "move_home")
-    v.coverage_row(row(100.19, t_exp=100.12), new)
+    v.coverage.row(row(100.19, t_exp=100.12), new)
     go = Go(None)
     zerogate.arm_home_recovery(live, new, go, "move_home")
     assert go.recovery_check is not None
@@ -251,11 +251,11 @@ def test_nonfinite_or_missing_exposure_cannot_authorize_or_seed_pose(monkeypatch
 
     v, _, session = camera(monkeypatch, tmp_path)
     session.clock.at_monotonic = lambda t: t
-    v.coverage_row(row(99.9, t_exp=float("nan")), session)
-    assert v.recovery_evidence(v.recovery_epoch(), 0.3) is not None
+    v.coverage.row(row(99.9, t_exp=float("nan")), session)
+    assert v.coverage.evidence(v.coverage.epoch(), 0.3) is not None
     v.camera_pose(np.zeros(6), float("nan"), session)
     assert session.host.camera.fresh(100.0) is None
     missing = row(99.95)
     del missing["t_exp"]
-    v.coverage_row(missing, session)
-    assert v.recovery_evidence(v.recovery_epoch(), 0.3) is not None
+    v.coverage.row(missing, session)
+    assert v.coverage.evidence(v.coverage.epoch(), 0.3) is not None

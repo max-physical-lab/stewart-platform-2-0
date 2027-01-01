@@ -175,12 +175,13 @@ def arm_home_recovery(live, session, mode, action: str) -> None:
     if vision is None:
         raise ValueError("move home refused: the camera is unavailable")
     epoch = turns_epoch(machine)
-    camera_epoch = vision.recovery_epoch()
+    coverage = vision.coverage
+    camera_epoch = coverage.epoch()
 
     def check() -> str | None:
         if live.session is not session:
             return "the camera's whole-turn proof ended"
-        if why := vision.recovery_evidence(camera_epoch, RECOVERY_EVIDENCE_MAX_S):
+        if why := coverage.evidence(camera_epoch, RECOVERY_EVIDENCE_MAX_S):
             return why
         if trust_of(machine) is not ZeroTrust.WHOLE_TURNS or turns_epoch(machine) != epoch:
             return "the camera's whole-turn proof ended"
@@ -189,7 +190,7 @@ def arm_home_recovery(live, session, mode, action: str) -> None:
     def deadline() -> float | None:
         if check() is not None:
             return None
-        return vision.recovery_deadline(camera_epoch, RECOVERY_EVIDENCE_MAX_S)
+        return coverage.deadline(camera_epoch, RECOVERY_EVIDENCE_MAX_S)
 
     if (why := check()) is not None:
         raise ValueError(f"move home refused: {why}")

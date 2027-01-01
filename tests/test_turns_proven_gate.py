@@ -183,9 +183,11 @@ def test_home_authorization_follows_the_exact_camera_proof_and_session():
     session = session_stub(machine=m)
     camera_epoch = [4]
     camera = SimpleNamespace(
-        recovery_epoch=lambda: camera_epoch[0],
-        recovery_evidence=lambda epoch, _age: None if epoch == camera_epoch[0] else "camera gap",
-        recovery_deadline=lambda _epoch, _age: 13.0,
+        coverage=SimpleNamespace(
+            epoch=lambda: camera_epoch[0],
+            evidence=lambda epoch, _age: None if epoch == camera_epoch[0] else "camera gap",
+            deadline=lambda _epoch, _age: 13.0,
+        ),
     )
     live = live_stub(session=session, vision=camera)
     go = SimpleNamespace()
