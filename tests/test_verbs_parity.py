@@ -3,7 +3,6 @@
 import base64
 from pathlib import Path
 
-import pytest
 
 from host.contract.verbtable import VERBS as verbs
 
@@ -82,7 +81,7 @@ def test_every_cli_round_trips():
 
     ap = cli.parser()
     for v in verbs.rows():
-        if not v.cli or "*" in v.gui_only:
+        if not v.cli or v.gui_only:
             continue
         argv, want = example(v)
         ns = ap.parse_args(argv)
@@ -96,16 +95,6 @@ def test_every_cli_round_trips():
         argv, want = example(r)
         ns = ap.parse_args(argv)
         assert ns.row is r and {k: getattr(ns, k) for k in want} == want, (r.path, argv)
-
-
-def test_gui_only_has_no_flag():
-    from host.client import cli
-
-    ap = cli.parser()
-    for ws, row in cli.commands():
-        for name in getattr(row, "gui_only", ()):
-            with pytest.raises(SystemExit):
-                ap.parse_args([*ws, f"--{name.replace('_', '-')}"])
 
 
 def test_every_route_is_listed():

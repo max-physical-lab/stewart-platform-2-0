@@ -109,9 +109,9 @@ def _add(sp: argparse.ArgumentParser, a: Arg, usage: str) -> None:
 
 
 def commands() -> list[tuple[list[str], Verb | Route]]:
-    """Every generated command: (its words, its row). A row without `cli`, or a person's alone (gui_only "*"), has none."""
+    """Every generated command: (its words, its row). A row without `cli`, or a person's alone (gui_only), has none."""
     out: list[tuple[list[str], Verb | Route]] = [
-        (command_words(v.cli), v) for v in verbs.rows() if v.cli and "*" not in v.gui_only
+        (command_words(v.cli), v) for v in verbs.rows() if v.cli and not v.gui_only
     ]
     return out + [(command_words(r.cli), r) for r in ROUTES if r.cli]
 

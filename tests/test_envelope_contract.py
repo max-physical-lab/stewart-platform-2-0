@@ -35,7 +35,7 @@ SETTLE_S = 0.04  # a refusal reaches the page's list from the command's own thre
 
 
 def _rows() -> list:
-    return [v for v in verbs.rows() if v.cli and "*" not in v.gui_only]
+    return [v for v in verbs.rows() if v.cli and not v.gui_only]
 
 
 def _message(row) -> dict:
