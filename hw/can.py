@@ -101,7 +101,7 @@ def min_frame_time(nbytes: int) -> float:
 
 
 class Bus:
-    """One FDCAN + VP230 + its three drives' wire."""
+    """One FDCAN + VP230 + its drives' wire."""
 
     def __init__(self, legs: tuple):
         self.legs = legs
@@ -128,5 +128,6 @@ class Bus:
         self.next = self.flight[0][0] if self.flight else math.inf
 
 
-def buses() -> list[Bus]:
-    return [Bus(legs) for legs in BUSES]
+def buses(groups: tuple = BUSES) -> list[Bus]:
+    """`groups`: the legs on each bus."""
+    return [Bus(legs) for legs in groups]

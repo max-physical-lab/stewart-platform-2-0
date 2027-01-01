@@ -1,5 +1,5 @@
-"""The C firmware (core + USB codec, host/emu/lib.py, applib.py) over six SERVO42D models on the CAN buses (hw/can.py): the
-one simulated G474. What it sits on is an adapter (host/emu/plants.py: a crude unit-inertia shaft under each drive, or the MuJoCo
+"""The C firmware (core + USB codec, host/emu/lib.py, applib.py) over a machine's SERVO42D models on its CAN buses (hw/can.py): the
+one simulated controller. What it sits on is an adapter (host/emu/plants.py: a crude unit-inertia shaft under each drive, or a MuJoCo
 machine); what a drive does wrong is another (host/emu/drivelink.py: mute, frozen, trip, lose_enable, set by `fault`). Each drive
 also keeps its settings page (FACTORY below: the config reads and writes the boot provisions from, controller-g474 §6 step 2), and in
 the factory's ack mode says a command is done with frames nobody asked for after each F5 (servo42d-model §1).
@@ -138,7 +138,8 @@ class World:
         self.log: Record = record(keep) if log is None else log
         self.m: c.Machine = getattr(fw, "machine", None) or c.machine()
         self.p = plant(self.log) if plant else CrudePlant(abs0, clocks, theta0, self.log, ratio=np.array(self.m.ratio))
-        self.buses = buses()
+        k = self.m.per_bus
+        self.buses = buses(tuple(tuple(range(i, i + k)) for i in range(0, self.m.n, k)))
         self.wlog: Record = record(keep)
         tap(self.buses, self.wlog)
         self.addr = list(addr) if addr else list(range(1, self.m.n + 1))

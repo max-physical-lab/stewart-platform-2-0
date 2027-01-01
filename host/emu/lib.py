@@ -17,6 +17,7 @@ from typing import NamedTuple
 import numpy as np
 
 from core import paths
+from host.base.fwcfg import const
 from host.base.rate import FIRMWARE_HZ
 
 FW = paths.FW_G474
@@ -101,6 +102,9 @@ class Machine(NamedTuple):
     n: int
     per_bus: int
     ratio: tuple[float, ...]  # motor turns per output turn, by drive
+    switched: bool  # the drives' supply goes through the board's own switch
+    rpm: int  # the F5 speed field
+    current_ma: int  # a drive's working current
 
 
 @cache
@@ -109,7 +113,9 @@ def machine(name: str = "stewart") -> Machine:
     v = (C.c_double * (2 + 16))()
     _load(name).sl_machine(v)
     n = int(v[0])
-    return Machine(name, n, int(v[1]), tuple(v[2 : 2 + n]))
+    header = FW / "machines" / name / "machine.h"
+    switched, rpm, ma = (int(const(k, header)) for k in ("SUPPLY_SWITCH", "F5_RPM", "CURRENT_MA_DEFAULT"))
+    return Machine(name, n, int(v[1]), tuple(v[2 : 2 + n]), bool(switched), rpm, ma)
 
 
 def _d(a) -> C.Array:
