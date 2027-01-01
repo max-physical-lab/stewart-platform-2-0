@@ -9,10 +9,12 @@ import ts from 'typescript';
 const ROOT = process.cwd();
 const DEPTH = 5; // segments: deeper is a loop (x = x.next), no frame key is that deep
 const config = ts.getParsedCommandLineOfConfigFile(path.join(ROOT, 'tsconfig.json'), {}, { ...ts.sys, onUnRecoverableConfigFileDiagnostic: () => {} });
+// the shared modules (hwc/control) where the installed package has them: .hwc-web is lint's own link, absent in a fresh checkout
+const hwcControl = path.join(process.env.HWC_WEB, 'control') + path.sep;
+config.options.paths['hwc/*'] = [path.join(process.env.HWC_WEB, '*')];
 const program = ts.createProgram(config.fileNames, config.options);
 const checker = program.getTypeChecker();
 const web = path.join(ROOT, 'web') + path.sep;
-const hwcControl = path.join(process.env.HWC_WEB ?? path.join(ROOT, '.hwc-web'), 'control') + path.sep; // the page's shared modules live in hwc now
 const nameOf = (f) => (path.resolve(f).startsWith(hwcControl) ? `hwc/control/${path.relative(hwcControl, f)}` : path.relative(ROOT, f));
 const sources = program.getSourceFiles().filter((s) => {
   const f = path.resolve(s.fileName);

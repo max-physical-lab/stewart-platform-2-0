@@ -6,6 +6,7 @@ a missing field (`?? null`), so a rename here would otherwise pass every test an
 twin, the emulator's plant): in the lane with n = 2."""
 
 import json
+import os
 import subprocess
 import time
 from collections.abc import Callable
@@ -288,7 +289,12 @@ def _named(path: str) -> bool:
 @pytest.fixture(scope="module")
 def page_reads() -> list[tuple[str, list[str]]]:
     """(file, the places it may read) for every read in web/, aliases and arguments followed (tests/page_reads.mjs)."""
-    out = subprocess.run(["node", "tests/page_reads.mjs"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    from hwc.serve import WEB
+
+    env = {**os.environ, "HWC_WEB": str(WEB)}
+    out = subprocess.run(
+        ["node", "tests/page_reads.mjs"], cwd=ROOT, capture_output=True, text=True, check=True, env=env
+    ).stdout
     return [(r["file"], r["paths"]) for r in json.loads(out)]
 
 
