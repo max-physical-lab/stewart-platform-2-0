@@ -8,9 +8,9 @@ use sp2_core::wire::{
     T_STATUS, WireMsg, decode,
 };
 
-use super::{ConnState, handle_wire_msg};
 use crate::link_clock::LinkTime;
 use crate::os_rt::elapsed_s;
+use crate::serial_io::session::{ConnState, handle_wire_msg};
 use crate::serial_io::{SerialChannels, SerialConfig};
 use crate::serial_port::PortFd;
 use crate::stop_owed::StopOwed;

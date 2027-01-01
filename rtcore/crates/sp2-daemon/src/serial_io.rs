@@ -27,24 +27,27 @@ use crate::link_clock::LinkTime;
 use crate::link_stats::{LinkStats, acked, missed_between};
 use crate::os_rt::{elapsed_s, promote_serial_io};
 use crate::protocol::{ConfigPatch, HealthEvent, IpcEvent};
-use crate::rawlog::{
-    HealthWatch, QUIET_LIMIT_S, QuietEvent, QuietWatch, RawHealth, RawStats, RawTap,
-};
+use crate::rawlog::{HealthWatch, QUIET_LIMIT_S, QuietWatch, RawStats, RawTap};
 use crate::reader_history::{Beat, Phase, TargetBeat};
-use crate::serial_handshake::{
-    ConnState, ProbeSeqs, REPLY_TIMEOUT_S, expire_pending, fail_pending, handle_wire_msg,
-    handshake, maybe_resend_config,
-};
+use crate::serial_handshake::{ProbeSeqs, REPLY_TIMEOUT_S, handshake, maybe_resend_config};
 use crate::serial_port::PortFd;
 use crate::stop_owed::{self, StopCause, StopEnd, StopOwed, StopSignal};
 
 mod status_clock;
 
 mod flush;
+pub(crate) mod local;
+mod raw_watch;
+pub(crate) mod session;
+
+use raw_watch::RawWatch;
 
 pub(crate) use flush::HeldEnable;
 use flush::{UNANCHORED_ENABLE, flush_outbound};
+use local::{refuse_rpc, take_local};
 
+use local::drain_offline;
+use session::{ConnState, expire_pending, fail_pending, handle_wire_msg};
 pub(crate) use status_clock::LINK_STALL_S;
 use status_clock::{
     anchor_or_sample, begin_status_clock, feed_counted, published_status, stale_why,
@@ -194,53 +197,6 @@ pub struct RawWire {
     pub stats: Arc<RawStats>,
 }
 
-/// The watches over the raw log, fed by the serial thread: a log that stops growing while the link is up is reported once,
-/// and its end once (`QuietWatch`, #1319); the records it drops and a write that stopped it are reported (`HealthWatch`,
-/// #1445). The reports are IPC events.
-struct Silence {
-    watch: QuietWatch,
-    health: HealthWatch,
-    stats: Arc<RawStats>,
-}
-
-impl Silence {
-    fn observe(&mut self, link_up: bool, now: f64, events: &mut EventTx<IpcEvent>) {
-        let bytes = self.stats.appended_bytes.load(Ordering::Relaxed);
-        let quiet = match self.watch.observe(link_up, bytes, now) {
-            Some(QuietEvent::Silent { for_s }) => Some(IpcEvent::RawSilent { for_s }),
-            Some(QuietEvent::Cleared) => Some(IpcEvent::RawResumed),
-            None => None,
-        };
-        if let Some(ev) = quiet {
-            let _ = events.push(ev);
-        }
-        self.observe_health(now, events);
-    }
-
-    /// Reports the log's drops and failure. An event the ring has no room for is offered again on the next look: a wait, so it is offered
-    /// without a count (`EventTx::offer`), unlike the quiet report, which is not offered again.
-    fn observe_health(&mut self, now: f64, events: &mut EventTx<IpcEvent>) {
-        let Some(ev) = self.health.observe(&self.stats, now) else {
-            return;
-        };
-        let wire = match &ev {
-            RawHealth::Dropped { dropped } => IpcEvent::RawDropped { dropped: *dropped },
-            RawHealth::Failed {
-                errors,
-                dropped,
-                reason,
-            } => IpcEvent::RawFailed {
-                errors: *errors,
-                dropped: *dropped,
-                reason: reason.clone(),
-            },
-        };
-        if events.offer(wire).is_ok() {
-            self.health.sent(&ev, now);
-        }
-    }
-}
-
 /// The reason of the link-up report: the board's firmware as accepted and the expected one (`none`: the daemon was given no expected fw).
 pub fn connected_reason(board_fw: u32, expected_fw: Option<u32>) -> String {
     match expected_fw {
@@ -273,7 +229,7 @@ pub fn run_serial_thread(
     let (tap, mut silence) = match ch.raw.take() {
         Some(RawWire { tap, stats }) => (
             Some(Rc::new(RefCell::new(tap))),
-            Some(Silence {
+            Some(RawWatch {
                 watch: QuietWatch::new(QUIET_LIMIT_S),
                 health: HealthWatch::default(),
                 stats,
@@ -435,118 +391,6 @@ pub fn run_serial_thread(
     }
 }
 
-fn refuse_rpc(ch: &mut SerialChannels, rpc: &IpcToSerial, why: &str) {
-    let _ = ch.event_tx.push(IpcEvent::Reply {
-        id: ipc_id_of(rpc),
-        ok: false,
-        text: format!("refused: {why}"),
-    });
-}
-
-fn ipc_id_of(rpc: &IpcToSerial) -> u64 {
-    match rpc {
-        IpcToSerial::Power { ipc_id, .. }
-        | IpcToSerial::ResumeMotion { ipc_id }
-        | IpcToSerial::Origin { ipc_id, .. }
-        | IpcToSerial::Config { ipc_id, .. }
-        | IpcToSerial::Adopt { ipc_id, .. }
-        | IpcToSerial::Adoptable { ipc_id, .. }
-        | IpcToSerial::QRef { ipc_id, .. }
-        | IpcToSerial::Diag { ipc_id, .. }
-        | IpcToSerial::Fan { ipc_id, .. }
-        | IpcToSerial::Light { ipc_id, .. }
-        | IpcToSerial::Mpwr { ipc_id, .. }
-        | IpcToSerial::Aux { ipc_id, .. } => *ipc_id,
-    }
-}
-
-/// Answers what the IPC ring holds while no frame can be written: a command that needs the board is refused with `why`; a
-/// daemon-local verb is taken, because it writes nothing to the board (`take_local`). Refusing `adoptable` left a host that
-/// cleared the set during an outage with an error and the daemon holding the old set, so the reconnect's handshake still held
-/// back the CONFIG that would configure the board (#1466); a refused `q_ref` would leave that handshake's CONFIG an old reference (#1513).
-pub(crate) fn drain_offline(ch: &mut SerialChannels, cfg: &mut SerialConfig, why: &str) {
-    let mut targets = 0;
-    while let Ok(item) = ch.rt_rx.pop() {
-        targets += u64::from(matches!(item, RtToSerial::Target { .. }));
-    }
-    ch.stats.dropped(targets);
-    while let Ok(rpc) = ch.ipc_rx.pop() {
-        let Some(rpc) = take_local(ch, cfg, rpc) else {
-            continue;
-        };
-        let _ = ch.event_tx.push(IpcEvent::Reply {
-            id: ipc_id_of(&rpc),
-            ok: false,
-            text: format!("refused: {why}"),
-        });
-    }
-}
-
-/// The daemon's `adoptable` set replaced and the reply sent (#1348). The one owner of that verb: a connected flush and an offline
-/// drain both end here. A set that arrives during the reconnect backoff or the handshake takes effect after the handshake has judged the
-/// board under the old one; the reply is ok all the same, and the connected reconcile (`serial_handshake.rs`) re-sends CONFIG once the
-/// board's CRC is neither the expected one nor adoptable, so the board is brought to the new set a step later.
-/// The daemon-local verbs, taken connected or not (a connected flush and an offline drain both end here): they change only what the
-/// daemon holds. -> the command back when it is not one of them.
-fn take_local(
-    ch: &mut SerialChannels,
-    cfg: &mut SerialConfig,
-    rpc: IpcToSerial,
-) -> Option<IpcToSerial> {
-    match rpc {
-        IpcToSerial::Adoptable { ipc_id, crcs } => set_adoptable(ch, cfg, ipc_id, crcs),
-        IpcToSerial::QRef { ipc_id, q_ref } => set_q_ref(ch, cfg, ipc_id, q_ref),
-        other => return Some(other),
-    }
-    None
-}
-
-/// The reference every CONFIG the daemon writes carries replaced and the reply sent (#1513): the handshake's CONFIG and a resend after
-/// a G474 reboot name it, so the board picks each leg's whole turn nearest where the host last saw it (firmware fw_turn.c). The host's
-/// keeper owns it; nothing here derives it from the board's reads, which after a relabel are a whole turn off. One the CONFIG cannot
-/// carry (a non-finite angle, or beyond QREF_MAX) is refused and the old one kept: a stored one would fail every CONFIG's encode.
-fn set_q_ref(
-    ch: &mut SerialChannels,
-    cfg: &mut SerialConfig,
-    ipc_id: u64,
-    q_ref: [Option<f32>; AXES],
-) {
-    let bad = q_ref
-        .iter()
-        .enumerate()
-        .find(|(i, v)| v.is_some_and(|v| !v.is_finite() || f64::from(v).abs() > qref_max(*i)));
-    let (ok, text) = if let Some((i, _)) = bad {
-        (
-            false,
-            format!(
-                "q_ref: each entry null or finite within +-{:.3} rad",
-                qref_max(i)
-            ),
-        )
-    } else {
-        cfg.q_ref = Some(q_ref);
-        (
-            true,
-            format!("q_ref: {} leg(s)", q_ref.iter().flatten().count()),
-        )
-    };
-    let _ = ch.event_tx.push(IpcEvent::Reply {
-        id: ipc_id,
-        ok,
-        text,
-    });
-}
-
-fn set_adoptable(ch: &mut SerialChannels, cfg: &mut SerialConfig, ipc_id: u64, crcs: Vec<u32>) {
-    let text = format!("adoptable: {} config CRC(s)", crcs.len());
-    cfg.adoptable = crcs;
-    let _ = ch.event_tx.push(IpcEvent::Reply {
-        id: ipc_id,
-        ok: true,
-        text,
-    });
-}
-
 fn sleep_interruptible(shutdown: &AtomicBool, total_ms: u64) {
     let end = Instant::now() + Duration::from_millis(total_ms);
     while !shutdown.load(Ordering::Relaxed) && Instant::now() < end {
@@ -587,7 +431,7 @@ fn pump_connected(
     ch: &mut SerialChannels,
     status_clock: &mut ClockModel,
     link: &mut LinkTime,
-    silence: &mut Option<Silence>,
+    silence: &mut Option<RawWatch>,
     first_stamp: f64,
     stop: &mut StopOwed,
     first_cfg: u32,
@@ -780,7 +624,7 @@ mod freshness_tests {
         let mut events = EventTx::new(tx, Arc::clone(&refused));
         let stats = Arc::new(RawStats::default());
         stats.dropped.store(5, Ordering::Relaxed);
-        let mut silence = Silence {
+        let mut silence = RawWatch {
             watch: QuietWatch::new(QUIET_LIMIT_S),
             health: HealthWatch::default(),
             stats,
@@ -811,7 +655,7 @@ mod freshness_tests {
 #[allow(clippy::unwrap_used, clippy::panic)]
 pub(crate) mod offline_tests {
     use super::*;
-    use crate::serial_handshake::ReplyTo;
+    use crate::serial_io::session::ReplyTo;
 
     /// #1565: the link-up report names the board's accepted firmware and the expected one, so a pin incident shows in the host's log.
     #[test]

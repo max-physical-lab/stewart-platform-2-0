@@ -81,7 +81,7 @@ fn seal_locked(src: &File, part: &Path) -> io::Result<()> {
 
 /// Seals the segments a dead writer left open in `dir`: each `<base>.raw.<n>.part` that no one
 /// holds the lock of and that has bytes. An empty one stays, since its writer may not have locked it yet.
-pub(crate) fn sweep(dir: &Path) {
+pub(super) fn sweep(dir: &Path) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;
     };
@@ -113,7 +113,7 @@ pub(crate) fn sweep(dir: &Path) {
 }
 
 /// `…raw.<digits>.part`, the name `sweep` looks at.
-fn is_open_segment_name(name: &str) -> bool {
+pub(super) fn is_open_segment_name(name: &str) -> bool {
     let Some(stem) = name.strip_suffix(".part") else {
         return false;
     };
@@ -129,7 +129,7 @@ fn gzip(data: &[u8]) -> io::Result<Vec<u8>> {
     enc.finish()
 }
 
-fn gunzip(packed: &[u8]) -> io::Result<Vec<u8>> {
+pub(super) fn gunzip(packed: &[u8]) -> io::Result<Vec<u8>> {
     let mut out = Vec::new();
     GzDecoder::new(packed).read_to_end(&mut out)?;
     Ok(out)

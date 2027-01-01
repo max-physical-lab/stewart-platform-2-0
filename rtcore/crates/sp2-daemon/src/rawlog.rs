@@ -12,16 +12,13 @@
 
 use std::collections::VecDeque;
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, Read, Write};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering, fence};
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use flate2::Compression;
-use flate2::read::GzDecoder;
-use flate2::write::GzEncoder;
 use rtrb::{Consumer, Producer, RingBuffer};
 
 use crate::diag::warn;
@@ -29,7 +26,7 @@ use crate::diag::warn;
 mod seal;
 mod watch;
 
-use seal::{run_sealer, sweep};
+use seal::run_sealer;
 
 pub use watch::{DROP_REPORT_S, HealthWatch, QuietEvent, QuietWatch, RawHealth};
 
@@ -559,7 +556,7 @@ fn parent_dir(path: &Path) -> &Path {
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
-    use super::seal::seal;
+    use super::seal::{gunzip, is_open_segment_name, seal, sweep};
     use super::*;
     use std::sync::Mutex;
     use std::time::{SystemTime, UNIX_EPOCH};
