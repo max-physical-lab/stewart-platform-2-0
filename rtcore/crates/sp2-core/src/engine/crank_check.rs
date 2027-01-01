@@ -37,12 +37,11 @@
 use std::cell::Cell;
 
 use crate::AXES;
-use crate::kin::CrankIK;
+use crate::machine::REGION_FLOOR;
 use crate::safety::accel::guard_reading;
 use crate::tag_grid::{A_G, FILTER_DT_MAX_S};
 
 use super::pose_filter::{Motion, PoseFilter, Proposal, shed};
-use super::tube::AIM_MM;
 
 /// The kinematics the check asks: the crank angles (rad) of a pose. `None`: not reachable.
 pub trait CrankMap {
@@ -56,13 +55,6 @@ pub trait CrankMap {
     /// How far (mm) `x` stands from the region the filter may go anywhere in; `None`: it is certified no more than the way to its target.
     fn off_region(&self, _x: &[f64; AXES]) -> Option<f64> {
         None
-    }
-}
-
-impl CrankMap for CrankIK {
-    fn cranks(&self, pose: &[f64; AXES]) -> Option<[f64; AXES]> {
-        let (q, ok) = self.reach(pose, None, None);
-        (ok.iter().all(|&b| b) && q.iter().all(|v| v.is_finite())).then_some(q)
     }
 }
 
@@ -211,7 +203,7 @@ struct Tail {
 
 /// The last two cranks the check saw (deg): the angles, the speed they were reached at (deg/s) and over which span (s).
 #[derive(Debug, Clone, Copy)]
-pub(super) struct Hist {
+pub(crate) struct Hist {
     q_deg: [f64; AXES],
     v_deg_s: [f64; AXES],
     dt: f64,
@@ -330,7 +322,7 @@ impl PoseFilter {
             self.plan_tgt = None;
             return self.advance(&p, &p.to);
         };
-        let room = self.off_region(map).map(|now| now.max(AIM_MM));
+        let room = self.off_region(map).map(|now| now.max(REGION_FLOOR));
         let mut chosen = p.to;
         let mut plan = Some((p.tgt, p.dt));
         let mut q_new = self.check(&p, &p.to, &hist, room, map);
@@ -560,7 +552,7 @@ impl PoseFilter {
     /// Where the straight stop from here ends: every axis sheds in proportion to its speed, so they come to rest together, on the line the pose moves
     /// along. Its acceleration is the same from here to its end, the whole budget, so it is one path whatever spacings it is sampled at, a brake toward its
     /// end is that stop, and it can be taken from anywhere in a certified cone.
-    pub(super) fn straight_stop(&self) -> [f64; AXES] {
+    pub(crate) fn straight_stop(&self) -> [f64; AXES] {
         let lasts = self.crank_accel_est(&self.v) / self.limits.budget;
         std::array::from_fn(|i| self.x[i] + 0.5 * lasts * self.v[i])
     }

@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 
 use rtrb::{Consumer, Producer};
 use sp2_core::engine::EngineCmd;
-use sp2_core::kin::CrankIK;
+use sp2_core::machine::stewart::kin::CrankIK;
 
 use crate::client_out::{ClientOut, OUT_QUEUE_BYTES};
 use crate::diag::warn;

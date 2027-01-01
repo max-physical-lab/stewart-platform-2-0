@@ -2,7 +2,8 @@
 
 use crate::AXES;
 
-use super::region::TiltRegion;
+#[cfg(machine = "stewart")]
+use crate::machine::stewart::TiltRegion;
 
 /// Commands accepted by the engine from the IPC layer (all `Copy`, zero heap).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -17,6 +18,7 @@ pub enum EngineCmd {
     SetPoseTarget { pose: [f64; AXES], expires_at: f64 },
     /// The host's next stream is a new one, and the tilt cone it is certified for (`None`: its targets' chords alone). Said once, before its targets;
     /// it ends whatever the stream before was certified for.
+    #[cfg(machine = "stewart")]
     StreamRegion(Option<TiltRegion>),
     /// Set calibrated zero-error trim target (rad per crank); `None` clears trim.
     SetCalZero(Option<[f64; AXES]>),

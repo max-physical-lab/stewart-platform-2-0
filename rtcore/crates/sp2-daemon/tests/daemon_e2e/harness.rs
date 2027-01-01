@@ -9,7 +9,7 @@ use std::os::fd::RawFd;
 use std::sync::{Arc, Mutex};
 
 use sp2_core::AXES;
-use sp2_core::kin::{CrankIK, LegGeom};
+use sp2_core::machine::stewart::kin::{CrankIK, LegGeom};
 use sp2_daemon::link_clock::monotonic_s;
 
 #[path = "harness/board.rs"]

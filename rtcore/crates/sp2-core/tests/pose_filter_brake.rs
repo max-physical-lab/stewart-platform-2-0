@@ -6,10 +6,10 @@ mod common;
 
 use common::symmetric_ik;
 use sp2_core::AXES;
+use sp2_core::ZERO_POSE;
 use sp2_core::engine::{
     ControlEngine, EngineCmd, ModeKind, StatusSnapshot, TickInput, spline_curvature,
 };
-use sp2_core::kin::ZERO_POSE;
 use sp2_core::wire::{BoardState, DriveState, QOK_ALL};
 
 fn make_status(seq: u16, state: BoardState, t: f64, q: [f64; AXES]) -> StatusSnapshot {

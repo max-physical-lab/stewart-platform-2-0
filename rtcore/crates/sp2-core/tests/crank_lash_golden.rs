@@ -8,8 +8,8 @@ use std::path::PathBuf;
 
 use serde_json::Value;
 use sp2_core::AXES;
-use sp2_core::kin::crank::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, LegGeom};
-use sp2_core::kin::lash::{BAND, FK_PASSES, FK_TOL, LashIK, static_load};
+use sp2_core::machine::stewart::kin::crank::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, LegGeom};
+use sp2_core::machine::stewart::kin::lash::{BAND, FK_PASSES, FK_TOL, LashIK, static_load};
 
 fn load_fixture() -> Value {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))

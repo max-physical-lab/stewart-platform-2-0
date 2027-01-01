@@ -14,7 +14,8 @@
 //! are an estimate, not a bound (#1515); `engine/crank_check.rs` takes the board's own reading of the cranks before each step.
 
 use crate::AXES;
-use crate::fw_cfg::{ACCEL_LIM, PLAY_DT, Q_HI, Q_LO};
+use crate::fw_cfg::{ACCEL_LIM, PLAY_DT};
+use crate::machine::q_max_rad;
 use crate::safety::RAMP;
 use crate::safety::accel::{A_TRIM, JUMP_PER_TICK_RAD};
 
@@ -55,16 +56,6 @@ pub fn filter_spacing_window(rate_hz: f64) -> (f64, f64) {
 pub const MARGIN_DEG_S2: f64 = 50.0;
 
 /// The largest crank angle axis `i` may be commanded: its envelope's.
-const fn q_max_rad(i: usize) -> f64 {
-    if -Q_LO[i] > Q_HI[i] {
-        -Q_LO[i]
-    } else {
-        Q_HI[i]
-    }
-}
-
-/// One unit in the last place of an f32 at `q` rad: a crank angle goes to the board as an f32 (`wire`), and an f32 rounds to the nearest,
-/// so the rounding error is at most half of it, alternating in sign from one frame to the next in the worst case.
 const fn f32_ulp(q: f64) -> f64 {
     let bits = (q as f32).to_bits();
     (f32::from_bits(bits + 1) - f32::from_bits(bits)) as f64

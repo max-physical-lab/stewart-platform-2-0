@@ -1,53 +1,12 @@
 //! Single explicit machine state machine, encoder reading tracker, and
 //! fixed-capacity setpoint history (zero heap allocation on the hot path).
 
-use super::gyro::{BlindNote, GyroState};
-use super::tube::TubeExit;
+use super::report::{BlindNote, GyroState, TubeExit};
 use crate::AXES;
-use crate::kin::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, ZERO_POSE};
 use crate::safety::GuardTrip;
 use crate::wire::{BoardState, DriveState, QOK_ALL};
 
 use super::modes::ModeKind;
-
-pub const FAR_S: f64 = 0.25;
-pub const FK_SEEDS: [[f64; AXES]; 4] = [
-    [0.0, 0.0, 40.0, 0.0, 0.0, 0.0],
-    [0.0, 0.0, 80.0, 0.0, 0.0, 0.0],
-    [0.0, 0.0, 120.0, 0.0, 0.0, 0.0],
-    [0.0, 0.0, 138.0, 0.0, 0.0, 0.0],
-];
-
-/// Multi-seed forward kinematics fallback (matches `host/session/host.py` + `rigdata.py` FK_SEEDS).
-pub fn solve_fk_seeded(
-    ik: &CrankIK,
-    t: f64,
-    q: &[f64; AXES],
-    fk_guess: &mut [f64; AXES],
-    far_t: &mut f64,
-) -> Option<[f64; AXES]> {
-    if !q.iter().all(|v| v.is_finite()) {
-        return None;
-    }
-    if let Ok(p) = ik.forward(q, fk_guess, DEFAULT_FK_TOL, DEFAULT_FK_ITERS) {
-        *fk_guess = p;
-        return Some(p);
-    }
-    if let Ok(p) = ik.forward(q, &ZERO_POSE, DEFAULT_FK_TOL, DEFAULT_FK_ITERS) {
-        *fk_guess = p;
-        return Some(p);
-    }
-    if t - *far_t >= FAR_S {
-        *far_t = t;
-        for seed in &FK_SEEDS {
-            if let Ok(p) = ik.forward(q, seed, DEFAULT_FK_TOL, DEFAULT_FK_ITERS) {
-                *fk_guess = p;
-                return Some(p);
-            }
-        }
-    }
-    None
-}
 
 /// Maximum extrapolation horizon for encoder reads (matches `host/session/host.py AGE_MAX`).
 pub const AGE_MAX_S: f64 = 0.1;

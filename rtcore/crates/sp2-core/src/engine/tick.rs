@@ -3,27 +3,31 @@
 //! Replaces the scattered state across `host/session/host.py`, `host/served/realrun.py`,
 //! and `host/machine/realmachine.py` with one deterministic `step()` function.
 
-use crate::AXES;
 use crate::clock::ClockModel;
 use crate::fw_cfg::{PLAY_REBASE, RISE};
-use crate::kin::{CrankIK, LashIK, ZERO_POSE, wrap};
+#[cfg(all(test, machine = "stewart"))]
+use crate::machine::stewart::solve_fk_seeded;
+#[cfg(machine = "stewart")]
+use crate::machine::stewart::{
+    ImuFeed,
+    kin::{CrankIK, LashIK},
+};
+use crate::machine::{Kinematics, Plant};
 use crate::safety::turnjump::{Relabel, TurnJudge, v_max_rad_s};
 use crate::safety::{AccelGuard, GuardTrip, SourceLabel, SourceSwitch, check_jump};
 use crate::tag_grid::{A_G, a_cap_at, filter_spacing_window};
 use crate::wire::{BoardState, QOK_ALL};
+use crate::{AXES, ZERO_POSE};
 
 use super::cmd::EngineCmd;
-use super::gyro::{GyroAlarm, ImuFeed};
 use super::modes::{ControlMode, ModeKind};
 use super::pose_filter::PoseFilter;
 use super::state::{
     Abandon, Abandoned, EncoderReading, FW_USB_QUIET_S, MachineState, StatusSnapshot,
-    solve_fk_seeded,
 };
 pub use super::state::{TickInput, TickOutput};
 use super::trajectory::TrajectoryStore;
 use super::trim::TrimState;
-use super::tube::{Tube, TubeExit};
 
 mod brake;
 mod stream;
@@ -32,8 +36,9 @@ mod stream;
 const STILL_DEG_S: f64 = 0.05;
 
 pub struct ControlEngine {
-    pub ik: CrankIK,
-    pub lash: Option<LashIK>,
+    pub ik: Kinematics,
+    /// What only this machine has (`machine`): its certified stream's region and tube, its watchers, its FK seed.
+    pub machine: Plant,
     pub rate_hz: f64,
     pub clock: ClockModel,
     pub enc: EncoderReading,
@@ -48,8 +53,6 @@ pub struct ControlEngine {
     last_raw_t: f64,
     raw_vel: [f64; AXES],
     pub trim: TrimState,
-    fk_guess: [f64; AXES],
-    far_t: f64,
     /// Loop-clock time of the last observed tick (NaN before the first); see `observe_clock`.
     last_t: f64,
     /// The spacing of the last tick's tag from the one before it (NaN before a second tick): what the pose filter steps at, the board reading its
@@ -77,11 +80,7 @@ pub struct ControlEngine {
     accel: AccelGuard,
     switch: SourceSwitch,
     pose_filter: PoseFilter,
-    /// The chain of certified stream targets the pose filter moves along, and what is counted on it (`tube.rs`, #1539).
-    tube: Tube,
     stream: stream::Stream,
-    /// Where the last excursion of the filter from that chain began.
-    tube_exit: Option<TubeExit>,
     /// The turn judge (`safety::turnjump`) and the sequence number of the last STATUS frame it judged.
     turns: TurnJudge,
     judged_seq: Option<u16>,
@@ -94,12 +93,21 @@ pub struct ControlEngine {
     /// Motions `invalidate_motion` abandoned (a stall, a link interruption or an unplaceable tick while not holding), since the engine was
     /// made (#1325): the host sees a trajectory or stream cut short without reading the mode around it.
     abandons: u64,
-    /// The moving-gyro alarm (`gyro.rs`, #1617).
-    gyro: GyroAlarm,
 }
 
 impl ControlEngine {
+    #[cfg(machine = "stewart")]
     pub fn new(ik: CrankIK, lash: Option<LashIK>, rate_hz: f64, traj_capacity: usize) -> Self {
+        let plant = |clock| Plant::new(lash, clock);
+        Self::with(ik, plant, rate_hz, traj_capacity)
+    }
+
+    fn with(
+        ik: Kinematics,
+        plant: impl FnOnce(ClockModel) -> Plant,
+        rate_hz: f64,
+        traj_capacity: usize,
+    ) -> Self {
         let rate_hz = if rate_hz.is_finite() && rate_hz > 0.0 {
             rate_hz
         } else {
@@ -109,7 +117,7 @@ impl ControlEngine {
         let clock = ClockModel::new(RISE, PLAY_REBASE);
         Self {
             ik,
-            lash,
+            machine: plant(clock),
             rate_hz,
             clock,
             enc: EncoderReading::new(),
@@ -122,8 +130,6 @@ impl ControlEngine {
             last_raw_t: f64::NAN,
             raw_vel: [0.0; AXES],
             trim: TrimState::new(rate_hz),
-            fk_guess: ZERO_POSE,
-            far_t: f64::NEG_INFINITY,
             last_t: f64::NAN,
             tag_dt: f64::NAN,
             last_tag_t: f64::NAN,
@@ -145,21 +151,19 @@ impl ControlEngine {
                 let (least, greatest) = filter_spacing_window(rate_hz);
                 PoseFilter::with_spacing_window(least, greatest)
             },
-            tube: Tube::new(),
             stream: stream::Stream::default(),
-            tube_exit: None,
             turns: TurnJudge::new(),
             judged_seq: None,
             pending_relabel: None,
             relabels: [0; AXES],
             abandons: 0,
-            gyro: GyroAlarm::new(clock),
         }
     }
 
     /// An IMU line from the serial thread (`gyro.rs`).
+    #[cfg(machine = "stewart")]
     pub fn feed_imu(&mut self, feed: ImuFeed) {
-        self.gyro.feed(feed, self.was_on);
+        self.machine.gyro.feed(feed, self.was_on);
     }
 
     /// Invalidate work derived from a link that can no longer establish the board's pose, or from a host stall. A trajectory or a stream in
@@ -190,12 +194,12 @@ impl ControlEngine {
         match cmd {
             EngineCmd::Stop => {
                 self.trim.frozen = true;
-                self.stream.region = None;
+                self.machine.end_region();
                 self.brake_or_hold();
                 true
             }
             EngineCmd::Hold => {
-                self.stream.region = None;
+                self.machine.end_region();
                 self.brake_or_hold();
                 true
             }
@@ -216,7 +220,7 @@ impl ControlEngine {
                 }
                 self.trim.frozen = false;
                 self.stream.expired = false;
-                self.stream.region = None;
+                self.machine.end_region();
                 self.mode = ControlMode::Trajectory {
                     start_t,
                     dt: self.traj.dt(),
@@ -249,8 +253,9 @@ impl ControlEngine {
                 };
                 true
             }
+            #[cfg(machine = "stewart")]
             EngineCmd::StreamRegion(region) => {
-                self.stream.region = region;
+                self.machine.set_region(region);
                 true
             }
             EngineCmd::SetCalZero(cal) => {
@@ -311,7 +316,7 @@ impl ControlEngine {
             self.last_sent = None;
             self.accel.reset();
             self.switch.reset();
-            self.gyro.disarm();
+            self.machine.disarm();
             self.state = MachineState::Stopped;
             return self.output(None, true, input.status);
         }
@@ -385,8 +390,7 @@ impl ControlEngine {
             t,
             is_on && was_on,
             self.lost_pose,
-            &self.setpoint,
-            self.lash.as_ref(),
+            self.machine.lash_offset(&self.setpoint),
         );
         if zero_step.iter().any(|&s| s != 0.0) {
             self.shift_frame(&zero_step);
@@ -411,9 +415,9 @@ impl ControlEngine {
             if !stalled {
                 let read_t = st.t_s.map(|t| self.clock.host(t));
                 let frame = self.trim.frame();
-                self.gyro.frame(&frame);
+                self.machine.watch_frame(&frame);
                 let crank: [f64; AXES] = core::array::from_fn(|i| st.q_rad[i] + frame[i]);
-                self.gyro.reads(&read_t, &crank);
+                self.machine.watch_reads(&read_t, &crank);
             }
         }
 
@@ -453,7 +457,7 @@ impl ControlEngine {
 
         let mut send_q = None;
         let mut power_stop = false;
-        let gyro_trip = self.gyro.advance(&self.ik, link_t, is_on);
+        let watch_trip = self.machine.watch_advance(&self.ik, link_t, is_on);
 
         if is_on {
             if self.last_sent.is_none() {
@@ -461,10 +465,8 @@ impl ControlEngine {
             }
             let reads = input.status.map_or([f64::NAN; AXES], |s| s.q_rad);
             let last_ref = self.last_sent.as_ref().map(|(q, ts)| (q, *ts));
-            let verdict = match gyro_trip {
-                Some(g) => Err(GuardTrip::GyroResidual {
-                    resid_deg: g.resid_deg,
-                }),
+            let verdict = match watch_trip {
+                Some(trip) => Err(trip),
                 None => check_jump(&q_cont, last_ref, &reads, t, self.rate_hz)
                     .and_then(|()| self.accel.push(t, &q_cont)),
             };
@@ -522,7 +524,7 @@ impl ControlEngine {
 
     /// A guard trip: the drives stop (`halting`), the trip is latched for telemetry, and the motion in hand is dropped.
     fn trip_on(&mut self, trip: GuardTrip) {
-        self.gyro.disarm();
+        self.machine.disarm();
         self.tripped = Some(trip);
         self.trips += 1;
         self.halting = true;
@@ -557,20 +559,20 @@ impl ControlEngine {
             resynced: self.resynced,
             trips: self.trips,
             abandoned: self.abandoned,
-            tube_exits: self.tube.exits(),
-            tube_streaks: self.tube.streaks(),
-            tube_exit: self.tube_exit,
-            tube_overflow: self.tube.overflow(),
+            tube_exits: self.machine.tube_exits(),
+            tube_streaks: self.machine.tube_streaks(),
+            tube_exit: self.machine.tube_exit(),
+            tube_overflow: self.machine.tube_overflow(),
             spacing_violations: self.pose_filter.spacing_violations(),
             relabels: self.relabels,
             crank_shortfalls: self.pose_filter.crank_shortfalls(),
             crank_unverified: self.pose_filter.crank_unverified(),
             crank_budget_out: self.pose_filter.crank_budget_out(),
             abandons: self.abandons,
-            gyro_resid_deg: self.gyro.resid_deg(),
-            gyro_state: self.gyro.state(),
-            gyro_blinds: self.gyro.blinds(),
-            gyro_blind: self.gyro.last_blind(),
+            gyro_resid_deg: self.machine.gyro_resid_deg(),
+            gyro_state: self.machine.gyro_state(),
+            gyro_blinds: self.machine.gyro_blinds(),
+            gyro_blind: self.machine.gyro_blind(),
         }
     }
 

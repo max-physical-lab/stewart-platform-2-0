@@ -8,7 +8,7 @@ use super::common::*;
 /// In `CrankHold` the sent cranks must repeat after the drop.
 #[test]
 fn trim_drop_in_crank_hold_keeps_the_sent_command() {
-    use crate::kin::{DEFAULT_FK_ITERS, DEFAULT_FK_TOL};
+    use crate::machine::stewart::kin::{DEFAULT_FK_ITERS, DEFAULT_FK_TOL};
     let ik = symmetric_ik();
     let edge = z_edge(&ik);
     let q_edge = ik
@@ -121,7 +121,7 @@ fn trim_drop_in_crank_hold_keeps_the_sent_command() {
 /// `sent_cranks_now` and a legitimate start is judged displaced by `|cur|`.
 #[test]
 fn a_trajectory_started_in_the_trim_drop_window_is_judged_at_the_sent_cranks() {
-    use crate::kin::{DEFAULT_FK_ITERS, DEFAULT_FK_TOL};
+    use crate::machine::stewart::kin::{DEFAULT_FK_ITERS, DEFAULT_FK_TOL};
     let ik = symmetric_ik();
     let edge = z_edge(&ik);
     let q_edge = ik

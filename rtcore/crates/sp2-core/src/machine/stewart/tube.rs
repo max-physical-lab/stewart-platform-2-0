@@ -29,13 +29,14 @@
 //! `crank_check.rs` `check`). That stop is the same path at any spacing, so on the next tick, however late, it is still there to be taken. A target off
 //! the cone, or a filter that cannot stop in it, is aimed along the chain as any stream.
 
+use super::kin::rot::{DEG, rpy_matrix};
 use crate::AXES;
-use crate::kin::rot::{DEG, rpy_matrix};
+use crate::engine::TubeExit;
 use crate::tag_grid::FILTER_DT_MAX_S;
 
-use super::crank_check::CrankMap;
-use super::pose_filter::{BUDGET_EQUALITY, PoseFilter};
 use super::region::{InRegion, TiltRegion};
+use crate::engine::crank_check::CrankMap;
+use crate::engine::pose_filter::{BUDGET_EQUALITY, PoseFilter};
 
 /// The certificate's error ball (`space/error.py:36`): `e` mm of part motion, `rho` mm per radian.
 pub const E_MM: f64 = 1.5;
@@ -109,13 +110,6 @@ fn can_stop_at(f: &PoseFilter, tgt: &Pose, dt: f64) -> bool {
     let stops: [(f64, bool); AXES] = std::array::from_fn(|i| f.stop(i, tgt[i], dt_min));
     stops.iter().all(|s| s.1)
         && f.crank_accel_est(&stops.map(|s| s.0)) <= f.limits.budget * (1.0 + BUDGET_EQUALITY)
-}
-
-/// A tick on which the filter stood outside the tube (`Tube::observe`): where, and how far from the chain (mm, ball metric).
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct TubeExit {
-    pub pose: Pose,
-    pub dist: f64,
 }
 
 /// The chain of targets and what is counted on it. The chain and the filter it aims are in the coordinates of `region` (none: the pose's own).

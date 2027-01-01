@@ -6,8 +6,9 @@
 use std::f64::consts::TAU;
 
 use sp2_core::AXES;
+use sp2_core::ZERO_POSE;
 use sp2_core::engine::*;
-use sp2_core::kin::{CrankIK, LegGeom, ZERO_POSE};
+use sp2_core::machine::stewart::kin::{CrankIK, LegGeom};
 use sp2_core::safety::GuardTrip;
 use sp2_core::safety::turnjump::turn_rad;
 

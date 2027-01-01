@@ -13,11 +13,11 @@
 //! bounded (`Tube::in_region`), not certified. The chord between two consecutive targets off the cone (the way home before a balance) is certified straight
 //! in the pose and straight here in the coordinates; the two part by at most `|c| angle^2 / 8`, 0.01 mm for the 1.6 deg a target can move the plate in 8 ms.
 
+use super::kin::rot::{DEG, rpy_matrix};
 use crate::AXES;
-use crate::kin::rot::{DEG, rpy_matrix};
 
-use super::crank_check::CrankMap;
 use super::tube::{RHO_MM_RAD, ball_dist_at};
+use crate::engine::crank_check::CrankMap;
 
 type Pose = [f64; AXES];
 
@@ -48,12 +48,12 @@ impl TiltRegion {
         })
     }
 
-    pub(super) fn coords(&self, pose: &Pose) -> Pose {
+    pub(crate) fn coords(&self, pose: &Pose) -> Pose {
         let s = self.shift(pose);
         std::array::from_fn(|i| if i < 3 { pose[i] - s[i] } else { pose[i] })
     }
 
-    pub(super) fn pose(&self, coords: &Pose) -> Pose {
+    pub(crate) fn pose(&self, coords: &Pose) -> Pose {
         let s = self.shift(coords);
         std::array::from_fn(|i| if i < 3 { coords[i] + s[i] } else { coords[i] })
     }
@@ -150,10 +150,10 @@ impl CrankMap for InRegion<'_> {
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
-    use super::super::pose_filter::PoseFilter;
-    use super::super::tube::{AIM_MM, ball_dist};
     use super::*;
-    use crate::kin::{CrankIK, LegGeom};
+    use crate::engine::pose_filter::PoseFilter;
+    use crate::machine::stewart::kin::{CrankIK, LegGeom};
+    use crate::machine::stewart::tube::{AIM_MM, ball_dist};
     use crate::tag_grid::{A_G, V_G};
 
     const HOME: [f64; 3] = [0.0, 0.0, 32.5];
@@ -216,7 +216,8 @@ mod tests {
     /// The REAL rig the streams of `rtcore/testdata/balance_stream.json` ran on, and the cone they were certified in.
     fn real() -> (CrankIK, TiltRegion) {
         let doc: serde_json::Value =
-            serde_json::from_str(include_str!("../../../../testdata/balance_stream.json")).unwrap();
+            serde_json::from_str(include_str!("../../../../../testdata/balance_stream.json"))
+                .unwrap();
         let vec3 = |v: &serde_json::Value| std::array::from_fn(|i| v[i].as_f64().unwrap());
         let legs = std::array::from_fn(|i| {
             let g = &doc["legs"][i];

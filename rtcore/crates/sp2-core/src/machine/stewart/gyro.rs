@@ -16,12 +16,14 @@
 //!
 //! Where its numbers come from: `design/imu/2026-12-21-gyro-residual/result.json`, the one source (`tests/gyro_constants.rs` pins them to it).
 
+use super::kin::{CrankIK, DEG};
 use crate::AXES;
 use crate::clock::ClockModel;
+use crate::engine::{Blind, BlindNote, GyroState};
 use crate::imu::{ImuLine, STAMP_WRAP_S};
-use crate::kin::{CrankIK, DEG};
 
-use super::state::{AGE_MAX_S, solve_fk_seeded};
+use super::solve_fk_seeded;
+use crate::engine::state::AGE_MAX_S;
 
 /// The window the step is summed over (s).
 pub const WINDOW_S: f64 = 0.5;
@@ -92,46 +94,6 @@ impl ImuFeed {
 }
 
 /// Why the detector cannot alarm now.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[repr(u8)]
-pub enum Blind {
-    /// A whole clean window has not yet passed (arming, or after any of the causes below ended).
-    Filling = 0,
-    Gap = 1,
-    Frozen = 2,
-    Encoders = 3,
-    Range = 4,
-    /// No sample has arrived for over [`MAX_GAP_S`].
-    Silent = 5,
-}
-
-/// The status the telemetry carries (`code`) and the host names (`host/rtclient/protocol.py` `GYRO_STATES`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum GyroState {
-    /// Not driven: nothing is compared.
-    Idle,
-    Watching,
-    Blind(Blind),
-}
-
-impl GyroState {
-    pub fn code(self) -> u64 {
-        match self {
-            Self::Idle => 0,
-            Self::Watching => 1,
-            Self::Blind(b) => 2 + b as u64,
-        }
-    }
-}
-
-/// A blind the alarm has been in for [`BLIND_TELL_S`] (`GyroAlarm::last_blind`): why, since when (link time), and how long it had lasted when told.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct BlindNote {
-    pub cause: Blind,
-    pub since_link_s: f64,
-    pub blind_s: f64,
-}
-
 /// The alarm: the window's sum (deg) and what it was judged against.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GyroTrip {
@@ -365,7 +327,7 @@ struct Pending {
 /// The engine's moving-gyro alarm: the ESP's samples and the encoders' reads in, [`GyroState`] and an alarm out.
 #[derive(Debug, Clone)]
 pub struct GyroAlarm {
-    pub(super) esp: ClockModel,
+    pub(crate) esp: ClockModel,
     stamp: Option<(f64, f64, f64)>,
     range_dps: Option<u32>,
     last_rx: f64,
@@ -401,7 +363,7 @@ impl GyroAlarm {
             pending_head: 0,
             pending_len: 0,
             det: Detector::new(),
-            fk_guess: crate::kin::ZERO_POSE,
+            fk_guess: crate::ZERO_POSE,
             far_t: f64::NEG_INFINITY,
             state: GyroState::Idle,
             episode: None,
@@ -539,7 +501,7 @@ impl GyroAlarm {
                 self.det.blind(Blind::Encoders);
                 continue;
             };
-            let att = crate::kin::rpy_matrix(pose[3], pose[4], pose[5]);
+            let att = super::kin::rpy_matrix(pose[3], pose[4], pose[5]);
             trip = self.det.sample(head.t, head.counts, att);
         }
         self.state = if self.range_dps != Some(GYRO_FULL_SCALE_DPS) {

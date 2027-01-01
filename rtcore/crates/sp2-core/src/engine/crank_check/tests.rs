@@ -1,6 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use super::*;
+use crate::machine::stewart::tube::AIM_MM;
 use crate::tag_grid::{V_G, filter_spacing_window};
 
 const DT: f64 = 1.0 / 800.0;

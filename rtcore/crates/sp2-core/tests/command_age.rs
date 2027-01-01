@@ -3,9 +3,10 @@
 #![allow(clippy::unwrap_used)]
 
 use sp2_core::AXES;
-use sp2_core::engine::tube::Tube;
+use sp2_core::ZERO_POSE;
 use sp2_core::engine::*;
-use sp2_core::kin::ZERO_POSE;
+use sp2_core::machine::stewart::TiltRegion;
+use sp2_core::machine::stewart::tube::Tube;
 use sp2_core::wire::BoardState;
 
 mod common;

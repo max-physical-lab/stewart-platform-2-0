@@ -7,7 +7,7 @@ use super::common::*;
 fn the_gyro_alarms_clock_takes_the_link_clocks_rise_and_rebase() {
     let engine = ControlEngine::new(symmetric_ik(), None, 800.0, 1);
     assert_eq!(
-        [engine.gyro.esp.rise, engine.gyro.esp.rebase],
+        [engine.machine.gyro.esp.rise, engine.machine.gyro.esp.rebase],
         [engine.clock.rise, engine.clock.rebase]
     );
 }

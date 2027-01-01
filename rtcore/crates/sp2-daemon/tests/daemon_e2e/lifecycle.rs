@@ -12,7 +12,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use sp2_core::AXES;
-use sp2_core::kin::ZERO_POSE;
+use sp2_core::ZERO_POSE;
 use sp2_daemon::serial_io::SerialConfig;
 
 use super::harness::*;

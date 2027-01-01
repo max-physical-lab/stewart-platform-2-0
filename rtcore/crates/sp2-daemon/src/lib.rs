@@ -38,7 +38,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use rtrb::RingBuffer;
 use sp2_core::engine::{ControlEngine, MAX_TRAJ_SAMPLES};
-use sp2_core::kin::{CrankIK, LashIK};
+use sp2_core::machine::stewart::kin::{CrankIK, LashIK};
 
 use crate::diag::warn;
 use crate::event_tx::EventTx;

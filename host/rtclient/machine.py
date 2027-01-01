@@ -786,7 +786,7 @@ class RtMachine:
     def resume_motion(self, cone: TiltCone | None = None) -> None:
         """A new motion's explicit request (SC3, #1199): the daemon writes the MOTION that ends the hold, naming the hold its latest HEALTH says
         (no hold: nothing is written). RtRpcRefused: the G474 refused it, so the hold stands. `cone`: the motion is a stream certified for that whole
-        cone, which the daemon follows it in at once instead of along its chords (rtcore engine/region.rs, #1888)."""
+        cone, which the daemon follows it in at once instead of along its chords (rtcore machine/stewart/region.rs, #1888)."""
         self._require_client().rpc("resume_motion", resume_params(cone), timeout_s=1.0)
 
     def _require_client(self) -> RtClient:

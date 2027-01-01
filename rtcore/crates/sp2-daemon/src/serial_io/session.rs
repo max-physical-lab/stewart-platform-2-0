@@ -4,7 +4,7 @@
 use std::collections::{HashMap, HashSet};
 
 use sp2_core::AXES;
-use sp2_core::engine::ImuFeed;
+use sp2_core::machine::stewart::ImuFeed;
 use sp2_core::wire::*;
 
 use crate::event_tx::EventTx;

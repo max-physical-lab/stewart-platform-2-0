@@ -3,10 +3,11 @@
 #![allow(clippy::unwrap_used)]
 
 use sp2_core::AXES;
-use sp2_core::engine::tube::ball_dist;
-use sp2_core::engine::{ControlEngine, EngineCmd, TickInput, TickOutput, TiltRegion};
-use sp2_core::kin::rot::rpy_matrix;
-use sp2_core::kin::{CrankIK, LegGeom};
+use sp2_core::engine::{ControlEngine, EngineCmd, TickInput, TickOutput};
+use sp2_core::machine::stewart::TiltRegion;
+use sp2_core::machine::stewart::kin::rot::rpy_matrix;
+use sp2_core::machine::stewart::kin::{CrankIK, LegGeom};
+use sp2_core::machine::stewart::tube::ball_dist;
 use sp2_core::safety::accel::AccelGuard;
 use sp2_core::tag_grid::{A_G, V_G, filter_spacing_window};
 use sp2_core::wire::BoardState;

@@ -177,8 +177,8 @@ pub struct SerialChannels {
     pub rt_rx: Consumer<RtToSerial>,
     pub ipc_rx: Consumer<IpcToSerial>,
     pub rt_tx: EventTx<SerialToRt>,
-    /// The plate IMU's lines for the moving-gyro alarm (`sp2_core::engine::gyro`). A full ring loses samples; the alarm sees that as a gap.
-    pub imu_tx: EventTx<sp2_core::engine::ImuFeed>,
+    /// The plate IMU's lines for the moving-gyro alarm (`sp2_core::machine::stewart::gyro`). A full ring loses samples; the alarm sees that as a gap.
+    pub imu_tx: EventTx<sp2_core::machine::stewart::ImuFeed>,
     pub event_tx: EventTx<IpcEvent>,
     /// HEALTH frames at 10 Hz: a ring of their own, so they cannot displace the events on `event_tx`. Full, it drops its oldest frame.
     pub health_tx: Arc<DropOldestRing<HealthEvent>>,

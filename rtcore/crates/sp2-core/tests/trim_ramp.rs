@@ -97,7 +97,7 @@ fn on_their_ramps(again: f64) -> (impl FnMut(f64) -> f64, impl FnMut(f64) -> f64
     let still = [0.0; AXES];
     let mut trim = TrimState::new(800.0);
     trim.cal = Some(still);
-    trim.update(0.0, false, false, &still, None);
+    trim.update(0.0, false, false, None);
     trim.cal = Some([0.02; AXES]);
     let source = |is_mode| SourceLabel {
         is_mode,
@@ -106,7 +106,7 @@ fn on_their_ramps(again: f64) -> (impl FnMut(f64) -> f64, impl FnMut(f64) -> f64
     let mut switch = SourceSwitch::new(800.0);
     switch.step([SWITCH_MAX; AXES], source(false), true, 0.0);
     let trimmed = move |t| {
-        trim.update(t, true, false, &still, None);
+        trim.update(t, true, false, None);
         trim.cur.unwrap()[0]
     };
     (trimmed, move |t| {

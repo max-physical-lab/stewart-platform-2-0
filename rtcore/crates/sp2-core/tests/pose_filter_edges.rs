@@ -5,8 +5,9 @@
 use std::f64::consts::TAU;
 
 use sp2_core::AXES;
+use sp2_core::ZERO_POSE;
 use sp2_core::engine::{ControlEngine, EngineCmd, ModeKind, StatusSnapshot, TickInput};
-use sp2_core::kin::{CrankIK, LegGeom, ZERO_POSE};
+use sp2_core::machine::stewart::kin::{CrankIK, LegGeom};
 use sp2_core::wire::{BoardState, DriveState, QOK_ALL};
 
 /// The error ball E of the certified space (`space/error.py` `ERR`, 1.5 mm of tip): a certified pose is feasible with every pose within E of it,

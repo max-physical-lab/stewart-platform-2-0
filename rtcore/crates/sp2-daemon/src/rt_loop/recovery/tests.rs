@@ -6,8 +6,8 @@ use crate::rig::symmetric_ik;
 use crate::rt_loop::StagedTrajectory;
 use crate::rt_loop::tests::{Bench, DT, status};
 use sp2_core::AXES;
+use sp2_core::ZERO_POSE;
 use sp2_core::engine::{ControlEngine, ControlMode, EngineCmd};
-use sp2_core::kin::ZERO_POSE;
 use sp2_core::wire::BoardState;
 
 fn reply_code(replies: &[RtEvent], id: u64) -> Option<(bool, &'static str)> {
