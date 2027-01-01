@@ -3,6 +3,9 @@
  * reply lost (bench 2026-11-25: ~1.6 ms of error frames, reads silent 150-230 ms, an F3 0 not taken, then a fault).
  * So the core sends nothing to a drive while its reply may still be on its way (fw_reply_hazard): F5s and control
  * frames wait in the control queue, a Stop does not. */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_N == 6
 #include <stdio.h>
 #include <string.h>
 
@@ -312,3 +315,6 @@ void ut_bus(void) {
     an_overflowed_record_corrects_nothing_until_the_queue_drains();
     a_read_refused_by_a_recovering_bus_is_not_out();
 }
+#else
+UT_NOT_RUN(ut_bus, "six legs (the Stewart's numbers)")
+#endif

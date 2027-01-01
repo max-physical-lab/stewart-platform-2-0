@@ -16,7 +16,7 @@ import numpy as np
 from hw.ball import BENCH
 from hw.drive import Drive
 from hw.servo import MACHINE_VDC, load, with_vdc
-from host.base.linkvocab import N, RATIO
+from host.base.linkvocab import RATIO
 
 from .drivelink import DriveLink
 from .record import Record
@@ -25,16 +25,16 @@ from .record import Record
 class CrudePlant:
     """Each shaft: a unit inertia driven by the drive's acceleration command, held by stops."""
 
-    def __init__(self, abs0, clocks, theta0, log: Record):
+    def __init__(self, abs0, clocks, theta0, log: Record, ratio=RATIO):
         p, fixed = load()
         self.servo_p = with_vdc(p, fixed, MACHINE_VDC)
         self.dt = self.servo_p["dt"]
-        self.n, self.ratio, self.s = N, RATIO, 0
-        self.q0 = np.zeros(N)
+        self.n, self.ratio, self.s = len(abs0), ratio, 0
+        self.q0 = np.zeros(self.n)
         self.m = SimpleNamespace(opt=SimpleNamespace(timestep=self.dt))
-        self.drives = [DriveLink(i, log, Drive(self.servo_p, None, float(abs0[i]), clocks[i])) for i in range(N)]
-        self.theta, self.omega = np.array(theta0, float), np.zeros(N)
-        self.lo, self.hi = np.full(N, -np.inf), np.full(N, np.inf)  # stops: a jammed shaft has both on itself
+        self.drives = [DriveLink(i, log, Drive(self.servo_p, None, float(abs0[i]), clocks[i])) for i in range(self.n)]
+        self.theta, self.omega = np.array(theta0, float), np.zeros(self.n)
+        self.lo, self.hi = np.full(self.n, -np.inf), np.full(self.n, np.inf)  # stops: a jammed shaft has both on itself
 
     @property
     def t(self) -> float:

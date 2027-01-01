@@ -1,8 +1,9 @@
 #include "ut.h"
 
-int ut_failures, ut_checks;
+int ut_failures, ut_checks, ut_not_run;
 
 int main(void) {
+    ut_boards();
     ut_codec();
     ut_wire();
     ut_config();
@@ -46,6 +47,6 @@ int main(void) {
     ut_accel_spacing();
     ut_prove();
     ut_clear();
-    printf("%d checks, %d failed\n", ut_checks, ut_failures);
+    printf("%d checks, %d failed, %d suites not for this machine\n", ut_checks, ut_failures, ut_not_run);
     return ut_failures ? 1 : 0;
 }

@@ -4,6 +4,9 @@
  *  - the fault is on the STATUS, and nothing enables, releases or resumes by itself when the leg speaks again;
  *  - Enable is refused while a leg's position read is old (the zero and the slew base come from it), with the reason and no
  *    frame sent; Release/Enable at rest is not judged on a stale speed. */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_N == 6
 #include <string.h>
 #include <stdlib.h>
 
@@ -386,3 +389,6 @@ void ut_silent(void) {
     RUN(a_frozen_drive_under_a_constant_command_is_not_a_fault);
     RUN(a_step_gives_a_still_drive_the_window_to_answer);
 }
+#else
+UT_NOT_RUN(ut_silent, "six legs (the Stewart's numbers)")
+#endif

@@ -3,6 +3,9 @@
  * ended mid-frame does not glue its half to the next session's first command. The frames are built and checked with the wire's own
  * CRC and COBS, and the layouts below are fw_wire.c's (the Python parity tests pin the bytes). The core is kept off ON here (that needs
  * the scripted drives, ut_stop.c); the admission and power rules have their own tests. */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_N == 6
 #include <string.h>
 
 #include "fw_app.h"
@@ -230,3 +233,6 @@ void ut_app(void) {
     a_frame_split_across_reads_is_joined_when_the_reads_are_close();
     a_partial_frame_of_a_closed_session_is_dropped_so_the_next_command_survives();
 }
+#else
+UT_NOT_RUN(ut_app, "six legs (the Stewart's numbers)")
+#endif

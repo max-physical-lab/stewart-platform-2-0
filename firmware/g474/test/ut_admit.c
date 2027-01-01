@@ -3,6 +3,9 @@
  * first TARGET after Enable walks from the held pose; a late or replayed frame neither moves the platform nor feeds the
  * silence watchdog; the F5 field cannot be sent a count it cannot hold; two playout frames a microsecond apart do not
  * extrapolate a huge rate. */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_N == 6
 #include <string.h>
 
 #include "ut.h"
@@ -530,3 +533,6 @@ void ut_admit(void) {
     a_smooth_pose_in_f32_trips_only_on_tags_a_few_us_apart();
     tag_jitter_alone_does_not_cross_the_limit_up_to_500_us();
 }
+#else
+UT_NOT_RUN(ut_admit, "six legs (the Stewart's numbers)")
+#endif

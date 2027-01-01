@@ -2,6 +2,9 @@
  * the pin becomes an output, the pull toward OFF is set with it (HAL_GPIO_Init writes PUPDR before MODER), and after that PE4 is high only while the core
  * says ON: no other pin of the port and no other register is touched. HAL_GPIO_Init and HAL_GPIO_WritePin are renamed for this file (hal_pwm.c's test defines
  * its own of the same names, and both files link into one binary). */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_SUPPLY_SWITCH
 #include <string.h>
 
 #include "ut.h"
@@ -77,3 +80,6 @@ void ut_mpwr_hal(void) {
     the_latch_is_off_before_the_pin_is_an_output_and_its_pull_holds_it_off();
     the_gate_is_high_only_while_the_core_says_on();
 }
+#else
+UT_NOT_RUN(ut_mpwr_hal, "a supply switch")
+#endif

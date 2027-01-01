@@ -1,6 +1,9 @@
 /* A drive the core holds (ON, STOPPED, FAULT, CLEARING, BOOTING, ENABLING) whose supply was cut restarts: it reads 0x3A = 0 and its 0x31 begins at 0 (R38). The core
  * forgets that leg's angle and faults, in every held state (fw_reads.c disabled). A stall trip also reads 0x3A = 0 (0x3E tells them apart):
  * that one is a trip, not a restart, and keeps the angle. An enable not yet seen (ENABLING) is no lost enable. */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_N == 6
 #include <limits.h>
 #include <math.h>
 #include <string.h>
@@ -426,3 +429,6 @@ void ut_held(void) {
     a_stall_trip_shows_0x3a_0_and_is_a_trip_not_a_restart();
     an_enable_not_yet_seen_is_no_lost_enable();
 }
+#else
+UT_NOT_RUN(ut_held, "six legs (the Stewart's numbers)")
+#endif

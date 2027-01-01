@@ -5,6 +5,9 @@
  * do the same, each at its own times: nothing is written to one before its power-up ended, every leg ends with its origin and the machine off. A leg
  * whose drive fails does so alone. While the switch is off nothing is asked of a drive or sent to one. */
 
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_N == 6
 #include <math.h>
 #include <string.h>
 
@@ -221,3 +224,6 @@ void ut_powerup(void) {
     a_supply_switch_with_no_diagnosis_open_leaves_the_last_record_alone();
     a_supply_switch_closes_an_open_diagnosis_at_the_switchs_time();
 }
+#else
+UT_NOT_RUN(ut_powerup, "six legs (the Stewart's numbers)")
+#endif

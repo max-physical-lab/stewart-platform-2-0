@@ -116,7 +116,7 @@ static void play_state_check(const fw_play *p) {
 
 static void play_dense(void) {
     fw_play p;
-    for (int trial = 0; trial < 800; trial++) {
+    for (int trial = 0; trial < 800 * 6 / FW_N; trial++) {
         fw_play_init(&p);
         double tag = span(0.0, 5.0), q[FW_N];
         int puts = 1 + (int)(rnd() % 7);

@@ -8,6 +8,9 @@
  * budget), controls that must fault (the board does fault a step the cap would have refused, so the passes mean something), and the joint
  * budget at the least spacing: the filter's cap A_G plus the trim ramp's acceleration plus the host's f32 rounding must stay under
  * FW_ACCEL_LIM. A_G is derived here from those three terms, as the host derives it (tag_grid.rs); a larger A_G (4500) faults. */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_N == 6
 #include <math.h>
 #include <string.h>
 #include "fw_cfg.h"
@@ -251,3 +254,6 @@ void ut_accel_spacing(void) {
     st = joint(4500.0);
     faults(&st);
 }
+#else
+UT_NOT_RUN(ut_accel_spacing, "six legs (the Stewart's numbers)")
+#endif

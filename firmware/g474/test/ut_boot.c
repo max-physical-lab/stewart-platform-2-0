@@ -1,6 +1,9 @@
 /* The boot (controller-g474 §6 step 2) against scripted drives: every setting the machine relies on is read
  * back and written when it differs, each write is checked, and a refusal is a fault, never a machine that runs on
  * settings it does not have. (The ack-mode collision with real Drive models: tests/test_g474c_provision.py.) */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_N == 6
 #include <string.h>
 
 #include "ut.h"
@@ -158,3 +161,6 @@ void ut_boot(void) {
     a_refused_write_is_a_fault_naming_it();
     a_mute_drive_faults_the_boot();
 }
+#else
+UT_NOT_RUN(ut_boot, "six legs (the Stewart's numbers)")
+#endif

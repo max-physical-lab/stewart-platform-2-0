@@ -1,5 +1,8 @@
 /* The cooling fan (firmware/g474/core/fw_fan.c, fw_app.c): the level's run window and the start-up kick as the core has them, a FAN over the wire answered by a FANST
  * (the fan as the board has it), the duty the core gives the port (the PWM the HAL writes), a level out of range refused, and HEALTH's fan tail. */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_FAN
 #include <string.h>
 
 #include "fw_app.h"
@@ -155,3 +158,6 @@ void ut_fan(void) {
     a_machine_with_no_fan_port_still_answers();
     health_carries_the_fan_as_its_last_tail();
 }
+#else
+UT_NOT_RUN(ut_fan, "a fan")
+#endif

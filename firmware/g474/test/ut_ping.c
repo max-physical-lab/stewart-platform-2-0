@@ -1,6 +1,9 @@
 /* #412, the drive heartbeat: a leg with no crank angle is pinged at a low rate while the machine is off or in fault, and a drive that answers is
  * reported `back` (fw_status_t.back, the STATUS flags). The unanswered ping costs nothing: no miss, no giveup, no new fault. A leg whose boot is
  * under way, or that has its angle, is not reported; a booted leg is not pinged (its reads are the evidence). */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_N == 6
 #include <string.h>
 
 #include "ut.h"
@@ -139,3 +142,6 @@ void ut_ping(void) {
     a_booted_leg_is_not_pinged_its_reads_are_the_evidence();
     no_ping_and_no_report_while_the_machine_is_on();
 }
+#else
+UT_NOT_RUN(ut_ping, "six legs (the Stewart's numbers)")
+#endif

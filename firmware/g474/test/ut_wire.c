@@ -1,6 +1,9 @@
 /* The USB framing on the golden frames of tests/fixtures/wire_frames.json (vectors.h): what we send is those bytes, what
  * we receive is read as those values, and a stream joined late or damaged costs frames, never a wrong message. The
  * values below are the fixture's "fields". */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_N == 6
 #include <math.h>
 #include <string.h>
 
@@ -268,3 +271,6 @@ void ut_wire(void) {
     the_longest_status_fits_the_output_buffer();
     downlink_drops_are_counted_by_their_cause();
 }
+#else
+UT_NOT_RUN(ut_wire, "six legs (the Stewart's numbers)")
+#endif

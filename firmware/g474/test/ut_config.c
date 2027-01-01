@@ -1,4 +1,7 @@
 /* The CONFIG (host/link/wire.py): which address is which leg, which way +q turns it, the turn counts. */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_N == 6
 #include <string.h>
 
 #include "ut.h"
@@ -139,3 +142,6 @@ void ut_config(void) {
     another_current_is_another_config_and_restarts_the_boot_with_it();
     a_change_restarts_the_core_only_while_booting_or_off();
 }
+#else
+UT_NOT_RUN(ut_config, "six legs (the Stewart's numbers)")
+#endif

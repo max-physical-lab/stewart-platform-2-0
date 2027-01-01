@@ -10,12 +10,13 @@ import hashlib
 import os
 import subprocess
 import sys
+from functools import cache
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 
 from core import paths
-from host.base.linkvocab import N, RATIO
 from host.base.rate import FIRMWARE_HZ
 
 FW = paths.FW_G474
@@ -26,32 +27,35 @@ class Out(C.Structure):
     _fields_ = [("bus", C.c_int), ("id", C.c_uint16), ("dlc", C.c_uint8), ("d", C.c_uint8 * 8), ("t", C.c_double)]
 
 
-def _build() -> Path:
+def _build(machine: str) -> Path:
     """The core's shared library, built once (pytest workers one at a time). A build flag from the environment (`CFLAGS=-DFW_FLAG_EVERY=5`: the
     firmware's A/B arms, firmware/g474/platformio.ini) builds in a directory of its own, so two arms never share objects."""
     flags = os.environ.get("CFLAGS", "")
-    sub = f"build/stewart/cf-{hashlib.md5(flags.encode()).hexdigest()[:8]}" if flags else "build/stewart"
+    sub = f"build/{machine}/cf-{hashlib.md5(flags.encode()).hexdigest()[:8]}" if flags else f"build/{machine}"
     (FW / sub).mkdir(parents=True, exist_ok=True)
     with open(FW / sub / ".lock", "w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         done = subprocess.run(
-            ["make", "-C", str(FW), "-s", "MACHINE=stewart", f"B={sub}", f"{sub}/libg474sim.{EXT}"], capture_output=True, text=True
+            ["make", "-C", str(FW), "-s", f"MACHINE={machine}", f"B={sub}", f"{sub}/libg474sim.{EXT}"], capture_output=True, text=True
         )
         if done.returncode:
             raise RuntimeError(f"building the core ({flags!r}): {done.stderr[-1500:]}")
     return FW / sub / f"libg474sim.{EXT}"
 
 
-def _load() -> C.CDLL:
-    lib = C.CDLL(str(_build()))
+@cache
+def _load(machine: str) -> C.CDLL:
+    lib = C.CDLL(str(_build(machine)))
     dp, vp = C.POINTER(C.c_double), C.c_void_p
     sig = {
         "sl_fw_new": (vp, [dp, C.c_double]),
+        "sl_machine": (None, [dp]),
         "sl_fw_set_cal": (None, [vp, dp, dp]),
         "sl_fw_force_state": (None, [vp, C.c_int]),
         "sl_fw_run": (None, [vp, C.c_double]),
         "sl_fw_usb": (None, [vp, C.c_double, dp, C.c_double, C.c_int]),
         "sl_fw_power": (C.c_int, [vp, C.c_double, C.c_int]),
+        "sl_fw_reboot": (C.c_int, [vp, C.c_double, C.c_int]),
         "sl_fw_can_rx": (None, [vp, C.c_double, C.c_int, C.c_char_p, C.c_int, C.c_double]),
         "sl_fw_tx_done": (None, [vp, C.c_int, C.c_double]),
         "sl_fw_next_wake": (C.c_double, [vp]),
@@ -87,7 +91,23 @@ def _load() -> C.CDLL:
     return lib
 
 
-L = _load()
+L = _load("stewart")
+
+
+class Machine(NamedTuple):
+    name: str
+    n: int
+    per_bus: int
+    ratio: tuple[float, ...]  # motor turns per output turn, by drive
+
+
+@cache
+def machine(name: str = "stewart") -> Machine:
+    """A machine of firmware/g474/machines/, read from the core built for it."""
+    v = (C.c_double * (2 + 16))()
+    _load(name).sl_machine(v)
+    n = int(v[0])
+    return Machine(name, n, int(v[1]), tuple(v[2 : 2 + n]))
 
 
 def _d(a) -> C.Array:
@@ -202,65 +222,73 @@ class FwC:
     def __init__(
         self,
         now: float,
-        ratio=RATIO,
-        rpm=3000,
+        ratio=None,  # (None: the machine's, as rpm)
+        rpm=None,
         acc=0,
         read_hz=100.0,
         pattern=3,
         tim=(1 / FIRMWARE_HZ, 0.0),
         isr_margin=1e-4,
-        sign=(1.0,) * N,
+        sign=None,
         f5n=0,
+        machine_name="stewart",
     ):
-        c = _d([ratio, rpm, acc, read_hz, pattern, tim[0], tim[1], isr_margin, *sign, f5n])
-        self.h = L.sl_fw_new(c, now)
+        self.machine = machine(machine_name)
+        self.L = _load(machine_name)
+        sign = (1.0,) * self.machine.n if sign is None else sign
+        c = _d([ratio or 0, rpm or 0, acc, read_hz, pattern, tim[0], tim[1], isr_margin, *sign, f5n])
+        self.h = self.L.sl_fw_new(c, now)
 
     def tx_done(self, bus: int, t_end: float) -> None:
-        L.sl_fw_tx_done(self.h, bus, t_end)
+        self.L.sl_fw_tx_done(self.h, bus, t_end)
 
     def set_cal(self, abs_zero, land) -> None:
-        L.sl_fw_set_cal(self.h, _d(abs_zero), _d(land))
+        self.L.sl_fw_set_cal(self.h, _d(abs_zero), _d(land))
 
     def force_state(self, state: int) -> None:
         """Tests only: put the core in `state` (fw_state) and nothing else (what a command meets there)."""
-        L.sl_fw_force_state(self.h, state)
+        self.L.sl_fw_force_state(self.h, state)
 
     def run(self, t: float) -> None:
-        L.sl_fw_run(self.h, t)
+        self.L.sl_fw_run(self.h, t)
 
     def usb(self, t: float, q, tag: float, tagged: bool = True) -> None:
-        L.sl_fw_usb(self.h, t, _d(q), tag, int(tagged))
+        self.L.sl_fw_usb(self.h, t, _d(q), tag, int(tagged))
 
     def power(self, t: float, action: int) -> bool:
-        return bool(L.sl_fw_power(self.h, t, action))
+        return bool(self.L.sl_fw_power(self.h, t, action))
+
+    def reboot(self, t: float, leg: int) -> bool:
+        return bool(self.L.sl_fw_reboot(self.h, t, leg))
 
     def can_rx(self, t: float, leg: int, data: bytes, t_end: float) -> None:
-        L.sl_fw_can_rx(self.h, t, leg, data, len(data), t_end)
+        self.L.sl_fw_can_rx(self.h, t, leg, data, len(data), t_end)
 
     def pop(self) -> list[tuple[int, int, bytes, float]]:
         out, o = [], Out()
-        while L.sl_fw_pop(self.h, o):
+        while self.L.sl_fw_pop(self.h, o):
             out.append((o.bus, o.id, bytes(o.d[: o.dlc]), o.t))
         return out
 
     def status(self, now: float) -> dict:
         v, fault = (C.c_double * 26)(), C.create_string_buffer(256)
-        L.sl_fw_status(self.h, now, v, fault, 256)
+        self.L.sl_fw_status(self.h, now, v, fault, 256)
+        n = self.machine.n
         return {
-            "t": np.array(v[0:6]),
-            "q": np.array(v[6:12]),
+            "t": np.array(v[0:n]),
+            "q": np.array(v[6 : 6 + n]),
             "now": v[12],
             "off": v[13],
             "state": int(v[14]),
             "clearable": bool(v[15]),
-            "drives": [int(x) for x in v[16:22]],
+            "drives": [int(x) for x in v[16 : 16 + n]],
             "has_fault": bool(v[22]),
             "fault": fault.value.decode(),
         }
 
     def get(self, what: int, i: int = 0) -> float:
-        return L.sl_fw_get(self.h, what, i)
+        return self.L.sl_fw_get(self.h, what, i)
 
-    err = property(lambda s: L.sl_fw_err(s.h).decode())
-    reports = property(lambda s: L.sl_fw_reports(s.h))
-    next_wake = property(lambda s: L.sl_fw_next_wake(s.h))
+    err = property(lambda s: s.L.sl_fw_err(s.h).decode())
+    reports = property(lambda s: s.L.sl_fw_reports(s.h))
+    next_wake = property(lambda s: s.L.sl_fw_next_wake(s.h))

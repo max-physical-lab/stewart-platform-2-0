@@ -473,6 +473,9 @@ void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {
         double a = (double)(((r->val % FW_ABS_AXIS) + FW_ABS_AXIS) % FW_ABS_AXIS) / (FW_ABS_AXIS / FW_TWO_PI);
         origin(f, i, a, tr);
     } else if (kind == RQ_CFG && s == B_ENQ) {
+        /* with no supply switch the core cannot know when a drive got its supply: a disabled one may still be starting, and drops what
+         * is written to it, so it is waited out. An enabled one is not: it may be holding the load across a controller reset */
+        if (!FW_SUPPLY_SWITCH && !r->val) f->fresh_mask |= 1u << i;
         if ((f->fresh_mask >> i & 1) && isnan(l->up_heard) && up_waits(f, i, r->val != 0)) return; /* a fresh drive's first answer, after its
             * wait for one had ended (it came up later): its power-up runs from about here, and is waited out before anything is written (fw_cfg.h) */
         l->enabled = r->val != 0;

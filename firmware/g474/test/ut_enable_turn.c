@@ -6,6 +6,9 @@
  *   (c) a TARGET of the true pose (the host saying "stay") is a MOVE: target = ratio (q - c) = one whole motor turn (2 pi), and the slew
  *       limiter walks cmd from the wrong crank angle to the true one (the board never sees the turn: a single-turn encoder).
  * The control case with the right labels holds and the same TARGET is no move. */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_N == 6
 #include <math.h>
 #include <string.h>
 
@@ -125,3 +128,6 @@ void ut_enable_turn(void) {
     a_stay_target_after_a_relabel_is_a_full_turn_move();
     a_stay_target_with_the_right_labels_is_no_move();
 }
+#else
+UT_NOT_RUN(ut_enable_turn, "six legs (the Stewart's numbers)")
+#endif

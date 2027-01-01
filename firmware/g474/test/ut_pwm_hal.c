@@ -1,6 +1,9 @@
 /* firmware/g474/src/hal_pwm.c, the fan's and the lamp's PWM, run on the host against mock register blocks (firmware/g474/test/mock_stm32.h): PC7 is driven low before the timer owns it, TIM8 CH2 makes 25 kHz with
  * the main output enabled, the duty is the core's per mille of the period, and TIM2 and TIM3 (the clock and the FDCAN timestamp counter, hal_time.c) are not touched by a
  * single write: their register blocks are byte-identical before and after. */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_FAN
 #include <stdio.h>
 #include <string.h>
 
@@ -117,3 +120,6 @@ void ut_pwm_hal(void) {
     the_pin_is_low_before_the_timer_owns_it_and_the_timer_is_set_up_as_25_khz();
     the_duty_is_a_per_mille_of_the_period_and_tim2_tim3_stay_as_they_were();
 }
+#else
+UT_NOT_RUN(ut_pwm_hal, "a fan")
+#endif

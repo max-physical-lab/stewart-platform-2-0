@@ -5,6 +5,9 @@
  *  - Stop is accepted while booting with a drive running, goes to every drive that is or may be enabled, and a frame its bus
  *    cannot take (bus-off recovery, a full TX FIFO) waits and goes, never lost, with the STATUS text saying so meanwhile;
  *  - an Enable that cannot reach its bus before a fault does not enable the drive after it. */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_N == 6
 #include <string.h>
 
 #include "ut.h"
@@ -238,3 +241,6 @@ void ut_stop(void) {
     RUN(an_adopted_boot_fault_is_not_clearable);
     RUN(a_resume_forgets_a_stop_settling_it_never_finished);
 }
+#else
+UT_NOT_RUN(ut_stop, "six legs (the Stewart's numbers)")
+#endif

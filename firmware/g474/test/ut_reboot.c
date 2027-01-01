@@ -1,6 +1,9 @@
 /* B7, POWER reboot of one drive: only off or fault, only a disabled leg with no crank angle (found running and released, or its
  * boot failed), nothing sent to any other drive, the leg's boot again and its qok bit up when it has an origin; Enable then
  * works. A leg found running again is held and the machine is in fault. */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_N == 6
 #include <string.h>
 
 #include "ut.h"
@@ -122,3 +125,6 @@ void ut_reboot(void) {
     RUN(a_failed_boot_leg_reboots_while_the_others_are_held);
     RUN(a_reboot_that_fails_stops_as_a_boot_does_and_one_that_finds_it_running_holds_it);
 }
+#else
+UT_NOT_RUN(ut_reboot, "six legs (the Stewart's numbers)")
+#endif

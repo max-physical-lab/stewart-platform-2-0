@@ -1,6 +1,9 @@
 /* The check stroke of an Enable (#341, firmware/g474/core/fw_prove.c): every leg goes FW_PROVE_DEG out and back before the machine is on; a leg left behind is enabled again, alone,
  * a bounded number of times, and then the Enable ends in a fault that names it. The scripted drives follow their F5 at the physical ceiling; `hang_on` makes one come up
  * deaf to F5 as #341's did, `trail` makes one follow with friction. */
+#include "fw_cfg.h"
+#include "ut.h"
+#if FW_N == 6
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -373,3 +376,6 @@ void ut_prove(void) {
     a_stroke_that_does_not_end_faults();
     a_cleared_leg_is_unproven();
 }
+#else
+UT_NOT_RUN(ut_prove, "six legs (the Stewart's numbers)")
+#endif
