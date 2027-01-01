@@ -31,7 +31,9 @@ static void led_init(void) {
 }
 
 int main(void) {
+#if FW_SUPPLY_SWITCH
     hal_mpwr_init(); /* the motor supply's gate, OFF, before anything else: the MCU's own hold on top of the board's pull-down (hal_mpwr.c) */
+#endif
     SCB->VTOR = FLASH_BASE; /* the ROM's DFU "leave" jumps here with the system memory still mapped at 0 */
     fw_reset reset = hal_reset_cause(); /* before the DFU check: it counts the watchdog resets in a row (firmware/g474/core/fw_bootloop.c) */
     dfu_if_asked(reset);
@@ -48,13 +50,29 @@ int main(void) {
     boot_reset = reset;
     led_init();
     hal_time_init();
+#if FW_FAN
     hal_fan_init(); /* the gate low and the PWM owning it, before anything else runs */
+#endif
+#if FW_LIGHT
     hal_light_init();
+#endif
     fw_cfg_t cfg;
     fw_cfg_default(&cfg);
     cfg.fw_id = FW_ID;
     cfg.drives_switched = BOARD_DRIVES_SWITCHED != 0;
-    fw_app_port io = {NULL, hal_can_tx, hal_usb_write, hal_console, hal_can_ec, hal_aux_write, hal_fan_pwm, hal_mpwr_set, hal_light_pwm};
+    fw_app_port io = {.can_tx = hal_can_tx, .usb_write = hal_usb_write, .console = hal_console, .can_ec = hal_can_ec}; /* (an output the machine lacks stays NULL) */
+#if FW_ESP
+    io.aux_write = hal_aux_write;
+#endif
+#if FW_FAN
+    io.fan_pwm = hal_fan_pwm;
+#endif
+#if FW_SUPPLY_SWITCH
+    io.mpwr_set = hal_mpwr_set;
+#endif
+#if FW_LIGHT
+    io.light_pwm = hal_light_pwm;
+#endif
     hal_uart_init(); /* before the core: its first line (why the chip reset) goes to a console that is up */
     fw_app_init(&g_app, &cfg, &io, reset, hal_now());
     hal_trace_boot(TAMP->BKP14R == STALL_MARK || TAMP->BKP1R == CRASH_MARK);
@@ -69,7 +87,9 @@ int main(void) {
     }
 #endif
     hal_usb_init();
+#if FW_ESP
     hal_aux_init();
+#endif
     watchdog_init();
     __disable_irq(); /* the one pump from thread level: hal_ticks() is not re-entrant, the timer interrupt is live by now */
     hal_pump();

@@ -21,11 +21,13 @@ void FDCAN1_IT0_IRQHandler(void) {
     ISR_LEAVE(ISR_CAN1);
 }
 
+#ifdef BOARD_BUS_FDCAN2
 void FDCAN2_IT0_IRQHandler(void) {
     ISR_ENTER();
     HAL_FDCAN_IRQHandler(&g_can[BOARD_BUS_FDCAN2].h);
     ISR_LEAVE(ISR_CAN2);
 }
+#endif
 
 void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *h, uint32_t its) {
     int k = bus_of(h);

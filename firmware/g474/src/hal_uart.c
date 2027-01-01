@@ -8,7 +8,7 @@
 #include "hal_port.h"
 
 static UART_HandleTypeDef hu;
-static uint8_t ring[1024];
+static uint8_t ring[BOARD_CONSOLE_RING];
 static size_t head, tail, in_flight;
 uint32_t console_dropped;
 static fw_hist hist; /* the last lines, whatever the UART did: `LOG!` over the USB link dumps them (usb_link.c, firmware/g474/core/fw_diag.c) */

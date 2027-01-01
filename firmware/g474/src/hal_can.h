@@ -1,9 +1,10 @@
-/* The FDCAN buses (board.h BOARD_CAN_LIST)' state, shared by hal_can.c (set-up, transmit) and hal_can_irq.c (events, supervision). */
+/* The FDCAN buses (board.h BOARD_DRIVE_CAN_LIST)' state, shared by hal_can.c (set-up, transmit) and hal_can_irq.c (events, supervision). */
 #ifndef HAL_CAN_H
 #define HAL_CAN_H
+#include "fw_cfg.h" /* FW_NB: the machine's buses */
 #include "hal_port.h"
 
-#define CAN_N 2
+#define CAN_N FW_NB
 #define TXQ 3 /* frames waiting in a bus' TX FIFO we remember: the FIFO's depth (SRAMCAN_TFQ_NBR) */
 
 typedef struct {

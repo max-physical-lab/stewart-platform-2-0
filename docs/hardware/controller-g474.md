@@ -184,7 +184,7 @@ USB 送出（每 tick）：每顆最新的曲柄角（0x31 位置）與各自的
 
 ## 7. 接線檢查（上電前）
 
-**板子：DRG ST-10 STM32G474VET6 V1.1**（Makerbase／GenBotter，8 MHz 晶振，USB-C 直連 PA11/PA12，無原理圖；`board.h` 是唯一真相）。排針絲印 → VP230：
+**板子：DRG ST-10 STM32G474VET6 V1.1**（Makerbase／GenBotter，8 MHz 晶振，USB-C 直連 PA11/PA12，無原理圖；`machines/stewart/board.h` 是唯一真相）。排針絲印 → VP230：
 
 | 核心 bus | FDCAN | TX → VP230 D | RX ← VP230 R | 馬達 |
 |---|---|---|---|---|
@@ -199,7 +199,7 @@ FDCAN1 不用 PB8/PB9：LQFP100 的 PB8 是 BOOT0（J3 跳線，排針沒引出�
 
 ## 8. 韌體實作（`firmware/g474/`）與 bench 清單
 
-**結構**：`core/` 是純 C（無 HAL）：G474 的韌體核心（播放、tick 擬合、EDF 派送、讀取、開機、電源、匯流排錯誤；E4 起也是模擬機器 `host/emu/cmachine.py` 的韌體）＋ `fw_wire`（[`host/link/wire.py`](../../host/link/wire.py) 的格式）＋ `fw_app`（USB 位元組 ↔ 核心）；`src/` 是 ST HAL 的接線（FDCAN×2（FDCAN2、FDCAN1）、TIM2/TIM3、TIM8（風扇 PWM）、USB CDC、USART2、IWDG），全部 ISR 同一個 NVIC 優先級（核心不需鎖）；**板子相關的東西全在 `firmware/g474/include/board.h`**（DRG ST-10 STM32G474VET6，§7）。
+**結構**：`core/` 是純 C（無 HAL）：G474 的韌體核心（播放、tick 擬合、EDF 派送、讀取、開機、電源、匯流排錯誤；E4 起也是模擬機器 `host/emu/cmachine.py` 的韌體）＋ `fw_wire`（[`host/link/wire.py`](../../host/link/wire.py) 的格式）＋ `fw_app`（USB 位元組 ↔ 核心）；`src/` 是 ST HAL 的接線（FDCAN×2（FDCAN2、FDCAN1）、TIM2/TIM3、TIM8（風扇 PWM）、USB CDC、USART2、IWDG），全部 ISR 同一個 NVIC 優先級（核心不需鎖）；**板子相關的東西全在 `firmware/g474/machines/stewart/board.h`**（DRG ST-10 STM32G474VET6，§7）。
 
 | 指令 | 作用 |
 |---|---|

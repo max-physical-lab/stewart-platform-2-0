@@ -67,6 +67,7 @@ void systick_c(const uint32_t *sp, uint32_t exc) {
         TAMP->BKP12R = NVIC->IABR[1];
         TAMP->BKP13R = NVIC->IABR[2];
         TAMP->BKP15R = (uint32_t)(int32_t)((fw_next_wake(f) - f->now) * 1e6);
+#if BOARD_BKP_REGS >= 32 /* the rest of the note needs registers 16-31 */
         TAMP->BKP16R = (uint32_t)(int32_t)((fw_send_wake(f) - f->now) * 1e6);
         TAMP->BKP17R = (uint32_t)f->nctl | (uint32_t)f->ndue << 8 | (uint32_t)f->state << 16 | (uint32_t)f->boot_sent << 24;
         TAMP->BKP18R = (g_can[0].tx_full & 0xFFFFU) | g_can[1].tx_full << 16;
@@ -84,6 +85,7 @@ void systick_c(const uint32_t *sp, uint32_t exc) {
         TAMP->BKP29R = isr_sum256(&isr_st[ISR_CAN2]);
         TAMP->BKP30R = isr_sum256(&isr_st[ISR_USB]);
         TAMP->BKP31R = isr_pack_max(isr_st);
+#endif
         TAMP->BKP14R = STALL_MARK;
         hal_trace_freeze(); /* (the recorder's ring then holds the run up to here) */
     }
@@ -124,8 +126,10 @@ void crash_report(void) { /* the boot's: where the last run crashed (once), and 
         TAMP->BKP1R = 0;
     }
     if (TAMP->BKP14R == STALL_MARK) {
-        n += snprintf(line + n, sizeof line - (size_t)n, "STALL pc=%08lx lr=%08lx act=%lx w=%ld sw=%ld tim=%ld c/d/s/b=%08lx txfull=%08lx ", (unsigned long)TAMP->BKP9R,
-                      (unsigned long)TAMP->BKP10R, (unsigned long)TAMP->BKP11R, (long)(int32_t)TAMP->BKP15R, (long)(int32_t)TAMP->BKP16R,
+        n += snprintf(line + n, sizeof line - (size_t)n, "STALL pc=%08lx lr=%08lx act=%lx w=%ld ", (unsigned long)TAMP->BKP9R, (unsigned long)TAMP->BKP10R,
+                      (unsigned long)TAMP->BKP11R, (long)(int32_t)TAMP->BKP15R);
+#if BOARD_BKP_REGS >= 32
+        n += snprintf(line + n, sizeof line - (size_t)n, "sw=%ld tim=%ld c/d/s/b=%08lx txfull=%08lx ", (long)(int32_t)TAMP->BKP16R,
                       (long)(int32_t)TAMP->BKP19R, (unsigned long)TAMP->BKP17R, (unsigned long)TAMP->BKP18R);
         char *e = boot_note2;
         e += snprintf(e, sizeof boot_note2 - (size_t)(e - boot_note2), "tick avg %lu max %lu n %lu, rx avg %lu max %lu n %lu cycles;", (unsigned long)TAMP->BKP20R,
@@ -134,6 +138,7 @@ void crash_report(void) { /* the boot's: where the last run crashed (once), and 
         e += snprintf(e, sizeof boot_note2 - (size_t)(e - boot_note2), " last rx (bus<<28|dlc<<16|id, d0..3): %08lx %08lx; interrupt cycles/256 can1 %lu can2 %lu usb %lu, worst/256 can1 %lu can2 %lu usb %lu",
                       (unsigned long)TAMP->BKP26R, (unsigned long)TAMP->BKP27R, (unsigned long)TAMP->BKP28R, (unsigned long)TAMP->BKP29R, (unsigned long)TAMP->BKP30R,
                       (unsigned long)(TAMP->BKP31R & 1023U), (unsigned long)(TAMP->BKP31R >> 10 & 1023U), (unsigned long)(TAMP->BKP31R >> 20 & 1023U));
+#endif
         TAMP->BKP14R = 0;
     }
     snprintf(line + n, sizeof line - (size_t)n, "load: max %lu cyc, busy %lu permille of %lu events", (unsigned long)TAMP->BKP6R,

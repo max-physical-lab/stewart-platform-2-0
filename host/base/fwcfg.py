@@ -98,7 +98,7 @@ def _eval(name: str, defs: dict[str, str], seen: tuple[str, ...]) -> int | float
 QOK_ALL = (1 << int(const("N"))) - 1  # STATUS.qok when every leg's q is valid (fw_config.c: (1u << FW_N) - 1)
 
 
-BOARD = CORE.parent / "include" / "board.h"
+BOARD = MACHINE.with_name("board.h")
 
 
 @functools.cache

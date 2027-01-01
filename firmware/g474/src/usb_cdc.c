@@ -13,7 +13,7 @@ extern USBD_DescriptorsTypeDef FS_Desc;
 static USBD_HandleTypeDef h_usb;
 static uint8_t rx_buf[CDC_DATA_FS_MAX_PACKET_SIZE];
 static uint8_t chunk[512];
-static uint8_t ring[2048];
+static uint8_t ring[BOARD_USB_RING];
 static size_t head, tail; /* read at tail, written at head, modulo the size */
 static size_t status_at;  /* ring bytes up to the end of a STATUS still waiting for a transfer (0: none waits) */
 static volatile bool busy;

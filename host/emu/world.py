@@ -45,7 +45,7 @@ UP_END_RANGE = (
 )  # s from the supply: the span in which a power-up ends (what a test waits past)
 UP_SEED = 0x5057  # (their draws are their own stream: the reply lateness's draws do not move)
 # A frame nobody acknowledges (no drive on its bus has its supply: the first 0.79 s after the switch goes on, #522) is retransmitted by the
-# controller and holds the FIFO behind it; the port cancels a FIFO stuck this long (firmware/g474/include/board.h BOARD_TX_STUCK_S, hal_can_irq.c).
+# controller and holds the FIFO behind it; the port cancels a FIFO stuck this long (firmware/g474/machines/stewart/board.h BOARD_TX_STUCK_S, hal_can_irq.c).
 TX_STUCK_S = 0.020
 TEC_PASSIVE = (
     128  # an unacknowledged transmitter's error counter stops here: error-passive, never bus-off (ISO 11898-1)
