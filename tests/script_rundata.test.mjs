@@ -1,14 +1,15 @@
 // The routines page's data view (web/control/script/hubdata.js, rundata.js): both machines' recorded runs, each labelled with its machine; a run of this hub deleted
 // with the verb (two presses, no lease: the gate holds nothing but the link), a run of the other hub is a link to that hub's own page; a run read from the hub that
 // recorded it and drawn as its pose against time.
+import '../web/control/poseaxes.js'; // this machine's pose axes (hwc/control/axes.js)
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { install } from 'hwc/test-dom.mjs';
 
 install();
-const { hubsToRead, readHubs, readRun } = await import('../web/control/script/hubdata.js');
-const { makeRunData, poseSeries } = await import('../web/control/script/rundata.js');
+const { hubsToRead, readHubs, readRun } = await import('hwc/control/script/hubdata.js');
+const { makeRunData, poseSeries } = await import('hwc/control/script/rundata.js');
 const { createGate } = await import('hwc/control/gate/gate.js');
 const { setVerbs, rowOf } = await import('hwc/control/verbmsg.js');
 const { cmd } = await import('hwc/control/proto/cmd.js');

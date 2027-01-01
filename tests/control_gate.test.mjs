@@ -15,14 +15,14 @@ install();
 const { createGate, LEASED, WHY } = await import('hwc/control/gate/gate.js');
 const { PAUSED_DRAFT, has, targetHint } = await import('../web/control/status.js');
 const { rowOf, setVerbs } = await import('hwc/control/verbmsg.js');
-const { noteOf, OUT_OF_REACH } = await import('../web/control/verdict.js');
+const { noteOf, OUT_OF_REACH } = await import('hwc/control/verdict.js');
 const { pauseControl } = await import('hwc/control/pause.js');
 const { makeRefusals } = await import('hwc/control/refusals.js');
 const { ownerIndex, routeIn } = await import('hwc/control/window/defineWindow.js');
 const { WINDOWS } = await import('../web/control/plan.js');
 const route = (re, action, widget) => routeIn(ownerIndex(WINDOWS), re, action, widget); // the page's routing (refusals.js makeRefusals, over WINDOWS)
 const { powerCard } = await import('hwc/control/power.js');
-const { movePanel } = await import('../web/control/move.js');
+const { movePanel } = await import('hwc/control/move.js');
 
 // the gate over a set of facts: why(key) asks the verb row (stream, move, sim.drop, stopScript, power.release …) as the page does
 const gateOf = (f) => createGate(() => ({ up: true, paused: false, off: false, state: 'on', lead: null, readiness: null, row: rowOf, ...f }));

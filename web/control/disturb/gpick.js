@@ -2,7 +2,7 @@
 // the radius). Plus the planes a drag is read in and the plate's radius on the screen (px: a drag's length is measured against it).
 // Geometry only: a pick carries the press point P (world mm), the plate point xy (mm), a surface normal n and, on the ball, the
 // direction a hit sends it (away from the hand: horizontal).
-import { pointRay } from '../ray.js';
+import { pointRay } from 'hwc/control/ray.js';
 
 // v: the viewer; loads: draw.js (onTop, plateNormal); radius: the plate's (mm); ball(): {pos [x, y, z] mm, radius} | null
 export function makePicker(v, loads, radius, ball) {

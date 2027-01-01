@@ -1,3 +1,4 @@
+import '../web/control/poseaxes.js'; // this machine's pose axes (hwc/control/axes.js)
 import { reasonSlot } from 'hwc/control/notice/index.js';
 const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); // was tests/control_lane.mjs
 // The Target window on happy-dom (tests/control_pose* share it).
@@ -5,7 +6,7 @@ import { install } from 'hwc/test-dom.mjs';
 import { HOME } from './home_pose.mjs';
 
 install();
-const { posePanel } = await import('../web/control/pose.js');
+const { posePanel } = await import('hwc/control/pose.js');
 
 export { HOME };
 export const Z = HOME[2]; // the home's z: the tests' poses are home plus an offset in z

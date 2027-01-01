@@ -1,3 +1,4 @@
+import '../web/control/poseaxes.js'; // this machine's pose axes (hwc/control/axes.js)
 import { reasonSlot } from 'hwc/control/notice/index.js';
 const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); // was tests/control_lane.mjs
 // The drivers of the golden table (control_golden_messages.mjs): each runs one control through its own module, with the link's real
@@ -28,8 +29,8 @@ const { setVerbs } = await import('hwc/control/verbmsg.js');
 const { cmd } = await import('hwc/control/proto/cmd.js');
 const { makeLease } = await import('hwc/control/lease.js');
 const { powerCard } = await import('hwc/control/power.js');
-const { scriptCard } = await import('../web/control/scriptcard.js');
-const { movePanel } = await import('../web/control/move.js');
+const { scriptCard } = await import('hwc/control/scriptcard.js');
+const { movePanel } = await import('hwc/control/move.js');
 const { pauseControl } = await import('hwc/control/pause.js');
 const { attachGesture } = await import('../web/control/disturb/gesture.js');
 const { pitcherCard } = await import('../web/control/catch/pitcher.js');

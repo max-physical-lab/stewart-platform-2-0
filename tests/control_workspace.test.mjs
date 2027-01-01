@@ -13,7 +13,7 @@ const { library } = await import('hwc/control/library.js');
 const { registry } = await import('../web/control/plan.js');
 const GROUPS = registry.groupsOf(); // the menu's groups, from this machine's registry (plan.js)
 const DEFAULT = registry.defaultOf(); // a first visit's desk
-const { palette } = await import('../web/control/palette.js');
+const { palette } = await import('hwc/control/palette.js');
 
 // a desk stand-in: add() returns {root, show(on)} and records what the desk shows
 

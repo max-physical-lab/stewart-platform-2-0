@@ -1,6 +1,6 @@
 // The Target's world for its tests (control_target*): a model host
 // (reach along x), its questions held open until answered, fake time.
-import { makeTarget } from '../web/control/target.js';
+import { makeTarget } from 'hwc/control/target.js';
 
 export const key = (p) => p.map((x) => x.toFixed(6)).join(',');
 let LIMIT = 50; // the model host's reach along x (a reconnect may change it)

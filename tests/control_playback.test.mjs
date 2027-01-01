@@ -7,8 +7,8 @@ import { install } from 'hwc/test-dom.mjs';
 install();
 globalThis.requestAnimationFrame = () => 1; // (the player's clock: no tick comes here, a test seeks)
 globalThis.cancelAnimationFrame = () => {};
-const { makePlayback, replaying } = await import('../web/control/playback/index.js');
-const { history, clock, runOf, loadFrames } = await import('../web/control/playback/frames.js');
+const { makePlayback, replaying } = await import('hwc/control/playback/index.js');
+const { history, clock, runOf, loadFrames } = await import('hwc/control/playback/frames.js');
 const { WINDOWS, WINDOW_IDS } = await import('../web/control/plan.js');
 const { makeBus } = await import('hwc/control/bus.js');
 const { createPageState } = await import('hwc/control/state/pageState.js');
@@ -22,7 +22,7 @@ function rig(load = async () => doc()) {
   bus.add('kin', { frame: [90, (f) => shown.push(f.t)], view: true });
   bus.add('power', { frame: [10, (f) => live.push(f.t)] });
   const store = createPageState(), feed = { clears: 0, span: () => 5, clear() { this.clears += 1; } };
-  const pb = makePlayback({ bus, store, feed, origin: () => '', say: (t) => said.push(t), hooks: { enter: () => hooks.push('enter'), exit: () => hooks.push('exit') }, load });
+  const pb = makePlayback({ bus, store, feed, origin: () => '', say: (t) => said.push(t), hooks: { enter: () => hooks.push('enter'), exit: () => hooks.push('exit') }, load, schema: 'sp2.playframes/1' });
   return { bus, shown, live, hooks, said, store, feed, pb };
 }
 
@@ -105,9 +105,9 @@ test('the frames: the history is the span before a sample thinned to a few, the 
   assert.equal(clock(75.25), '1:15.3');
   assert.equal(runOf(d).t.length, 200);
   globalThis.fetch = async () => ({ ok: false, status: 409, json: async () => ({ error: 'wrong_kind', message: 'wrong kind' }) }); // playframe sends both: the code and the sentence
-  await assert.rejects(loadFrames('', 'x'), /wrong kind/);
+  await assert.rejects(loadFrames('', 'x', 'sp2.playframes/1'), /wrong kind/);
   globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ schema: 'sp2.playframes/1', frames: [] }) });
-  await assert.rejects(loadFrames('', 'x'), /not a recording/);
+  await assert.rejects(loadFrames('', 'x', 'sp2.playframes/1'), /not a recording/);
 });
 
 test('while a recording plays the page is its own: only the windows that draw it stay, and the Machine window of a machine that may hold power', () => {

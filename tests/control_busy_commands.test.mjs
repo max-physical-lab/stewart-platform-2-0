@@ -1,3 +1,4 @@
+import '../web/control/poseaxes.js'; // this machine's pose axes (hwc/control/axes.js)
 import { reasonSlot } from 'hwc/control/notice/index.js';
 const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); // was tests/control_lane.mjs
 // The busy state of the commands a press starts and the host answers later (Phase 3 item 4 of the modularization plan): power.enable,
@@ -24,8 +25,8 @@ beforeEach(() => inflight.clear()); // each test is a fresh page
 const { powerCard } = await import('hwc/control/power.js');
 const { makeLease } = await import('hwc/control/lease.js');
 const WHO = 'playground'; // this page's claim name (lease.js makeLease's who, as page.js passes it)
-const { scriptCard } = await import('../web/control/scriptcard.js');
-const { movePanel } = await import('../web/control/move.js');
+const { scriptCard } = await import('hwc/control/scriptcard.js');
+const { movePanel } = await import('hwc/control/move.js');
 
 const desk = { add: (o) => { const root = document.createElement('section'); root.append(...(o.head ?? []), ...(o.body ?? [])); return { root }; } };
 const byVerb = (root, v) => root.querySelectorAll('button').find((b) => b.getAttribute('data-verb') === v);

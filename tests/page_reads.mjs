@@ -13,6 +13,7 @@ const program = ts.createProgram(config.fileNames, config.options);
 const checker = program.getTypeChecker();
 const web = path.join(ROOT, 'web') + path.sep;
 const hwcControl = path.join(process.env.HWC_WEB ?? path.join(ROOT, '.hwc-web'), 'control') + path.sep; // the page's shared modules live in hwc now
+const nameOf = (f) => (path.resolve(f).startsWith(hwcControl) ? `hwc/control/${path.relative(hwcControl, f)}` : path.relative(ROOT, f));
 const sources = program.getSourceFiles().filter((s) => {
   const f = path.resolve(s.fileName);
   return (f.startsWith(web) || f.startsWith(hwcControl)) && !/\/(vendor|assets)\//.test(s.fileName);
@@ -108,7 +109,7 @@ const reads = new Map(); // a node -> its entry (a destructured argument is met 
 for (const s of sources)
   walk(s, (node, got) => {
     if (!got.length) return;
-    const entry = reads.get(node) ?? reads.set(node, { file: path.relative(ROOT, s.fileName), paths: new Set() }).get(node);
+    const entry = reads.get(node) ?? reads.set(node, { file: nameOf(s.fileName), paths: new Set() }).get(node);
     for (const p of got) entry.paths.add(p);
   });
 console.log(JSON.stringify([...reads.values()].map((r) => ({ file: r.file, paths: [...r.paths] }))));

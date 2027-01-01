@@ -10,7 +10,7 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { defaultOf, layoutOf, WINDOW_IDS } from '../../web/control/window/registry.js';
+import { defaultOf, layoutOf, WINDOW_IDS } from '../../web/control/plan.js';
 import { systemChrome } from './chrome.mjs';
 import { classifyDesk, summarize } from './deskcheck.mjs';
 import { startHost } from './hostproc.mjs';

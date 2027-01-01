@@ -2,7 +2,7 @@
 // frame: the feed every time chart reads (web/control/chart/timechart.js), then each panel's numbers. Built in
 // the desk's order (a phone stacks them so); web/control/page.js gives the frame, the host's block, the goal (sync.js goalOf),
 // the page's mode, the host's words (hello: h) and the sliders' pose.
-import { cameraPanel } from './camera.js';
+import { cameraPanel } from 'hwc/control/panels/camera.js';
 import { drivesPanel, trackingPanel } from './drives.js';
 import { legLag } from '../chart/legbars.js';
 import { timelinePanel } from './timeline.js';

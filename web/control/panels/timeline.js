@@ -12,7 +12,7 @@ import { LEGS } from '../common.js';
 import { crankDeg, crankSense } from '../../shared/crank.js';
 import { timeChart } from 'hwc/control/chart/timechart.js';
 import { el, num, put, seg } from 'hwc/control/ui.js';
-import { AXIS_NAMES as AXES } from '../poseaxes.js';
+import { AXIS_NAMES as AXES } from 'hwc/control/axes.js';
 const SHORT = ['x', 'y', 'z', 'rol', 'pit', 'yaw'];
 const H = { s: 0, h: 190, m: 190, l: 250 }; // px: the charts' height per size
 const NOTE = { pose: 'from home · mm, °', cranks: 'θ ° · 0 out, 90 up · shaded: past the limits' };

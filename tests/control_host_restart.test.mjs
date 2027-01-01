@@ -20,7 +20,7 @@ const { makeView } = await import('hwc/control/power/view.js');
 const { NO_MACHINE, rowOf } = await import('../web/control/gate/boardstate.js');
 const { powerView } = makeView(rowOf, NO_MACHINE); // this machine's board words (gate/boardstate.js)
 const { createGate } = await import('hwc/control/gate/gate.js');
-const { scriptCard } = await import('../web/control/scriptcard.js');
+const { scriptCard } = await import('hwc/control/scriptcard.js');
 const { reasonSlot } = await import('hwc/control/notice/index.js');
 const F = (holder, ttl = 5, who = null) => ({ lease: { holder, who, ttl } });
 const isClaim = (m) => m.type === 'claim';

@@ -36,9 +36,11 @@ test('once the page names its line\'s hub, every question follows it at the next
 });
 
 test('start.js hands the line\'s origin to ask before the page asks anything (shared/ does not import control/)', () => {
-  const text = readFileSync(new URL('../web/control/start.js', import.meta.url), 'utf8');
+  const text = readFileSync(`${process.env.HWC_WEB}/control/start.js`, 'utf8');
   const body = parse(text, { ecmaVersion: 'latest', sourceType: 'module' }).body;
-  assert.ok(body.some((s) => s.type === 'ImportDeclaration' && s.source.value === '../shared/inspect.js' && s.specifiers.some((p) => p.imported.name === 'askAt')));
+  const main = readFileSync(new URL('../web/control/main.js', import.meta.url), 'utf8');
+  assert.match(main, /import \{ askAt \} from '\.\.\/shared\/inspect\.js';/);
+  assert.match(main, /start\(build, \{[^}]*\baskAt\b/, 'and this page hands it to start');
   const start = body.map((s) => s.declaration ?? s).find((s) => s.type === 'FunctionDeclaration' && s.id.name === 'start');
   const call = start.body.body.find((s) => s.type === 'ExpressionStatement' && s.expression.callee?.name === 'askAt')?.expression;
   assert.ok(call, 'start() calls askAt(...) as a statement of its own');

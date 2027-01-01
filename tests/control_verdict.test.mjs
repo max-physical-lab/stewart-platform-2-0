@@ -2,8 +2,8 @@
 // words a timeout leaves ("none in 5 s"). Pinned by behaviour: the deadline the target asks for, and the verdict a timeout gives.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { makeTarget } from '../web/control/target.js';
-import { question } from '../web/control/verdict.js';
+import { makeTarget } from 'hwc/control/target.js';
+import { question } from 'hwc/control/verdict.js';
 import { policy } from 'hwc/control/policy.js';
 
 const POSE = [0, 0, 30, 0, 0, 0];

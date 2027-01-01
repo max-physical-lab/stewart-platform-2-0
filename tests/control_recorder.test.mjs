@@ -6,7 +6,7 @@ import test from 'node:test';
 import { install } from 'hwc/test-dom.mjs';
 
 install();
-const { recorderPanel } = await import('../web/control/panels/recorder.js');
+const { recorderPanel } = await import('hwc/control/panels/recorder.js');
 const { createGate } = await import('hwc/control/gate/gate.js');
 const { setVerbs, rowOf } = await import('hwc/control/verbmsg.js');
 const { cmd } = await import('hwc/control/proto/cmd.js');

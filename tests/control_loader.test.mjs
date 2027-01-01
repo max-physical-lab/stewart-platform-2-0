@@ -15,7 +15,7 @@ const bar = document.createElement('div');
 bar.querySelector = (sel) => ({ '.ld-bar i': fill, '.ld-now': line })[sel] ?? null;
 document.getElementById = () => bar;
 
-const { startup, codeLoaded, draw, fail, finish } = await import('../web/control/loader.js');
+const { startup, codeLoaded, draw, fail, finish } = await import('hwc/control/loader.js');
 // the poll interval (started at setup) keeps the process alive: finish() clears it whatever a test did, so a failing test ends the run at once
 after(() => finish());
 const said = () => {

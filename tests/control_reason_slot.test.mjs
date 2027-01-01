@@ -1,5 +1,6 @@
 // B4: a window has one reason line (web/control/notice/index.js reasonSlot). Its cards take lanes ranked top to bottom; the top-most lane that
 // holds a reason is the line's words, and no card has a line of its own in the DOM.
+import '../web/control/poseaxes.js'; // this machine's pose axes (hwc/control/axes.js)
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from 'hwc/test-dom.mjs';
@@ -48,8 +49,8 @@ test('a lane that repeats its own reason does not move the line; a lower lane ne
 
 // the Target window's wiring: a real Go card and a real script card hold lanes of one slot; the window shows one line, the top-most lock's
 test('the Target window: Go (rank 1) and Run (rank 2) lock together; the one line says the Go words, and neither card keeps a line', async () => {
-  const { movePanel } = await import('../web/control/move.js');
-  const { scriptCard } = await import('../web/control/scriptcard.js');
+  const { movePanel } = await import('hwc/control/move.js');
+  const { scriptCard } = await import('hwc/control/scriptcard.js');
   const { createGate } = await import('hwc/control/gate/gate.js');
   const { rowOf } = await import('hwc/control/verbmsg.js');
   const slot = reasonSlot();
@@ -110,7 +111,7 @@ test('reasonSlot: the line shows the top-most lane that is on show AND locked (m
 });
 
 test('Auto lane: its words are cleared on select(), so a stale Auto reason does not come back with the mode', async () => {
-  const { poseControl } = await import('../web/control/posecontrol.js');
+  const { poseControl } = await import('hwc/control/posecontrol.js');
   const slot = reasonSlot();
   const el = (tag) => document.createElement(tag);
   const pc = poseControl({ add: () => ({ root: el('section') }) }, {

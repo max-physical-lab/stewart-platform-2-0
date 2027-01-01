@@ -1,3 +1,4 @@
+import '../web/control/poseaxes.js'; // this machine's pose axes (hwc/control/axes.js)
 import { reasonSlot } from 'hwc/control/notice/index.js';
 const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); // was tests/control_lane.mjs
 // The busy controls' ends and their words (ui.js busyAnnounce, web/control/proto/inflight.js endWord): each consumer (the lease's Take control, Run,
@@ -16,10 +17,10 @@ useVerbRows();
 beforeEach(() => inflight.clear());
 const { makeLease } = await import('hwc/control/lease.js');
 const WHO = 'playground'; // this page's claim name (lease.js makeLease's who, as page.js passes it)
-const { scriptCard } = await import('../web/control/scriptcard.js');
+const { scriptCard } = await import('hwc/control/scriptcard.js');
 const { powerCard } = await import('hwc/control/power.js');
 const { ARM_MS } = await import('hwc/control/ui.js');
-const { movePanel } = await import('../web/control/move.js');
+const { movePanel } = await import('hwc/control/move.js');
 const { cmd } = await import('hwc/control/proto/cmd.js');
 
 const region = () => document.body.children.find((c) => c.getAttribute('role') === 'status');

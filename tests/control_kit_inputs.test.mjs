@@ -1,3 +1,4 @@
+import '../web/control/poseaxes.js'; // this machine's pose axes (hwc/control/axes.js)
 import { reasonSlot } from 'hwc/control/notice/index.js';
 const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); // was tests/control_lane.mjs
 // Platform pose and speed inputs on the kit.
@@ -8,8 +9,8 @@ import { useVerbRows } from './control_rows.mjs';
 useVerbRows(); // the page's rows: its commands are built from them
 
 install();
-const { movePanel } = await import('../web/control/move.js');
-const { posePanel } = await import('../web/control/pose.js');
+const { movePanel } = await import('hwc/control/move.js');
+const { posePanel } = await import('hwc/control/pose.js');
 
 test('the move speed is the kit slider: a 5 % grid from 5 to 100, its readout a percentage that follows the drag', () => {
   const p = movePanel({ reason: laneFor(),  running: () => true, go: () => {}, getTarget: () => [0, 0, 0, 0, 0, 0], check: () => {} });

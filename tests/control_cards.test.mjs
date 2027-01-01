@@ -14,7 +14,7 @@ useVerbRows(); // the page's rows: its commands are built from them
 beforeEach(() => inflight.clear()); // each test is a fresh page
 
 install();
-const { scriptCard } = await import('../web/control/scriptcard.js');
+const { scriptCard } = await import('hwc/control/scriptcard.js');
 const { powerCard } = await import('hwc/control/power.js');
 const { createGate, WHY } = await import('hwc/control/gate/gate.js');
 const { rowOf } = await import('hwc/control/verbmsg.js');

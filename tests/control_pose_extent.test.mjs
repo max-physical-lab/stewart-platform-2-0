@@ -1,3 +1,4 @@
+import '../web/control/poseaxes.js'; // this machine's pose axes (hwc/control/axes.js)
 import { reasonSlot } from 'hwc/control/notice/index.js';
 const laneFor = (rank = 0) => reasonSlot().lane(rank, { visible: () => true }); // was tests/control_lane.mjs
 // The pose panel's reach from a hello (web/control/pose.js home): a reach whose axis lacks an extreme (a NaN end) keeps the last reach,
@@ -10,7 +11,7 @@ import { useVerbRows } from './control_rows.mjs';
 useVerbRows(); // the page's rows: a ranges message is built from them
 
 install();
-const { posePanel } = await import('../web/control/pose.js');
+const { posePanel } = await import('hwc/control/pose.js');
 
 const ZERO = [0, 0, 0, 0, 0, 0];
 const FULL = [[-10, -5, -5, -5, -5, -5], [10, 5, 5, 5, 5, 5]];

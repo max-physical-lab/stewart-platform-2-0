@@ -1,6 +1,7 @@
 // One persistent reason line per window (Phase 3c; the Target window's cards share one slot, web/control/notice/index.js reasonSlot): a card that a gate can hold says why in its one reason line (web/control/notice/index.js reasonLine,
 // bindReason), and its refusals and results are other lines. The reason is not repeated in a status line, and it repaints at each gate
 // change. A gate here is a fake with the page's own shape (why(key), on(fn)); the cards are built as the page builds them.
+import '../web/control/poseaxes.js'; // this machine's pose axes (hwc/control/axes.js)
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { install } from 'hwc/test-dom.mjs';
@@ -12,8 +13,8 @@ install();
 useVerbRows();
 beforeEach(() => inflight.clear());
 const { bindReason, reasonLine, reasonSlot } = await import('hwc/control/notice/index.js');
-const { movePanel } = await import('../web/control/move.js');
-const { scriptCard } = await import('../web/control/scriptcard.js');
+const { movePanel } = await import('hwc/control/move.js');
+const { scriptCard } = await import('hwc/control/scriptcard.js');
 
 // a gate with the page's shape: why(key) → the reason or null; on(fn) subscribes; hold(key, why) changes a reason and repaints
 function fakeGate() {

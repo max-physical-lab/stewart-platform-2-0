@@ -14,7 +14,7 @@ install();
 const { createGate, openGate, WHY, LEASED } = await import('hwc/control/gate/gate.js');
 const { rowOf } = await import('hwc/control/verbmsg.js');
 const { bindLock } = await import('hwc/control/gate/bind.js');
-const { scriptCard } = await import('../web/control/scriptcard.js');
+const { scriptCard } = await import('hwc/control/scriptcard.js');
 const { powerCard } = await import('hwc/control/power.js');
 
 // the page's facts, set per test; gate.changed() is what lock() does after a change
