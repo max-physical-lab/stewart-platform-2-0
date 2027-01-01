@@ -51,7 +51,7 @@ def test_the_frame_loop_pushes_the_readiness_before_the_frame_that_shows_it(monk
     live: Any = double_live(out.append, body={"_die": lambda self, why: out.append({"type": "fatal", "why": why})})
     live.gate = SimpleNamespace(watched=True)
     live.session = session_stub()
-    live.spec, live.rig_kind = SimpleNamespace(kind="real"), "platform"
+    live.spec = SimpleNamespace(kind="real")
     thread = threading.Thread(target=live.frames_body, daemon=True)
     thread.start()
     try:
@@ -175,7 +175,7 @@ def test_a_readiness_emit_that_raises_never_stops_the_frames(monkeypatch, caplog
     live: Any = double_live(emit, body={"_die": lambda self, why: out.append({"type": "fatal", "why": why})})
     live.gate = SimpleNamespace(watched=True)
     live.session = readiness_session("on")
-    live.spec, live.rig_kind = SimpleNamespace(kind="real"), "platform"
+    live.spec = SimpleNamespace(kind="real")
     thread = threading.Thread(target=live.frames_body, daemon=True)
     thread.start()
     try:

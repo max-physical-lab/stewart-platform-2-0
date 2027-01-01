@@ -27,7 +27,6 @@ class _Live:
     def __init__(self) -> None:
         self.recs = RecordingState()
         self.out: list[dict] = []
-        self.rig_kind = "platform"
 
     def _out(self, msg: dict) -> None:
         self.out.append(msg)
