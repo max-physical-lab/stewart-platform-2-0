@@ -2,7 +2,7 @@
 (host/served/realframe.py) build their `host` block and the machine-wide part of hello from here, once.
 
 - `block(h, st, held)`: the frame's `host` keys the real host can report: power, pose, setpoint, crank targets, encoder angles
-  and rates, `unreachable`, `lost`, `folded` (host/session/host.py);
+  and rates, `unreachable`, `lost` (host/session/host.py), `folded` (host/session/posefind.py);
 - `machine_hello(...)`: hello's keys about the machine (rpmMax, torqueShare, ratio, f5Hz, clearWait, home, space, crank, balance);
 - `Drawn`/`drawn(plant)`: the target's joint vector (the pages run no IK: they draw a pose from joints), per plant;
 - `HelloView`/`hello_of` and `envelope`: the one hello and the one frame envelope both sessions build (host/served/realframe.py, space/report.py)."""
@@ -118,7 +118,7 @@ def block(
         "qd": None if enc is None else known(enc.qd),
         "unreachable": h.unreachable,
         "lost": h.lost,
-        "folded": h.folded,
+        "folded": h.finder.folded,
         "cancelled": h.cancelled,
         # what the host did to the frame it sends in (#627: a stuck SIM was not judgeable after the fact, these counters were nowhere): the trim
         # now (crank rad, sent = q - trim; null: the machine's own frame) and the holds it re-aimed after a loss

@@ -550,7 +550,7 @@ class Session:
             raise ValueError(
                 "the drives just came on and the host has not taken that in yet: again in a moment (the tick that does would drop a motion)"
             )
-        if self.host.lost and not (planning and self.host.camera.fresh(self.host.t) is not None):
+        if self.host.lost and not (planning and self.host.finder.camera.fresh(self.host.t) is not None):
             raise ValueError(f"not while the pose is unknown: {self.host.lost}")
         if still is not None and not self.wait_still(still):
             raise Refused(
@@ -562,7 +562,7 @@ class Session:
         """The pose a plan starts from (the caller holds the runner's lock): the setpoint, except a lost host with a fresh camera pose, which
         plans from the plate's pose the camera saw (the machine is there; its setpoint is not known to be). A dry plan only: a lost host
         drives nothing (require_on), and way_home, which installs a driven way, refuses a lost host instead of starting from the camera."""
-        seen = self.host.camera.fresh(self.host.t) if self.host.lost else None
+        seen = self.host.finder.camera.fresh(self.host.t) if self.host.lost else None
         return self.host.setpoint.copy() if seen is None else seen
 
     def way_home(self, plan=None, start=None):

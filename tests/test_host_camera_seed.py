@@ -1,4 +1,4 @@
-"""host/session/host.py _solve with the camera's plate pose (host/sense/campose.py): the pose is the first FK seed while fresh, the solution
+"""host/session/posefind.py PoseFinder.solve with the camera's plate pose (host/sense/campose.py): the pose is the first FK seed while fresh, the solution
 nearest it wins when several close, and a lost machine reports the camera's pose and the crank angles IK gives for it.
 
 The stub tests fix the seed order on two synthetic solutions (the real rig has none found near the 12-01 incident: the search in
@@ -16,6 +16,7 @@ from host.served import realmove
 from host.base.linkvocab import Status
 from host.sense.campose import MAX_AGE, CameraPose, plate_pose
 from host.session.host import Host
+from host.session.posefind import FAR_S
 from kin.crank import ZERO, CrankIK
 from tests.built import _built, home, rig
 from tests.livestub import live_stub, resting_machine, runner_stub, session_stub
@@ -55,10 +56,10 @@ class Lost:
 
 def _host(ik, pose=None, t=1.0):
     h = Host(rig())
-    h.ik = ik  # (a stub of the IK's forward, folded and reach)
+    h.finder.ik = ik  # (a stub of the IK's forward, folded and reach)
     h.t = t
     if pose is not None:
-        h.camera.set(pose, t)
+        h.finder.camera.set(pose, t)
     return h
 
 
@@ -76,29 +77,35 @@ def test_a_camera_pose_is_fresh_for_max_age_only():
 
 def test_the_camera_pose_seeds_first_and_the_solution_nearest_it_wins():
     h = _host(TwoPoses(), pose=A)  # the camera says A; the last pose (ZERO) would give B
-    pose, why = h.solve_fk(np.zeros(6))
+    pose, why = h.finder.solve(np.zeros(6), h.t)
     assert why is None and np.array_equal(pose, A)
 
 
 def test_without_a_camera_pose_the_first_converging_seed_wins_as_before():
     h = _host(TwoPoses())  # no camera pose: the last pose (ZERO) is the first seed, which closes on B
-    pose, why = h.solve_fk(np.zeros(6))
+    pose, why = h.finder.solve(np.zeros(6), h.t)
     assert why is None and np.array_equal(pose, B)
 
 
 def test_a_stale_camera_pose_is_not_a_seed():
     h = _host(TwoPoses(), pose=A, t=10.0)
-    h.camera.set(A, 10.0 - MAX_AGE - 0.1)  # too old: the stub's answer is the no-camera one
-    pose, why = h.solve_fk(np.zeros(6))
+    h.finder.camera.set(A, 10.0 - MAX_AGE - 0.1)  # too old: the stub's answer is the no-camera one
+    pose, why = h.finder.solve(np.zeros(6), h.t)
     assert why is None and np.array_equal(pose, B)
 
 
 def test_lost_with_a_camera_pose_reports_the_pose_and_its_crank_angles():
     h = _host(Lost(), pose=STUCK)
-    pose, why = h.solve_fk(np.zeros(6))
+    pose, why = h.finder.solve(np.zeros(6), h.t)
     assert why is not None and "the camera saw the plate at -15.22, 4.12, 65.57 mm" in why
     assert "crank angles are approximately" in why  # the tick decides `lost`; nothing is driven here
-    assert np.array_equal(pose, h.last_fk)
+    assert np.array_equal(pose, h.finder.last)
+    later = (
+        h.t + FAR_S / 2
+    )  # no far seeding in this solve: the camera's age is judged at this solve's time, not at that one
+    h.finder.camera.set(STUCK, later)
+    _, why = h.finder.solve(np.zeros(6), later)
+    assert why is not None and "the camera saw" in why
 
 
 def test_plate_pose_is_the_board_estimator_of_the_still():
@@ -118,23 +125,23 @@ def test_the_incident_pose_seeded_by_the_camera_is_the_pose_the_camera_saw():
     q, ok = ik.reach(STUCK, np.zeros(6))
     assert ok.all()
     h = _host(ik, pose=STUCK)
-    pose, why = h.solve_fk(q)
+    pose, why = h.finder.solve(q, h.t)
     assert why is None and np.abs(pose - STUCK).max() < 1e-6
     ref = _host(
         ik
     )  # no camera: from pose 0 (and the far seeds) the incident angles close on no pose at all, so the host is lost
-    _, why = ref.solve_fk(q)
+    _, why = ref.finder.solve(q, ref.t)
     assert why is not None and "the camera saw" not in why
 
 
 def test_the_lost_report_is_structured_the_camera_pose_its_crank_angles_and_age():
     h = _host(Lost(), pose=STUCK)
-    h.solve_fk(np.zeros(6))
-    rep = h.last_seen
+    h.finder.solve(np.zeros(6), h.t)
+    rep = h.finder.seen
     assert rep is not None and np.allclose(rep["pose"], STUCK, atol=1e-3) and rep["age"] == 0.0
     assert len(rep["q_deg"]) == 6 and all(a is not None for a in rep["q_deg"])
     assert np.allclose(
-        np.radians(rep["q_deg"]), h.ik.reach(STUCK, h.last_fk)[0], atol=1e-3
+        np.radians(rep["q_deg"]), h.finder.ik.reach(STUCK, h.finder.last)[0], atol=1e-3
     )  # the angles IK gives for the camera's pose
 
 
@@ -191,12 +198,12 @@ def _host_lost(camera_pose=None, lost=True):
         mode=None,
         setpoint=ZERO.copy(),
         lost="the crank angles have no platform pose" if lost else None,
-        camera=CameraPose(),
+        finder=SimpleNamespace(camera=CameraPose()),
         t=1.0,
         power="on",
     )
     if camera_pose is not None:
-        h.camera.set(camera_pose, 1.0)
+        h.finder.camera.set(camera_pose, 1.0)
     return h
 
 

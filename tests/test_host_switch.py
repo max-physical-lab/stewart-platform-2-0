@@ -85,14 +85,14 @@ def test_the_targets_are_continuous_from_the_enable_into_the_hold(rig_json):
     before the host's ON (already admitted by the board) on, stays under the cap."""
     host = Host(rig_json)
     q0 = host.ik.solve(np.zeros(6), np.zeros(6))
-    orig = host.solve_fk
+    orig = host.finder.solve
 
-    def solve_fk(
-        q,
+    def solve(
+        q, t
     ):  # the held pose's IK is STEP under the reads on leg 0 (what the measured step was, whatever its source)
-        return orig(np.asarray(q, float) - STEP * np.eye(6)[0])
+        return orig(np.asarray(q, float) - STEP * np.eye(6)[0], t)
 
-    host.solve_fk = solve_fk
+    host.finder.solve = solve
     on_at, n = 100, 200
     sent = []
     read = q0.copy()

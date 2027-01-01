@@ -108,7 +108,7 @@ class Rig:
             host=SimpleNamespace(
                 enc=Reading(*np.zeros((3, 6))),
                 t=0.0,
-                camera=camera,
+                finder=SimpleNamespace(camera=camera),
                 ik=SimpleNamespace(
                     reach=lambda pose: (camera.q + zero, np.ones(6, bool))
                 ),  # model frame: the G474 frame plus the zero error

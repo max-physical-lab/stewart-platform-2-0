@@ -212,7 +212,7 @@ def next_commands(steps: list[str], waiting: dict | None, back: tuple | None) ->
 
 def camera_crank(s) -> np.ndarray | None:
     """Every leg's crank angle (G474 frame, rad; NaN where the leg does not close) from the camera's fresh pose, or None with no fresh pose."""
-    pose = s.host.camera.fresh(s.host.t)
+    pose = s.host.finder.camera.fresh(s.host.t)
     if pose is None:
         return None
     q, ok = s.host.ik.reach(pose)  # the host's own IK (pose-0 branches), model frame
@@ -419,7 +419,7 @@ def _camera_gap(s, leg: int, cam: np.ndarray | None) -> str:
     from home sat unconfirmed with the camera streaming, and nothing said which of these it was)."""
     if cam is not None:
         return f"the camera's pose does not close leg {leg}"
-    age = s.host.camera.age(s.host.t)
+    age = s.host.finder.camera.age(s.host.t)
     if age is None:
         return "the camera has given no pose in this session"
     return (
@@ -431,7 +431,7 @@ def _camera_gap(s, leg: int, cam: np.ndarray | None) -> str:
 
 def _camera_limit(s) -> float:
     """How far (rad) a read may be from the camera's crank at the camera's pose now and still be the same whole turn."""
-    return math.radians(limit_deg(s.host.camera.fresh(s.host.t)))
+    return math.radians(limit_deg(s.host.finder.camera.fresh(s.host.t)))
 
 
 def _to_check(turns: Turns, st) -> list[int]:
