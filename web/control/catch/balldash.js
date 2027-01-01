@@ -2,13 +2,12 @@
 // actual (SIM: --sky) and camera-tracked host estimate (--amber) readouts, r(t) time chart, tilt meter,
 // and status. Works on both SIM and REAL (on REAL the unused sim truth row is hidden).
 import { setVar } from 'hwc/control/style.js';
-import { timeChart } from 'hwc/control/chart/timechart.js';
+import { plot } from 'hwc/control/chart/plot.js';
 import { num } from 'hwc/ui/format.js';
 import { token } from 'hwc/shared/tokens.js';
-import { el, put } from 'hwc/control/ui.js';
+import { el, key, put } from 'hwc/control/ui.js';
 import { stateWord } from 'hwc/control/notice/index.js';
 
-const key = (color, text) => setVar(el('span', { class: 'key' }, el('i'), text), '--key-ink', `var(${color})`);
 const MAP_PX = 148;
 const TARGET_RING_MM = 20;
 
@@ -133,10 +132,9 @@ function tiltState(host, tiltMax) {
 export function makeBallDash(feed, plateRadius = 140) {
   const mapCanvas = el('canvas', { class: 'ball-map', width: String(MAP_PX), height: String(MAP_PX) });
   const mapCtx = mapCanvas.getContext('2d');
-  const canvas = el('canvas');
-  timeChart(canvas, feed, { unit: 'mm', range: { floor: 5 }, ticks: (lo, hi) => [0, hi], series: [
+  const chart = plot({ unit: 'mm', range: { floor: 5 }, ticks: (lo, hi) => [0, hi], series: [
     { get: (b) => b.ballR, color: '--sky', label: (b) => num(b.ballR, 1) },
-    { get: (b) => b.estR, color: '--amber', label: (b) => num(b.estR, 1) }] });
+    { get: (b) => b.estR, color: '--amber', label: (b) => num(b.estR, 1) }] }, { feed, height: 72 });
   const cells = [0, 1].map(() => [0, 1, 2, 3].map(() => el('td', {}, '–')));
   const simRow = el('tr', { class: 'cool' }, el('td', {}, 'ball'), ...cells[0]);
   const estRow = el('tr', { class: 'hot' }, el('td', {}, 'host'), ...cells[1]);
@@ -148,10 +146,9 @@ export function makeBallDash(feed, plateRadius = 140) {
   const gap = el('div', { class: 'muted line' }, '');
   const simKey = key('--sky', 'ball');
   const keys = el('div', { class: 'keys ball-keys' }, simKey, key('--amber', 'host'));
-  const chartBox = setVar(el('div', { class: 'chart' }, canvas), '--chart-h', '72px');
   const root = el('div', { class: 'ball-dash', hidden: '' },
     el('div', { class: 'ball-map-wrap' }, mapCanvas),
-    keys, chartBox, table, tilt, gap);
+    keys, chart.root, table, tilt, gap);
   let width = '', tone = '';
   if (mapCtx)
     paintMap(mapCtx, plateRadius, [0, 0], null, null);

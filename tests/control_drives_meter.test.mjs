@@ -10,12 +10,14 @@ globalThis.ResizeObserver ??= class { observe() {} disconnect() {} }; // the dri
 const { drivesPanel } = await import('../web/control/panels/drives.js');
 const { LEGS } = await import('../web/control/common.js');
 
-/** a drives panel with its desk spec captured: rows are the leg meters (the body's first child) */
+/** a drives panel on its window's body and title: rows are the leg meters (the body's first child); update feeds a sample */
 function panel(torqueShare = 0.8) {
-  let spec = null;
-  const feed = { hist: { buf: [] }, span: () => 10, add() {}, remove() {}, redraw() {} };
-  const p = drivesPanel({ add: (s) => { spec = s; } }, feed, { rpmMax: 100, torqueShare });
-  return { ...p, rows: spec.body[0].children, mini: spec.end[0] };
+  const heard = [];
+  const feed = { hist: { buf: [] }, span: () => 10, add() {}, remove() {}, redraw() {}, subscribe: (f) => heard.push(f) };
+  const body = document.createElement('div'), title = document.createElement('span');
+  const p = drivesPanel(body, { data: feed, title, rpmMax: 100, torqueShare });
+  const update = (load) => heard.forEach((f) => f({ load }));
+  return { ...p, update, rows: body.children[0].children, mini: title.children[0] };
 }
 /** a meter row's parts: the fill, the tick (both in the track), and the value cell */
 const parts = (row) => {

@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
 from hwc import run as hwcrun
+from hwc import runindex
 from hwc.project import ConfigError
 
 from plant.plant import ASSETS
@@ -147,7 +148,7 @@ def _runs_with_an_earlier_run(tmp_path, monkeypatch):
 
 def test_the_index_a_save_writes_is_the_one_a_parse_of_every_document_gives(tmp_path, monkeypatch):
     """#493: write_doc takes the new run's label and kind from the document it wrote and the others' from their manifests; the bytes are those
-    a parse of every document gives (hwc.run.write_index with no `known`)."""
+    a parse of every document gives (hwc.runindex.write_index with no `known`)."""
     runs, rig, new = _runs_with_an_earlier_run(tmp_path, monkeypatch)
     write_doc(runs, new, rig)
     saved = (runs / "index.json").read_bytes()
@@ -155,7 +156,7 @@ def test_the_index_a_save_writes_is_the_one_a_parse_of_every_document_gives(tmp_
         {"name": "golf-flick", "label": "x", "kind": "script"},
         {"name": "old-run", "label": "earlier", "kind": "session"},
     ]
-    hwcrun.write_index(runs)
+    runindex.write_index(runs)
     assert (runs / "index.json").read_bytes() == saved
 
 

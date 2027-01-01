@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 from hwc import run as hwcrun
+from hwc import runindex
 
 from core import paths
 from core.rig import rig_of
@@ -117,13 +118,13 @@ def write_doc(out: Path, doc: dict, rig: dict | None = None) -> Path:
     again. The one writer of the replay page's runs."""
     robot = robotjson.robot_of(rig_of() if rig is None else rig)
     path = hwcrun.write(out / f"{doc['name']}.json", doc, robot)
-    hwcrun.write_index(out, known=known_runs(out, own=doc))
+    runindex.write_index(out, known=known_runs(out, own=doc))
     return path
 
 
 def reindex(out: Path) -> None:
     """The replay page's list (hwc's index of the runs folder) made again (a run left it)."""
-    hwcrun.write_index(out, known=known_runs(out))
+    runindex.write_index(out, known=known_runs(out))
 
 
 def _zero_deg(rec: TapeFile) -> np.ndarray | None:

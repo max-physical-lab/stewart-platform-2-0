@@ -194,7 +194,7 @@ def _replay_fields(doc: Path, files: RunLocations, at: float) -> dict | None:
 
 def replay_index(runs: Path) -> list[dict]:
     """The replay page sees the same union as Recorder, even after a drive reconnect or a local reindex."""
-    from hwc import run as hwcrun
+    from hwc import runindex
 
     files = RunLocations(runs.parent)
     docs = files.documents()
@@ -205,7 +205,7 @@ def replay_index(runs: Path) -> list[dict]:
         except FileNotFoundError:
             continue
     return [
-        hwcrun.index_entry(doc, lambda _name, path=doc: _replay_fields(path, files, stamps[path] / 1e9))
+        runindex.index_entry(doc, lambda _name, path=doc: _replay_fields(path, files, stamps[path] / 1e9))
         for doc in sorted(stamps, key=stamps.__getitem__, reverse=True)
     ]
 

@@ -178,7 +178,7 @@ test('the cancel: the target window\'s cancel drops a pending Go (the router\'s 
 });
 
 // ---- the desk layout is the registry's (web/control/window/registry.js layout): the pinned values, and the windows the page opened at them ----
-import { layoutOf, shrinkIds, squeezeIds, stripIds } from '../web/control/plan.js';
+import { layoutOf, shrinkIds, stripIds } from '../web/control/plan.js';
 const DESK_IDS = WINDOW_IDS.filter((id) => layoutOf(id)); // the desk's windows (a registry window with a layout)
 import { PLAN } from '../web/control/plan.js';
 
@@ -190,11 +190,10 @@ test('the desk\'s columns, bottom fill and narrow view are the plan (derived fro
   assert.deepEqual(PLAN.narrow, { right: [], bottom: [], fill: null });
 });
 
-test('the shrink list, the instrument strip, the squeeze and the safety windows are the layouts\' ranks (the desk\'s order)', () => {
+test('the shrink list, the instrument strip and the safety windows are the layouts\' ranks (the desk\'s order)', () => {
   assert.deepEqual(shrinkIds(false), ['pitcher', 'time', 'tracking', 'drives', 'camera', 'recorder']);
   assert.deepEqual(shrinkIds(true), ['pitcher']);
   assert.deepEqual(stripIds(), ['drives', 'tracking', 'time', 'camera']);
-  assert.deepEqual(squeezeIds(), ['disturb']);
   assert.deepEqual(WINDOW_IDS.filter((id) => layoutOf(id)?.safety), ['power']);
   assert.equal(layoutOf('disturb').squeeze, 160);
   assert.deepEqual(DESK_IDS.filter((id) => !layoutOf(id).size), [], 'every desk window opens at a size');
