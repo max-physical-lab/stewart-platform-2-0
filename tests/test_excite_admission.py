@@ -3,7 +3,8 @@ routine, at the host tick (host/rules/scriptmath.py crank_motion), is at most A_
 for the dry ladder (0.25, 0.4). Before #1293 the full stream's peak was 16,981 deg/s² against A_PLAN 4,943 (probe, jobdesk 28808)."""
 
 from hwc.motor.rate import HOST_HZ
-from host.routines.generators import excite as gen
+
+from host.routines import excite as gen
 from host.rules import excite as stream
 from host.rules.scriptmath import crank_motion
 from host.safety.accel import A_PLAN

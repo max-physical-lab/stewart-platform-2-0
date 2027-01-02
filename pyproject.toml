@@ -156,6 +156,7 @@ strict = [
     "host/rules/__init__.py",
     "host/rules/opening.py",
     "host/routines/__init__.py",
+    "host/session/posehold.py",
     "host/rules/playout.py",
     "host/rules/robotjson.py",
     "host/rules/zeroswatch.py",

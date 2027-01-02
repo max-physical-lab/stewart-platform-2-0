@@ -644,7 +644,7 @@
     "args": {
       "name": "slug"
     },
-    "summary": "a saved routine's document (id, size, spacing, peak, recipe, a small preview, the conditions it was compiled under: `compiled` and `conditions`, a line), answered to this page: {type: routines, action: got, data: {routine}}"
+    "summary": "a saved routine's document (id, size, spacing, peak, recipe, a small preview, the conditions it was compiled under), answered to this page: {type: routines, action: got, data: {routine}}"
   },
   {
     "type": "routines",
@@ -660,7 +660,7 @@
     "data": true,
     "power": "any",
     "args": {},
-    "summary": "every saved routine of this hub's catalogue (the document of each, with the `conditions` it was compiled under in a line, and `state` unrun|ran, `runs` a count, `last`), answered to this page: {type: routines, action: listed, data: {routines}}"
+    "summary": "every saved routine of this hub's catalogue, answered to this page: {type: routines, action: listed, data: {routines}}"
   },
   {
     "type": "routines",
@@ -679,7 +679,7 @@
       "name": "slug",
       "compiled": "str"
     },
-    "summary": "save the routine a compile answered with (`compiled`: its id; this hub keeps the last few) as NAME, with the conditions it was compiled under. A name that is taken by another routine is refused; the same compiled routine already saved (under this name or another) is not stored twice, and the command line answers it with the name it is under: `result.name` is the one `run --routine` takes"
+    "summary": "save the routine a compile answered with (`compiled`: its id; this hub keeps the last few) as NAME, with the conditions it was compiled under. A name that is taken by another routine is refused; the same compiled routine already saved (under this name or another) is not stored twice, and the command line answers it with the name it is under: `result.name`"
   },
   {
     "type": "routines",
@@ -697,7 +697,7 @@
     "args": {
       "name": "slug"
     },
-    "summary": "move a saved routine's two files to the routines folder's .trash (never an unlink); the runs it made keep their record of it"
+    "summary": "move a saved routine's two files to the routines folder's .trash (never an unlink)"
   },
   {
     "type": "runs",

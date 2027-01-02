@@ -4,19 +4,20 @@ is tested with the real certify worker where the motion space exists (tests/test
 
 import threading
 import time
-from typing import Any
 from types import SimpleNamespace
+from typing import Any
 
 import numpy as np
 import pytest
+from hwc.serve.routines.model import Routine
 
+from host import routines
 from host.base import worker as worker_mod
 from host.base.worker import CallFuture
-from host.routines import compile as routine_compile
-from host.routines.model import Routine
 from host.safety.accel import A_PLAN
+from hwc.serve.routines import registry
 from host.served import certjobs, realroutines
-from host.served.realroutines import Registry
+from host.served.realroutines import desk as Registry
 from space.scene import home_pose
 from tests.livestub import live_stub, session_stub
 
@@ -245,7 +246,7 @@ def test_save_stores_exactly_the_compiled_routine_and_get_and_delete_read_and_mo
 
 
 def test_the_registry_keeps_the_last_few_compiles(reg, monkeypatch):
-    monkeypatch.setattr(realroutines, "CACHE", 2)
+    monkeypatch.setattr(registry, "CACHE", 2)
     ids = []
     for k in range(3):
         rows = SINE * (k + 1) / 3
@@ -306,7 +307,7 @@ def test_the_worker_job_never_reads_the_cancel_mark_as_its_own_cancel(monkeypatc
     )
     assert got["recipe"]["gen"] == "waypoints" and got["roundtrip"] == pytest.approx(0.0, abs=0.01)
     assert (
-        routine_compile.compile_routine("waypoints", got["recipe"]["params"]).routine.id
+        routines.compile_routine("waypoints", got["recipe"]["params"]).routine.id
         == Routine(got["samples"], got["dt_us"]).id
     )  # (the worker's table is the core's)
 
@@ -340,7 +341,7 @@ def test_a_compile_thread_that_cannot_start_leaves_no_compile_registered(reg, mo
     def boom(*a, **k):
         raise RuntimeError("can't start new thread")
 
-    monkeypatch.setattr(realroutines.threading.Thread, "start", boom)
+    monkeypatch.setattr(threading.Thread, "start", boom)
     with pytest.raises(RuntimeError):
         reg.compile(7, msg(1))
     assert reg.running == {}  # (the page's next compile starts a thread again, it does not queue behind a ghost)

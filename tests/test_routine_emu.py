@@ -7,19 +7,20 @@ import time
 
 import numpy as np
 import pytest
+from hwc.serve.machine.modes import POSE_TTL_S
+from hwc.serve.routines.store import Shelf
 
-from host import client as hc
 from core import paths
 from core.rig import rig_of
-from tests.poses import HOME
+from host import client as hc
+from host import routines
 from host.client import cli
-from host.routines import compiled, store
+from host.routines import compiled
 from host.rules.dynamics import model_for
 from host.served import realscripts, runbundle
-from hwc.serve.machine.modes import POSE_TTL_S
 from host.session.scriptrun import FOLLOW_S, ScriptRun
 from host.tapes.runlog import RunLog
-
+from tests.poses import HOME
 from tests.realws import away, emu_server, run, until
 from tests.test_real_client import client_url, enable_when_allowed, move_home, off_loop
 
@@ -147,7 +148,7 @@ def _ticks_are_the_compile_walks(tmp_path, home):
     the drives' trim, which is the calibration's and constant here, sent as a TARGET's 32-bit float. Not stored with the routine: the table is the
     artifact, and this test is what keeps the daemon's IK and the walk's one."""
     log = RunLog.from_tape(tmp_path / "state" / "tapes" / "lift-a.tape.mcap")
-    _, r = store.load(paths.routines_dir(), "lift")
+    _, r = Shelf(paths.routines_dir(), routines.kind()).load("lift")
     script = r.script()
     t0 = log.meta["meta"]["script_t0"]
     u = log.tick_t - t0

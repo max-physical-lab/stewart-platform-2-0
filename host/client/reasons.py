@@ -36,7 +36,7 @@ def move_why(record: dict, mm: float, deg: float) -> str | None:
 
 
 def saved_as(refusal: str) -> str | None:
-    """The name a refused `routines save` says this compiled routine is already under (host/routines/store.py), else None."""
+    """The name a refused `routines save` says this compiled routine is already under (hwc.serve.routines.store), else None."""
     m = re.search(r"already saved as '([^']+)'", refusal)
     return None if m is None else m.group(1)
 

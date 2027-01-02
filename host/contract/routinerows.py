@@ -1,89 +1,30 @@
 """The `routines` rows of the verb table (host/contract/verbtable.py splices them in): compile a generator's parameters, read, list, save and delete a
-routine; and the `runs` rows (list, delete: the recorded runs' catalogue and the trash), which share their kind: data only. The handler is host/served/realroutines.py; the routines are host/routines/ (docs/architecture.md).
+routine; and the `runs` rows (list, delete: the recorded runs' catalogue and the trash), which share their kind: data only. The handler is host/served/realroutines.py; the routines are the shared package hwc.serve.routines on host/routines/ (docs/architecture.md).
 
 Not in `NEEDS_DEVICE_TYPES`: nothing here drives or calibrates
 (a compile walks the certify worker's own motion space, a save writes a file); an absent G474 does not stop planning. None of them touches the machine, so
 none takes the lease or a power state (`lease="free"`, `power="any"`, taken paused): the routines page plans with no one driving, and the catalogue is one
-folder for every hub (SP2_ROUTINES_DIR, deploy/hooks/env.sh; host/routines/store.py keeps two hubs' writes apart). Running a routine is the `script` verb's."""
+folder for every hub (SP2_ROUTINES_DIR, deploy/hooks/env.sh; hwc.serve.routines.store keeps two hubs' writes apart). Running a routine is the `script` verb's."""
 
 from __future__ import annotations
 
+from hwc.serve.routines.rows import rows
 from hwc.serve.verbs import ClientOpt, Verb, args
 
 ROWS: tuple[Verb, ...] = (
-    Verb(
-        "routines",
-        "compile",
-        lease="free",
-        paused_ok=True,
-        data=True,  # a plan drives nothing: it is asked at each pause in editing, paused or not
-        args=args("gen:str@ params:json req?:int"),
+    *rows(
+        "brown, excite, sweep, wave, waypoints",  # (host.routines.generators(); tests/test_routine_generators.py keeps this list)
+        judged="walked once about home and stamped for this machine",
+        said=" The CLI adds `predicted`: tracking error whole and per segment, from the simulated machine (`--tol MM`: `predicted.holds`; over 20 s predicted only with it, over 60 s only with a `--timeout` covering the computing).",
         client_opts=(
-            ClientOpt("full", "flag", "print the preview, recipe and stamp too (the command line leaves them out)"),
             ClientOpt(
                 "tol",
                 "num",
                 "the worst tracking error wanted: `predicted.holds` says whether it is predicted to hold",
                 "MM",
             ),
-            ClientOpt(
-                "save",
-                "str",
-                "save what was compiled as NAME, if it may run and (with `--tol`) is predicted to hold: no id to copy",
-                "NAME",
-            ),
         ),
-        cli="routines compile GEN --params JSON|FILE|k=v [--req N] [--full] [--tol MM] [--save NAME]",  # GEN: brown | excite | sweep | wave | waypoints (host/routines/generators/__init__.py; tests/test_routine_generators.py keeps this list)
-        summary="compile a generator (GEN: brown, excite, sweep, wave, waypoints) into a routine: walked once about home and stamped for this machine, with its own id. --params: JSON, a FILE, or k=v; `{}`: the defaults. Not run; saved only with `--save NAME` (`saved`, or `not_saved` with why). "
-        "The CLI adds `predicted`: tracking error whole and per segment, from the simulated machine (`--tol MM`: `predicted.holds`; over 20 s predicted only with it, over 60 s only with a `--timeout` covering the computing).",
-        drives=False,
-        scope="motion",
-    ),
-    Verb(
-        "routines",
-        "get",
-        lease="free",
-        observe=True,
-        paused_ok=True,
-        data=True,
-        args=args("name:slug@"),
-        cli="routines get NAME",
-        summary="a saved routine's document (id, size, spacing, peak, recipe, a small preview, the conditions it was compiled under: `compiled` and `conditions`, a line), answered to this page: {type: routines, action: got, data: {routine}}",
-    ),
-    Verb(
-        "routines",
-        "list",
-        lease="free",
-        observe=True,
-        paused_ok=True,
-        data=True,
-        args=args(""),
-        cli="routines list",
-        summary="every saved routine of this hub's catalogue (the document of each, with the `conditions` it was compiled under in a line, and `state` unrun|ran, `runs` a count, `last`), answered to this page: {type: routines, action: listed, data: {routines}}",
-    ),
-    Verb(
-        "routines",
-        "save",
-        lease="free",
-        paused_ok=True,
-        data=True,
-        args=args("name:slug@ compiled:str"),
-        cli="routines save NAME --compiled ID",
-        summary="save the routine a compile answered with (`compiled`: its id; this hub keeps the last few) as NAME, with the conditions it was compiled under. A name that is taken by another routine is refused; the same compiled routine already saved (under this name or another) is not stored twice, and the command line answers it with the name it is under: `result.name` is the one `run --routine` takes",
-        drives=False,
-        scope="motion",
-    ),
-    Verb(
-        "routines",
-        "delete",
-        lease="free",
-        paused_ok=True,
-        data=True,
-        args=args("name:slug@"),
-        cli="routines delete NAME",
-        summary="move a saved routine's two files to the routines folder's .trash (never an unlink); the runs it made keep their record of it",
-        drives=False,
-        scope="motion",
+        options=" [--tol MM]",
     ),
     Verb(
         "runs",

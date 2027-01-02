@@ -2,10 +2,10 @@
 reproducible by seed); --pingpong alternates home and one other pose."""
 
 import numpy as np
+from hwc.serve.routines.shape import MIN_MOVE
 
+from host import routines
 from host.analysis import imurec as IR
-from host.routines.generators import waypoints as W
-from host.session.posehold import MIN_MOVE
 
 
 def _pts(run):
@@ -21,7 +21,7 @@ def test_walk_is_split_into_runs_bounded_and_reproducible():
         assert np.all(np.abs(_pts(run)) <= IR.HOLD_SPAN + 1e-9) and np.allclose(_pts(run)[-1], 0.0)
         assert all(r["move"] >= MIN_MOVE for r in run[1]["points"])
         assert IR.secs_of(*run) <= 120.0
-        W.build(run[1])  # (the routine's own schema and builder accept it)
+        routines.generators()["waypoints"].build(run[1])  # (the routine's own schema and builder accept it)
 
 
 def test_pingpong_alternates_one_pose_and_home():

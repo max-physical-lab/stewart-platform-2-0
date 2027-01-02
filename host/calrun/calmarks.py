@@ -6,10 +6,9 @@ home) by host/session/posehold.py windows. `holds` is pure: the frames' arrival 
 
 from __future__ import annotations
 
-
 import numpy as np
-
 from hwc.ops import durable
+
 from host.session.posehold import windows
 from host.tapes import tape as _tape
 
@@ -38,9 +37,7 @@ def collect_holds(tape: str, dest) -> str:
     `dest`: each pose absolute (the routine's poses about home plus `home`), its dwell's corner pixels and its frame count. The poses and the dwell and move come
     from the saved routine's recipe (the run's meta names it by id). ValueError: the tape is not such a run, has no script time 0, or its routine is gone,
     or it did not end `done` (its poses are not where, or not when, the windows say)."""
-    from core import paths  # lazy: importing source installs its recorder
-    from host.routines import store  # lazy: scipy
-    from host.routines.model import AXES  # lazy: scipy
+    from host import routines  # lazy: scipy
     from host.tapes.runlog import RunLog  # lazy: defers cv2/numba
     from space.scene import home_pose  # lazy: defers numba
 
@@ -54,7 +51,7 @@ def collect_holds(tape: str, dest) -> str:
     if (ended := (rec.end or {}).get("ended")) != "done":
         raise ValueError(f"collect {tape}: its run did not end done ({ended})")
     try:
-        doc = store.meta(paths.routines_dir(), played["name"])
+        doc = routines.shelf().meta(played["name"])
     except FileNotFoundError as e:
         raise ValueError(f"collect {tape}: {e}") from e
     recipe = doc.get("recipe") or {}
@@ -68,7 +65,7 @@ def collect_holds(tape: str, dest) -> str:
         raise ValueError(
             f"collect {tape}: the poses are not each reached in one move and held one dwell (the windows say where a dwell is)"
         )
-    offsets = np.array([[r[a] for a in AXES] for r in pts], float)
+    offsets = np.array([[r[a] for a in routines.AXES] for r in pts], float)
     run = RunLog.from_tape(tape)
     px, count = holds(run.frame_t, run.frame_px, float(t0), offsets, float(dwell), float(move))
     poses = offsets + home_pose()

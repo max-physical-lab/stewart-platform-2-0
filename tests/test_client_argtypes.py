@@ -3,10 +3,11 @@
 import argparse
 
 import pytest
-
-from host.client import argtypes, cli
 from hwc.client.usage import unsplit
-from host.routines import generators
+from hwc.serve.routines.generators import catalogue
+
+from host import routines
+from host.client import argtypes, cli
 
 
 def test_one_integer_is_every_legs_and_six_are_each_legs_and_other_counts_are_refused():
@@ -53,7 +54,7 @@ def test_a_json_argument_also_takes_key_value_pairs_and_compile_help_lists_every
     with pytest.raises(SystemExit):
         cli.parser().parse_args(["routines", "compile", "--help"])
     text = capsys.readouterr().out
-    for g in generators.catalogue():
+    for g in catalogue(routines.generators()):
         assert f"  {g['name']}: " in text and all(f"{p['key']}=" in text for p in g["params"])
     assert "secs=20 [1..600 s]" in text  # (said once, short: #1022)
 

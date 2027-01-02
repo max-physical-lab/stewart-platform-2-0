@@ -11,9 +11,9 @@ They are not what the served machine runs: that is a saved routine (host/routine
 from __future__ import annotations
 
 import numpy as np
+from hwc.serve.routines.script import Script
 
 from core.profile import smoothstep
-from host.rules.scriptmath import Script
 
 
 def _move(to, T: float):

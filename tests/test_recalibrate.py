@@ -3,12 +3,6 @@ job's own flow on a simulated machine (World); the last test runs it through the
 
 from __future__ import annotations
 
-from hwc.serve.control.work import Work
-from host.session.holding import HOLDS as holding
-from hwc.serve.control import holdrecord
-from hwc.serve.control import lease as leases
-from hwc.serve.control import bench as benchctl
-from host.session.holding import HOLDS
 import asyncio
 import json
 import threading
@@ -19,23 +13,27 @@ from typing import Any, cast
 
 import numpy as np
 import pytest
+from hwc.motor.conn import RtRpcRefused
+from hwc.motor.fwcfg import const
+from hwc.motor.linkvocab import MOVING
+from hwc.serve.control import bench as benchctl
+from hwc.serve.control import holdrecord
+from hwc.serve.control import lease as leases
+from hwc.serve.control.work import Work
+from hwc.serve.refused import CAL_LATE, Reason, Refused, refused_for
 
 from host.base import rigdata
-from hwc.motor.fwcfg import const
 from host.base.machines import QOK_ALL
-from hwc.motor.linkvocab import MOVING
 from host.base.refused import HOST_STALLED, LOOK_STALE
-from hwc.serve.refused import CAL_LATE
-from hwc.serve.refused import Reason, Refused, refused_for
 from host.contract.verbtable import VERBS as verbs
-from hwc.motor.conn import RtRpcRefused
 from host.rules import zeros
-from host.served import jobs, realmove, recalibrate, recallevel, recalwait, realrecord, realscripts
+from host.served import jobs, realmove, realrecord, realscripts, recalibrate, recallevel, recalwait
 from host.served.recalwait import Wait
-
+from host.session.holding import HOLDS
+from host.session.holding import HOLDS as holding
 from space.scene import home_pose
 from tests.livestub import LeaseStub, host_stub, live_stub, resting_machine, session_stub
-from tests.realws import claimed_ws, emu_server, fresh, frame_where, next_msg, pumping, run, until
+from tests.realws import claimed_ws, emu_server, frame_where, fresh, next_msg, pumping, run, until
 from tests.waiting import wait_until
 
 HOME, PARK = home_pose(), np.array(rigdata.PARK_POSE)
@@ -221,10 +219,11 @@ def _level_world(
     """The job at home trusted, its level step played on a stub ScriptRun (its start installs it and ends it at once) over an
     explicit session recording, the fit (prepfit) and the store (a real calibration file) at their seams; the level fitted
     through is radians([0.02, 0.03])."""
+    from hwc.serve.routines.shape import waypoints
+
     from core.rig import rig_of
     from host.cal import prepfit
     from host.cal.calstore import CalStore
-    from host.session.posehold import waypoints
     from host.session.scriptrun import AtHome, ScriptRun
     from tests.calfixtures import write_cal_file
 

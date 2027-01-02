@@ -1,5 +1,5 @@
 """The run of a saved routine on the served machine (host/served/reallive.py, `--machine emu|real:<dev>`), and its Stop: the one scripted trajectory the host
-plays (a routine: host/routines, host/served/routinerun.py; the generators make them, host/routines/generators).
+plays (a routine: host/routines, host/served/routinerun.py; the generators make them, hwc.serve.routines.generators).
 
 A saved routine is a compiled executable (host/routines/compiled.py): its table, the conditions it was compiled under and the verdict of the walk that
 judged it. The machine runs it as `ScriptRun` (host/session/scriptrun.py): the certified way home first when the plate is elsewhere, then the table as it
@@ -16,16 +16,16 @@ is. What a run is held to, at its start (`start`), in this order, so nothing mov
 
 from __future__ import annotations
 
-from hwc.serve.control.work import STOP_CAME
 from dataclasses import replace
 
 import numpy as np
-
+from hwc.serve.control.work import STOP_CAME
+from hwc.serve.machine.modes import Hold, cut
 from hwc.serve.refused import refused_for
+from hwc.serve.routines import model
+
 from host.cal import zerogate
 from host.routines import compiled
-from hwc.serve.machine.modes import cut
-from hwc.serve.machine.modes import Hold
 from host.session.policy import CERTIFY_S
 from host.session.scriptrun import AtHome, ScriptRun
 
@@ -36,7 +36,7 @@ LIMIT = CERTIFY_S  # s a certification call's worker may say nothing (worker.Cal
 ROUTINE = routinerun.NAME  # the name a `script` command gives for it
 VERDICTS: dict[
     str, compiled.Stamp
-] = {}  # what this process judged at a Run, by the table and the conditions (compiled.id_of)
+] = {}  # what this process judged at a Run, by the table and the conditions (hwc.serve.routines.model.id_of)
 AT_HOME = 1e-6  # mm and deg: a setpoint this near home is home (floating point): nothing to plan
 
 
@@ -78,7 +78,7 @@ def judged(s, p, loaded: routinerun.Loaded, watch) -> routinerun.Loaded:
     now = compiled.conditions(p.signature, s.runner.rate, p.home)
     if compiled.stands(loaded.stamp, now):
         return loaded
-    key = compiled.id_of(loaded.routine.id, {"conditions": now})
+    key = model.id_of(loaded.routine.id, {"conditions": now})
     if key not in VERDICTS:
         walks = watch.worker = certify.planner(p.signature)
         home, r = np.asarray(p.home, float).tolist(), loaded.routine

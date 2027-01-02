@@ -21,16 +21,18 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, TypedDict
 
 import numpy as np
+from hwc.serve.refused import Refused
+from hwc.serve.routines.script import offsets, stretched
 from numpy.typing import ArrayLike, NDArray
 
-from hwc.serve.refused import Refused
+from host.rules.scriptmath import speed
+
 from .accel import Plan, check_poses, ticks
-from host.rules.scriptmath import offsets, speed
-from host.rules.scriptmath import stretched
 
 if TYPE_CHECKING:
+    from hwc.serve.routines.script import Script
+
     from space.runtime import Space
-    from host.rules.scriptmath import Script
 
 QUANT = np.array(
     [0.05, 0.05, 0.05, 0.02, 0.02, 0.02]

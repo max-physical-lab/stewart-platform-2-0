@@ -24,15 +24,15 @@ from typing import TYPE_CHECKING
 import numpy as np
 from hwc import run as hwcrun
 from hwc import runindex
+from hwc.motor import reads as rd
 
 from core import paths
 from core.rig import rig_of
 from host.base import tracking
-from host.safety.ladder import loop_health
-from hwc.motor import reads as rd
 from host.rules import robotjson
-from host.served import runbundle
 from host.rules.rigmap import to_target
+from host.safety.ladder import loop_health
+from host.served import runbundle
 from host.tapes import imutape, tape, tapename, tapestat
 from host.tapes.jsonsafe import json_safe
 from host.tapes.tape import TapeFile, run_meta
@@ -279,11 +279,11 @@ def _tracking(
 
 def _segments(meta: dict) -> list[tuple[float, float]]:
     """(start, end) s in the script of the generator's segments (a waypoint's move and dwell, `compile`'s predicted.segments); [] when it has none,
-    or they no longer add up to the script's length (the recipe only labels a score: the samples are the routine, host/routines/model.py)."""
-    from host.routines.generators import GENERATORS  # lazy: scipy
+    or they no longer add up to the script's length (the recipe only labels a score: the samples are the routine, hwc.serve.routines.model)."""
+    from host import routines  # lazy: scipy
 
     recipe = meta.get("recipe") or {}
-    own = GENERATORS.get(recipe.get("gen", ""))
+    own = routines.generators().get(recipe.get("gen", ""))
     if own is None or not hasattr(own, "segments"):
         return []
     try:
@@ -325,8 +325,8 @@ def script_document(rig: dict, run, trim, name: str, label: str, meta: dict, sen
     setpoint's are. No ball, camera or estimate: `meta.kind` is "script".
     `sent` (the runner's per-tick (t, angles), when there is one; else the run's own `sent_log`): extra.sent, one row per sample, the
     angles the host sent that tick."""
-    from host.session.host import ZERO  # lazy: defers numba
     from host.base.aim import Aim  # lazy: defers numba
+    from host.session.host import ZERO  # lazy: defers numba
 
     sent = run.sent_log if sent is None else sent
     d = np.diff(run.tick_t)

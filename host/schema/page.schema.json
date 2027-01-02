@@ -151,7 +151,7 @@
           "type": "number"
         },
         "generators": {
-          "description": "The routine generators and their parameters (host/routines/generators catalogue); a hub without the routines verb has none",
+          "description": "The routine generators and their parameters (hwc.serve.routines.generators catalogue); a hub without the routines verb has none",
           "type": "array",
           "items": {
             "type": "object"

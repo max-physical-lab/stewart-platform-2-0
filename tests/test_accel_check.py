@@ -3,15 +3,15 @@ The rig is the assets' (plant/plant.py ASSETS)."""
 
 import numpy as np
 import pytest
+from hwc.motor.rate import HOST_HZ
+from hwc.serve.routines.script import Script
 
-from kin.crank import CrankIK
-from host.routines.generators import excite
-from host.rules.scriptmath import Script
+from host.routines import excite
 from host.safety import accel
 from host.safety.accel import A_LIM
-from hwc.motor.rate import HOST_HZ
-from tests.poses import HOME
+from kin.crank import CrankIK
 from tests.built import fresh_rig
+from tests.poses import HOME
 
 
 def _ticks(script, home, rate: float) -> list:

@@ -5,13 +5,16 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from hwc.serve.routines import model
+from hwc.serve.routines.store import Shelf
 
-from host.routines import compiled, model, store
-from tests import livestub
-from tests.helpers import stamp
+from host import routines
+from host.routines import compiled
 from host.served import realrecord, routinerun, runbundle
 from host.served import realscripts as RS
 from space.scene import home_pose
+from tests import livestub
+from tests.helpers import stamp
 
 
 @pytest.fixture(autouse=True)
@@ -27,14 +30,14 @@ def saved(name="wobble", a=4.0, n=101, **check):
     from core import paths
 
     st = stamp(**check)
-    store.save(paths.routines_dir(), name, r, {"gen": "sweep"}, st)
+    Shelf(paths.routines_dir(), routines.kind()).save(name, r, {"gen": "sweep"}, st)
     return r, st
 
 
 def test_a_run_is_f_of_the_saved_routine_alone_and_its_params_carry_no_table():
     r, st = saved()
     got = routinerun.resolve({"routine": "wobble"})
-    rid = compiled.id_of(r.id, st)
+    rid = model.id_of(r.id, st)
     assert got.id == rid != r.id and got.routine.n == r.n and got.stamp == st
     assert np.array_equal(got.routine.samples, r.samples)  # (the table as it was saved: nothing scales it)
     assert got.params == {"routine": "wobble", "id": rid, "n": 101, "dt_us": 10_000}
@@ -52,7 +55,7 @@ def test_a_routine_saved_before_routines_carried_their_conditions_loads_without_
 
     r, _ = saved()
     doc = json.loads((paths.routines_dir() / "wobble.routine.json").read_text())
-    v1 = {k: v for k, v in doc.items() if k not in ("table", "compiled")} | {"schema": model.SCHEMA_V1, "id": r.id}
+    v1 = {k: v for k, v in doc.items() if k not in ("table", "compiled")} | {"schema": routines.SCHEMA_V1, "id": r.id}
     (paths.routines_dir() / "wobble.routine.json").write_text(json.dumps(v1))
     got = routinerun.resolve({"routine": "wobble"})
     assert got.stamp is None and got.id == r.id
@@ -94,7 +97,7 @@ def test_a_routine_longer_than_a_recording_holds_is_refused():
     rows = np.zeros((int(routinerun.ROUTINE_MAX_S * 100) + 200, 6))
     rows[1:, 2] = 1.0
     r = model.from_offsets(rows, 10_000)
-    store.save(paths.routines_dir(), "long", r, None, stamp())
+    Shelf(paths.routines_dir(), routines.kind()).save("long", r, None, stamp())
     with pytest.raises(ValueError, match="at most"):
         routinerun.refuse(routinerun.resolve({"routine": "long"}))
 

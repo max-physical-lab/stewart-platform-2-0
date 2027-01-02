@@ -3,8 +3,9 @@ The signals themselves are the routine generators' (tests/test_routine_generator
 
 import numpy as np
 import pytest
+from hwc.serve.routines.generators import wave
+from hwc.serve.routines.script import stretched
 
-from host.routines.generators import wave
 from host.rules import scriptmath
 from tests.poses import HOME
 
@@ -18,37 +19,37 @@ def _closed(q):
 
 
 def test_a_stretched_script_is_the_same_path_in_more_time():
-    s = wave.wave(AMP, 0.5, 8)
-    k = scriptmath.stretched(s, 2.5)
+    s = wave.wave(AMP, 0.5, 8, n_axes=6)
+    k = stretched(s, 2.5)
     assert k.duration == pytest.approx(20) and np.allclose(k.trajectory(5.0), s.trajectory(2.0))
-    assert scriptmath.stretched(s, 1.0) is s
+    assert stretched(s, 1.0) is s
     lin = scriptmath.crank_motion(
-        wave.wave([0, 0, 1, 0, 0, 0], 1, 4, ramp=1), np.zeros(6), 200, lambda p: np.radians(p[2]) * np.ones(6)
+        wave.wave([0, 0, 1, 0, 0, 0], 1, 4, ramp=1, n_axes=6), np.zeros(6), 200, lambda p: np.radians(p[2]) * np.ones(6)
     )[0]
     assert 0 < lin < 2 * np.pi * 1 * 1.05  # a 1 Hz, 1° sine: at most 2π deg/s
 
 
 def test_a_stretched_script_keeps_its_push_in_the_same_window_scaled_by_k():
-    from host.rules.scriptmath import Script
+    from hwc.serve.routines.script import Script
 
     push = ((10, 0, 0, 0, 0, 0), 0.1, 0.6)
     s = Script("push", lambda t: np.zeros(6), 1.0, push)
-    k = scriptmath.stretched(s, 2.5)
+    k = stretched(s, 2.5)
     assert k.push == ((10, 0, 0, 0, 0, 0), pytest.approx(0.25), pytest.approx(1.5)) and k.duration == pytest.approx(2.5)
 
 
 def test_the_speed_rule_slows_a_fast_script_to_the_ceiling():
-    fast = wave.wave([0, 0, 15, 8, 0, 0], 16, 3, 1, 0, 1)
+    fast = wave.wave([0, 0, 15, 8, 0, 0], 16, 3, 1, 0, 1, n_axes=6)
     got = scriptmath.speed(fast, HOME, 200, None)
     assert got["peak"] > got["cap"] > 0 and got["k"] >= got["peak"] / got["cap"] * (
         1 - 1e-12
     )  # (more where acceleration binds)
-    slow = scriptmath.speed(scriptmath.stretched(fast, got["k"]), HOME, 200, None)
+    slow = scriptmath.speed(stretched(fast, got["k"]), HOME, 200, None)
     assert slow["peak"] <= got["cap"] * 1.02 and slow["k"] == pytest.approx(1.0, abs=0.02)
 
 
 def test_a_negative_or_non_finite_vmax_is_refused_not_certified_with_no_limit():
-    fast = wave.wave([0, 0, 15, 8, 0, 0], 16, 3, 1, 0, 1)
+    fast = wave.wave([0, 0, 15, 8, 0, 0], 16, 3, 1, 0, 1, n_axes=6)
     for bad in (-10, -1e-9, float("nan"), float("inf")):
         with pytest.raises(ValueError):
             scriptmath.speed(fast, HOME, 200, bad)
@@ -59,7 +60,7 @@ def test_a_negative_or_non_finite_vmax_is_refused_not_certified_with_no_limit():
 
 def test_a_nan_pose_is_refused_as_out_of_reach_not_slowed_by_one():
     """A NaN pose closes no leg, so crank_motion refuses it as out of reach: never a k = 1 (no slow-down)."""
-    from host.rules.scriptmath import Script
+    from hwc.serve.routines.script import Script
 
     nanpose = Script("nan", lambda t: np.full(6, np.nan), 1.0)
     with pytest.raises(ValueError, match="out of reach"):
@@ -69,7 +70,7 @@ def test_a_nan_pose_is_refused_as_out_of_reach_not_slowed_by_one():
 def test_a_non_finite_crank_motion_is_refused_not_slowed_by_one(monkeypatch):
     """A NaN peak would make max(1.0, peak/cap, …) read as k = 1 (no slow-down): the speed rule refuses it instead.
     A finite pose cannot yield a NaN peak through the kinematics, so crank_motion is stubbed to return one."""
-    from host.rules.scriptmath import Script
+    from hwc.serve.routines.script import Script
 
     monkeypatch.setattr(scriptmath, "crank_motion", lambda *a, **k: (float("nan"), 1.0))
     ok = Script("finite", lambda t: np.zeros(6), 1.0)
@@ -80,17 +81,18 @@ def test_a_non_finite_crank_motion_is_refused_not_slowed_by_one(monkeypatch):
 def test_a_script_is_slowed_to_the_crank_acceleration_cap_and_the_guard_passes_it_at_the_tick():
     """2026-11-30: a script is certified at the acceleration cap too, on its continuous peak (scriptmath.FINE), so the runtime guard
     (read at the host's ticks, from rest and back to it) passes the slowed script whatever the ticks' phase."""
-    from host.safety import accel
-    from host.rules.dynamics import Dynamics
     from hwc.motor.rate import HOST_HZ
-    from core.rig import rig_of
 
-    fast = wave.wave([0, 0, 15, 8, 0, 0], 4, 3, 1, 0, 1)
+    from core.rig import rig_of
+    from host.rules.dynamics import Dynamics
+    from host.safety import accel
+
+    fast = wave.wave([0, 0, 15, 8, 0, 0], 4, 3, 1, 0, 1, n_axes=6)
     got = scriptmath.speed(fast, HOME, HOST_HZ, None)
     assert got["accel"] > accel.A_PLAN and got["k"] == pytest.approx(
         np.sqrt(got["accel"] / accel.A_PLAN)
     )  # acceleration binds
-    slow, crank_q = scriptmath.stretched(fast, got["k"]), Dynamics(rig_of()).crank_q
+    slow, crank_q = stretched(fast, got["k"]), Dynamics(rig_of()).crank_q
     for phase in (0.0, 0.37, 0.81):  # where the ticks fall on the script's clock
         qs = [_closed(crank_q(np.asarray(HOME, float)))] * 3  # at rest at home before
         for i in range(int(slow.duration * HOST_HZ) + 2):

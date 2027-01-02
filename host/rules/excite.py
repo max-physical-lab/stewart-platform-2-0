@@ -1,6 +1,6 @@
 """The identification stream (docs/bringup.md §3): a multisine 2–79 Hz in heave, roll and pitch about home, faded in over 0.5 s and out over
 the last TAPER s before T_MULTI, so that it ends at rest on home. The host plays it as the `excite` routine generator
-(host/routines/generators/excite.py).
+(host/routines/excite.py).
 
 Scale 1 is the full stream: SINES times FULL, the largest size the host's plan room admits (host/safety/accel.py A_PLAN; held by
 tests/test_excite_admission.py). A smaller scale is a dry run. The big and small squares that used to
@@ -51,7 +51,7 @@ def excite(t: float, scale: float = 1.0) -> np.ndarray:
 
 def offset(t: float, secs: float = T_MULTI, taper: float = TAPER) -> np.ndarray:
     """The full stream's pose about home (mm, deg) at t s: the multisine, faded in over 0.5 s and out over the last `taper` s before `secs`,
-    zero from `secs` on. host/routines/generators/excite.py plays it as a routine, with its own `secs` and `taper`."""
+    zero from `secs` on. host/routines/excite.py plays it as a routine, with its own `secs` and `taper`."""
     if t >= secs:
         return np.zeros(6)
     return (1.0 - smoothstep((t - (secs - taper)) / taper)) * _multisine(t)
