@@ -13,7 +13,8 @@ from hwc.motor.emu.record import Record
 
 LOOK_S = 0.01  # plant s between two looks for the machine's parts meeting each other
 NEAR = 0.002  # m: their contacts are simulated from this close on (before they touch, up to 0.2 m/s between them)
-MOVED = 1e-5  # rad, m: a state no further than this from the last look's needs no new one
+# rad, m: a machine no further than this from where it was last looked at needs no new look (at 0.2 m from a joint, under half of NEAR)
+MOVED = 0.004
 
 
 class MujocoPlant:
@@ -29,6 +30,11 @@ class MujocoPlant:
 
         # the search for the parts' contacts with each other is most of a MuJoCo step, and few are ever near another
         self.apart = Apart(self.plant)
+        m = self.plant.m
+        self._parts = np.ones(m.nq, bool)  # the qpos that move the machine's parts: not the ball's
+        if self.plant.ball:
+            ball = int(m.joint("ball").qposadr[0])
+            self._parts[ball : ball + 7] = False
         self._watch()
 
     @classmethod
@@ -50,7 +56,7 @@ class MujocoPlant:
     def _watch(self) -> None:
         """Contacts searched among the parts that are near another, not among the rest."""
         self._look_at = self.plant.s + round(LOOK_S / self.dt)
-        qpos = self.plant.d.qpos
+        qpos = self.plant.d.qpos[self._parts]
         if self._looked is not None and np.abs(qpos - self._looked).max() < MOVED:
             return
         self._looked = qpos.copy()

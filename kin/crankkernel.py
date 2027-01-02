@@ -192,6 +192,32 @@ def load(q, pose, center, down, K, w):
     return out
 
 
+@njit(f"{FV}, {FV}, {FV}, {FM}, {IV}, {FV}, {FM}, {FV}, {F}")
+def offset_at(quat, mm, center, K, sel, down, w, beta, band):
+    """kin/lash.py `LashIK.offset` for a plate at the quaternion `quat` (w, x, y, z) and `mm` off its center, in one call
+    (the SIM's plant asks thousands of times a plant second). -> (a leg does not reach, (6,) crank − encoder)."""
+    n = math.sqrt(quat[0] * quat[0] + quat[1] * quat[1] + quat[2] * quat[2] + quat[3] * quat[3])
+    a, x, y, z = quat[0] / n, quat[1] / n, quat[2] / n, quat[3] / n
+    R = np.array(
+        (
+            (a * a + x * x - y * y - z * z, 2 * (x * y - z * a), 2 * (x * z + y * a)),
+            (2 * (x * y + z * a), a * a - x * x + y * y - z * z, 2 * (y * z - x * a)),
+            (2 * (x * z - y * a), 2 * (y * z + x * a), a * a - x * x - y * y + z * z),
+        )
+    )
+    pose = np.empty(6)
+    pose[0], pose[1], pose[2] = mm[0], mm[1], mm[2]
+    pose[3], pose[4], pose[5] = euler_rpy(R)
+    cand, ok = np.empty((2, K.shape[0])), np.empty(K.shape[0], np.bool_)
+    fill_candidates(pose, center, K, cand, ok)
+    if not ok.all():
+        return False, np.empty(K.shape[0])
+    q = np.empty(K.shape[0])
+    for i in range(K.shape[0]):
+        q[i] = cand[sel[i], i]
+    return True, beta / 2 * np.tanh(load(q, pose, center, down, K, w) / band)
+
+
 @_njit(cache=True, error_model="numpy", nogil=True)
 def fill_reach_many(poses, center, K, sel, q, ok):
     """`reach` at every row of poses (m, 6) into q (m, legs) and ok (m, legs): the same candidates kernel on each, a leg that cannot close NaN."""
