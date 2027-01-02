@@ -24,10 +24,10 @@ from hwc.serve.refused import Refused
 from host.calrun import calhandlers, camdctl
 from host.emu import emureset, emutime, emuworld
 from host.session import powerverb, settle, streamverb
+from hwc.serve.machine import idlepark as shared_idlepark
 from host.contract.verbtable import VERBS as verbs
 from hwc.motor import stopnote
 from hwc.serve.machine import emuadmit, jobs
-from . import idlepark
 from host.machine import espaux, fan as fanmod, light as lightmod
 from host.machine.absent import AbsentMachine
 from hwc.motor.linkvocab import DiagRefused
@@ -343,7 +343,7 @@ REAL_HANDLERS = {
     "script": script,
     "stopScript": stop_script,
     "move": move,
-    "park": idlepark.park,
+    "park": shared_idlepark.park,
     "job": jobs.verb,
     "ranges": ranges,
     "stream": lambda live, page, msg: streamverb.stream(live, page, msg),

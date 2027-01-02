@@ -15,7 +15,8 @@ import pytest
 from core.rig import rig_of
 from tests.poses import HOME
 from host.safety import certify
-from host.served import idlepark, jobs, realhold, realmodes, realmove, realpark, realscripts
+from host.served import jobs, realhold, realmodes, realmove, realpark, realscripts
+from hwc.serve.machine import idlepark as shared
 from host.served.realsensor import RealSensor
 from host.served.realtwin import twin_of
 from host.session.homeplan import home_plan
@@ -326,7 +327,7 @@ def test_every_start_plans_the_same_fixed_way_from_the_same_pose(monkeypatch, tw
     ways["move"] = last_way()
     realpark.start(live, "page", {"dry": True})
     ways["park"] = last_way()
-    idlepark.park(live, None, {"type": "park", "dry": True})
+    shared.park(live, None, {"type": "park", "dry": True})
     ways["idle"] = last_way()
 
     planned = {}
