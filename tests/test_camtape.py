@@ -16,6 +16,7 @@ from typing import Any, cast
 import numpy as np
 
 from core.rig import rig_of
+from host.served import recwrite
 from host.base.worker import Worker
 from host.camera.visionstream import VisionStream
 from host.link.readhist import ReadFeed
@@ -92,7 +93,7 @@ def test_a_sim_tape_holds_the_board_at_the_twins_pose_and_it_reprojects(monkeypa
     monkeypatch.setattr(tape, "calibration_identity", lambda: {"calibration_sha": "cafe"})
     run, exp = _sim_run()
     meta = {"kind": "script", "machine": "emu", "rate": 200.0, "ended": "done", "loop": None}
-    realrecord.make(run, None, "sim1", "sim", meta, str(tmp_path / "runs"))
+    recwrite.make(run, None, "sim1", "sim", meta, str(tmp_path / "runs"))
     frames, back = _read(tmp_path / "tapes" / "sim1.tape.mcap")
     hdr = tape.read(str(tmp_path / "tapes" / "sim1.tape.mcap")).header
     assert hdr["meta"]["camera"]["source"] == "simulated" and hdr["meta"]["camera"]["model"] == "cad"
@@ -141,7 +142,7 @@ def test_the_tape_is_add_only_an_old_frame_event_still_reads(tmp_path):
         tmp_path / "t.tape.mcap",
         tape.header(
             "script",
-            channels=realrecord.SCRIPT_CHANNELS,
+            channels=recwrite.SCRIPT_CHANNELS,
             machine="emu",
             scale=None,
             hz=200.0,
@@ -268,7 +269,7 @@ def test_a_recording_started_in_fault_keeps_the_fault_reason(monkeypatch, tmp_pa
     for k in range(3):
         host.tick(1000.0 + k * 0.005, SimpleNamespace(t=np.zeros(6), q=np.zeros(6)))
     rec.detach()
-    realrecord.make(rec.run(), None, "cam1", "cam test", rec.meta, str(tmp_path / "runs"))
+    recwrite.make(rec.run(), None, "cam1", "cam test", rec.meta, str(tmp_path / "runs"))
     header = list(lineio.lines(tmp_path / "tapes" / "cam1.tape.mcap"))[0]
     assert header["meta"].get("fault") == fault
 
@@ -289,7 +290,7 @@ def test_a_real_recording_keeps_camds_detections_as_frames_in_the_tape(monkeypat
     s.submit(_det(3, 2.2))
     s.collect()  # (after the detach: not kept)
     assert rec.cam_frames == 2
-    realrecord.make(rec.run(), None, "cam1", "cam test", rec.meta, str(tmp_path / "runs"))
+    recwrite.make(rec.run(), None, "cam1", "cam test", rec.meta, str(tmp_path / "runs"))
     frames, back = _read(tmp_path / "tapes" / "cam1.tape.mcap")
     assert len(frames) == 2 and [f["simulated"] for f in frames] == [False, False]
     f0, f1 = frames

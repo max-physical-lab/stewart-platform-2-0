@@ -7,6 +7,7 @@ from typing import Any, cast
 
 import numpy as np
 
+from host.served import recwrite
 from host.machine.espaux import Heard
 from host.served import realrecord
 from host.tapes import lineio, tape
@@ -69,7 +70,7 @@ def test_the_tape_carries_them_as_aux_events_and_counts_them(monkeypatch, tmp_pa
 
     hdr = tape.header(
         "script",
-        channels=realrecord.SCRIPT_CHANNELS,
+        channels=recwrite.SCRIPT_CHANNELS,
         machine="real",
         scale=None,
         hz=800.0,

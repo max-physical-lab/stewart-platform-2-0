@@ -5,6 +5,7 @@ import hashlib
 
 import numpy as np
 
+from host.served import recwrite
 from host.tapes import tape
 from host.tapes.tapeout import write_run
 from host.tapes.runlog import FIELDS, BUS_FIELDS, LEG_FIELDS, Health, RunLog
@@ -76,13 +77,12 @@ def test_health_absent_roundtrip(tmp_path):
 
 
 def test_make_writes_the_tape_and_the_document_from_the_same_run(tmp_path, monkeypatch):
-    """realrecord.make: the tape (the record) and the hwc.run/1 document are written; the document is the export of that tape
+    """recwrite.make: the tape (the record) and the hwc.run/1 document are written; the document is the export of that tape
     (tape_export.export: script_document of RunLog.from_tape, the run read back), so the derived file is the same run."""
     import json
 
     from hwc import run as hwcrun
 
-    from host.served import realrecord
     from host.rules import robotjson
     from host.served import tape_export
     from core.rig import rig_of
@@ -116,7 +116,7 @@ def test_make_writes_the_tape_and_the_document_from_the_same_run(tmp_path, monke
         "ended": "done",
         "loop": {"ticks": n},
     }
-    out = realrecord.make(run, None, "syn1", "synthetic", meta, str(tmp_path / "runs"))
+    out = recwrite.make(run, None, "syn1", "synthetic", meta, str(tmp_path / "runs"))
     tp = tmp_path / "tapes" / "syn1.tape.mcap"
     samples = out["samples"]
     assert tp.exists() and isinstance(samples, int) and samples > 0
