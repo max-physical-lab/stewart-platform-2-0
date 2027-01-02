@@ -1,3 +1,11 @@
+cs1-g1 cmd control-session cs1-g1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work control-session --again /tmp/again
+cs1-g2 cmd control-session cs1-g2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work control-session --again /tmp/again
+cs1-g3 cmd control-session cs1-g3 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work control-session --again /tmp/again
+cs1-g4 cmd control-session cs1-g4 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work control-session --again /tmp/again
+cs1-g5 cmd control-session cs1-g5 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work control-session --again /tmp/again
+cs1-g6 cmd control-session cs1-g6 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work control-session --again /tmp/again
+cs1-g7 cmd control-session cs1-g7 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work control-session --again /tmp/again
+cs1-g8 cmd control-session cs1-g8 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work control-session --again /tmp/again
 gs-1 cmd gimbal-sim-ship gs-1 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work gimbal-sim-ship --again /tmp/again
 gs-2 cmd gimbal-sim-ship gs-2 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work gimbal-sim-ship --again /tmp/again
 gs-3 cmd gimbal-sim-ship gs-3 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work gimbal-sim-ship --again /tmp/again
@@ -20,6 +28,8 @@ ccl-5 cmd control-core-land ccl-5 git fetch -q origin +refs/heads/cloud/gate:ref
 ccl-6 cmd control-core-land ccl-6 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work control-core-land --again /tmp/again
 ccl-7 cmd control-core-land ccl-7 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work control-core-land --again /tmp/again
 ccl-8 cmd control-core-land ccl-8 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work control-core-land --again /tmp/again
+mreds cmd motor-reds mreds make -s -C firmware/g474 test; a=$?; uv run --frozen pytest -q -p no:cacheprovider tests/test_fw_pins.py tests/test_emu_reply_bus.py tests/test_fw_flash_settle.py tests/test_g474c_app.py; b=$?; echo C=$a PY=$b; [ $a = 0 ] && [ $b = 0 ]
+hwcs cmd main hwcs D=$(mktemp -d) && git clone -q -b control-session-2 https://github.com/max-physical-lab/hw-console $D && cd $D && uv sync -q --locked && npm ci --silent && r=0; npm run lint || r=1; uv run pytest -q || r=1; node --test tests/*.test.mjs | tail -15 || r=1; exit $r
 mdrop cmd mutant-drop mdrop uv run --frozen pytest -q -p no:cacheprovider tests/test_daemon_dropped.py
 mspeed cmd mutant-speed mspeed SP2_BUILD_MACHINE=gimbal CARGO_TARGET_DIR=rtcore/target/gimbal cargo test --locked --manifest-path rtcore/Cargo.toml faster_than_an_axis
 endl-lint cmd endless endl-lint sh tools/lint.sh
