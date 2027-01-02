@@ -6,7 +6,6 @@
     "web/control/page.js",
     "web/control/script/main.js",
     "web/replay/main.js",
-    "twin/display.mjs",
     "tests/**/*.{js,mjs}",
     "tools/**/*.{js,mjs}"
   ],
