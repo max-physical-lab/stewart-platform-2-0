@@ -10,7 +10,8 @@ import pytest
 
 from host.cal.calstore import Conflict
 from host.cal.heldmarker import PortClaim
-from host.served.livestate import LastWrites, PortClaimState, RecordingState, TrialState
+from host.served.livestate import PortClaimState, RecordingState, TrialState
+from hwc.serve.machine.lastwrites import LastWrites
 from host.served.reallive import RealLive
 from host.served.realsession import Session
 from host.session import machsel

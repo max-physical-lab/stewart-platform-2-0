@@ -26,13 +26,13 @@ from host.emu import emureset, emutime, emuworld
 from host.session import powerverb, settle, streamverb
 from host.contract.verbtable import VERBS as verbs
 from host.link import stopnote
-from . import emuadmit, idlepark
+from hwc.serve.machine import emuadmit, jobs
+from . import idlepark
 from host.machine import espaux, fan as fanmod, light as lightmod
 from host.machine.absent import AbsentMachine
 from host.machine.machine import DiagRefused
 
 from host.served import (
-    jobs,
     realball,
     realsense,
     realmodes,
@@ -70,9 +70,7 @@ def _admit(live, msg, page) -> bool | str:
     if verdict is not None or spec.kind != EMU:
         return True if verdict is None else verdict
     try:
-        return emuadmit.admit(
-            live, msg
-        )  # the emulated machine's time: its pause, and what a paused one takes (host/served/emuadmit.py)
+        return emuadmit.admit(live.session.clock, verbs, live.policy, msg)  # (an emulator's sim.pause)
     except ValueError as e:
         live._out(refused(msg, str(e), page))
         return False

@@ -7,10 +7,11 @@ import json
 import threading
 from typing import Any
 
-from host.cal import calhist
 from tests.poses import HOME
 from host.rtclient.conn import RtRpcRefused
+from hwc.ops import appendlog
 from host.served import jobs
+from hwc.serve.machine import jobs as hwc_jobs
 from host.session.host import Hold
 
 from tests.realws import emu_server, enable_on, next_msg, run, until
@@ -124,7 +125,7 @@ def test_a_release_or_mode_idle_sent_while_the_intent_is_saved_sends_nothing(mon
             await until(lambda: hub.lease.holder == me)
             await enable_on(x, live, 30)
             sent = _sent(live)
-            real, saving, saved = calhist.append_log, threading.Event(), threading.Event()
+            real, saving, saved = appendlog.append_log, threading.Event(), threading.Event()
 
             def slow(path, row):
                 if row["event"] == "intent":
@@ -132,8 +133,8 @@ def test_a_release_or_mode_idle_sent_while_the_intent_is_saved_sends_nothing(mon
                     saved.wait(30)
                 real(path, row)
 
-            monkeypatch.setattr(calhist, "append_log", slow)
-            monkeypatch.setattr(jobs, "INTENT_WAIT_S", 30.0)
+            monkeypatch.setattr(appendlog, "append_log", slow)
+            monkeypatch.setattr(hwc_jobs, "INTENT_WAIT_S", 30.0)
             for end, why in (
                 ({"type": "mode", "mode": "idle"}, "superseded by mode idle"),
                 ({"type": "power", "action": "release"}, "superseded by release"),

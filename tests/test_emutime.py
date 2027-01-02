@@ -13,7 +13,7 @@ from host.served import sessionopen
 from host.emu import emutime
 from host.session import machsel
 from host.contract.verbtable import VERBS as verbs
-from host.served import emuadmit
+from hwc.serve.machine import emuadmit
 from host.base.clock import MAX_K, Clock
 from tests.emufix import powered
 from tests.livestub import live_stub
@@ -26,18 +26,25 @@ def _live(k=1.0):
 def test_a_pause_is_acted_on_at_admission_and_a_paused_machine_takes_only_what_a_paused_sim_does():
     live = _live()
     c = live.session.clock
-    assert emuadmit.admit(live, {"type": "sim", "action": "pause", "on": True}) == "acted" and c.scale == 0
+    assert (
+        emuadmit.admit(live.session.clock, verbs, live.policy, {"type": "sim", "action": "pause", "on": True})
+        == "acted"
+        and c.scale == 0
+    )
     with pytest.raises(ValueError, match="paused: Resume first"):
-        emuadmit.admit(live, {"type": "move", "target": [0, 0, 0, 0, 0, 0]})
-    assert emuadmit.admit(live, {"type": "sim", "action": "timescale", "k": 2.0}) is True  # (paused_ok: queued)
+        emuadmit.admit(live.session.clock, verbs, live.policy, {"type": "move", "target": [0, 0, 0, 0, 0, 0]})
+    assert (
+        emuadmit.admit(live.session.clock, verbs, live.policy, {"type": "sim", "action": "timescale", "k": 2.0}) is True
+    )  # (paused_ok: queued)
     emutime.timescale(live, None, {"k": 2.0})
     assert c.scale == 0 and c.k == 2.0  # still paused; the resume runs at 2
     assert (
-        emuadmit.admit(live, {"type": "power", "action": "stop"}) is True and c.scale == 2.0
+        emuadmit.admit(live.session.clock, verbs, live.policy, {"type": "power", "action": "stop"}) is True
+        and c.scale == 2.0
     )  # a Stop is never held back
     assert emutime.state(c) == {"paused": False, "k": 2.0}
     with pytest.raises(ValueError, match="true or false"):
-        emuadmit.admit(live, {"type": "sim", "action": "pause", "on": 1})
+        emuadmit.admit(live.session.clock, verbs, live.policy, {"type": "sim", "action": "pause", "on": 1})
 
 
 def test_the_timescale_is_bounded_like_the_sims():

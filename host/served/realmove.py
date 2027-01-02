@@ -31,7 +31,7 @@ from host.rules import zeros
 from host.session.scriptrun import ScriptRun
 
 from ..safety import certify
-from . import jobs
+from hwc.serve.machine import jobs
 from .realscripts import ask
 
 SETTLE_S = 2.0  # s after the move's time for the encoders to say it is there (chosen; a park's wait for the park pose is the same, realpark.settle)

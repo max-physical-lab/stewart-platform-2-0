@@ -7,7 +7,7 @@ from tests.livestub import live_stub
 import pytest
 
 from host.base.clock import Clock
-from host.served import emurate
+from hwc.serve.machine import emurate as rates
 from host.session.basicmodes import Hold
 from host.served.emurate import RateGovernor
 from tests.livestub import LeaseStub
@@ -119,7 +119,7 @@ def test_a_pause_set_while_slowed_stays_and_the_throttle_lets_go():
 
 
 def test_the_defaults_are_a_minute_and_a_twentieth():
-    assert emurate.IDLE_S == 60.0 and emurate.IDLE_K == 0.05
+    assert rates.IDLE_S == 60.0 and rates.IDLE_K == 0.05
 
 
 class Mono:
@@ -132,7 +132,7 @@ class Mono:
 
 
 def _window(g: RateGovernor) -> None:
-    for _ in range(emurate.WINDOW):
+    for _ in range(rates.WINDOW):
         g.look(0.0)
 
 
