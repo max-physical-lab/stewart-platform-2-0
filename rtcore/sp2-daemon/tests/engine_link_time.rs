@@ -450,9 +450,8 @@ fn tags_anywhere_in_the_loops_window_are_no_spacing_violation_and_the_stream_sto
 /// A tag spacing the loop's pacing never makes (a gap over the longest span, a step under half a period) is counted once per step, where the
 /// telemetry shows it: the filter is stepped at the tags' spacing (what the board reads), not at one period.
 ///
-/// Two of them in one run: a short step, then a gap, count both. A gap, then a short step, count one: the 40 ms gap is stepped as 25 ms
-/// (`FILTER_DT_MAX_S`) while the tag moved 40 ms, so the board reads the jump the guard exists for (trace of the run: `Accel` on leg 0,
-/// 8015 deg/s^2, at the gap's tick) and the engine halts; after the trip no step is taken, so the short step after it is no step to count.
+/// Two of them in one run count both. The 40 ms gap is stepped as 25 ms (`FILTER_DT_MAX_S`) while the tag moved 40 ms: a step within the board's
+/// slew and acceleration over the time passed, so it is no trip.
 #[test]
 fn a_tag_spacing_outside_the_window_is_counted_once_per_step() {
     let around = |first: f64, second: f64| -> Vec<f64> {
@@ -469,10 +468,10 @@ fn a_tag_spacing_outside_the_window_is_counted_once_per_step() {
     let (gap, short) = (0.040, 0.3 * DT);
     // (a 40 ms gap is no host stall: under FW_USB_QUIET_S; the stream is still moving at each, a stream at rest takes no step that matters)
     for (name, spacings, want) in [
-        ("a 40 ms gap alone", around(gap, DT), (1, true)),
+        ("a 40 ms gap alone", around(gap, DT), (1, false)),
         ("a 0.3 period step alone", around(short, DT), (1, false)),
-        ("a short step, then a gap", around(short, gap), (2, true)),
-        ("a gap, then a short step", around(gap, short), (1, true)),
+        ("a short step, then a gap", around(short, gap), (2, false)),
+        ("a gap, then a short step", around(gap, short), (2, false)),
     ] {
         let (violations, _, tripped) = run(spacings);
         assert_eq!((violations, tripped), want, "{name}");

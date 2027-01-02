@@ -7,7 +7,7 @@ use rtcore::AXES;
 use rtcore::engine::{
     ControlEngine, EngineCmd, ModeKind, StatusSnapshot, TickInput, TickOutput, spline_curvature,
 };
-use rtcore::machine::{Kinematics, Unwrap, wire_rad};
+use rtcore::machine::{Kinematics, SPEED_MAX, Unwrap, wire_rad};
 use rtcore::safety::check_jump;
 use rtcore::safety::turnjump::{TurnJudge, v_max_rad_s};
 use rtcore::tag_grid::A_AXIS;

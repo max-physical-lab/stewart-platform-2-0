@@ -20,4 +20,4 @@ firmware/g474/core/fw_can42d.h
 firmware/g474/core/fw_play.h
 firmware/g474/core/fw_tick.h
 firmware/g474/core/fw_aux.h
-firmware/common/nmea_line.h
+firmware/g474/core/nmea_line.h
