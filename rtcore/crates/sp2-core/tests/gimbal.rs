@@ -9,7 +9,7 @@ use sp2_core::engine::{
 };
 use sp2_core::machine::{Kinematics, Unwrap, wire_rad};
 use sp2_core::safety::check_jump;
-use sp2_core::safety::turnjump::v_max_rad_s;
+use sp2_core::safety::turnjump::{TurnJudge, v_max_rad_s};
 use sp2_core::tag_grid::A_AXIS;
 use sp2_core::wire::*;
 
@@ -303,6 +303,27 @@ fn the_jump_guard_is_each_axis_own() {
             q[i] = gap;
             let jump = check_jump(&q, Some((&reads, 0.0)), &reads, DT, HZ);
             assert_eq!(jump.is_ok(), ok, "axis {i}: {jump:?}");
+        }
+    }
+}
+
+/// A read that comes so late that the axis may have gone half a turn says nothing about the count, though it reads as no step at all.
+#[test]
+fn a_gap_of_half_a_turn_at_full_speed_leaves_the_count_unknown() {
+    for i in 0..AXES {
+        let half_turn = std::f64::consts::PI / v_max_rad_s(i);
+        for (gap, unknown) in [(0.9 * half_turn, false), (1.1 * half_turn, true)] {
+            let mut judge = TurnJudge::new();
+            let q = [0.3; AXES];
+            let mut frame = |t: [f64; AXES]| judge.frame(true, QOK_ALL, &q, &t, &t);
+            assert!(frame([1.0; AXES]).is_none());
+            let mut t = [1.0 + 0.01; AXES];
+            t[i] = 1.0 + gap;
+            assert_eq!(
+                frame(t).map(|r| r.legs),
+                unknown.then_some(1 << i),
+                "axis {i}"
+            );
         }
     }
 }
