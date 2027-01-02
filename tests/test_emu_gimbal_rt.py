@@ -31,6 +31,7 @@ FIRST_TARGET_DEG = np.array(
     [0.0084, 0.038]
 )  # per axis: what the guard's acceleration allows between the held angle and the first TARGET
 DRIVE_DEG_S = 1500.0  # pan's, the slower axis
+PAN_RANGE_DEG = 511 * 360.0 / 6  # the drive's F5 coordinate (FW_F5_TURNS motor turns) at pan's output: where the board folds it
 
 
 def _standing_deg() -> np.ndarray:
@@ -62,6 +63,7 @@ class Bench:
     proc: RtDaemonProcess
     client: RtClient
     seen: list[Telemetry]
+    holds: list[tuple[int, int]]  # each HEALTH's (host silences begun, quiet now)
     relabels: tuple[int, ...]  # the daemon's counts at the Enable: a board booting unpowered may have counted before it
 
     def __init__(self, binary: Path, tmp: Path):
@@ -79,11 +81,15 @@ class Bench:
     def connect(self) -> None:
         clock = self.emu.clock
         assert clock is not None and clock.path is not None
-        self.seen = []
+        self.seen, self.holds = [], []
         self.proc = RtDaemonProcess(
             self.binary, self.emu.device, self.rig, _cfg_patch(self.emu.calib), clock_path=Path(clock.path)
         )
-        self.client = RtClient(self.proc.sock_path, GIMBAL.n, on_telemetry=self.seen.append)
+        self.client = RtClient(self.proc.sock_path, GIMBAL.n, on_telemetry=self.seen.append, on_event=self.heard)
+
+    def heard(self, event: dict) -> None:
+        if event.get("event") == "health" and event.get("quiet"):
+            self.holds.append((event["quiet"][0], event["quiet"][1]))
 
     def close(self) -> None:
         self.client.close()
@@ -254,4 +260,20 @@ def test_a_silent_host_holds_and_a_stop_stops(bench: Bench) -> None:
     stopped = bench.q()
     bench.stream(1.0, lambda t: stopped + 20.0)
     assert np.abs(bench.q() - stopped).max() < 0.5
+    bench.faultless()
+
+
+def test_a_stream_past_the_drives_range_is_folded_and_goes_on_by_itself(bench: Bench) -> None:
+    bench.power_up()
+    start, begun = bench.q(), bench.holds[-1][0]
+
+    def ramp(t: float) -> np.ndarray:  # pan one way, up to 1400 deg/s
+        return start + np.array([1400.0 * (t - 1.5 * (1 - math.exp(-t / 1.5))), 0.0])
+
+    log = bench.stream(27.0, ramp)
+    went = bench.q()[0] - start[0]
+    assert went > PAN_RANGE_DEG + 1000.0, (went, bench.holds[-5:])
+    assert bench.q()[0] - log[-50][2][0] > 300.0, "the stream did not go on"
+    # one hold, the fold's, and it ended: a second would be the host's silence, which nothing ends
+    assert bench.holds[-1] == (begun + 1, 0), sorted(set(bench.holds))
     bench.faultless()
