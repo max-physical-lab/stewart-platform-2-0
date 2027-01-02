@@ -14,7 +14,7 @@ from typing import Any, NamedTuple
 
 import numpy as np
 
-from core import paths
+from core import paths, threadqos
 from kin.tilt import TiltCone
 from hwc.ops import jsonlog
 from host.base.rate import HOST_HZ
@@ -215,6 +215,7 @@ class RtMachine:
                 self._link_timeout,
                 clock_path=None if self.clock.path is None else Path(self.clock.path),
                 raw_base=self.log.raw_base,
+                raised=threadqos.raised(),
             )
             self._client = RtClient(self._proc.sock_path, self.handle_telemetry, self._handle_tape, self.handle_event)
             if (pong := self._client.rpc("ping", timeout_s=2.0)) != f"pong {PROTOCOL}":

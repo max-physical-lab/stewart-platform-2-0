@@ -18,7 +18,6 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
-from core import threadqos
 from host.base.fwcfg import STEWART
 from hwc.ops import durable
 
@@ -57,6 +56,7 @@ class RtDaemonProcess:
         startup_timeout_s: float = 5.0,
         clock_path: Path | None = None,
         raw_base: str | Path | None = None,
+        raised: bool = False,  # the caller's thread runs in a raised class, which the daemon is started to go with
     ) -> None:
         if not binary.is_file():
             raise RtError(f"sp2-daemon binary not found at {binary}; build with `cargo build --release` in rtcore/")
@@ -82,7 +82,7 @@ class RtDaemonProcess:
         if raw_base is not None:
             cmd += ["--raw-base", str(raw_base)]
         # the daemon's threads that carry this hub's targets and Stops run at this hub's class (rtcore os_rt.rs `HubClass`, #1990)
-        if threadqos.raised():
+        if raised:
             cmd.append("--raised")
         if config is not None:
             self._cfg_path = self._tmpdir / "config.json"
