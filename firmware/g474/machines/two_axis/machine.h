@@ -1,4 +1,4 @@
-/* The pan-tilt gimbal's facts: two SERVO42D on one bus (pan, CAN ID 1, leg 0; tilt, CAN ID 2, leg 1), a
+/* Test fixture for the shared core on two axes (the machine itself: max-physical-lab/pan-tilt-gimbal): two SERVO42D on one bus (pan, CAN ID 1, leg 0; tilt, CAN ID 2, leg 1), a
  * CANable2 as the controller, no fan, lamp or ESP link. The drives' supply is switched by the host computer, which copies the
  * motor supply state this board reports (MPWRST, HEALTH) onto its relay pin: the core rules it as a switched supply. "Crank" in the core is the output
  * axis here. Where a number says "not measured", nothing on this machine has confirmed it. */
@@ -14,7 +14,7 @@
 #define FW_LIGHT 0
 #define FW_ESP 0
 
-/* the off-dwell before the supply may go on again: the Stewart's figure for the same drive; the gimbal's rail (a relay of the host's) is not
+/* the off-dwell before the supply may go on again: the Stewart's figure for the same drive; the two-axis machine's rail (a relay of the host's) is not
  * measured */
 #define FW_MPWR_DWELL_S 3.0
 
@@ -76,7 +76,7 @@
 #define FW_AUTO35_OFF 1        /* 0x01: these drives were set to send 0x35 by themselves (the retired gimbal host did); the boot turns it off */
 #define FW_SUBDIV 16           /* 0x84: the F5 speed field's unit depends on it; read on the real gimbal 2027-01-02: 16 on both */
 #define FW_HOLD_CUR 4          /* 0x9B, the holding current's step (4 = 50 %); read on the real gimbal 2027-01-02: 4 on both */
-#define FW_CURRENT_MA_DEFAULT 1600 /* the gimbal's working current (the migration brief); not measured as a torque need */
+#define FW_CURRENT_MA_DEFAULT 1600 /* the two-axis machine's working current (the migration brief); not measured as a torque need */
 
 #define FW_CANBITS_CONST 1 /* the frame-length tables (fw_canbits.c): in flash, so that 4.6 KB of the 32 KB RAM stay free */
 #endif

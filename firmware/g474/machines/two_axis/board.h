@@ -1,4 +1,4 @@
-/* The CANable2 (STM32G431CB, 128 KB flash, 32 KB RAM, one FDCAN) as the gimbal's controller. No schematic is quoted: the pins
+/* The CANable2 (STM32G431CB, 128 KB flash, 32 KB RAM, one FDCAN) as the two-axis machine's controller. No schematic is quoted: the pins
  * and clock source are those of github.com/normaldotcom/canable2-fw (b158aa7: src/can.c, src/system.c, inc/led.h). Plain
  * preprocessor text only, as machines/stewart/board.h. */
 #ifndef BOARD_H
@@ -40,7 +40,7 @@
 #define BOARD_USB_VID 0x0483U
 #define BOARD_USB_PID 0x5740U
 #define BOARD_USB_MANUFACTURER "max-physical-lab"
-#define BOARD_USB_PRODUCT "Gimbal controller"
+#define BOARD_USB_PRODUCT "Two-axis controller"
 #define BOARD_USB_RING 1024 /* two drives' frames */
 
 /* ---- the debug console: USART2 (PA2/PA3) is not brought out on the board; LOG! over USB reads the same lines ---- */
