@@ -67,6 +67,7 @@ if [ -n "$key_of" ]; then
 fi
 
 if [ ! -e "$root/.git" ] && [ -f "$root/bin/sp2-daemon.stamp" ]; then  # a shipped release
+  sh "$root/tools/core-link.sh" || exit 1  # the emulator compiles from the installed hwc core, linked on the host
   if [ "$hash_only" = 1 ]; then awk 'NR == 1 { print $1 }' "$root/bin/sp2-daemon.stamp"; else printf '%s\n' "$root/bin/sp2-daemon"; fi
   exit 0
 fi
