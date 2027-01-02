@@ -1,3 +1,4 @@
+e2e3 cmd gimbal-e2e-one e2e3 uv run --frozen basedpyright tests/test_emu_gimbal_rt.py; a=$?; uv run --frozen pytest -p no:cacheprovider tests/test_emu_gimbal_rt.py -m 'not timing' -s; b=$?; [ $a = 0 ] && [ $b = 0 ]
 e2e2 cmd gimbal-e2e e2e2 uv run --frozen basedpyright tests/test_emu_gimbal_rt.py; a=$?; uv run --frozen pytest -p no:cacheprovider tests/test_emu_gimbal_rt.py -m 'not timing' -s; b=$?; [ $a = 0 ] && [ $b = 0 ]
 e2e1 cmd gimbal-e2e e2e1 uv run --frozen basedpyright tests/test_emu_gimbal_rt.py; a=$?; uv run --frozen pytest -p no:cacheprovider tests/test_emu_gimbal_rt.py -m 'not timing' -s; b=$?; [ $a = 0 ] && [ $b = 0 ]
 grt2 cmd gimbal-run grt2 uv run --frozen pytest -p no:cacheprovider tests/test_emu_gimbal_rt.py -m 'not timing' -s
