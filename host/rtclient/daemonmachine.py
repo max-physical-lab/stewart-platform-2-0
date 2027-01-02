@@ -21,7 +21,7 @@ from host.base.clock import HOLD_MAX, Clock
 from host.base.fwcfg import const
 from host.base.eventlog import EventLog
 from host.base.linkvocab import LinkError, MpwrState, Status, Unanswered, board_refusal
-from host.machine.machine import DiagRefused
+from host.base.linkvocab import DiagRefused
 from host.machine.silence import HostSilence
 
 from .auxlink import DaemonAuxLink
