@@ -8,7 +8,7 @@ import pytest
 
 from host.served import sessionopen
 from host.session import machsel
-from host.machine.machine import DiagRefused
+from host.base.linkvocab import DiagRefused
 from tests.realws import on_again
 from tests.emufix import SCALE, cold_fixture, powered
 

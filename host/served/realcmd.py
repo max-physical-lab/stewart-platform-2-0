@@ -30,7 +30,7 @@ from hwc.serve.machine import emuadmit, jobs
 from . import idlepark
 from host.machine import espaux, fan as fanmod, light as lightmod
 from host.machine.absent import AbsentMachine
-from host.machine.machine import DiagRefused
+from host.base.linkvocab import DiagRefused
 
 from host.served import (
     realball,
