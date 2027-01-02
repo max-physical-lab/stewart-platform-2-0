@@ -8,7 +8,7 @@ minutes, one leg or all six went silent first, or the board had rebooted).
                   never saw): the reset cause (wire.RESETS) and the uptime
   `follow_diag`   what the board read of the drive that stopped following F5 (#1866, #341): one row a diagnosis, every register with its status
                   and times (`diag_row`)
-On the real machine every HEALTH frame between the lines is in the raw log (host/base/eventlog.py `read_raw`).
+On the real machine every HEALTH frame between the lines is in the raw log (host/base/rawread.py `read_raw`).
 Rows are plain dicts of numbers (a log line is read with grep and jq, not with this code). Nothing here raises into the link."""
 
 from __future__ import annotations

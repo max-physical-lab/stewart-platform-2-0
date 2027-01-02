@@ -11,7 +11,8 @@ import numpy as np
 
 from core.rig import rig_of
 from host.base.clock import Clock
-from host.base.eventlog import EventLog, read_raw, segments, wall_time
+from host.base.eventlog import EventLog, wall_time
+from host.base.rawread import read_raw, segments
 from host.link import wire
 from host.link.calmodel import IDENTITY
 from host.rtclient.machine import RtMachine

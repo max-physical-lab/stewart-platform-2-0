@@ -27,7 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from core import paths, storage
-from host.base import eventlog
+from host.base import rawread
 from host.tapes import tape, tapename
 
 Row = dict[str, Any]
@@ -83,8 +83,8 @@ def _link(path: Path, stamp: str) -> Row:
         elif event.get("kind") == "firmware":
             said["fw"] = event.get("fw")
     base = Path(f"{path}.raw")
-    raw = eventlog.segments(base)
-    last = eventlog.number(base, raw[-1].name) if raw else None
+    raw = rawread.segments(base)
+    last = rawread.number(base, raw[-1].name) if raw else None
     return {
         "kind": "link",
         "name": path.name,
