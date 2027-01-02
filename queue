@@ -1,3 +1,4 @@
+linrun5 cmd probe/linux-run5 linrun5 sh probe/minipc-check.sh
 hs-a cmd bisect/hs-a hs-a uv run --frozen pytest -q tests/test_g474c_admit.py::test_a_host_stall_of_400_ms_mid_move_is_a_hold_that_the_stream_coming_back_does_not_end
 hs-b cmd bisect/hs-b hs-b uv run --frozen pytest -q tests/test_g474c_admit.py::test_a_host_stall_of_400_ms_mid_move_is_a_hold_that_the_stream_coming_back_does_not_end
 hs-c cmd bisect/hs-c hs-c uv run --frozen pytest -q tests/test_g474c_admit.py::test_a_host_stall_of_400_ms_mid_move_is_a_hold_that_the_stream_coming_back_does_not_end
