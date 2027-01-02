@@ -200,8 +200,8 @@ def test_a_bad_state_need_is_refused_at_import():
 def test_the_host_checks_the_lease_before_the_pause(monkeypatch):
     # the order gate.js mirrors (link, lease, pause, state): realcmd.admit runs admit_common (verb, bounds, device, lease) and only then
     # emuadmit (the pause). A command another page's lease refuses is said so and never reaches the pause
-    from host.served import emuadmit
     from hwc.serve.control import admission
+    from hwc.serve.machine import emuadmit
 
     said, paused_asked = [], []
     monkeypatch.setattr(admission, "gui_refusal", lambda *_a: None)

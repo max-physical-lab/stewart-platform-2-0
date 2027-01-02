@@ -4,6 +4,7 @@ journal's coverage, the hold's and the watchdog's outcome rows, and the CLI's `j
 
 from hwc.serve.control import admission
 import json
+import os
 import threading
 import time
 from types import SimpleNamespace
@@ -18,7 +19,6 @@ from host.base.refused import JOURNAL_LATE, SETPOINT_MOVED
 from hwc.serve.refused import Refused
 from host.base.rigdata import PARK_POSE, PARK_TOL
 from host.base.tracking import MOVE_TOL_DEG, MOVE_TOL_MM
-from host.cal import calhist
 from host.client import cli
 from host.contract.verbtable import VERBS as verbs
 from host.rules.planning import Plan
@@ -101,8 +101,8 @@ def refused_move(live, told) -> dict:
 
 def test_the_intent_is_fsynced_before_the_go_is_installed_and_the_reply_names_the_job(monkeypatch, tmp_path):
     events: list = []
-    fsync = calhist.os.fsync
-    monkeypatch.setattr(calhist.os, "fsync", lambda fd: (fsync(fd), events.append("fsync"))[0])
+    fsync = os.fsync
+    monkeypatch.setattr(os, "fsync", lambda fd: (fsync(fd), events.append("fsync"))[0])
 
     def drive(page, mode, rec=None, since=None, work=None, action="move", rate_deg_s=None):
         on_disk = appendlog.read_log(tmp_path / "jobs.jsonl")
@@ -532,7 +532,7 @@ def test_a_row_written_but_not_synced_is_written_again_and_shown_once(monkeypatc
     j = jobs.Journal(tmp_path / "jobs.jsonl")
     go = _intent(j)
     j.placed(go, "session")
-    fsync, broken = calhist.os.fsync, [True]
+    fsync, broken = os.fsync, [True]
 
     def sync(fd):
         if broken:
@@ -540,7 +540,7 @@ def test_a_row_written_but_not_synced_is_written_again_and_shown_once(monkeypatc
             raise OSError(5, "Input/output error")
         fsync(fd)
 
-    monkeypatch.setattr(calhist.os, "fsync", sync)
+    monkeypatch.setattr(os, "fsync", sync)
     j.ended(go, {"outcome": "done", "t": 1.0}, stopped=False, pose=TARGET)
     _intent(j)
     flushed(j)
