@@ -15,7 +15,7 @@ import aiohttp
 from aiohttp import web
 from hwc.serve import hubs as hwc_hubs
 
-__all__ = ["ENDPOINTS", "SCHEMA", "handler", "hubs", "machine_of", "siblings", "table", "with_runners"]
+__all__ = ["ENDPOINTS", "SCHEMA", "handler", "hubs", "machine_of", "ops", "siblings", "table", "with_runners"]
 
 SCHEMA = "sp2.hubs/1"
 ENDPOINTS = Path(__file__).resolve().parent.parent.parent / "deploy" / "ops.json"
@@ -23,6 +23,11 @@ ENDPOINTS = Path(__file__).resolve().parent.parent.parent / "deploy" / "ops.json
 
 def _read(path: Path) -> dict:
     return json.loads(path.read_text())
+
+
+def ops(path: Path = ENDPOINTS) -> dict:
+    """This repo's machine table (deploy/ops.json)."""
+    return _read(path)
 
 
 def table(path: Path = ENDPOINTS) -> list[dict]:
