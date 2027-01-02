@@ -23,6 +23,7 @@ from hwc.serve.refused import Reason, Refused, refused_for
 from host.contract.verbtable import VERBS
 from host.safety import certify
 from host.served import idlepark, realmove, realpark
+from hwc.serve.machine import idlepark as shared
 from hwc.serve.machine.jobs import JobRefused
 from host.served.realscripts import CertifyTimeout
 from hwc.serve.machine.modes import cut
@@ -44,7 +45,7 @@ class Fake:
         self.t, self.parked, self.held_still = 100.0, [], []
         self.admitted: list = []  # the Stop count each park was admitted at
         self.answers: list = []  # what its pages were sent
-        monkeypatch.setattr(idlepark.time, "monotonic", lambda: self.t)
+        monkeypatch.setattr(shared.time, "monotonic", lambda: self.t)
         monkeypatch.setattr(realpark, "start", self.start)
         self.fault: str | None = None
         self.s = NS(
@@ -121,7 +122,7 @@ class Fake:
 
 def test_a_hold_left_alone_parks_once_after_the_default_wait(monkeypatch):
     f = Fake(monkeypatch)
-    assert f.after(idlepark.PARK_AFTER - 1) == [] and f.said()["in_s"] == 1
+    assert f.after(shared.PARK_AFTER - 1) == [] and f.said()["in_s"] == 1
     assert f.after(1) == [(None, {})]
 
 
@@ -135,21 +136,21 @@ def test_a_park_is_admitted_at_the_stop_count_it_was_decided_at(monkeypatch):
         return lambda: fn()
 
     f.live.end.guarded = a_stop_comes_first
-    assert len(f.after(idlepark.PARK_AFTER)) == 1
+    assert len(f.after(shared.PARK_AFTER)) == 1
     assert f.admitted == [0] and f.live.stops.epoch == 1
 
 
 def test_park_after_sets_the_waits_length_until_the_machine_is_parked(monkeypatch):
     f = Fake(monkeypatch)
     f.idle.watch()
-    f.t += idlepark.PARK_AFTER - 1
+    f.t += shared.PARK_AFTER - 1
     f.idle.say(3600)  # more is coming: counted from now
     assert f.after(3599) == []
     f.s.host.mode = object()  # a motion
     f.idle.watch()
     f.s.host.mode = Hold.__new__(Hold)
     assert f.after(3599) == [] and len(f.after(1)) == 1
-    assert f.after(idlepark.PARK_AFTER - 1) == f.parked[:1] and len(f.after(1)) == 2
+    assert f.after(shared.PARK_AFTER - 1) == f.parked[:1] and len(f.after(1)) == 2
 
 
 def test_after_said_while_something_runs_is_the_next_waits(monkeypatch):
@@ -176,20 +177,20 @@ def test_what_holds_without_parking_says_why(monkeypatch, what, why):
     f = Fake(monkeypatch)
     f.idle.watch()
     what(f)
-    assert f.after(idlepark.PARK_AFTER * 2) == [] and why in f.said()["why_not"]
+    assert f.after(shared.PARK_AFTER * 2) == [] and why in f.said()["why_not"]
 
 
 def test_a_fault_or_the_drives_off_counts_nothing_and_a_stop_takes_after_back(monkeypatch):
     f = Fake(monkeypatch)
     f.fault = "leg 2 lost its enable"
-    assert f.after(idlepark.PARK_AFTER * 2) == [] and f.idle.since is None
+    assert f.after(shared.PARK_AFTER * 2) == [] and f.idle.since is None
     f.fault, f.s.host.power = None, "off"
-    assert f.after(idlepark.PARK_AFTER * 2) == []
+    assert f.after(shared.PARK_AFTER * 2) == []
     f.s.host.power = "on"
     f.idle.watch()
     f.idle.say(1)
     f.live.stops.epoch = 1  # a Stop, after it was said
-    assert f.after(idlepark.PARK_AFTER * 2) == [] and f.idle.after is None
+    assert f.after(shared.PARK_AFTER * 2) == [] and f.idle.after is None
 
 
 def test_a_plain_command_from_another_page_ends_the_first_pages_park_after(monkeypatch):
@@ -210,12 +211,12 @@ def test_a_stop_pins_the_hold_until_the_machine_is_off_and_on_again_or_works(mon
     f.live.trials.trial = object()
     f.idle.watch()
     f.live.stops.epoch, f.live.trials.trial = 1, None  # a Stop ends the work
-    assert f.after(idlepark.PARK_AFTER * 2) == []
+    assert f.after(shared.PARK_AFTER * 2) == []
     f.s.host.power = "stopped"
     f.idle.watch()
     f.s.host.power = "on"  # `power stop`, `power enable`: taken again by hand
     f.idle.taken(1)
-    assert len(f.after(idlepark.PARK_AFTER)) == 1
+    assert len(f.after(shared.PARK_AFTER)) == 1
 
 
 def test_power_enable_takes_the_machine_again_even_when_no_pass_saw_it_off(monkeypatch):
@@ -223,7 +224,7 @@ def test_power_enable_takes_the_machine_again_even_when_no_pass_saw_it_off(monke
     f.idle.watch()
     f.live.stops.epoch = 1  # `power stop`, `power enable`, both between two passes
     f.idle.taken(1)
-    assert len(f.after(idlepark.PARK_AFTER)) == 1
+    assert len(f.after(shared.PARK_AFTER)) == 1
 
 
 def test_nothing_parks_while_the_bench_is_held(monkeypatch):
@@ -235,7 +236,7 @@ def test_nothing_parks_while_the_bench_is_held(monkeypatch):
     f.idle.say(1)
     f.join(4, hold="h1")
     f.claim(4)  # the holder's next connection: what the one before said stands
-    assert f.after(idlepark.PARK_AFTER * 2) == [] and "held by me" in f.said()["waits_for"]
+    assert f.after(shared.PARK_AFTER * 2) == [] and "held by me" in f.said()["waits_for"]
     holding.release(holding.record_path(), "h1")
     benchctl.watch_hold(f.live)
     assert len(f.after(1)) == 1
@@ -244,9 +245,9 @@ def test_nothing_parks_while_the_bench_is_held(monkeypatch):
 def test_nothing_parks_while_a_recalibration_runs_and_the_wait_starts_when_it_ends(monkeypatch):
     f = Fake(monkeypatch)
     f.live.recal.busy = True
-    assert f.after(idlepark.PARK_AFTER * 2) == []
+    assert f.after(shared.PARK_AFTER * 2) == []
     f.live.recal.busy = False
-    assert f.after(idlepark.PARK_AFTER - 1) == [] and len(f.after(1)) == 1
+    assert f.after(shared.PARK_AFTER - 1) == [] and len(f.after(1)) == 1
 
 
 @pytest.mark.parametrize("taker", ["page #3", "held by agent1"])
@@ -255,7 +256,7 @@ def test_nothing_parks_while_somebody_new_has_it_and_the_whole_wait_starts_when_
     f = Fake(monkeypatch)
     f.idle.watch()
     f.idle.say(5)
-    f.t += idlepark.PARK_AFTER * 2
+    f.t += shared.PARK_AFTER * 2
     if taker == "page #3":
         f.claim(3)
     else:
@@ -269,7 +270,7 @@ def test_nothing_parks_while_somebody_new_has_it_and_the_whole_wait_starts_when_
     if taker != "page #3":
         assert benchctl.admit_hold(f.live, {"type": "hold", "action": "release"}, 3) is None
     benchctl.watch_hold(f.live)
-    assert f.after(idlepark.PARK_AFTER - 1) == [] and len(f.after(1)) == 1
+    assert f.after(shared.PARK_AFTER - 1) == [] and len(f.after(1)) == 1
 
 
 def test_a_holder_come_during_the_certification_pins_nothing(monkeypatch):
@@ -280,7 +281,7 @@ def test_a_holder_come_during_the_certification_pins_nothing(monkeypatch):
         raise ValueError("not run")
 
     monkeypatch.setattr(realpark, "start", refused)
-    f.after(idlepark.PARK_AFTER)
+    f.after(shared.PARK_AFTER)
     assert f.idle.pinned is None
 
 
@@ -315,10 +316,10 @@ def test_a_park_refused_for_what_passes_by_itself_is_tried_again_after_another_w
         raise refusal
 
     monkeypatch.setattr(realpark, "start", refused)
-    f.after(idlepark.PARK_AFTER)
+    f.after(shared.PARK_AFTER)
     assert f.idle.pinned is None
     monkeypatch.setattr(realpark, "start", f.start)
-    assert f.after(idlepark.PARK_AFTER - 1) == [] and f.said()["in_s"] == 1
+    assert f.after(shared.PARK_AFTER - 1) == [] and f.said()["in_s"] == 1
     assert len(f.after(1)) == 1
 
 
@@ -343,10 +344,10 @@ def test_a_stop_before_the_parks_start_is_under_way_pins_whatever_refuses_that_p
         raise refusal
 
     monkeypatch.setattr(realpark, "start", stopped_then_refused)
-    f.after(idlepark.PARK_AFTER)
+    f.after(shared.PARK_AFTER)
     monkeypatch.setattr(realpark, "start", f.start)
     holding.release(holding.record_path(), "h1")
-    assert f.after(idlepark.PARK_AFTER * 2) == [] and "after a Stop" in f.said()["why_not"]
+    assert f.after(shared.PARK_AFTER * 2) == [] and "after a Stop" in f.said()["why_not"]
 
 
 @pytest.mark.parametrize(
@@ -365,15 +366,15 @@ def test_a_park_refused_for_what_a_person_must_change_is_pinned_and_says_why(mon
         raise refusal
 
     monkeypatch.setattr(realpark, "start", refused)
-    f.after(idlepark.PARK_AFTER)
+    f.after(shared.PARK_AFTER)
     monkeypatch.setattr(realpark, "start", f.start)
-    assert f.after(idlepark.PARK_AFTER * 2) == [] and str(refusal) in f.said()["why_not"]
+    assert f.after(shared.PARK_AFTER * 2) == [] and str(refusal) in f.said()["why_not"]
 
 
 def test_a_recording_over_a_plain_hold_is_not_cut_by_a_park(monkeypatch):
     f = Fake(monkeypatch)
     f.live.recs.recording = object()
-    assert f.after(idlepark.PARK_AFTER * 2) == [] and f.idle.since is None
+    assert f.after(shared.PARK_AFTER * 2) == [] and f.idle.since is None
 
 
 def test_the_idle_parks_own_move_gives_way_to_whoever_takes_the_machine(monkeypatch):
@@ -401,12 +402,12 @@ def test_what_pins_a_hold_outlives_the_hub(monkeypatch, pin):
     f.s.host.power = "unknown"  # (before the first STATUS)
     f.idle.watch()
     f.s.host.power = "on"
-    assert f.after(idlepark.PARK_AFTER * 2) == [] and f.said()["why_not"]
+    assert f.after(shared.PARK_AFTER * 2) == [] and f.said()["why_not"]
     f.s.host.power = "off"  # released: nothing is held to pin
     f.idle.watch()
     f.restart()
     f.s.host.power = "on"
-    assert len(f.after(idlepark.PARK_AFTER)) == 1
+    assert len(f.after(shared.PARK_AFTER)) == 1
 
 
 def test_a_holder_gone_while_the_hub_was_down_is_still_a_fault(monkeypatch):
@@ -439,13 +440,13 @@ def test_a_simulated_machines_hub_neither_reads_nor_lifts_the_real_machines_pin(
 def test_a_park_record_that_cannot_be_read_holds(monkeypatch, tmp_path, text):
     (tmp_path / "idlepark.json").write_text(text)
     f = Fake(monkeypatch)
-    assert f.after(idlepark.PARK_AFTER * 2) == [] and "cannot be read" in f.said()["why_not"]
+    assert f.after(shared.PARK_AFTER * 2) == [] and "cannot be read" in f.said()["why_not"]
 
 
 def test_with_no_park_record_the_wait_counts(monkeypatch, tmp_path):
     assert not (tmp_path / "idlepark.json").exists()
     f = Fake(monkeypatch)
-    assert len(f.after(idlepark.PARK_AFTER)) == 1
+    assert len(f.after(shared.PARK_AFTER)) == 1
 
 
 def test_a_park_json_an_older_hub_wrote_is_never_read(monkeypatch, tmp_path):
@@ -455,7 +456,7 @@ def test_a_park_json_an_older_hub_wrote_is_never_read(monkeypatch, tmp_path):
     for kind in ("real", "emu"):
         f = Fake(monkeypatch, kind)
         assert (f.idle.pinned, f.live.lease.seen.id) == (None, None)
-    assert len(f.after(idlepark.PARK_AFTER)) == 1 and (tmp_path / "park.json").read_text() == old
+    assert len(f.after(shared.PARK_AFTER)) == 1 and (tmp_path / "park.json").read_text() == old
 
 
 @pytest.mark.parametrize("pin", [lambda f: setattr(f.live.stops, "epoch", 1), lambda f: f.idle.pin("a hold ran out")])
@@ -465,7 +466,7 @@ def test_park_after_does_not_undo_what_pins_the_hold(monkeypatch, pin):
     pin(f)
     f.idle.watch()
     f.idle.say(1)
-    assert f.after(idlepark.PARK_AFTER * 2) == [] and f.said()["why_not"]
+    assert f.after(shared.PARK_AFTER * 2) == [] and f.said()["why_not"]
 
 
 @pytest.mark.parametrize("fault, park", [(None, {"after_s": 5.0, "in_s": 5}), ("leg 2 lost its enable", None)])
@@ -473,7 +474,7 @@ def test_park_after_is_answered_with_what_the_idle_park_makes_of_it(monkeypatch,
     f = Fake(monkeypatch)
     f.fault = fault
     f.idle.watch()
-    idlepark.park(f.live, 3, {"type": "park", "after": 5, "id": "cli-1"})
+    shared.park(f.live, 3, {"type": "park", "after": 5, "id": "cli-1"})
     [m] = f.answers
     assert (m["type"], m["to"], m["id"], m["ok"]) == ("park", 3, "cli-1", True) and m["data"] == f.said()
     assert m["data"] == park if park else "lost its enable" in m["data"]["why_not"]
@@ -481,7 +482,7 @@ def test_park_after_is_answered_with_what_the_idle_park_makes_of_it(monkeypatch,
 
 def test_after_takes_no_speed(monkeypatch):
     with pytest.raises(ValueError, match="only sets the wait"):
-        idlepark.park(None, None, {"type": "park", "after": 5, "speed": 0.5})
+        shared.park(None, None, {"type": "park", "after": 5, "speed": 0.5})
 
 
 def test_a_new_hold_after_one_that_ran_out_ends_the_work_and_the_machine_parks(monkeypatch):
