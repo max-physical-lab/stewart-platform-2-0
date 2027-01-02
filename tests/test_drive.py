@@ -97,8 +97,8 @@ def test_0x9d_trips_on_a_jam_frees_the_shaft_and_stays_tripped():
     s = Shaft()
     t = _tripped(s)
     assert t == pytest.approx(
-        s.d.td + STALL[1] + STALL_SENT - servo()[0]["td"], abs=1e-3
-    )  # 23° just after the F5 starts, 202 ms in a row
+        s.d.td + STALL[0] / (1500 * RPM) + STALL[1] + STALL_SENT - servo()[0]["td"], abs=1e-3
+    )  # the reference runs at the F5's 1500 rpm: 23° off after 2.6 ms, then 202 ms in a row
     lag = s.d.read_err()
     assert lag == pytest.approx(-10.0, abs=1e-9)  # 0x39 = shaft − reference: negative, frozen
     s.run(3.0)
