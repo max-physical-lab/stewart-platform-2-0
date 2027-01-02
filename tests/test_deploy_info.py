@@ -254,3 +254,28 @@ def test_the_stall_window_is_served_only_while_it_runs(monkeypatch, tmp_path):
             assert "hold_off" not in await (await c.get("/api/deploy")).json()
 
     asyncio.run(go())
+
+
+def test_a_renewal_that_ends_is_served_without_a_restart(monkeypatch, tmp_path):
+    """The hub runs on while source/renewal.py replaces a stale table: `renewing` must not be what its first read saw for ever (#2246)."""
+    monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
+    monkeypatch.setattr(deployinfo, "git_text", lambda: "3ba6e4174bd5")
+    now = {"robot_hash": "h", "stale": [], "renewing": "timing table being renewed"}
+    monkeypatch.setattr(deployinfo, "assets", lambda: dict(now))
+    monkeypatch.setattr(deployinfo, "extra_facts", lambda spec, rig=None: {"assets": deployinfo.assets()})
+
+    async def go():
+        async with TestClient(TestServer(_deploy_app(warm=False))) as c:
+
+            async def served():
+                return (await (await c.get("/api/deploy")).json())["assets"]
+
+            assert "renewing" in await served()
+            del now["renewing"]
+            for _ in range(50):
+                if "renewing" not in await served():
+                    break
+                await asyncio.sleep(0.02)
+            assert await served() == {"robot_hash": "h", "stale": []}
+
+    asyncio.run(go())
