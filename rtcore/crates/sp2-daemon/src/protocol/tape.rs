@@ -59,14 +59,14 @@ pub fn decode_fast_target(payload: &[u8]) -> Option<([f64; AXES], f64)> {
     Some((arr, ttl_s))
 }
 
-#[cfg(all(test, machine = "stewart"))]
+#[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::*;
 
     #[test]
     fn a_tape_sample_is_its_size_and_ends_with_the_read_times_the_link_time_the_pose_and_the_age() {
-        let t_read = [1.0, 1.5, 1.25, 1.75, 1.125, 1.875];
+        let t_read: [f64; AXES] = core::array::from_fn(|i| [1.0, 1.5, 1.25, 1.75, 1.125, 1.875][i]);
         let mut out = Vec::new();
         TapeSample {
             t_s: 9.0,
@@ -74,7 +74,7 @@ mod tests {
             q_read: [0.0; AXES],
             status_seq: 7,
             board_state: 3,
-            qok: 0x3F,
+            qok: sp2_core::wire::QOK_ALL,
             t_read,
             link_s: 2.25,
             pose: [3.0; AXES],
@@ -82,7 +82,7 @@ mod tests {
         }
         .encode_into(&mut out);
         assert_eq!(out.len(), TAPE_SAMPLE_BYTES);
-        let (words, age) = out[TAPE_SAMPLE_BYTES - 108..].as_chunks::<8>();
+        let (words, age) = out[TAPE_SAMPLE_BYTES - ((2 * AXES + 1) * 8 + 4)..].as_chunks::<8>();
         let tail: Vec<f64> = words.iter().map(|b| f64::from_le_bytes(*b)).collect();
         assert_eq!(tail[..AXES], t_read);
         assert_eq!(tail[AXES], 2.25);

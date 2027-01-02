@@ -118,7 +118,7 @@ pub fn acked(ack: u16, sent: u16) -> bool {
     ack.wrapping_sub(sent) < 0x8000
 }
 
-#[cfg(all(test, machine = "stewart"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 

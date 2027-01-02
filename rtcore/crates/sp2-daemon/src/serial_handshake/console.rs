@@ -168,7 +168,7 @@ fn extract_diag_text(raw: &[u8]) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-#[cfg(all(test, machine = "stewart"))]
+#[cfg(test)]
 mod tests {
     #![allow(clippy::expect_used)]
     use super::*;

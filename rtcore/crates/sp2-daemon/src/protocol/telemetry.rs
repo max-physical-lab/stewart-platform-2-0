@@ -107,7 +107,7 @@ pub const TELEMETRY_BYTES: usize = 8
     + 4
     + 8;
 
-#[cfg(all(test, machine = "stewart"))]
+#[cfg(test)]
 impl TelemetrySnapshot {
     /// Every field at its zero: a frame for the tests that only pass one along.
     pub(crate) fn zero() -> Self {

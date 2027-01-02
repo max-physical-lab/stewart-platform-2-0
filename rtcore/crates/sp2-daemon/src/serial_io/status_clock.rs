@@ -91,7 +91,7 @@ pub(super) fn feed_counted(
     msgs
 }
 
-#[cfg(all(test, machine = "stewart"))]
+#[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use sp2_core::AXES;
@@ -99,6 +99,7 @@ mod tests {
     use sp2_core::wire::{BoardState, DriveState, QOK_ALL, Status};
 
     use super::*;
+    #[cfg(machine = "stewart")]
     use crate::machine::symmetric_ik;
 
     /// The number firmware/g474/core/fw_cfg.h gives `name`, read from the header's text.
@@ -125,7 +126,10 @@ mod tests {
     /// host's clock fit (host/base/fwcfg.py) take: a typed copy fails here once the header changes.
     #[test]
     fn the_link_clocks_take_the_firmwares_rise_and_rebase() {
+        #[cfg(machine = "stewart")]
         let engine = ControlEngine::new(symmetric_ik(), None, 800.0, 1);
+        #[cfg(machine = "gimbal")]
+        let engine = ControlEngine::new(sp2_core::machine::Kinematics, 800.0, 1);
         let mut begun = ClockModel::new(f64::NAN, f64::NAN);
         begin_status_clock(&mut begun, 0.0, 10.0);
         let mut restarted = ClockModel::new(f64::NAN, f64::NAN);

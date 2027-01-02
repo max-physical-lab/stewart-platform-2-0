@@ -141,7 +141,7 @@ pub(crate) fn enable_refusal(cfg: &SerialConfig, board_cfg: Option<u32>) -> Opti
     }
 }
 
-#[cfg(all(test, machine = "stewart"))]
+#[cfg(test)]
 pub(crate) mod tests {
     #![allow(clippy::expect_used)]
     use super::*;

@@ -59,7 +59,7 @@ pub fn link_time(seg: Segment, progress: Option<Progress>, m: f64) -> f64 {
     }
 }
 
-#[cfg(all(test, machine = "stewart"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
