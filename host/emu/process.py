@@ -196,10 +196,10 @@ def launch(
     """The emulator as a child process (its own plant), once it has printed its device and calibration; RuntimeError if it does not come up.
     camera_fd: a pipe's write end the child inherits (the same number there) for its camera's frames (host/emu/camwire.py). clock: the
     host's shared clock file (hwc/motor/clock.py Clock `path`): the child reads its link time, pauses and scale changes included (timescale unused)."""
-    owned = (
-        None if clock is not None else Clock(timescale, path=shared_clock())
-    )  # no host clock: this process makes the child's, so the caller's time is the emulator's
-    clock = clock if owned is None else owned.path
+    owned = None
+    if clock is None:  # no host clock: this process makes the child's, so the caller's time is the emulator's
+        clock = shared_clock()
+        owned = Clock(timescale, path=clock)
     options = _child_args(
         ball,
         seed,
