@@ -37,7 +37,7 @@ def bootstrap(
     (tmp_path / "tools").mkdir()
     (tmp_path / "deploy").mkdir()
     shutil.copy(ROOT / "tools" / "bootstrap.sh", tmp_path / "tools")
-    for name in ("tools/assets-pull.sh", "tools/products-fetch.sh", "tools/lane.sh", "deploy/build-rtcore.sh"):
+    for name in ("tools/assets-pull.sh", "tools/products-fetch.sh", "tools/lane.sh", "tools/core-link.sh", "deploy/build-rtcore.sh"):
         (tmp_path / name).write_text(f'echo "$*" >>{tmp_path}/ran-{Path(name).name}\n')
     with (tmp_path / "deploy" / "build-rtcore.sh").open("a") as f:
         f.write(daemon)

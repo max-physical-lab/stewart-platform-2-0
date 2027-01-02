@@ -31,6 +31,7 @@ def checkout(root: Path, keyed: Path) -> tuple[Path, dict[str, str]]:
     repo = root / "repo"
     (repo / "tools").mkdir(parents=True)
     shutil.copy(LINT, repo / "tools" / "lint.sh")
+    (repo / "tools" / "core-link.sh").write_text("exit 0\n")  # (a fake repo holds no hwc sources to link)
     (repo / "tools" / "felix-venv.sh").write_text(
         f"#!/bin/sh\necho {keyed}\n"
     )  # (ensure-node: the path of the keyed copy)
