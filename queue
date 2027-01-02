@@ -1,3 +1,4 @@
+linrun2 cmd probe/linux-run2 linrun2 bash probe/probe2.sh
 drag-lint cmd drag-carrier drag-lint sh tools/lint.sh
 drag-py cmd drag-carrier drag-py uv run pytest tests/test_thread_qos.py tests/test_threadqos_role.py tests/test_camd.py tests/test_host_access.py tests/test_hwc_mount.py tests/test_repo_rules.py -q
 linrun1 cmd probe/linux-run linrun1 bash probe/probe.sh
