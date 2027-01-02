@@ -14,6 +14,7 @@ typedef struct {
     int len[256][3];         /* its length, 0: never written */
     int refuse;              /* a write of this code is answered with status 0 (0: none) */
     bool mute, enabled, tripped;
+    bool stale;
     double lag;              /* s: > 0, the shaft follows its F5 target with this first-order lag (a loaded drive behind a swing, #382); 0: at the ceiling */
     bool frozen;             /* an F5 does not move it (the silent hang of bench 2026-11-25: on, untripped, deaf to F5); else its position becomes the F5's at once */
     bool hold31;             /* 0x31 (position) requests are not answered: everything else is */
@@ -118,7 +119,12 @@ static inline void ud_serve(uw *w, ubus *b, const fw_frame *fr) {
             else if (code == 0x98) ud_store(d, code, -1, fr->d + 1, 4);
         }
         p[0] = code;
-        if (code == 0x01) { p[1] = fr->d[1]; p[2] = ok; ud_reply(w, leg, p, 3); }
+        if (code == 0x01) {
+                p[1] = d->stale && fr->d[1] == 0x35 ? 0x31 : fr->d[1]; /* (`stale`: the 0x31 write's answer once more, in the 0x35 write's place) */
+                d->stale = d->stale && fr->d[1] != 0x35;
+                p[2] = ok;
+                ud_reply(w, leg, p, 3);
+            }
         else { p[1] = code == 0x83 && ok ? 2 : ok; ud_reply(w, leg, p, 2); }
         break;
     }
