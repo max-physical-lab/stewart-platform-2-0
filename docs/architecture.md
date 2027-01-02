@@ -374,12 +374,12 @@ host 回應
 
 ## 主機的存取
 
-`host/server.py` 的每個請求（頁面、`/api/`、`/runs/`、`/ws`）先過 `hwc.serve.access` middleware（允許清單由 `host/server.py` 以環境變數 `SP2_ALLOW` 傳入）：
+`host/server.py` 的每個請求（頁面、`/api/`、`/runs/`、`/ws`）先過 `hwc.serve.access` middleware（允許清單是這個 release 的 `deploy/ops.json` `allow`）：
 
 - Host 必須是這台的名字（`127.0.0.1`、`localhost`、`::1`、綁定位址、或允許清單的主機名）；有 Origin 時必須是本站或允許清單的主機名（擋跨站 WebSocket 劫持）。
 - 連線來源 loopback 一律放行（本機預覽、ssh 通道）；綁定位址本身放行（felix 從自己的 Tailscale IP 連）；其他位址只有允許清單列的才放行，其餘 403 並說原因。
-- `SP2_ALLOW` 未設 = 只有本機。允許清單可含 IP、CIDR、Tailscale 登入 `MaxChen228@github`、主機名。
-- **遠端存取的營運步驟**：服務綁 127.0.0.1，`tailscale serve --bg --https=443 http://127.0.0.1:<port>`，`SP2_ALLOW="<主機>.tail8c391d.ts.net MaxChen228@github"`。tailscaled 轉發時設 `Tailscale-User-Login` 與 `X-Forwarded-For`，從 loopback 進來、帶轉發標頭的請求只依這兩者比對允許清單。埠與 plist 見 [`entrypoints.md`](entrypoints.md)。
+- `allow` 未列 = 只有本機。允許清單可含 IP、CIDR、Tailscale 登入 `MaxChen228@github`、主機名。
+- **遠端存取的營運步驟**：服務綁 127.0.0.1，`tailscale serve --bg --https=443 http://127.0.0.1:<port>`，`allow` 加上 `<主機>.tail8c391d.ts.net` 與 `MaxChen228@github`。tailscaled 轉發時設 `Tailscale-User-Login` 與 `X-Forwarded-For`，從 loopback 進來、帶轉發標頭的請求只依這兩者比對允許清單。埠與 plist 見 [`entrypoints.md`](entrypoints.md)。
 
 **一次一頁開機器**（`hwc.serve.control.lease`；指令表 `host/session/policy.py`）：會動機器或改變整個 session 的命令只收持有者的；沒人持有、持有者 5 s 沒送命令、或它關掉時，下一個送命令的頁面拿到。Stop、Pause（不含 Resume）、script 的 Stop 每頁都能送，Release 不是；`ranges`、投球 `preview` 只回答自己，不需 lease。
 

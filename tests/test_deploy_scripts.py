@@ -96,12 +96,7 @@ def test_sp2_host_execs_with_env(tmp_path):
     )  # (the rig rides in the environment: host.server has no --rig)
     assert argv[10].startswith(str(tmp_path / "state" / "links" / "link-")) and argv[10].endswith(".jsonl")
     envs = (tmp_path / "uv-env").read_text()
-    assert (
-        "SP2_RIG=platform" in envs
-        and "SP2_SERVICE=real" in envs
-        and "SP2_ALLOW=100.79.106.79" in envs
-        and f"SP2_STATE_DIR={tmp_path / 'state'}" in envs
-    )
+    assert "SP2_RIG=platform" in envs and "SP2_SERVICE=real" in envs and f"SP2_STATE_DIR={tmp_path / 'state'}" in envs
     assert f"SP2_ROUTINES_DIR={tmp_path / 'state' / 'routines'}\n" in envs
 
 
