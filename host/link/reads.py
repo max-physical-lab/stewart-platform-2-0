@@ -6,8 +6,9 @@ STATUS that carries it comes every tick, so a stamp repeats until the next read.
 identity: the clock fit's theta changes with every STATUS, so one read looks like many.) A stamp that goes BACK
 (the G474 restarted and counts from 0) is a new read too; the interval across the restart is left out, so no interval is negative.
 
-The firmware's own thresholds for a read that is too old or a drive that stopped following its F5s are read from its header
-(host/base/fwcfg.py `const`: firmware/g474/core/fw_cfg.h), not copied: `follow_stalls` is firmware/g474/core/fw_reads.c `follow_check` on a recorded run.
+The firmware's own thresholds for a read that is too old or a drive that stopped following its F5s are not copied: the window and
+the freshness are read from its core header (host/base/fwcfg.py `const`: firmware/g474/core/fw_cfg.h), and the travel thresholds, which are
+each machine's, come from the caller. `follow_stalls` is firmware/g474/core/fw_reads.c `follow_check` on a recorded run.
 """
 
 from __future__ import annotations
@@ -16,16 +17,14 @@ import math
 
 import numpy as np
 
-from host.base.machines import const
+from host.base.fwcfg import const
 
 ALTERNATING = (
     1.6  # an interval this many times its neighbour's: the short/long pattern of the reads' slot rotation (12/24 ms)
 )
 
 
-FOLLOW_WIN, FOLLOW_MOVE, FOLLOW_SPAN, READ_FRESH = (
-    const(n) for n in ("FOLLOW_WIN", "FOLLOW_MOVE", "FOLLOW_SPAN", "READ_FRESH")
-)
+FOLLOW_WIN, READ_FRESH = (const(n) for n in ("FOLLOW_WIN", "READ_FRESH"))
 
 
 def fresh(stamp: np.ndarray) -> np.ndarray:
@@ -75,17 +74,19 @@ def ages(t_read: np.ndarray, t: np.ndarray) -> np.ndarray:
     return np.where(k >= 0, t - t_read[np.clip(k, 0, None)], np.nan)
 
 
-def follow_stalls(t_read: np.ndarray, q: np.ndarray, t_sent: np.ndarray, sent: np.ndarray) -> list[float]:
+def follow_stalls(
+    t_read: np.ndarray, q: np.ndarray, t_sent: np.ndarray, sent: np.ndarray, move_deg: float, span_deg: float
+) -> list[float]:
     """Host times (s) at which the firmware's follow check (firmware/g474/core/fw_reads.c follow_check) would fire on this drive: the
-    reads have spanned less than FOLLOW_MOVE (crank deg) for FOLLOW_WIN after the targets sent first spanned more than FOLLOW_SPAN in
+    reads have spanned less than `move_deg` (the drive's FOLLOW_MOVE, crank deg) for FOLLOW_WIN after the targets sent first spanned more than `span_deg` (its FOLLOW_SPAN) in
     that window. Reads and sent are crank rad. The caller picks the stretch (the firmware checks only while the drive is on and
     following); after a fire the window starts again, as there."""
-    move, span = np.radians(FOLLOW_MOVE), np.radians(FOLLOW_SPAN)
+    move, span = np.radians(move_deg), np.radians(span_deg)
     target = sent[np.clip(np.searchsorted(t_sent, t_read, side="right") - 1, 0, None)]
     out: list[float] = []
     anchor: float | None = None
     rlo = rhi = lo = hi = 0.0
-    spanned: float | None = None  # when the targets first spanned more than FOLLOW_SPAN (the firmware's fz_c)
+    spanned: float | None = None  # when the targets first spanned more than `span_deg` (the firmware's fz_c)
     for t, r, g in zip(t_read, q, target, strict=True):
         if anchor is None or max(rhi, r) - min(rlo, r) > move:
             anchor = t

@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from host.base.machines import FOLLOW_TRAVEL_DEG
 from host.link import reads as rd
 from host.machine.machine import MachineView
 from host.sense.marker import MarkFrame, pad
@@ -236,7 +237,7 @@ class RunLog:
         """Host times in [t0, t1] where the firmware's follow check (rd.follow_stalls) would call leg a drive that does not follow."""
         t, q = self.reads(leg)
         k = (t >= t0) & (t <= t1)
-        return rd.follow_stalls(t[k], q[k], self.tick_t, self.sent[:, leg])
+        return rd.follow_stalls(t[k], q[k], self.tick_t, self.sent[:, leg], *FOLLOW_TRAVEL_DEG)
 
 
 class PackedList:
