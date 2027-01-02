@@ -27,7 +27,7 @@ from host.base.linkvocab import N
 from host.cal import calib as _calib
 from host.cal.calstore import CalStore, origin_of
 from host.cal.zerogate import check_blocker
-from host.calrun import calreads
+from host.calrun import calreads, zeroreads
 from host.cal.visionlimits import BOX_HI, BOX_LO
 from host.calrun.trusted import trusted_still
 from host.link.calmodel import TURN_DEG
@@ -193,7 +193,7 @@ def _already_proved(s, row, truth, e_deg, plate, why, rev, z_rev, voided, epoch0
     from host.calrun import rezero  # lazy: rezero imports this module
 
     try:
-        now = rezero.still(s) + s.calib.zero_error
+        now = zeroreads.still(s) + s.calib.zero_error
     except ValueError as err:
         return {"ok": False, "rev": z_rev, "msg": f"zero check: {err}"}
     moved = np.abs(np.degrees(now - np.radians(np.asarray(row["read_deg"], float))))

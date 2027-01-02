@@ -6,9 +6,10 @@ The real sp2-daemon runs against the fake G474 of tests/test_rtclient_adopt.py o
 
 import numpy as np
 
+from host.calrun import zerojournal
 from host.cal import calib as C
 from host.cal.calstore import CalStore
-from host.calrun import reconcile, rezero
+from host.calrun import reconcile
 from host.link import calmodel
 from host.rtclient.machine import RtMachine
 from tests.calfixtures import seed_cal
@@ -28,7 +29,7 @@ def _journal(tmp_path):
     path = tmp_path / "cal.json"
     seed_cal(BASE, path)
     store = CalStore(path, fullsync=False)
-    store.begin("rezero", "host:rezero", rezero.payload([5], {5: 6}, WANT, NEW, FLOOR0), expect_rev=1, op_id="abc")
+    store.begin("rezero", "host:rezero", zerojournal.payload([5], {5: 6}, WANT, NEW, FLOOR0), expect_rev=1, op_id="abc")
     return path, store
 
 

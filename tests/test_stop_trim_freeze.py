@@ -1,5 +1,6 @@
 """A Stop holds everything, the trim ramp included (round 5): a frozen trim does not move a held machine, and only the daemon freezes it."""
 
+from host.calrun import zeroreads
 import pytest
 from types import SimpleNamespace
 
@@ -53,8 +54,6 @@ def test_rezero_settle_brakes_an_on_machine_and_refuses_one_that_stays_on():
     only leaves the machine off or stopped; a machine that stays on is refused before any zero is written. The Stop's trim freeze is not its
     work: a zero taken on an off or stopped machine does not need it."""
 
-    from host.calrun import rezero
-
     states = ["on", "stopped"]
     calls: list = []
 
@@ -67,9 +66,9 @@ def test_rezero_settle_brakes_an_on_machine_and_refuses_one_that_stays_on():
 
     m = SimpleNamespace(status=status, power=power)
     session = SimpleNamespace(machine=m, clock=SimpleNamespace(sleep=lambda s: None))
-    rezero.settle_for_zero(session)
+    zeroreads.settle_for_zero(session)
     assert calls == ["stop"]
 
     stuck = SimpleNamespace(status=lambda: SimpleNamespace(state="on"), power=lambda a: None)
     with pytest.raises(ValueError, match="not while on"):
-        rezero.settle_for_zero(SimpleNamespace(machine=stuck, clock=SimpleNamespace(sleep=lambda s: None)))
+        zeroreads.settle_for_zero(SimpleNamespace(machine=stuck, clock=SimpleNamespace(sleep=lambda s: None)))

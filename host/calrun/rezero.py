@@ -26,7 +26,6 @@ done (no answer, a refused rollback), `pending` stays, `state` says "unknown", a
 from __future__ import annotations
 
 import logging
-import contextlib
 import math
 import time
 from collections.abc import Callable, Iterable
@@ -39,27 +38,16 @@ from host.link import calmodel
 from host.link.calmodel import (
     TURN,
     Calib,
-    CalibrationError,
 )  # (one crank turn, the motor's through the 1:16 belt: host/link/calmodel.py has the one definition)
-from host.calrun import zerocheck
+from host.calrun import zerocheck, zerojournal, zeroreads
 from host.rules import zeros
 from host.cal.calstore import CalStore, origin_of
-from host.cal.camnoise import (
-    STILL,
-)  # a leg that moved more than this while it was watched is not at rest: no zero is taken from it
 from host.safety.continuity import whole_turn  # the one whole-turn rule (host/safety/turnres.py decides with it too)
 from host.base.linkvocab import N, LinkError
 
 TOLERANCE = math.radians(
     1.0
 )  # after ORIGIN a leg reads its truth within this, or something is wrong (a wrong turn is 22.5°)
-ACTOR = "host:rezero"
-FRESH_WAIT = 0.5  # link s for the first reading after an ORIGIN: a STATUS comes every tick (~1.25 ms), and a silence past LINK_TIMEOUT (50 ms) reads as a fault
-STILL_WAIT_S = 3.0  # link s a leg may take to settle after an ORIGIN before still() refuses it (#1669) or read_after gives up (#1687)
-SETTLED = (
-    "off",
-    "stopped",
-)  # the states an ORIGIN is taken in (firmware/g474/core/fw_config.c fw_origin: off or stopped only)
 # Write-time match for a camera-still write (#1690 defence in depth): the drives' calibrated reads may differ from the still's paired
 # reads by at most this. The encoder count is 22.5°/16384 ≈ 0.0014° (servo42d: 16384 counts a motor rev, a crank turn is one motor rev),
 # so counts are negligible beside noise: the bound is the at-rest creep (worst 0.026°/s held, host/calrun/consistency.py) over the
@@ -90,191 +78,6 @@ def plan(calib: Calib, q, truth, legs) -> tuple[dict[int, int], Calib]:
     new = replace(calib, turns=tuple(turns), zero=tuple(zero))
     calmodel.validate(new.to_json())
     return k_of, new
-
-
-def still(session, seconds: float = 0.3) -> np.ndarray:
-    """The crank angles once every leg holds still across one `seconds` window: consecutive samples are compared, and a leg still
-    settling (its sag after an ORIGIN) is waited for — judged on the samples, bounded by STILL_WAIT_S of session time, never on
-    wall-clock (#1669). ValueError, naming the legs still moving or unknown (a NaN leg is never still), after the bound."""
-    a = session.machine.status().q.copy()
-    end = session.clock.now() + STILL_WAIT_S
-    while True:
-        session.clock.sleep(seconds)
-        b = session.machine.status().q.copy()
-        moved = np.abs(b - a)
-        if np.all(moved < STILL):  # (NaN: a leg with no angle: never still)
-            return b
-        a = b
-        if session.clock.now() >= end:
-            raise ValueError(
-                f"legs {np.flatnonzero(~(moved < STILL)).tolist()} are moving or unknown: a zero is taken at rest"
-            )
-
-
-def _applied_stamp(session, m) -> float:
-    """The board's clock in a STATUS it made after the ORIGIN just applied: the first whose cfg is the new config's CRC (fw_origin relabels the angles and
-    computes the CRC in one step). The newest STATUS here when the reply comes does not do: on a busy host one made before the ORIGIN can still be on its
-    way, with a later stamp and the old turns. A machine that has no config to expect answers in step, with nothing on its way. ValueError when the new
-    cfg does not come within FRESH_WAIT link s: nothing is judged from its reads."""
-    if not (expect := getattr(m, "expect", 0)):
-        return m.status().now
-    clock = session.clock
-    end = clock.now() + FRESH_WAIT
-    while (cur := m.msg) is None or cur.cfg != expect:
-        if clock.now() >= end:
-            got = "nothing" if cur is None else f"cfg {cur.cfg:#x}"
-            raise ValueError(
-                f"rezero: the G474 reports {got}, not the ORIGIN's cfg {expect:#x}, within {FRESH_WAIT:g} s: "
-                "nothing is judged from its reads"
-            )
-        clock.sleep(0.01)
-    return cur.status.now
-
-
-def read_after(session, sent_after: float, wait: float = FRESH_WAIT) -> np.ndarray:
-    """The crank angles of the first settled STATUS the G474 sent after its clock read `sent_after` (`_applied_stamp`: one it made after the
-    ORIGIN): fresh samples are taken until two in a row agree within STILL, as `still` waits for its samples, so a plant still sagging after the
-    relabel is not judged mid-flight (#1687). A fault, or a state an ORIGIN is not taken in, is never returned. ValueError when no fresh sample
-    arrives within `wait` link s, or none settles within STILL_WAIT_S of the first fresh one: nothing is judged from a stale or a still-moving read."""
-    m, clock = session.machine, session.clock
-    end, settled_by, prev = clock.now() + wait, None, None
-    while True:
-        st = m.status()
-        if st.state in SETTLED and st.now > sent_after:
-            q = st.q.copy()
-            if prev is not None and np.all(np.abs(q - prev) < STILL):
-                return q
-            if prev is None:
-                settled_by = clock.now() + STILL_WAIT_S  # (the settling bound runs from the first fresh sample)
-            prev = q
-        now = clock.now()
-        if settled_by is None and now >= end:
-            raise ValueError(
-                f"rezero: no fresh reading {wait:g} s after ORIGIN (the last status: {st.state}"
-                + (f", {st.fault}" if st.fault else "")
-                + ")"
-            )
-        if settled_by is not None and now >= settled_by:
-            raise ValueError(
-                f"rezero: no settled fresh reading {STILL_WAIT_S:g} s after ORIGIN (the last status: {st.state}"
-                + (f", {st.fault}" if st.fault else "")
-                + ")"
-            )
-        clock.sleep(0.01)
-
-
-def payload(
-    legs: list[int], k_of: dict[int, int], want, new: Calib, floor0: dict[int, int], camera: bool = False
-) -> dict:
-    """What the journal says the operation is: enough for reconcile to tell, after a crash, whether the G474 took it, and where to put the
-    G474 back (`floor0`: each leg's whole turn before the operation; the G474 may hold it, not the file's turn). `camera`: the truth is a
-    near-home camera still's (#1690), so a reconcile that commits the operation writes the zeros trusted, as the operation itself would have."""
-    return {
-        "legs": list(legs),
-        "k_of": {str(i): k for i, k in k_of.items()},
-        "want": [float(x) for x in want],
-        "new": {"turns": list(new.turns), "zero": [float(z) for z in new.zero]},
-        "floor0": {str(i): floor0[i] for i in legs},
-        "camera": bool(camera),
-    }
-
-
-def _landed(store: CalStore, op_id: str) -> tuple[str, dict | None]:
-    """After a commit that raised: ("landed", the file) when the commit did land (its pending is gone, and no abort of it was written),
-    ("not_landed", None) when the file shows it did not, ("unknown", None) when the file cannot be read (the new value may be in it).
-    The file is written before its history index: an index failure after the write has moved the operation to the file."""
-    try:
-        doc = store.read()
-    except (
-        CalibrationError
-    ):  # (the file is the only witness: without it the outcome is not known; CalStore.read raises nothing else)
-        return "unknown", None
-    if "pending" not in doc and doc.get("last_abort", {}).get("id") != op_id:
-        return "landed", doc
-    return "not_landed", None
-
-
-def set_legs(legs, new: Calib, raw, camera: bool = False):
-    """The store's apply: the named legs' whole turn and zero from `new`; the other legs of the file are not touched. `camera`: the truth is a
-    near-home camera still's (#1690), so the zeros are trusted (vision, rev) in this same write, whatever they were before. Otherwise a write that leaves the zeros as they were
-    and relabels no running leg keeps their verdict (zerocheck.same_zeros); changed zeros, or a relabelled leg (the journal's `k_of` is not its
-    `floor0`: ORIGIN gave it another whole turn than the board held, #715's rule, #728), are doubted until a still checks them (`zeros`: the rev this
-    write will be, `legs`: whose safety that check has to prove (zerocheck.owed), and `raw`: the crank read every leg showed right after ORIGIN, the
-    pose the re-zero's own still is at, host/calrun/zerocheck.py)."""
-
-    def apply(doc: dict) -> None:
-        turns, zero = list(doc["turns"]), list(doc["zero"])
-        op = (
-            doc.get("pending") or {}
-        )  # (the journal entry the commit is about to drop: the reconcile of an interrupted re-zero reads it too)
-        for i in legs:
-            turns[i], zero[i] = int(new.turns[i]), float(new.zero[i])
-        kept = op.get("k_of") == op.get("floor0") and zerocheck.same_zeros(doc["zero"], zero)
-        doc["turns"], doc["zero"] = turns, zero
-        if camera:
-            doc["zeros"] = zeros.Zeros(zeros.TRUSTED, source=zeros.VISION, rev=int(doc.get("rev", 0)) + 1).to_doc()
-            return
-        if kept:
-            return
-        doc["zeros"] = zeros.Zeros(
-            zeros.DOUBTED,
-            reason=f"re-zeroed legs {sorted(legs)}: a camera still must verify them",
-            legs=tuple(zerocheck.owed(doc.get("zeros"), legs)),
-            rev=int(doc.get("rev", 0)) + 1,
-            pose_deg=None if raw is None else tuple(round(math.degrees(float(x)), 4) for x in raw),
-        ).to_doc()
-
-    return apply
-
-
-def _hold(machine, store: CalStore, op_id: str, why: str, actor: str, origin: dict | None = None) -> None:
-    """The machine may hold a state the file does not name: Enable is refused until the next open reconciles it."""
-    machine.hold_enable = f"cal_pending: rezero {op_id} outcome unknown ({why})"
-
-    def mark(doc: dict) -> None:
-        if "pending" in doc:
-            doc["pending"]["state"] = "unknown"
-
-    with contextlib.suppress(
-        Exception
-    ):  # (the file is busy or gone: the pending it holds stays as it is, and the hold stands)
-        store.update(actor, f"{op_id} outcome unknown: {why}", mark, origin=origin)
-
-
-def undo(
-    session,
-    store: CalStore,
-    op_id: str | None,
-    base: Calib,
-    floor0: dict[int, int],
-    moved: bool,
-    why: str,
-    origin: dict,
-) -> None:
-    """Put the machine back as it was and close the journal. Nothing moved: only the journal closes. Otherwise ORIGIN to `floor0` (the whole
-    turn each leg read before: nothing moves, the fraction is kept, so the legs read as they did) and the file's zero is the one it had."""
-    if op_id is None:  # (the journal was never written: nothing to undo)
-        return
-    rolling = {**origin, "verb": "rollback"}  # (who asked is the operation's; this write is its undo)
-    closed = _closed_by_abort(
-        store, op_id
-    )  # (a Stop's voiding already restored the file and closed the journal: the abort is done)
-    if not moved:
-        if not closed:
-            store.abort(op_id, ACTOR, why, rolled_back=False, origin=rolling)
-        return
-    m = session.machine
-    m.origin(floor0, origin=rolling)
-    session.calib = replace(session.calib, zero=base.zero)  # (the turns the G474 holds stay: its CRC is then ours)
-    if not closed:
-        store.abort(op_id, ACTOR, why, rolled_back=True, origin=rolling)
-
-
-def _closed_by_abort(store: CalStore, op_id: str) -> bool:
-    """True when the journal entry `op_id` is already closed by an abort (no `pending`, `last_abort` names it): an abort, not a commit,
-    so the file is as the rollback left it. Another abort would raise Conflict and hold Enable for an outcome that is known (#208)."""
-    doc = store.read()
-    return "pending" not in doc and doc.get("last_abort", {}).get("id") == op_id
 
 
 @dataclass(frozen=True)
@@ -320,7 +123,7 @@ def _ready(session, still_read, still_at=None) -> None:
     whose age (`still_at`, wall s, the still row's own time) is unmeasured or past the latency budget the write-match bound assumes
     (STILL_WRITE_MAX_S): reads unmeasured for that long may have crept past the bound unseen — no silent pass (#1690 round 3)."""
     if still_read is None:
-        settle_for_zero(session)
+        zeroreads.settle_for_zero(session)
         return
     try:
         at = float(still_at)  # type: ignore[arg-type] (a still row's time: malformed is unmeasured, refused below)
@@ -335,7 +138,7 @@ def _ready(session, still_read, still_at=None) -> None:
             f"rezero: the camera still is {age:.1f} s old (more than the {STILL_WRITE_MAX_S:.1f} s its reads may creep "
             f"within {WRITE_MATCH_DEG}° unseen at 0.026°/s): measure again"
         )
-    if (state := session.machine.status().state) not in SETTLED:
+    if (state := session.machine.status().state) not in zeroreads.SETTLED:
         raise ValueError(
             f"rezero: not while {state} (off or stopped): a camera-still zero refuses a held machine, it never stops one"
         )
@@ -415,7 +218,7 @@ def rezero(
     store = CalStore(
         path if path is not None else session.calib_path, geom=session.geom, lock_timeout=lock_timeout
     )  # (the session's own file: a SIM session never writes the hub's)
-    q_plan = _planned(still(session), base, still_read, legs)
+    q_plan = _planned(zeroreads.still(session), base, still_read, legs)
     floor0 = {i: math.floor(q_plan[i] / TURN) for i in legs}
     op = _Operation(publish_hook=publish_hook)
     misses: list[np.ndarray] = []
@@ -424,7 +227,7 @@ def rezero(
     )  # (a camera-still write plans its one round from the still's reads: never a newer read)
     try:
         for r in range(rounds):
-            q = q_plan if r == 0 else still(session)
+            q = q_plan if r == 0 else zeroreads.still(session)
             result, miss = zero_round(
                 session,
                 store,
@@ -451,7 +254,7 @@ def rezero(
         if (
             op.unknown is not None and op.op_id is not None
         ):  # no ORIGIN and no abort: the file's state is not known, so the machine is held until reconcile
-            _hold(m, store, op.op_id, op.unknown, ACTOR, origin)
+            zerojournal.hold_unknown(m, store, op.op_id, op.unknown, zerojournal.ACTOR, origin)
             raise
         if (
             not op.committed
@@ -467,12 +270,12 @@ def _undo_failed(
     journal entry stays for the next open)."""
     m = session.machine
     try:
-        undo(session, store, op.op_id, base, floor0, op.moved, f"{type(e).__name__}: {e}", origin)
+        zerojournal.undo(session, store, op.op_id, base, floor0, op.moved, f"{type(e).__name__}: {e}", origin)
     except Exception as undo_err:  # noqa: BLE001 (the rollback or its journal entry failed: the outcome is unknown until reconcile)
         if (
             op.moved and op.op_id is not None
         ):  # (nothing moved: the journal entry stays and the next open settles it; the G474 is as it was, Enable is fine)
-            _hold(m, store, op.op_id, f"rollback failed ({undo_err})", ACTOR, origin)
+            zerojournal.hold_unknown(m, store, op.op_id, f"rollback failed ({undo_err})", zerojournal.ACTOR, origin)
         else:
             jsonlog.event(
                 logging.getLogger(__name__),
@@ -480,23 +283,6 @@ def _undo_failed(
                 "rollback_failed",
                 f"rezero: rollback failed, not held ({undo_err!r}); the journal entry stays for the next open",
             )
-
-
-def settle_for_zero(session) -> None:
-    """A machine that is on is stopped first (braked and holding, the same hold as a stop); a zero is taken only off or stopped."""
-    m = session.machine
-    if m.status().state == "on":
-        try:
-            m.power("stop")
-        except (ValueError, LinkError):  # (somebody stopped it a moment ago: the status read here was older)
-            pass
-        for _ in range(100):
-            session.clock.sleep(0.02)
-            if m.status().state == "stopped":
-                break
-    state = m.status().state
-    if state not in ("off", "stopped"):
-        raise ValueError(f"rezero: not while {state} (off or stopped)")
 
 
 def admitted(stops, epoch: int | None) -> None:
@@ -538,8 +324,8 @@ def zero_round(
     admitted(stops, epoch)  # (a Stop before the journal: nothing is written)
     doc = store.begin(
         "rezero",
-        ACTOR,
-        payload(legs, k_of, want, new, floor0, camera),
+        zerojournal.ACTOR,
+        zerojournal.payload(legs, k_of, want, new, floor0, camera),
         expect_rev=base.rev,
         op_id=op.op_id,
         seed=None if store.path.exists() else base.to_json(),
@@ -561,8 +347,8 @@ def zero_round(
         op.moved = True
         raise
     op.moved = True
-    mark = _applied_stamp(session, m)
-    read = read_after(session, mark if math.isfinite(mark) else -math.inf) + new.zero_error
+    mark = zeroreads.applied_stamp(session, m)
+    read = zeroreads.read_after(session, mark if math.isfinite(mark) else -math.inf) + new.zero_error
     miss = np.abs(read - want)[legs]
     if not np.all(miss < TOLERANCE):
         return None, miss
@@ -613,15 +399,17 @@ def _commit_zero(
     camera: bool = False,
 ) -> dict:
     """Commit the operation to the file (a store write, outside R), then publish it in memory under R (`_publish`, through the Stop check).
-    A commit that raised is settled by what the file holds (_landed): done when it landed, held when unknown, raised when it did not. A Stop
+    A commit that raised is settled by what the file holds (zerojournal.landed): done when it landed, held when unknown, raised when it did not. A Stop
     that came since the command was admitted voids a committed operation that is not yet published: `_revert_published` puts it back."""
     op.zeros_before = store.read().get(
         "zeros"
     )  # (the marker the file held: a revert puts it back, not a fresh "unverified")
     try:
-        doc = store.commit(op_id, ACTOR, set_legs(legs, new, raw, camera), f"rezero legs {legs}", origin=origin)
+        doc = store.commit(
+            op_id, zerojournal.ACTOR, zerojournal.set_legs(legs, new, raw, camera), f"rezero legs {legs}", origin=origin
+        )
     except Exception as commit_err:  # (the file may have taken the operation and only its history index failed: then it is done, not undone)
-        state, landed = _landed(store, op_id)
+        state, landed = zerojournal.landed(store, op_id)
         if (
             state == "unknown"
         ):  # the file may hold the new frame: hold, never ORIGIN back or abort (the caller's handler)
@@ -687,7 +475,7 @@ def _publish(session, new: Calib, doc: dict, base: Calib) -> None:
 def _restore_legs(legs: list[int], base: Calib, zeros_before: dict | None):
     """The store's apply of a revert: the legs back to `base`, and the file's zeros marker back to what it was before the commit (not a
     fresh unverified one: the re-zero made no check that a revert could have lost)."""
-    apply = set_legs(legs, base, None)  # (a revert's marker is put back below: no truth pose of its own)
+    apply = zerojournal.set_legs(legs, base, None)  # (a revert's marker is put back below: no truth pose of its own)
 
     def restore(doc: dict) -> None:
         apply(doc)
@@ -720,18 +508,18 @@ def _revert_published(
     try:
         m.origin(floor0, origin=rolling)
     except Exception as e:  # noqa: BLE001 the G474 did not go back: the outcome is held until reconcile, and the error is the caller's refusal
-        _hold(m, store, op_id, f"revert failed ({type(e).__name__}: {e})", ACTOR, origin)
+        zerojournal.hold_unknown(m, store, op_id, f"revert failed ({type(e).__name__}: {e})", zerojournal.ACTOR, origin)
         return
     doc = None
     try:
         doc = store.update(
-            ACTOR,
+            zerojournal.ACTOR,
             f"rezero {op_id} reverted: a Stop came before it was published",
             _restore_legs(legs, base, op.zeros_before),
             origin=rolling,
         )
     except Exception as e:  # noqa: BLE001 the file did not take the revert: held (it records the disagreement), and memory goes back to base/prior below, matching the G474 at floor0 — never the file's committed turns
-        _hold(m, store, op_id, f"revert failed ({type(e).__name__}: {e})", ACTOR, origin)
+        zerojournal.hold_unknown(m, store, op_id, f"revert failed ({type(e).__name__}: {e})", zerojournal.ACTOR, origin)
     with session.runner.lock:  # (O(1), in memory: the file's write above ran outside R)
         _restore_memory(session, base, op.prior, doc)
     if (

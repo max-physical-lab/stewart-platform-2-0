@@ -34,6 +34,7 @@ PRIMITIVES = {
     "platform_zero",
     "write_lens",
     "write_host",
+    "hold_unknown",  # the journal hold of a re-zero (host/calrun/zerojournal.py): a store write reached from another module, so it is named here
     "persist_zero",  # an injected writer (Engine.persist_zero, the fold's relabel): called through an attribute, so it is named here (#214)
 }
 STORE_METHODS = {"update", "commit", "begin", "restore"}  # a write only on a store receiver (dict.update is not one)
@@ -53,8 +54,8 @@ EXEMPT = {
     ): "rezero's failure path for a non-Stop failure before its commit: undoes ORIGIN under the caller's lock; reached only from rezero (see rezero), never on a Stop",
     ("host/tools/calcli.py", "main"): "the operator CLI's dispatch (its writes are the cmd_* functions above)",
     (
-        "host/calrun/rezero.py",
-        "_hold",
+        "host/calrun/zerojournal.py",
+        "hold_unknown",
     ): "rezero's journal hold after an unknown outcome: recovery of a commit already attempted",
     ("host/calrun/reconcile.py", "reconcile"): "the next open settles a journal entry: a recovery, not a command",
     (
@@ -154,11 +155,11 @@ PROVEN = {
 PENDING = {  # key: (reason, ((path, unit, token), ...)). The test below confirms each cited unit (a def, or a module constant) exists in its file
     # and contains its token (the call or name the reason relies on); the reason itself is not proven by an AST fact. Units, not line numbers:
     # an insertion above must not turn the guard red. PENDING may only shrink.
-    ("host/calrun/rezero.py", "_hold"): (
-        "journal hold after an unknown outcome: reached from rezero (rezero.py:246) and from reconcile at startup (rezero.py:462)",
+    ("host/calrun/zerojournal.py", "hold_unknown"): (
+        "journal hold after an unknown outcome: reached from rezero and from reconcile at startup",
         (
-            ("host/calrun/rezero.py", "rezero", "_hold(m, store"),
-            ("host/calrun/reconcile.py", "reconcile", "_hold(machine, store"),
+            ("host/calrun/rezero.py", "rezero", "zerojournal.hold_unknown(m, store"),
+            ("host/calrun/reconcile.py", "reconcile", "hold_unknown(machine, store"),
             ("host/served/sessionopen.py", "_settle_journal", "reconcile.reconcile("),
         ),
     ),

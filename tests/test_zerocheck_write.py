@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 import numpy as np
+from host.calrun import zeroreads
 import pytest
 
 from host.cal.calstore import CalStore
@@ -282,13 +283,13 @@ def test_an_end_during_the_write_voids_the_proof_but_not_the_turns_write(tmp_pat
     try:
         turns = s.calib.turns
         row = still_row(s, [0.0, 0.0, 0.0, 0.0, 0.0, 22.5 - 4.4], OFF_HOME, later_deg=0.0)
-        real_still = rezero.still
+        real_still = zeroreads.still
 
         def still_then_end(session, seconds=0.3):
             zeros.end_turns_proven(s.machine)  # (an external end while the write stages, after the camera still)
             return real_still(session, seconds)
 
-        monkeypatch.setattr(rezero, "still", still_then_end)
+        monkeypatch.setattr(zeroreads, "still", still_then_end)
         out = run_check(monkeypatch, s, row)
         assert "proof voided" in out["msg"] and "unproven" in out["msg"]
         assert s.calib.turns[5] == turns[5] + 1  # (the camera's whole turn was written)

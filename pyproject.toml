@@ -408,6 +408,8 @@ source_modules = [
     "host.cal.calhist",
     "host.cal.calib",
     "host.calrun.rezero",
+    "host.calrun.zerojournal",
+    "host.calrun.zeroreads",
     "host.served.realrecord",
     "host.served.recwrite",
     "host.served.runfiles",

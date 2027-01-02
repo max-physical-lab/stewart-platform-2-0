@@ -8,6 +8,7 @@ from dataclasses import replace
 from types import SimpleNamespace
 
 import numpy as np
+from host.calrun import zeroreads
 import pytest
 
 from host.cal import calib as C
@@ -654,7 +655,7 @@ def test_still_waits_for_a_leg_still_settling_then_takes_it_at_rest():
     clock = _StillClock()
     samples = iter([np.array([v, 0.0, 0.0, 0.0, 0.0, 0.0]) for v in (0.02, 0.01, 0.004, 0.004)])
     machine = resting_machine(status=lambda: Status(np.zeros(6), next(samples), state="off"))
-    got = rezero.still(session_stub(machine=machine, clock=clock))
+    got = zeroreads.still(session_stub(machine=machine, clock=clock))
     assert got[0] == 0.004 and clock.t == pytest.approx(0.9)  # (three windows: the sag, then still)
 
 
@@ -669,5 +670,5 @@ def test_still_refuses_a_leg_that_never_settles_and_one_with_no_angle():
         return Status(np.zeros(6), np.array([0.01 * next(n), np.nan, 0.0, 0.0, 0.0, 0.0]), state="off")
 
     with pytest.raises(ValueError, match=r"legs \[0, 1\] are moving or unknown"):
-        rezero.still(session_stub(machine=resting_machine(status=status), clock=clock))
-    assert clock.t <= rezero.STILL_WAIT_S + 0.3  # (bounded: no hang)
+        zeroreads.still(session_stub(machine=resting_machine(status=status), clock=clock))
+    assert clock.t <= zeroreads.STILL_WAIT_S + 0.3  # (bounded: no hang)

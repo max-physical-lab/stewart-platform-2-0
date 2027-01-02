@@ -6,6 +6,8 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import numpy as np
+from host.calrun import zeroreads
+from host.calrun import zerojournal
 import pytest
 
 from host.calrun import rezero
@@ -59,13 +61,13 @@ def _session(cal_path):
 def _reads(session, truth_deg, monkeypatch):
     """The G474's STATUS after ORIGIN: the leg reads the truth it was told (the zero is the one plan makes)."""
     truth = np.radians(np.asarray(truth_deg, float))
-    monkeypatch.setattr(rezero, "still", lambda s, seconds=0.3: np.zeros(6))
+    monkeypatch.setattr(zeroreads, "still", lambda s, seconds=0.3: np.zeros(6))
 
     def read_after(s, sent_after, wait=0.0):
         _, new = rezero.plan(session.machine.calib, np.zeros(6), truth, [0])
         return truth - new.zero_error
 
-    monkeypatch.setattr(rezero, "read_after", read_after)
+    monkeypatch.setattr(zeroreads, "read_after", read_after)
 
 
 def test_an_undo_after_a_landed_commit_is_not_attempted(cal_file, monkeypatch):
@@ -80,8 +82,8 @@ def test_an_undo_after_a_landed_commit_is_not_attempted(cal_file, monkeypatch):
         raise RuntimeError("a failure after the commit")
 
     monkeypatch.setattr(rezero, "zero_round", failing_round)
-    monkeypatch.setattr(rezero, "undo", lambda *a, **k: undone.append(a))
-    monkeypatch.setattr(rezero, "still", lambda s, seconds=0.3: np.zeros(6))
+    monkeypatch.setattr(zerojournal, "undo", lambda *a, **k: undone.append(a))
+    monkeypatch.setattr(zeroreads, "still", lambda s, seconds=0.3: np.zeros(6))
     with pytest.raises(RuntimeError, match="after the commit"):
         rezero.rezero(session, np.zeros(6), [0], path=cal_file)
     assert undone == [], "an undo ran after the commit landed"
@@ -94,7 +96,7 @@ def test_a_stop_voided_zero_commit_holds_no_enable_and_leaves_the_journal_closed
     Enable is admitted and the journal is closed."""
     session, live = _session(cal_file)
     _reads(session, [0.0] * 6, monkeypatch)
-    monkeypatch.setattr(rezero, "still", lambda s, seconds=0.3: np.zeros(6))
+    monkeypatch.setattr(zeroreads, "still", lambda s, seconds=0.3: np.zeros(6))
 
     class Voided(Exception):
         pass

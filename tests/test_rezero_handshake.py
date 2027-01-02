@@ -2,11 +2,12 @@
 (an ORIGIN whose file write never landed). Stopped, it is accepted as it is, so reconcile can decide; without the journal's word it is
 refused as before. A scripted G474 on a pty (tests/fake_g474.py)."""
 
+from host.calrun import zerojournal
 import pytest
 
 from host.cal import calib as C
 from host.cal.calstore import CalStore
-from host.calrun import reconcile, rezero
+from host.calrun import reconcile
 from host.link.calmodel import Calib
 from host.base.clock import Clock
 from host.base.eventlog import EventLog
@@ -72,7 +73,7 @@ def test_an_open_journal_accepts_either_config_at_the_handshake(tmp_path):
     store.begin(
         "rezero",
         "host:rezero",
-        rezero.payload([5], {5: 6}, [0.0] * 6, NEW, {5: 5}),
+        zerojournal.payload([5], {5: 6}, [0.0] * 6, NEW, {5: 5}),
         expect_rev=1,
         op_id="abc",
     )
