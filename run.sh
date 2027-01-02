@@ -1,12 +1,13 @@
 #!/bin/sh
 # A cloud session as a plain test runner (branch cloud/runner, not part of main).
 #   sh run.sh start pool                    judge what `python -m source.cloudgreen ask` asks for (main's tools/cloud-runner.sh), and between that
-#                                           take the tasks of the branch cloud/queue one after the other, until none is left for 10 minutes
+#                                           take the tasks of the branch cloud/queue one after the other, until none is left for 15 minutes
+#                                           or it takes a `ID stop` line (cloudq.sh release N: only a machine with nothing to do gets to one)
 #   sh run.sh start shard BRANCH I K        one task: shard I of K of the files BRANCH reaches (source.cloudgreen pushes the green verdict itself)
 #   sh run.sh start cmd BRANCH NAME CMD     one task: CMD in BRANCH's checkout, with OUT set to a folder for its files
 #   sh run.sh wait                          returns within 9 minutes; prints ENDED once the run is over
 #   sh run.sh report                        what to say at the end
-# cloud/queue holds one file, `queue`: a task a line, most urgent first: ID shard BRANCH I K  |  ID cmd BRANCH NAME CMD...
+# cloud/queue holds one file, `queue`: a task a line, most urgent first: ID shard BRANCH I K  |  ID cmd BRANCH NAME CMD...  |  ID stop
 # A task belongs to the machine whose push creates cloud/claim-ID (the server takes only the first). Every task ends with the branch
 # review/run-ID (review/run-NAME for a cmd): run-out/ holds rc, log, times, meter (what the machine used, a line every 2 s) and what the command wrote.
 D=${RUN_DIR:-/tmp/run}
@@ -77,10 +78,10 @@ start) shift; rm -rf "$D"; mkdir -p "$D"; nohup sh "$0" do "$@" > "$D/log" 2>&1 
 do)
   shift
   if [ "$1" = pool ]; then
-    # ends after 10 minutes without a task, after 4 hours, or when two branches in a row could not be set up (this machine is at fault then,
+    # ends after 15 minutes without a task, on a stop line, after 4 hours, or when two branches in a row could not be set up (this machine is at fault then,
     # and would go through the whole list); a newer run.sh takes over between two tasks
     began=${BEGAN:-$(now)} idle=$(now) bad=0
-    while [ $(($(now) - idle)) -lt "${IDLE_S:-2400}" ] && [ $(($(now) - began)) -lt 14400 ] && [ "$bad" -lt 2 ]; do
+    while [ $(($(now) - idle)) -lt "${IDLE_S:-900}" ] && [ $(($(now) - began)) -lt 14400 ] && [ "$bad" -lt 2 ]; do
       git fetch -q origin +refs/heads/cloud/runner:refs/remotes/origin/cloud/runner && git show refs/remotes/origin/cloud/runner:run.sh > "$D/new.sh" &&
         ! cmp -s "$D/new.sh" "$0" && n="$D/run-$(now).sh" && cp "$D/new.sh" "$n" && BEGAN=$began exec sh "$n" do pool
       git fetch -q origin +refs/heads/main:refs/remotes/origin/main && git show refs/remotes/origin/main:tools/cloud-runner.sh > "$D/judge.sh" &&
@@ -88,6 +89,7 @@ do)
       line=$(next)
       if [ -n "$line" ]; then
         printf '== %s\n' "$line" | cut -c1-200
+        case $line in *' stop') break ;; esac
         # shellcheck disable=SC2086 # the line is words
         set -f; task $line; set +f; idle=$(now)
       else sleep "${POLL_S:-60}"; fi
