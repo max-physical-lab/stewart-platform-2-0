@@ -27,7 +27,14 @@ if os.environ.get("SP2_ASSETS_DIR"):  # tools/lint.sh: before any module below d
 from tests import allowance
 from tests.built import _built, missing_note, model_path
 
-paths.link_hwc_sources()  # the C sources some tests read and compile
+if (
+    "PYTEST_XDIST_WORKER" not in os.environ
+):  # once per run: hwc's sources and firmware tools some tests read and compile
+    subprocess.run(
+        ["sh", str(paths.ROOT / "tools" / "core-link.sh")],
+        env=os.environ | {"UV_PROJECT_ENVIRONMENT": sys.prefix},
+        check=True,
+    )
 
 ROOT = Path(__file__).resolve().parent.parent
 

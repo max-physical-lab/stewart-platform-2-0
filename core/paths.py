@@ -4,7 +4,6 @@ tools read too; the questions over the table are hw-console's, hwc/ops/endpoints
 stdlib only (hwc.ops is too), nothing created at import (callers mkdir what they write): the shell tools, camd and the real-machine path all
 import it. No SP2_STATE_DIR -> ROOT/design/out, so every *_dir() is today's path; felix sets it to ~/sp2-state."""
 
-import contextlib
 import json
 import os
 import re
@@ -21,25 +20,6 @@ FW_G474 = (
     ROOT / "firmware" / "g474"
 )  # the G474 firmware tree: the simulated core is built from it (hwc/motor/emu/lib.py), the delivery reads its sources
 LOOPBACK = ep.LOOPBACK
-
-
-def link_hwc_sources() -> None:
-    """firmware/g474/{core,src} and rtcore/hwc (not in git) link to the C core, the board's HAL and the player's library in the installed
-    hwc package, made for the environment that runs (a release's environment is outside its tree)."""
-    from hwc.motor.fwcfg import CORE
-
-    hwc = CORE.parent
-    for link, target in (
-        (FW_G474 / "core", CORE),
-        (FW_G474 / "src", hwc / "hal"),
-        (ROOT / "rtcore" / "hwc", hwc / "rtcore"),
-    ):
-        if link.is_dir() and not link.is_symlink():
-            raise RuntimeError(f"{link} is a folder, not the link to hwc's sources: remove it")
-        if link.resolve() != target:
-            link.unlink(missing_ok=True)
-            with contextlib.suppress(FileExistsError):  # another process linked it in between
-                link.symlink_to(target, target_is_directory=True)
 
 
 PREFIX = "SP2"  # this project's environment prefix (also the table's env_prefix)
