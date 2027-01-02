@@ -194,7 +194,7 @@ class Session:
         self, action: str, leg: int | None = None, patience: float = RELEASE_PATIENCE_S, by: dict | None = None
     ) -> None:
         """The power verb on the platform: the rules (`power_rules`), then the machine's action (`send_power`). The energizing verbs call the two
-        halves themselves (host/session/powerverb.py energize_locked), so every read is made before their final Stop check (#242).
+        halves themselves (hwc.serve.machine.power energize_locked), so every read is made before their final Stop check (#242).
         A release is asked again (`RELEASE_ASK_S` apart, for `patience` link s) while it is refused for a reason a moment lifts: the platform still
         settling from a stop (the rules' `moving`, the G474's own at_rest check) or a leg's last read being old (~0.1 s). With the drives off
         already it is done (powerrules.check). Any other refusal is raised at once; the last one is raised when the patience is out.

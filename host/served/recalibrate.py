@@ -41,6 +41,7 @@ from host.served import realmove, realturn
 from host.served import recallevel
 from host.served.recalwait import PASSING_S, End, Wait
 from host.session import powerverb
+from hwc.serve.machine import power as powering
 from hwc.serve.machine.modes import cut
 from host.session.ready import NotReady
 
@@ -365,7 +366,7 @@ class Recalibrate:
         """Enable or Clear, asked again while a just-stopped platform still settles (the board takes neither while it moves) or the daemon has
         yet to confirm the zeros the look wrote (Session.power_rules)."""
         self._wait.again(
-            lambda: powerverb.energize_locked(self.live, action, None, self.live.work, by=SELF_BY),
+            lambda: powering.energize_locked(self.live, action, None, self.live.work, by=SELF_BY),
             ("moving", CAL_LATE),
             POWER_S,
         )

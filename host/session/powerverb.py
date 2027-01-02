@@ -1,119 +1,19 @@
-"""The power verb's one handler on the platform: enable, release, stop, clear, reboot and motor. Every verb but Enable ends what drove the
-machine, whether or not the G474 took it (the host holds where it is): the platform's hold after the action, never a mode still running toward a target.
-A Release holds first as well: neither the rules nor the G474 let the drives go while a crank moves, and a mode that keeps it moving would outlast the asking.
+"""The power verb's one handler on the platform: the drive actions are hwc's (hwc.serve.machine.power: enable, release, stop, clear, reboot);
+`motor`, the drives' supply switch, is here with its record and the lamp's. Neither the rules nor the G474 let the drives go while a crank moves.
 """
 
 from __future__ import annotations
 
-from hwc.serve.control.work import Work
-from hwc.serve.control import lease as leases
-import threading
-import time
-from concurrent.futures import Future, TimeoutError as FutureTimeout
-from contextlib import nullcontext
-
 import logging
+import time
 
 from hwc.ops import jsonlog
-from hwc.motor import stopnote, wire
 from host.machine import light as lightmod
 from host.machine import motorsupply
 
 
-from hwc.serve.machine.modes import at_rest, cut
-
-
-# A platform Stop waits at most this long for the runner's lock (the machine is told first; see `_platform_stop`).
-STOP_WAIT_S = 0.2
-
-
-class _StopSessionChanged(RuntimeError):
-    """The session for which the board was told Stop is no longer active."""
-
-
-def _platform_stop(live, leg) -> None:
-    """A platform power Stop (round 10 B1): the machine is told first, before any lock (drive_power takes none for a Stop). Its trailing hold
-    (the trim's freeze, the mode's hand-over) runs under the runner's lock, waited for at most STOP_WAIT_S; a busy lock hands the hold to a
-    thread, and the Stop's token is held until that hold is applied (given back there)."""
-    s, sp = live.snapshot()
-    # Send the urgent Stop first; hand over the host Hold before awaiting the board's answer.
-    with stopnote.confirmed() if stopnote.from_client() else nullcontext() as confirmation:
-        try:
-            s.drive_power("stop", leg=leg)
-        finally:
-            handover = _stop_handover(live, s, sp)
-        if confirmation is not None:
-            confirmation.wait()
-            if handover is not None:
-                try:
-                    handover.result(timeout=confirmation.remaining())
-                except FutureTimeout as e:
-                    raise RuntimeError("the board accepted Stop; the host Hold is not yet confirmed") from e
-            if not live.swap.acquire(timeout=confirmation.remaining()):
-                raise RuntimeError("the board accepted Stop; the session is changing")
-            try:
-                if live.snapshot()[0] is not s:
-                    raise RuntimeError("the board accepted Stop; the session changed before confirmation")
-            finally:
-                live.swap.release()
-
-
-def _stop_handover(live, s, sp) -> Future | None:
-    if _try_stop_hold(live, s, sp) == "held":
-        return None
-    live.stops.take_token()
-    completed = Future()
-    try:
-        threading.Thread(
-            target=live.end.guarded(lambda: _platform_stop_hold(live, s, sp, completed), "platform-stop-hold"),
-            daemon=True,
-            name="platform-stop-hold",
-        ).start()
-    except BaseException:  # a thread that did not start applies nothing: return its token and propagate the error
-        live.stops.give_token()
-        raise
-    return completed
-
-
-def _try_stop_hold(live, s, sp) -> str:
-    if live.snapshot()[0] is not s:
-        raise _StopSessionChanged("Stop session changed before host Hold")
-    if not s.runner.lock.acquire(timeout=STOP_WAIT_S):
-        return "runner"
-    try:
-        # Never wait for swap while holding the runner: demote takes swap first.
-        if not live.swap.acquire(blocking=False):
-            return "swap"
-        try:
-            if live.snapshot()[0] is not s:
-                raise _StopSessionChanged("Stop session changed before host Hold")
-            end = live.hold_locked(None, True, session=s, spec=sp)
-        finally:
-            live.swap.release()
-    finally:
-        s.runner.lock.release()
-    live.hold_after(end, None, session=s)
-    return "held"
-
-
-def _platform_stop_hold(live, s, sp, completed: Future) -> None:
-    try:
-        while True:
-            result = _try_stop_hold(live, s, sp)
-            if result == "held":
-                break
-            if result == "swap":
-                with live.swap:  # wait only after releasing the runner's lock
-                    pass
-        completed.set_result(None)
-    except _StopSessionChanged as e:
-        completed.set_exception(e)
-        _LOG.warning("%s", e)
-    except Exception as e:
-        completed.set_exception(e)
-        raise  # retain the thread guard's fatal handling
-    finally:
-        live.stops.give_token()
+from hwc.serve.machine import power as powering
+from hwc.serve.machine.modes import at_rest
 
 
 _LOG = logging.getLogger("host.session.powerverb")
@@ -208,12 +108,6 @@ def restore_lamp(s) -> dict | None:
     return got
 
 
-def _hold(live, why: str) -> None:
-    """The platform holds, and what drove it was ended by `why`."""
-    cut(live.session.host, why)
-    live.hold()
-
-
 def motor(live, msg: dict, page=None) -> dict:
     """`power motor on|off|ask` (host/machine/motorsupply.py): one MPWR to the G474 -> the state it answers (motorsupply.state), and `unsaved` when what was asked could not be recorded; a refusal (the G474's words) is a ValueError. OFF is
     preceded by the last-pose write (Keeper.flush), is always taken and logged with who sent it (`page`: it runs with its page gone and nobody leading too), then the platform holds (as every verb but Enable does); ON is refused here while a mode
@@ -237,49 +131,13 @@ def motor(live, msg: dict, page=None) -> dict:
             unsaved = _asked(s, state)
     if state == "off":
         jsonlog.event(_LOG, logging.WARNING, "motor_power_off", f"motor power off: who={page}")
-        _hold(live, "motor power off")
+        powering.hold(live, "motor power off")
     return said if unsaved is None else {**said, "unsaved": unsaved}
 
 
 def power(live, msg: dict, page=None) -> dict | None:
     """One `power` command of `page` -> what `motor` answers (the supply's state); the other actions answer nothing (the frames say their effect).
     Enable, Release, Clear and Reboot are rowed in the job journal with who asked (`by`, as a Move's): host/served/jobs.py `power`."""
-    action = msg.get("action")
-    if action == "motor":
+    if msg.get("action") == "motor":
         return motor(live, msg, page)
-    leg = msg.get("leg")
-    if action not in wire.ACTIONS:
-        raise ValueError(f"power: {action!r}: one of {wire.ACTIONS}")
-    if action == "stop":
-        _platform_stop(live, leg)
-        return
-    by = leases.by(live, page)  # (hwc.serve.control: who asked, as the journal rows it)
-    try:
-        if action in ENERGIZING:
-            energize_locked(live, action, leg, live.work, by=by)
-        else:
-            if action == "release":
-                _hold(live, "power release")
-            live.session.drive_power(action, leg=leg, by=by)
-    finally:
-        if action != "enable":
-            _hold(live, f"power {action}")
-
-
-# The platform verbs that energize or re-energize a drive: each must check its admitted Stop count inside the runner's lock, the lock a Stop's
-# hold takes, and send to the G474 in the same section (#228). `release` and `stop` energize nothing: no Stop count refuses them.
-ENERGIZING = ("enable", "reboot", "clear")
-
-
-def energize_locked(live, action: str, leg, work: Work, by: dict | None = None) -> None:
-    """The one energizing helper of every platform verb that turns drives on (enable, clear, reboot): under the runner's
-    lock (R), all reads first (the View, the rules: `power_rules`), then the final check that its `work` is not over, then the one write, with nothing between the check
-    and the write but the write (#242). A Stop admitted during the write (its G474 stop is never queued behind R, so it may go out before this
-    write) is answered inline here, under R: the drives are on for one serial write at most, never a queue or thread hop away from the stop."""
-    s = live.session
-    with s.runner.lock:
-        s.power_rules(action, leg)  # I/O: every read comes before the final check
-        work.check()  # the final check; from here to the write, no I/O
-        s.send_power(action, leg, by=by)  # the write
-        if live.stops.came_since(work.epoch):  # (a brief admission-lock read: no I/O)
-            s.machine.power("stop")  # the bound on the ON window: one serial write (docs/pitfalls.md)
+    powering.drives(live, msg, page)

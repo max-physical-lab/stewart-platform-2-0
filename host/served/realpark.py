@@ -26,7 +26,7 @@ def start(live, page, msg: dict) -> None:
 def settle(live, session, go: realmove.Go) -> None:
     """One pass on a park's Go that has run its length (the watchdog's, host/served/realwatch.py): release once the platform is measured at
     the park pose, else look again at the next pass until SETTLE, then hold, not released, and say why. The release is the power verb's own
-    halves under the runner's lock (reads, then the Stop check, then the one write: host/session/powerverb.py energize_locked), so a Stop
+    halves under the runner's lock (reads, then the Stop check, then the one write: hwc.serve.machine.power energize_locked), so a Stop
     admitted before that write voids it: one whose hold is not in yet (`pending`), and one that comes during the reads."""
     with session.runner.lock:
         epoch = live.stops.epoch
