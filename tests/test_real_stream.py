@@ -101,7 +101,8 @@ def test_a_stream_starts_where_the_host_rests_on_the_filter_it_was_given(monkeyp
 
 def test_a_running_stream_sends_a_retarget_to_the_wall_not_to_the_host():
     """The host follows only what the wall certified (host/served/realwall.py): a new target is walked, never set on the mode directly."""
-    mode = Stream(crank_filter(), t0=0.0)
+    filt = crank_filter()
+    mode = Stream(filt, t0=0.0)
     session = session_stub(host=SimpleNamespace(mode=mode), require_on=lambda *a, **k: None)
     walked = []
     wall = SimpleNamespace(mode=mode, stream=lambda t: walked.append(np.asarray(t).tolist()))
@@ -112,9 +113,7 @@ def test_a_running_stream_sends_a_retarget_to_the_wall_not_to_the_host():
     )
     live.stops = stops_for(live)
     streamverb.stream(live, 1, {"type": "stream", "target": [0.1, 0, 0, 0, 0, 0]})
-    assert walked == [[0.1, 0, 0, 0, 0, 0]] and np.allclose(
-        mode.filter.target, 0
-    )  # (the mode moves when the wall answers)
+    assert walked == [[0.1, 0, 0, 0, 0, 0]] and np.allclose(filt.target, 0)  # (the mode moves when the wall answers)
 
 
 def test_a_session_recording_keeps_each_stream_target_as_it_arrived():
@@ -146,8 +145,9 @@ def test_the_platforms_filter_holds_at_home_and_takes_a_stream_there():
 
     rig = json.loads((ASSETS / "rig.json").read_text())
     home = np.asarray(json.loads((ASSETS / "motion_space.json").read_text())["home"]["pose"], float)
-    mode = Stream(streambudget.stream_filter(rig, HOST_HZ, home), t0=0.0)
-    assert mode.filter.budget.at(home) is not None
+    filt = streambudget.stream_filter(rig, HOST_HZ, home)
+    mode = Stream(filt, t0=0.0)
+    assert filt.budget.at(home) is not None
     mode.set(home + [10.0, 0, 0, 0, 0, 0])
     t, x = 0.0, home
     for _ in range(int(HOST_HZ)):  # 1 s
