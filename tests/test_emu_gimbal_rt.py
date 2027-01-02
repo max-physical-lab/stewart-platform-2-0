@@ -30,7 +30,7 @@ TTL_S = 0.2
 FIRST_TARGET_DEG = np.array(
     [0.0084, 0.038]
 )  # per axis: what the guard's acceleration allows between the held angle and the first TARGET
-DRIVE_DEG_S = 1500.0  # pan's, the slower axis
+DRIVE_DEG_S = 1350.0  # pan's, the slower axis: FW_RPM_MAX through its gearbox
 PAN_RANGE_DEG = (
     511 * 360.0 / 6
 )  # the drive's F5 coordinate (FW_F5_TURNS motor turns) at pan's output: where the board folds it
@@ -273,10 +273,10 @@ def test_a_stream_past_the_drives_range_is_folded_and_goes_on_by_itself(bench: B
     bench.power_up()
     start, begun = bench.q(), bench.holds[-1][0]
 
-    def ramp(t: float) -> np.ndarray:  # pan one way, up to 1400 deg/s
-        return start + np.array([1400.0 * (t - 1.5 * (1 - math.exp(-t / 1.5))), 0.0])
+    def ramp(t: float) -> np.ndarray:  # pan one way, up to 900 deg/s: after the fold the daemon catches up at its cap
+        return start + np.array([900.0 * (t - 1.5 * (1 - math.exp(-t / 1.5))), 0.0])
 
-    log = bench.stream(27.0, ramp)
+    log = bench.stream(40.0, ramp)
     went = bench.q()[0] - start[0]
     assert went > PAN_RANGE_DEG + 1000.0, (went, bench.holds[-5:])
     assert bench.q()[0] - log[-50][2][0] > 300.0, "the stream did not go on"

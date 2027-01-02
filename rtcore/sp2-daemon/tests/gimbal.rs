@@ -299,7 +299,7 @@ fn the_jump_guard_is_each_axis_speed_over_the_time_passed() {
     for i in 0..AXES {
         for periods in [1.0, 2.6] {
             let dt = periods / HZ;
-            let top = v_max_rad_s(i) * dt;
+            let top = SPEED_MAX[i].to_radians() * dt;
             for (gap, ok) in [(top, true), (top * 1.01, false)] {
                 let mut q = reads;
                 q[i] = gap;
