@@ -15,7 +15,7 @@ export async function startHost(root, port) {
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit(1)); // (a signal skips 'exit' handlers)
   const up = async () => {
     for (let i = 0; i < 240 && !died; i += 1) {
-      try { if ((await fetch(`${base}/control.html`)).ok) return true; } catch { /* not yet */ }
+      try { if ((await fetch(`${base}/control.html?embed=1`)).ok) return true; } catch { /* not yet */ }
       await new Promise((r) => setTimeout(r, 1000));
     }
     return false;

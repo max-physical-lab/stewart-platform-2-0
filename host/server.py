@@ -204,7 +204,7 @@ def make_app(
     runs.mkdir(parents=True, exist_ok=True)
     ctx = MountCtx(app=app, machine=machine, runs=runs, prewarm=prewarm)
     serve_table(app, routetable.ROUTES, machine.kind, ctx, MOUNTS, STATIC_MOUNTS)
-    add_pages(app, WEB, home="/control.html", build=BUILD)
+    add_pages(app, WEB, home="/control.html", build=BUILD, ops=hubs.ops())
     return app
 
 

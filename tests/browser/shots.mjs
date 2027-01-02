@@ -54,7 +54,7 @@ async function putOnDesk(label) {
 }
 
 try {
-  await page.goto(`${BASE}/control.html`);
+  await page.goto(`${BASE}/control.html?embed=1`);
   await page.waitForFunction(() => !document.body.innerText.includes('the host went away') && document.querySelectorAll('section.win').length > 0, null, { timeout: 180000 });
   await page.locator('button[data-verb="power.enable"]').click({ timeout: 10000 });
   await page.waitForFunction(() => document.querySelector('[data-mode="script"]')?.getAttribute('aria-disabled') !== 'true', null, { timeout: 90000 });

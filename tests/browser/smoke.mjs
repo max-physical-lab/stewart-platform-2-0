@@ -36,7 +36,7 @@ const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
 const pageErrors = [];
 page.on('pageerror', (e) => pageErrors.push(String(e)));
 try {
-  await page.goto(`${BASE}/control.html`);
+  await page.goto(`${BASE}/control.html?embed=1`);
   // 3. hello: the live-session banner is gone and the desk is built
   await page.waitForFunction(() => !document.body.innerText.includes('the host went away') && document.querySelectorAll('section.win').length > 0, null, { timeout: 180000 });
 
@@ -124,7 +124,7 @@ try {
   const page2 = await ctx2.newPage();
   const errors2 = [];
   page2.on('pageerror', (e) => errors2.push(String(e)));
-  await page2.goto(`${BASE}/control.html`);
+  await page2.goto(`${BASE}/control.html?embed=1`);
   await page2.waitForFunction(() => !document.getElementById('loading'), null, { timeout: 180000 }).catch(async (e) => {
     const failed = await page2.evaluate(() => document.getElementById('loading')?.innerText ?? '');
     throw new Error(`the second page's first frame never came up (${String(e.message).split('\n')[0]}): ${failed.replace(/\s+/g, ' ').slice(0, 200)}`);
