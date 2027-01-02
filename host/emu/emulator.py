@@ -63,7 +63,7 @@ from hwc.ops import jsonlog
 from host.base.rate import HOST_HZ
 from host.emu import board as B
 from host.emu import geomsim
-from host.emu.plants import MujocoPlant
+from host.emu.plants import CrudePlant, MjcfPlant, MujocoPlant
 from host.emu.record import KEEP
 from host.emu.timing import PassTiming
 from host.emu.worldwire import WorldWire
@@ -280,6 +280,7 @@ class Emulator:
             p.plant.d.time += gap
             p.plant.s = step
         else:
+            assert isinstance(p, CrudePlant | MjcfPlant)  # (the others count their own steps)
             p.s = step
         # A skipped span is not work done, either for pace or for the rate governor.
         self.window[0] += gap
