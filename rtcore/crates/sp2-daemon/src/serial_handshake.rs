@@ -151,8 +151,8 @@ pub(crate) mod tests {
         SerialConfig {
             device: String::new(),
             expected_fw: None,
-            addr: [1, 2, 3, 4, 5, 6],
-            sign: [1, -1, 1, -1, 1, -1],
+            addr: std::array::from_fn(|i| i as u8 + 1),
+            sign: std::array::from_fn(|i| if i % 2 == 0 { 1 } else { -1 }),
             turns,
             current: [3000; AXES],
             q_ref: None,
@@ -162,12 +162,20 @@ pub(crate) mod tests {
     }
 
     fn patch(turns: [i16; AXES]) -> ConfigPatch {
+        let SerialConfig {
+            addr,
+            sign,
+            current,
+            ..
+        } = serial(turns);
+        let mut q_ref = [None; AXES];
+        (q_ref[0], q_ref[AXES - 1]) = (Some(0.5), Some(-0.25));
         ConfigPatch {
-            addr: [1, 2, 3, 4, 5, 6],
-            sign: [1, -1, 1, -1, 1, -1],
+            addr,
+            sign,
             turns,
-            current: [3000; AXES],
-            q_ref: Some([Some(0.5), None, None, None, None, Some(-0.25)]),
+            current,
+            q_ref: Some(q_ref),
         }
     }
 
@@ -237,8 +245,19 @@ pub(crate) mod tests {
         assert!(!due(&cfg, BoardState::Off, DriveState::Off, foreign, late));
     }
 
-    const OLD: [i16; AXES] = [0, 1, -2, 3, 0, 5];
-    const NEW: [i16; AXES] = [0, 1, -2, 3, 0, 6];
+    /// Whole turns per axis, `last` on the last one.
+    const fn turns(last: i16) -> [i16; AXES] {
+        let (all, mut out, mut i) = ([0, 1, -2, 3, 0, 5], [0; AXES], 0);
+        while i < AXES {
+            out[i] = all[i];
+            i += 1;
+        }
+        out[AXES - 1] = last;
+        out
+    }
+
+    const OLD: [i16; AXES] = turns(5);
+    const NEW: [i16; AXES] = turns(6);
 
     /// #1331: the board reports the patch's CRC, so the daemon expects the patch whole (turns, q_ref and all); nothing is written.
     #[test]
