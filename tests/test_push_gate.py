@@ -140,6 +140,7 @@ def test_bootstrap_says_ready_only_in_a_clone_whose_gate_is_on(tmp_path, hooks, 
     for name in ("tools/bootstrap.sh", "tools/hooks/pre-push"):
         (repo / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(ROOT / name, repo / name)
+    (repo / "tools" / "core-link.sh").write_text("exit 0\n")  # (no hwc sources to link here)
     fake.mkdir()
     # each succeeds and writes no setting: the products count as fresh, `prepare` did not take; a jobdesk is there (tests/test_bootstrap.py has none)
     for tool in ("uv", "npm", "jobdesk"):
