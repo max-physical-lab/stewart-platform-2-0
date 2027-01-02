@@ -171,7 +171,7 @@ impl super::tick::ControlEngine {
     }
 }
 
-#[cfg(all(test, machine = "stewart"))]
+#[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;

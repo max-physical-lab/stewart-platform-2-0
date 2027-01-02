@@ -198,7 +198,7 @@ fn wait_for_mpwr(
     Err(format!("no MPWR_STATE for seq {want_seq}"))
 }
 
-#[cfg(all(test, machine = "stewart"))]
+#[cfg(test)]
 mod tests {
     #![allow(clippy::expect_used)]
 

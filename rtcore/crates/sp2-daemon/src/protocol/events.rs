@@ -338,7 +338,7 @@ pub enum IpcEvent {
     },
 }
 
-#[cfg(all(test, machine = "stewart"))]
+#[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use std::collections::BTreeSet;
@@ -373,8 +373,8 @@ mod tests {
             stray: 3,
             bad_crc: 4,
             tx_refused: 5,
-            tec: [6, 7],
-            rec: [8, 9],
+            tec: core::array::from_fn(|i| [6, 7][i]),
+            rec: core::array::from_fn(|i| [8, 9][i]),
             asks: [10; AXES],
             misses: [11; AXES],
             skips: [12; AXES],
@@ -382,7 +382,7 @@ mod tests {
             giveups: [14; AXES],
             reset: Some(3),
             up_ms: Some(500),
-            turns: Some([1, -2, 3, 0, 0, 0]),
+            turns: Some(core::array::from_fn(|i| [1, -2, 3, 0, 0, 0][i])),
             turns_crc: Some(0xBEEF),
             aux: Some([1, 2, 3, 4, 5, 6, 7]),
             fan: Some(FanState {
@@ -398,7 +398,9 @@ mod tests {
                 ms: 1200,
                 dwell_ms: 0,
             }),
-            ambiguous: Some([None, Some(15), None, None, None, None]),
+            ambiguous: Some(core::array::from_fn(|i| {
+                [None, Some(15), None, None, None, None][i]
+            })),
             down: Some([0, 1, 0, 2]),
             quiet: Some((3, 1, 250)),
             tgt: Some([4, 0, 1]),

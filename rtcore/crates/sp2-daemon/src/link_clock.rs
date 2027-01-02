@@ -236,7 +236,7 @@ fn decode(buf: &[u8; PAIR_BYTES]) -> (Segment, Option<Progress>) {
 
 /// The 12 float64s the host writes, in native order: segment [version, link0, wall0, scale], progress [version, world, advanced, caught],
 /// capacity (unused here). The one writer of the file's layout the daemon's tests share.
-#[cfg(all(test, machine = "stewart"))]
+#[cfg(test)]
 pub(crate) fn file_bytes(segment: [f64; 4], progress: [f64; 4]) -> Vec<u8> {
     let capacity = [0.0_f64; 4];
     segment
@@ -247,7 +247,7 @@ pub(crate) fn file_bytes(segment: [f64; 4], progress: [f64; 4]) -> Vec<u8> {
         .collect()
 }
 
-#[cfg(all(test, machine = "stewart"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 

@@ -243,7 +243,7 @@ fn took(board: BoardState, drives: &[DriveState; AXES]) -> bool {
     !matches!(board, BoardState::On | BoardState::Enabling) && !drives.contains(&DriveState::On)
 }
 
-#[cfg(all(test, machine = "stewart"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 
