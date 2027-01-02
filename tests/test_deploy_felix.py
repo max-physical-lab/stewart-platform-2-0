@@ -61,7 +61,7 @@ def test_the_switch_calls_no_sync_build_or_repair(tmp_path):
     before = (tmp_path / "calls").read_text().split("== switch ==")[0]
     assert (
         "host.server --check --machine emu" in before
-    )  # the prepare warmed the release's caches (deploy.warm_cmd): the switch's check is the warm one
+    )  # the prepare booted the release once (its trial), so the switch finds that mark
     listed = git_out(tmp_path / "repo", "worktree", "list", "--porcelain")
     paths = {
         os.path.realpath(line.removeprefix("worktree ")) for line in listed.splitlines() if line.startswith("worktree ")
