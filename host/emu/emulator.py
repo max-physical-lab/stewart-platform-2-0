@@ -36,6 +36,7 @@ import json
 import logging
 import math
 
+from hwc.serve import qos
 from hwc.motor.clock import Clock
 from hwc.motor.emu import board as shared, emulator as core
 from hwc.motor.emu.record import KEEP
@@ -170,6 +171,7 @@ def esp_wires(plant: str, board: shared.Board, seed: int) -> list:
 def main(argv=None) -> None:
     jsonlog.configure()  # the host's one log format (hwc.ops.jsonlog): the emulator's stderr lines are JSON too
     args = _parse(argv)
+    qos.follow_parent()  # a live hub's emulator runs ahead of batch work, as the hub does
     twin = args.plant == "mujoco"  # plant/plant.py's machine, with the world around it
     ident = None if args.geometry == "cad" or not twin else geomsim.load_or_refuse(rig_of())
     mech = None if ident is None else ident["legs"]

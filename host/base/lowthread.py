@@ -1,6 +1,6 @@
 """A daemon thread for work the live session must not wait on, below the live threads' QoS class (macOS: every thread
-of a REAL hub starts in a higher one, core/threadqos.py, so it asks for the default one first). The stream's wall
-(host/safety/wallgate.py) and the planner (host/safety/certify.py) run on these: their numba kernels hold no GIL (space/nbjit.py), so on a loaded
+of a hub starts in a higher one, core/threadqos.py, so it asks for the default one first). The planner (host/safety/certify.py)
+runs on one: its numba kernels hold no GIL (space/nbjit.py), so on a loaded
 machine the live twin keeps its share of the cores, as the child processes' default class gave it."""
 
 from __future__ import annotations
