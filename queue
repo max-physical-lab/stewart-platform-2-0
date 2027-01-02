@@ -1,3 +1,4 @@
+folddiag3 cmd fold-diag2 folddiag3 uv run pytest tests/test_emu_gimbal_rt.py -m 'not timing' -q -s -k folded
 e2efold4 cmd gimbal-fold-fix e2efold4 npx basedpyright tests/test_emu_gimbal_rt.py; uv run pytest tests/test_emu_gimbal_rt.py -m 'not timing' -q -k folded
 folddiag1 cmd fold-diag folddiag1 uv run pytest tests/test_emu_gimbal_rt.py -m 'not timing' -q -s -k folded
 fwmut1 cmd cloud/fwmut fwmut1 sh firmware/g474/mutants.sh
