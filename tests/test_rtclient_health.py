@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 
 import host.rtclient.health as health_mod
-import host.rtclient.machine as machine_mod
+import host.rtclient.daemonmachine as daemon_mod
 from host.base import stallctx
 from host.base.clock import Clock
 from host.base.eventlog import EventLog
@@ -398,9 +398,9 @@ def test_health_keeps_the_last_frames_oldest_first(monkeypatch: pytest.MonkeyPat
 def test_a_new_open_forgets_the_health_of_the_connection_before(monkeypatch: pytest.MonkeyPatch):
     """The last connection's HEALTH is not this machine's state: a reopen starts with none, so the silence reads not measured until the new daemon's.
     Its telemetry offset goes too: a new daemon has its own link origin (#1420)."""
-    monkeypatch.setattr(machine_mod, "RtDaemonProcess", _NoDaemon)
-    monkeypatch.setattr(machine_mod, "RtClient", _SilentClient)
-    monkeypatch.setattr(machine_mod, "open_telemetry_s", lambda *_: 0.0)  # no telemetry: the open refuses at once
+    monkeypatch.setattr(daemon_mod, "RtDaemonProcess", _NoDaemon)
+    monkeypatch.setattr(daemon_mod, "RtClient", _SilentClient)
+    monkeypatch.setattr(daemon_mod, "open_telemetry_s", lambda *_: 0.0)  # no telemetry: the open refuses at once
     clk, _, m = _machine()
     clk.t = 1.0
     _arrive(m, clk, 1, quiet=[3, 1, 250])
@@ -506,8 +506,8 @@ def test_a_daemon_that_speaks_another_protocol_is_refused_at_open_naming_both_ve
 ):
     """#1327: v2 frames are other sizes, and a tape batch of one can be a whole number of the other's samples (540 B: 5 of v2, 9 of v1): the
     sizes cannot refuse a daemon that speaks another version, its ping reply does (a v1 daemon answers a bare "pong")."""
-    monkeypatch.setattr(machine_mod, "RtDaemonProcess", _NoDaemon)
-    monkeypatch.setattr(machine_mod, "RtClient", type("_OldClient", (_SilentClient,), {"pong": pong}))
+    monkeypatch.setattr(daemon_mod, "RtDaemonProcess", _NoDaemon)
+    monkeypatch.setattr(daemon_mod, "RtClient", type("_OldClient", (_SilentClient,), {"pong": pong}))
     _, _, m = _machine()
     theirs = pong.removeprefix("pong").strip() or "sp2.rt/1"
     with pytest.raises(LinkError, match=f"speaks {theirs}, this host {PROTOCOL}"):
@@ -548,7 +548,7 @@ def test_a_frame_of_the_last_versions_size_ahead_of_the_pong_refuses_the_daemon_
 
     daemon = threading.Thread(target=old_daemon, daemon=True)
     daemon.start()
-    monkeypatch.setattr(machine_mod, "RtDaemonProcess", type("_Old", (_NoDaemon,), {"sock_path": path}))
+    monkeypatch.setattr(daemon_mod, "RtDaemonProcess", type("_Old", (_NoDaemon,), {"sock_path": path}))
     _, _, m = _machine()
     read: list = []
     monkeypatch.setattr(m, "handle_telemetry", read.append)

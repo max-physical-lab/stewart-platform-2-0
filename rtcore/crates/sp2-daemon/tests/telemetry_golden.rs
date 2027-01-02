@@ -160,7 +160,7 @@ fn the_daemon_writes_the_golden_telemetry_and_reads_it_back_with_the_boards_conf
 }
 
 /// The golden names the protocol the daemon speaks: a layout change that forgets `PROTOCOL` (the ping reply the host refuses another by,
-/// host/rtclient/machine.py open) fails here, and the host's test reads the same sentence.
+/// host/rtclient/daemonmachine.py open) fails here, and the host's test reads the same sentence.
 #[test]
 fn the_golden_names_the_protocol_the_daemon_speaks() {
     let doc: serde_json::Value = serde_json::from_str(GOLDEN).expect("the golden parses");

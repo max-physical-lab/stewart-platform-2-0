@@ -151,7 +151,7 @@ def _lagged(n: int = 200, lag: float = 0.010) -> tuple[np.ndarray, np.ndarray, n
 
 def test_a_leg_with_unread_samples_keeps_the_other_legs_and_is_fitted_on_its_reads():
     """#1386: one NaN read made every candidate delay's error NaN, so argmin chose 0 ms for that leg with no error (delay_leg_ms
-    [10, 10, 10, 0.0, 10, 10]). A drive that gives no read is NaN by design (host/rtclient/machine.py to_status): its leg is fitted on the
+    [10, 10, 10, 0.0, 10, 10]). A drive that gives no read is NaN by design (host/rtclient/daemonmachine.py to_status): its leg is fitted on the
     reads it has, the others are untouched, and the unread samples are counted, never read as 0."""
     t, cmd, read = _lagged()
     clean = tapestat.stat(t, cmd, read)

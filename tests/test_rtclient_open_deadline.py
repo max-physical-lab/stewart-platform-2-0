@@ -11,7 +11,7 @@ import pytest
 
 from host.base.clock import HOLD_MAX, Clock
 from host.base.fwcfg import const
-from host.rtclient.machine import TELEM_STRIDE, open_telemetry_s
+from host.rtclient.daemonmachine import TELEM_STRIDE, open_telemetry_s
 
 RT_LOOP = Path(__file__).resolve().parents[1] / "rtcore" / "crates" / "sp2-daemon" / "src" / "rt_loop.rs"
 

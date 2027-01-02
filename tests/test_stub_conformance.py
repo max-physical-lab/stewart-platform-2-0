@@ -13,6 +13,7 @@ from pathlib import Path
 
 from hwc.serve.machine import end
 from hwc.serve.machine.live import Live
+from host.rtclient.daemonmachine import DaemonMachine
 from tests import livestub
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -29,7 +30,7 @@ STUBS = {  # builder in tests/livestub.py -> the product file and class it stand
     "host_stub": ("host/session/host.py", "Host"),
     "resting_machine": ("host/rtclient/machine.py", "RtMachine"),
 }
-SHARED = {"RealLive": Live, "SessionEnd": end.SessionEnd}
+SHARED = {"RealLive": Live, "SessionEnd": end.SessionEnd, "RtMachine": DaemonMachine}
 OTHERS = {
     "admitted",
     "snapshot_of",
@@ -82,7 +83,7 @@ def surface_of(path: str, name: str) -> set[str]:
 
 
 def _shared_def(name: str) -> ast.ClassDef:
-    """The hwc base of a product class (hwc.serve.machine), whose names it has, read from that source the same way."""
+    """The base of a product class (hwc.serve.machine's, or the daemon machine), whose names it has, read from that source the same way."""
     base = SHARED[name]
     return class_def(str(inspect.getsourcefile(base)), base.__name__)
 
@@ -196,6 +197,11 @@ def _methods(cls: ast.ClassDef) -> dict[str, ast.FunctionDef]:
     return {n.name: n for n in cls.body if isinstance(n, ast.FunctionDef)}
 
 
+def _machine_methods() -> dict[str, ast.FunctionDef]:
+    """The real machine's methods, its base's included."""
+    return {**_methods(_shared_def("RtMachine")), **_methods(class_def(*MACHINE))}
+
+
 def _decorated(f: ast.FunctionDef, name: str) -> bool:
     return any(isinstance(d, ast.Name) and d.id == name for d in f.decorator_list)
 
@@ -208,7 +214,7 @@ def _reads_link(f: ast.FunctionDef) -> bool:
 
 
 def test_the_machine_stub_answers_every_fact_a_real_machine_reads_from_its_link() -> None:
-    methods = _methods(class_def(*MACHINE))
+    methods = _machine_methods()
     assert NOT_FACTS <= set(methods), (
         f"no such RtMachine method (renamed or removed): {sorted(NOT_FACTS - set(methods))}"
     )
@@ -250,7 +256,7 @@ def _drifted(tree: ast.AST, real: dict[str, ast.FunctionDef]) -> list[str]:
 
 
 def test_a_machine_doubles_methods_take_the_product_methods_arguments() -> None:
-    real = _methods(class_def(*MACHINE))
+    real = _machine_methods()
     bad = {
         p.name: b
         for p in sorted((ROOT / "tests").glob("*.py"))

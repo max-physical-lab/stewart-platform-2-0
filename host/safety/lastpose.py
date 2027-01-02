@@ -157,7 +157,7 @@ class Keeper:
         self._trail: tuple[float, ...] | None = (
             None  # the last sample that did not jump a turn; None until a pass has judged the file
         )
-        self._jumps = 0  # the link's relabel count at that sample (host/rtclient/machine.py `jumps`)
+        self._jumps = 0  # the link's relabel count at that sample (host/rtclient/daemonmachine.py `jumps`)
         self.mark: tuple[
             int, ...
         ] = ()  # legs the reference file is yet to be marked in doubt for (the next pass writes it)

@@ -1085,7 +1085,7 @@
         },
         "targetBy": {},
         "link": {
-          "description": "the board link's counters (host/rtclient/machine.py `stats`); null: a playback.",
+          "description": "the board link's counters (host/rtclient/daemonmachine.py `stats`); null: a playback.",
           "type": [
             "object",
             "null"
