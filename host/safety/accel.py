@@ -32,8 +32,8 @@ A_PLAN = (
 )  # deg/s²: the room every plan, admission and certification is held to (4,943); a plan at it under a ramping trim stays
 # 11-30: a move planned at the full A_LIM under a Vision Follow trim read 5,057 deg/s² and the host stopped; hence this split.
 # within A_LIM (the trim adds to the plan's own acceleration at the guard, so the plan keeps this much room)
-# deg/s (74.3): the fastest the daemon lets a balance turn a crank (rtcore tag_grid.rs V_G). A crank 2° on in the longest frame, 25 ms, is a jump to the
-# daemon's guard (JUMP_PER_TICK_RAD, FILTER_DT_MAX_S), and the trim and the source switch may turn it at 0.05 rad/s each (RAMP) on top of the balance.
+# deg/s (74.3): the fastest the daemon lets a balance turn a crank (rtcore tag_grid.rs V_G): 2° over the longest frame, 25 ms (G_STEP_RAD,
+# FILTER_DT_MAX_S), less the trim and the source switch, which may turn it at 0.05 rad/s each (RAMP) on top of the balance.
 V_BALANCE = 2.0 / 0.025 - 2 * math.degrees(0.05)
 CAP_ITERS = 20  # CrankCap's bisection steps on λ (lo is always the feasible end: fewer steps only leave 2⁻²⁰ of the change unused)
 
