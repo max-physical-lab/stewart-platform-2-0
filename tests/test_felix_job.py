@@ -235,31 +235,20 @@ def test_a_node_is_sent_only_the_commits_it_does_not_hold(tmp_path):
     assert [pushes(ref), pushes(ref)] == [1, 0]
 
 
-def test_the_job_outlives_its_client_and_attach_returns_the_rest_once(tmp_path):
+def test_the_job_outlives_its_client(tmp_path):
     s = Sandbox(tmp_path)
-    p, out = start_client(s, TICKS.format(n=30))
-    # the client has shown what the mirror holds (the kill then leaves the two views the same bytes)
-    until(lambda: mirror_has(s, b"tick 5\n") and len(out.buf) == (s.mirror() or Path()).stat().st_size)
+    p, _out = start_client(s, TICKS.format(n=30))
+    until(lambda: mirror_has(s, b"tick 5\n"))
     os.killpg(p.pid, signal.SIGKILL)  # the laptop goes away: the client and its ssh children, nothing else
     p.wait()
     (rec,) = s.records()
     until(lambda: (rec / "rc").exists(), 60)
     assert (rec / "rc").read_text().strip() == "0"
-    log = (rec / "log").read_bytes()
-    assert log.count(b"tick 30\n") == 1
+    assert (rec / "log").read_bytes().count(b"tick 30\n") == 1
     gc = subprocess.run(["sh", str(FELIX_GC), "-n"], cwd=s.client, env=s.env, capture_output=True, text=True)
     assert "busy (job running or outputs not collected)" in gc.stdout, (
         gc.stdout + gc.stderr
     )  # finished, not collected: kept
-    jobs = subprocess.run(["sh", str(FELIX_RUN), "--jobs"], cwd=s.client, env=s.env, capture_output=True, text=True)
-    assert f"{rec.name}  done 0  " in jobs.stdout, jobs.stdout
-    a = subprocess.run(["sh", str(FELIX_RUN), "--attach", rec.name], cwd=s.client, env=s.env, capture_output=True)
-    assert a.returncode == 0, a.stderr
-    summary = a.stdout.rstrip(b"\n").rsplit(b"\n", 1)[-1]
-    assert summary.endswith(b"exit 0"), summary
-    body = a.stdout[: len(a.stdout) - len(summary) - 1]
-    assert bytes(out.buf) + body == log  # the client's view and the attach's view, joined: the whole log, once
-    assert (rec / "collected").exists() and not meta_run(rec).exists()
 
 
 def test_sigterm_to_the_client_kills_the_job_group_and_its_worktree(tmp_path):
@@ -324,9 +313,8 @@ def test_a_follow_pass_starts_only_wc_and_sleep(tmp_path):
     assert said.count("cat") + said.count("tr") <= 2 and said.count("wc") <= passes + 1, said
 
 
-def test_a_multi_line_command_is_recorded_exactly_so_a_rerun_replays_it(tmp_path):
-    """jesc used to turn a newline into a space, so --rerun (which replays the cmd field of the job's meta record) ran a different command. The record must decode to the
-    original bytes: newlines and tabs escaped, and the job's own text unchanged."""
+def test_a_multi_line_command_is_recorded_exactly(tmp_path):
+    """jesc used to turn a newline into a space: the record must decode to the original bytes, newlines and tabs escaped."""
     home = tmp_path / "home"
     cmd = 'cd x\nmake\tall "quoted" back\\slash'
     env = {**os.environ, "HOME": str(home)}
@@ -343,22 +331,13 @@ def test_a_multi_line_command_is_recorded_exactly_so_a_rerun_replays_it(tmp_path
             "",
             cmd,
             "true",
-            "",
-            "",
         ],
         check=True,
         env=env,
         capture_output=True,
         text=True,
     )
-    meta = subprocess.run(
-        ["sh", str(ROOT / "tools" / "felix-job.sh"), "meta", "rr-1"],
-        check=True,
-        env=env,
-        capture_output=True,
-        text=True,
-    ).stdout
-    assert json.loads(meta)["cmd"] == cmd
+    assert json.loads((home / "sp2-state" / "jobs" / "rr-1" / "meta.json").read_text())["cmd"] == cmd
 
 
 def test_a_run_links_the_node_modules_keyed_by_its_package_lock_not_felix_mains(tmp_path):

@@ -70,12 +70,11 @@ def test_a_jobdesk_that_fails_is_named_when_its_job_runs_here(tmp_path):
 
 
 def test_it_ships_only_what_the_other_mac_can_have(tmp_path):
-    """A dirty tree (the other Mac gets the commit, not the files) and a commit on no remote stay here without an ssh call; a missing -i too;
+    """A dirty tree (the other Mac gets the commit, not the files) and a commit on no remote stay here without an ssh call;
     sent from oscar to felix an unpushed commit is fine (felix fetches it from oscar by sha); sent from felix it is not."""
     b = Box(tmp_path)
     dry = ("--dry", "-m", "0.5", "2", "true")
     assert place(b.run(*dry)) == "felix"
-    assert "does not exist here" in b.run("--dry", "-i", "design/out/nope.json", "-m", "0.5", "2", "true").stdout
     (b.repo / "a.txt").write_text("changed\n")
     assert place(b.run(*dry)) == "felix"  # from oscar a dirty tree goes as a snapshot commit (below)
     b.set_place("oscar")
@@ -178,14 +177,8 @@ def sshes(b: Box, log: str = "ssh-calls") -> list[str]:
     return p.read_text().split("@@ ")[1:] if p.exists() else []
 
 
-def test_felix_run_goes_to_the_mac_named_and_ships_nothing_missing(tmp_path):
+def test_felix_run_goes_to_the_mac_named(tmp_path):
     b = Box(tmp_path)
-    r = felix_run(b, "-i", "design/out/nope.json", "2", "HEAD", "true")
-    assert (
-        r.returncode == 2 and "no such file" in r.stderr and sshes(b) == []
-    )  # before anything is started on the other Mac
-    r = felix_run(b, "-i", "../x", "2", "HEAD", "true")
-    assert r.returncode == 2 and sshes(b) == []
     marker = tmp_path / "started"
     r = felix_run(b, "2", "HEAD", "true", SP2_RUN_STARTED=str(marker))
     assert r.returncode == 69 and not marker.exists()  # failed before the job: tools/run.sh runs it here

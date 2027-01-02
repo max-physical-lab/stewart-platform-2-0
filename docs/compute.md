@@ -12,7 +12,6 @@
 
 ```
 sh tools/lane.sh [-m GB] <n> <指令…>
-sh tools/lane.sh --room [-m GB] <n>      # 一行判決 `room <fit> <缺 GB> <n> <GB>`：fit 1 現在放得進、0 要等、2 永遠放不進；不啟動任何東西
 ```
 
 本機重工作的入口，工作交給 `jobdesk exec`：行為像呼叫者的子行程（輸出即時、退出碼原樣、呼叫者停它就停），實際由這台的 `jobdesk` 放行。n = 它跑幾個載入模擬堆疊的 process（匯出成 SP2_WORKERS；pytest -n 2 算 2）；**載入模擬堆疊的 process 一律走這裡，單檔 pytest 也是**。複合指令包 `sh -c '…'`。
@@ -25,13 +24,13 @@ sh tools/lane.sh --room [-m GB] <n>      # 一行判決 `room <fit> <缺 GB> <n>
 
 ## 放置：`tools/run.sh`
 
-`sh tools/run.sh [--dry] [-m GB] [-i 路徑]… [-o 路徑]… <n> <指令…>`（參數同 `lane.sh`，加輸入／輸出清單）**不自己選機器**：放哪台只有一個擁有者，`jobdesk place`（主機表 `jobdesk node list`、各機實測的 CPU／記憶體、標籤）。它印出表內一台機器名或 `here`；run.sh 照辦：`here` → 本機 `lane.sh`（不多印一行）；其他 → `felix-run.sh`（已推的 commit 在 `/tmp/sp2-run-*` worktree，排在該機自己的 `jobdesk`；機器不必是 felix／oscar，`jobdesk node add` 加進表的 Linux 節點也行，產物由 felix-run 送過去）。沒有 jobdesk 就在本機跑。`SP2_PLACE=local|felix|oscar|<節點名>` 強制一台（jobdesk 送工作時用它；強制到對面失敗時不退回本機：退 69）；`SP2_PLACE_MARGIN_GB` 與 `lane.sh --room` 的比分已移除。
+`sh tools/run.sh [--dry] [-m GB] [-o 路徑]… <n> <指令…>`（參數同 `lane.sh`，加輸出清單）**不自己選機器**：放哪台只有一個擁有者，`jobdesk place`（主機表 `jobdesk node list`、各機實測的 CPU／記憶體、標籤）。它印出表內一台機器名或 `here`；run.sh 照辦：`here` → 本機 `lane.sh`（不多印一行）；其他 → `felix-run.sh`（已推的 commit 在 `/tmp/sp2-run-*` worktree，排在該機自己的 `jobdesk`；機器不必是 felix／oscar，`jobdesk node add` 加進表的 Linux 節點也行，產物由 felix-run 送過去）。沒有 jobdesk 就在本機跑。`SP2_PLACE=local|felix|oscar|<節點名>` 強制一台（jobdesk 送工作時用它；強制到對面失敗時不退回本機：退 69）。
 
 run.sh 只留 stewart 才知道、jobdesk 不知道的三件事（素材、釘住、送不送得出去）：
 
 **素材先於放置**（`tools/assets-pull.sh`）：任何放置前先判斷本 checkout 的 `web/assets`、`cad/out`（gitignored 建置產物）。過期時，felix 的副本若對本 checkout 的程式是新鮮的，就先拉過來：先只拉四個小檔判斷（leaf judge），過了才拉整份並跑 pair 檢查，暫存後才換入，本地新鮮的從不覆寫。本地新鮮就不取鎖直接返回；要拉的才在 `design/out/.assets-pull.lock` 下序列化（同一 checkout 一次只一個，等待最多 `SP2_ASSETS_PULL_WAIT_S` 秒，預設 600）；等待逾時 exit 74（對面的副本沒被判斷）。對面的副本「沒被判斷」還有另一類 exit 73：lockf 的其他錯誤（非忙碌，例如鎖檔開不了）、`$TMPDIR` 建不出標記檔（在取鎖前就檢查）、`SP2_ASSETS_PULL_WAIT_S` 不是非負整數（最先檢查，本地新鮮也拒絕）、`design/out` 或暫存目錄建不出、對面副本傳輸或解開失敗；run.sh 把 73 與 74 一樣拒絕（`--dry` 也一樣）。felix 沒有 `cad/out` 時，本機的 `cad/out` 連同 `web/assets` 一起換掉；被拿出的本機 `cad/out` 保存在 `design/out/cad-out.replaced`，較舊的一份改名為 `design/out/cad-out.replaced.<UTC 時戳>`（絕不刪除；判決行印出兩個路徑）。換入後若保存失敗，拉取不算失敗：exit 0、判決行的 WARNING 指出暫存目錄裡的 `cad/out`。兩邊都過期則本機跑，理由寫在 `--dry` 的 `place:` 行（`assets stale here`）。對面的副本新鮮、但本 checkout 有 lane 工作在跑、換不進來（exit 75）時，工作改放對面（felix 有空就跑、滿了排隊）；對面也接不了（不可送、沒回應、永遠放不下、起不來）就拒絕（exit 75，stderr 印原因），不在本機用過期素材跑。鎖等到逾時（exit 74）同樣拒絕（exit 74，`--dry` 也一樣），不跑、也不說對面沒有新鮮副本。
 
-**不搬**（本機 lane，不問 jobdesk）：`SP2_LOCAL=1`、lane 工作內（`SP2_LANE_HELD`）、計時／伺服指令與可能跑 `timing` 測試的 pytest（`tools/lane-pin.sh`）。**送不出去**（felix 上工作樹有未 commit 的變更——felix 不做快照，對面拿的是 commit 不是檔案；HEAD 不在任何 remote——oscar → felix 例外，felix 依 sha 向 oscar 取；`-i` 的檔案不存在）→ 排本機並說原因；對面起不來（`felix-run.sh` 在工作開始**前**失敗，以 `SP2_RUN_STARTED` 標記檔判斷）→ 本機跑一次，標記已在則絕不重跑。`SP2_PLACE=local|felix|oscar` 強制一台（對面時不退回本機：退 69）。
+**不搬**（本機 lane，不問 jobdesk）：`SP2_LOCAL=1`、lane 工作內（`SP2_LANE_HELD`）、計時／伺服指令與可能跑 `timing` 測試的 pytest（`tools/lane-pin.sh`）。**送不出去**（felix 上工作樹有未 commit 的變更——felix 不做快照，對面拿的是 commit 不是檔案；HEAD 不在任何 remote——oscar → felix 例外，felix 依 sha 向 oscar 取）→ 排本機並說原因；對面起不來（`felix-run.sh` 在工作開始**前**失敗，以 `SP2_RUN_STARTED` 標記檔判斷）→ 本機跑一次，標記已在則絕不重跑。`SP2_PLACE=local|felix|oscar` 強制一台（對面時不退回本機：退 69）。
 
 **工作樹快照**（從 oscar 送，`tools/run.sh` 的 `snapshot()`；jobdesk 派送的 `remote.py` `snapshot()` 同此）：工作樹有未 commit 的變更時，在暫存索引上 `git add -A`，打成 HEAD 的子 commit 再送。送的是**追蹤檔加上未被 `.gitignore` 排除的未追蹤檔**（被 ignore 的不送）；run.sh 把它存於 `refs/sp2/snap/<pid>`，程序結束即刪。對面跑的是這份快照，不是任何已 push 的 commit，所以報告 gate 前須 commit、push、重跑（run.sh 會印 `DIRTY TREE` 提醒）。
 
@@ -43,8 +42,8 @@ run.sh 只留 stewart 才知道、jobdesk 不知道的三件事（素材、釘�
 
 felix（M3 Air 常駐機，8 核 16 GB，`chenliangyu@100.118.39.104`）跑自己的 `jobdesk`；佇列外的行程（即時 hub、訓練）照樣算進可用記憶體與 load。即時 sim hub（Playground，:8730）常駐 felix（launchd，見 [`entrypoints.md`](entrypoints.md)）。
 
-- `sh tools/felix-run.sh [-m GB] [-i 路徑]… <n> <ref> '<指令>' [路徑…]`（`-i`：送過去的 gitignored 輸入；`tools/run.sh` 自動呼叫它）：`<ref>` 要是 oscar 上有的 commit。felix 用它的 `oscar` remote 依 sha 取（取不到才試 origin），建 `/tmp/sp2-run-<sha>-<pid>` worktree，在那裡跑 felix main 的 `tools/lane.sh [-m GB] <n> sh -c '<指令>'`（由 felix 的 `jobdesk` 放行），輸出即時串回，結束後把 `<路徑>` 複製回 oscar 的 `design/out/felix/<短 ref>/`（絕不覆蓋原處），worktree 與 ref 清掉。取消（INT/TERM）會殺 felix 上整個 process group。
-- **工作與客戶端脫鉤（2026-12-02）**：工作在 felix 自己的 session 裡跑（`tools/felix-job.sh`，紀錄在 `~/sp2-state/jobs/<id>/`：`log`、`rc`、`meta.json`；與錄製的 `runs/` 分開，#1064），筆電睡眠、斷線、關終端（HUP）或 kill -9 都不殺它；客戶端從本機鏡像（`<git dir>/sp2-runs/<id>.log`）接著看，斷線 2→60 s 退避重連，`SP2_ATTACH_GIVEUP_S`（21600）後 exit 75。`sh tools/felix-run.sh --attach <id> [--from-start]` 從任何客戶端接回輸出、拷回路徑、清 worktree；`--jobs` 列兩台的工作（running / done rc / `lost (rerunnable)`）。**重開機會殺掉工作**（process group 隨機器消失，不寫 rc）：紀錄顯示 `lost (rerunnable)`，不自動重跑；`sh tools/felix-run.sh --rerun <id>`以同一 commit、指令、輸入從頭重跑成新工作。一次性指令沒有 stage 可續，從頭重跑是唯一正確的續跑。`felix-gc.sh` 不掃仍在跑或未收的紀錄（3 天後才清），紀錄最後變動 3 天後修剪（客戶端留有自己的 log 副本）。測試：`tests/test_felix_job.py`（假 ssh 在假 HOME 跑遠端指令）。
+- `sh tools/felix-run.sh [-m GB] <n> <ref> '<指令>' [路徑…]`（`tools/run.sh` 自動呼叫它）：`<ref>` 要是 oscar 上有的 commit。felix 用它的 `oscar` remote 依 sha 取（取不到才試 origin），建 `/tmp/sp2-run-<sha>-<pid>` worktree，在那裡跑 felix main 的 `tools/lane.sh [-m GB] <n> sh -c '<指令>'`（由 felix 的 `jobdesk` 放行），輸出即時串回，結束後把 `<路徑>` 複製回 oscar 的 `design/out/felix/<短 ref>/`（絕不覆蓋原處），worktree 與 ref 清掉。取消（INT/TERM）會殺 felix 上整個 process group。
+- **工作與客戶端脫鉤（2026-12-02）**：工作在 felix 自己的 session 裡跑（`tools/felix-job.sh`，紀錄在 `~/sp2-state/jobs/<id>/`：`log`、`rc`、`meta.json`；與錄製的 `runs/` 分開，#1064），筆電睡眠、斷線、關終端（HUP）或 kill -9 都不殺它；客戶端從本機鏡像（`<git dir>/sp2-runs/<id>.log`）接著看，斷線 2→60 s 退避重連，`SP2_ATTACH_GIVEUP_S`（21600）後 exit 75。重開機會殺掉工作（process group 隨機器消失，不寫 rc），客戶端回報 lost；重送由 jobdesk 做。`felix-gc.sh` 不掃仍在跑或未收的紀錄，紀錄最後變動 3 天後修剪。測試：`tests/test_felix_job.py`（假 ssh 在假 HOME 跑遠端指令）。
 - 每次跑之前，felix main（`~/project/max-physical-lab/stewart-platform-2-0`）乾淨且在 main 就快轉到 oscar 的 main：lane.sh 會把工作交給 main checkout 的那份。
 - 本 checkout 的 `origin/main` 也推到對面（#700：`lint.sh` 與 repo 規則測試以它為基準，節點沒有 remote 可抓；不 force）。
 - 建置產物：呼叫者的 `web/assets` 與 felix main 的資產簽名（`space/signature.py` 的 `assets_signature`）相同就把 run worktree 的 `web/assets`、`cad/out` 連到 felix main 的（`SP2_FELIX_ASSETS=ship` 強制改用 `tar | ssh` 傳呼叫者的：會改寫它們的工作，例如 `npm run assets`，必須這樣，否則寫進 felix main）；簽名不同就 `tar | ssh` 傳（macOS openrsync 推不過去）。venv 在 worktree 裡 `uv sync --frozen --group rl`（`felix-venv.sh ensure`，依 `uv.lock` 的 key 放在 `~/.cache/sp2-venv/<key>`）。`node_modules` 同樣依 `package-lock.json` 的 sha256 放在 `~/.cache/sp2-node/<key>`（`felix-venv.sh ensure-node`，`npm ci`，以 node_modules/.package-lock.json 與 `.sp2-stamp` 校驗），run worktree 的 `node_modules` 連到它，不再連 felix main 的（#367：主 checkout 的 three 版本未校驗，`web_imports` 會紅）。兩個 cache 都由 `felix-venv.sh gc` 清掉兩天未用的。

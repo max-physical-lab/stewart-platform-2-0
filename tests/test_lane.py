@@ -111,14 +111,6 @@ print(len(set(ids(100_000))))
     assert r.returncode == 0 and r.stdout.strip() == "2", (r.stdout, r.stderr)
 
 
-@pytest.mark.parametrize(("fit", "line"), [("1 0.00", "room 1 0.00 2 0.5"), ("0 3.50", "room 0 3.50 2 0.5")])
-def test_room_is_one_line_from_jobdesk_and_starts_nothing(tmp_path, fit, line):
-    (tmp_path / "fit").write_text(fit + "\n")
-    r = lane(tmp_path, "--room", "-m", "0.5", "2")
-    assert r.returncode == 0 and r.stdout.strip() == line, r.stderr
-    assert jobdesk_calls(tmp_path) == ["fit -c 2 -m 1"]
-
-
 @pytest.mark.parametrize(
     "args",
     [[], ["0", "true"], ["x", "true"], ["2"], ["-m"], ["-m", "1"], ["-m", "x", "1", "true"], ["1", "-m", "1", "true"]],

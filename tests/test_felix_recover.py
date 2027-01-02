@@ -1,8 +1,7 @@
 """Felix run recovery (review round 1): a finished job's uncollected outputs survive the next run's sweep; a start whose reply was lost keeps
-its job and worktree; a job lost to a reboot is shown `lost (rerunnable)` and `--rerun` starts it again from its beginning; felix-gc keeps a
-job that ended now though it started days ago; `cancel` sends the signal it is given. Same fake felix as tests/test_felix_job.py."""
+its job and worktree; a job lost to a reboot is reported lost; felix-gc keeps a job that ended now though it started days ago; `cancel` sends
+the signal it is given. Same fake felix as tests/test_felix_job.py."""
 
-import json
 import os
 import shlex
 import shutil
@@ -11,7 +10,6 @@ import subprocess
 import time
 from pathlib import Path
 
-import pytest
 
 from tests.lane_harness import env as lane_env, reaped  # noqa: F401 — autouse: lanes torn down at the end
 from tests.test_felix_job import FELIX_GC, FELIX_RUN, ROOT, Sandbox, TICKS, mirror_has, meta_run, start_client, until
@@ -76,32 +74,23 @@ def test_a_start_whose_reply_was_lost_keeps_its_running_job_and_worktree(tmp_pat
     (tmp_path / "drop-start").write_text("")  # the fake ssh runs the start on felix, then loses the reply
     r = run_felix(s, "-m", "0.5", "1", "HEAD", "echo hi")
     assert r.returncode == 75, (r.returncode, r.stderr)
-    assert "--attach" in r.stderr, r.stderr
+    assert "the start's reply was lost" in r.stderr, r.stderr
     (rec,) = s.records()
     wt = meta_run(rec)
     assert wt.exists(), "a start whose reply was lost cleaned up a job that is on felix"
     until(lambda: (rec / "rc").exists(), 60)
-    a = run_felix(s, "--attach", rec.name)
-    assert a.returncode == 0, a.stderr
+    assert (rec / "rc").read_text().strip() == "0"
 
 
-def test_a_job_lost_to_a_reboot_shows_rerunnable_and_reruns_from_its_start(tmp_path):
+def test_a_job_lost_to_a_reboot_ends_the_client_nonzero_and_says_it_is_lost(tmp_path):
     s = Sandbox(tmp_path)
-    p, _out = start_client(s, TICKS.format(n=12))
+    p, _out = start_client(s, TICKS.format(n=30))
     until(lambda: len(s.records()) == 1)
     (rec,) = s.records()
     until(lambda: mirror_has(s, b"tick 2\n"))
-    os.killpg(p.pid, signal.SIGKILL)  # the client goes
-    p.wait()
     machine_goes(rec)
-    jobs = run_felix(s, "--jobs").stdout
-    assert f"{rec.name}  lost (rerunnable)" in jobs, jobs
-    r = run_felix(s, "--rerun", rec.name, timeout=300)
-    assert r.returncode == 0, r.stderr
-    assert "exit 0" in r.stdout, r.stdout
-    new = next(x for x in s.records() if x != rec)
-    assert "tick 12" in (new / "log").read_text()
-    assert TICKS.format(n=12) in (new / "meta.json").read_text(), "the rerun is the same command"
+    err = p.communicate(timeout=120)[1].decode()
+    assert p.returncode != 0 and "is lost (no rc" in err, (p.returncode, err)
 
 
 def test_felix_gc_keeps_a_job_that_ended_now_though_it_started_days_ago(tmp_path):
@@ -126,7 +115,7 @@ def test_cancel_sends_the_signal_it_was_given(tmp_path):
     cmd = f"trap 'echo got-int > {shlex.quote(str(marker))}; exit 3' INT; : > {shlex.quote(str(ready))}; while :; do sleep 0.1; done"
     jid = "c1-1"
     subprocess.run(
-        ["sh", str(FELIX_JOB), "start", jid, str(tmp_path / "run"), "HEAD", "HEAD", "1", "", cmd, cmd, "", ""],
+        ["sh", str(FELIX_JOB), "start", jid, str(tmp_path / "run"), "HEAD", "HEAD", "1", "", cmd, cmd],
         env=env,
         check=True,
         capture_output=True,
@@ -134,63 +123,3 @@ def test_cancel_sends_the_signal_it_was_given(tmp_path):
     until(ready.exists, 30)
     subprocess.run(["sh", str(FELIX_JOB), "cancel", jid, "2"], env=env, check=True, capture_output=True)
     assert marker.exists() and marker.read_text().strip() == "got-int", "cancel 2 did not deliver INT to the job"
-
-
-def test_a_rerun_refuses_when_a_shipped_input_changed_since_the_job_started(tmp_path):
-    """--rerun ships the inputs from this checkout as they are now. The record keeps each input's digest from the start; an input that changed
-    (or has no digest, from an older record) makes the rerun a different job, so it is refused and nothing new starts."""
-    s = Sandbox(tmp_path)
-    (s.client / "input.txt").write_text("v1\n")
-    p = subprocess.Popen(
-        ["sh", str(FELIX_RUN), "-m", "0.5", "-i", "input.txt", "1", "HEAD", TICKS.format(n=12)],
-        cwd=s.client,
-        env=s.env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
-        start_new_session=True,
-    )
-    until(lambda: len(s.records()) == 1)
-    (rec,) = s.records()
-    until(lambda: mirror_has(s, b"tick 2\n"))
-    os.killpg(p.pid, signal.SIGKILL)
-    p.wait()
-    machine_goes(rec)
-    (s.client / "input.txt").write_text("v2\n")  # the input is rebuilt before the rerun
-    r = run_felix(s, "--rerun", rec.name)
-    assert r.returncode == 1, (r.returncode, r.stdout, r.stderr)
-    assert "input.txt is not the bytes the job started with" in r.stderr, r.stderr
-    assert len(s.records()) == 1, "a refused rerun started a job anyway"
-
-
-@pytest.mark.parametrize(
-    "folder", ["jobs", "runs"]
-)  # runs: a record from a felix-job.sh before #1064, read by a client that moved on
-def test_attach_to_a_lost_job_exits_nonzero_and_says_it_is_lost_and_how_to_rerun(tmp_path, folder):
-    """A job the machine lost (no rc, no live group) is not reported as merely `has no rc`: attach exits nonzero, names the loss, and gives the
-    rerun command (nothing reruns it by itself; a reboot is not survived)."""
-    s = Sandbox(tmp_path)
-    jid = "lost0001-1"
-    rec = s.home / "sp2-state" / folder / jid
-    rec.mkdir(parents=True)
-    (rec / "meta.json").write_text(
-        json.dumps(
-            {
-                "id": jid,
-                "sha": "HEAD",
-                "short": "HEAD",
-                "cmd": "echo hi",
-                "n": 1,
-                "gb": "",
-                "run": "/nonexistent",
-                "started": time.time(),
-                "ins": [],
-                "ins_sha": [],
-                "outs": [],
-            }
-        )
-    )
-    (rec / "log").write_text("hi\n")
-    (rec / "pgid").write_text("999999\n")  # no such process group: the job is gone and wrote no rc
-    r = run_felix(s, "--attach", jid)
-    assert r.returncode != 0, (r.returncode, r.stdout, r.stderr)
-    assert f"sh tools/felix-run.sh --rerun {jid}" in r.stderr, r.stderr

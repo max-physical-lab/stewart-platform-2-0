@@ -15,7 +15,7 @@ REGISTRY: dict[str, str] = {
     "SP2_ASSETS_PULL_CACHE": "where tools/assets-pull.sh keeps what it downloaded from another Mac, by contents (default ~/.cache/sp2-assets-pulled)",
     "SP2_ASSETS_PULL_LOCKED": "set by tools/assets-pull.sh while it runs under its checkout's lock, so the run it starts does not lock again",
     "SP2_ASSETS_PULL_WAIT_S": "seconds a second pull waits for its checkout's lock before it gives up with exit 74 (default 600)",
-    "SP2_ATTACH_GIVEUP_S": "seconds a felix job's client keeps reconnecting without progress before it exits 75 with the reattach command (default 21600)",
+    "SP2_ATTACH_GIVEUP_S": "seconds a felix job's client keeps reconnecting without progress before it exits 75 (default 21600)",
     "SP2_BACKUP_DEST": "backup destination directory (default: the table's backup.dest, the SSD offload disk)",
     "SP2_BACKUP_LOG_MAX_MB": "size in MB at which backup.log is rotated (default 100)",
     "SP2_BACKUP_MIRROR_DEST": "the cold mirror directory (default: the table's backup.mirror.dest; `-`: no mirror, as in tests)",
