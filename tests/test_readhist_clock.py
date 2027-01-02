@@ -49,6 +49,23 @@ def test_a_camera_instant_finds_the_read_the_g474_stamped_then():
     ).all()  # the instant as it was (the bug): on no clock the reads are on
 
 
+def test_a_new_session_starts_an_empty_history():
+    clock = Clock()
+    old: list = []
+    new: list = []
+    live = [_session(clock, old)]
+    feed = machine_feed(lambda: live[0])
+    mono0 = time.monotonic()
+    for k in range(3):
+        old.append((clock.at_monotonic(mono0 + 0.01 * k) + THETA, float(k)))
+        feed.feed_once()
+    assert np.isfinite(feed.at([mono0 + 0.015])[0]).all()
+    live[0] = _session(clock, new)  # the machine was reopened
+    new.append((clock.at_monotonic(mono0 + 0.03) + THETA, 9.0))
+    feed.feed_once()
+    assert np.isnan(feed.at([mono0 + 0.015])[0]).all()  # the closed session's reads answer no instant
+
+
 @pytest.mark.timing  # a timing claim: clock readings agree within a few ms (a speed; oscar's clock)
 def test_link_time_at_a_monotonic_instant_is_link_time_then():
     clock = Clock()
