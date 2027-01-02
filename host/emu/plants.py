@@ -27,7 +27,7 @@ class MujocoPlant:
         )  # (plant_kw: Plant's own, e.g. vdc)
         from plant.apart import Apart  # lazy: as Plant above
 
-        # the search for the parts' contacts with each other is over half of a MuJoCo step, and they are apart in all normal motion
+        # the search for the parts' contacts with each other is most of a MuJoCo step, and few are ever near another
         self.apart = Apart(self.plant)
         self._watch()
 
@@ -48,13 +48,15 @@ class MujocoPlant:
         self.apart, self._looked, self._look_at = None, None, math.inf
 
     def _watch(self) -> None:
-        """Their contacts simulated while two parts are near each other, not searched for otherwise."""
+        """Contacts searched among the parts that are near another, not among the rest."""
         self._look_at = self.plant.s + round(LOOK_S / self.dt)
         qpos = self.plant.d.qpos
         if self._looked is not None and np.abs(qpos - self._looked).max() < MOVED:
             return
         self._looked = qpos.copy()
-        self.apart.search(self.apart.meeting(NEAR) is not None)
+        near = np.zeros(self.plant.m.ngeom, bool)
+        near[np.array(self.apart.pairs(NEAR), int).ravel()] = True
+        self.apart.search(near)
 
     @property
     def s(self) -> int:
