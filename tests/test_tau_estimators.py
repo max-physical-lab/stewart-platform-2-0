@@ -82,7 +82,7 @@ def _history(run) -> ReadHistory:
     """The run's encoder reads in production's history (host/link/readhist.py), each leg's distinct reads at their host times (the sim's
     reads already carry the zero error): fed one leg's read at a time, as a status that has only that drive's stamp, so `.at` is
     ReadHistory.at and the read path the production rows use is the one under test."""
-    hist = ReadHistory()
+    hist = ReadHistory(6)
     nan = np.full(6, np.nan)
     for leg in range(6):
         for t, q in zip(*run.reads(leg), strict=True):

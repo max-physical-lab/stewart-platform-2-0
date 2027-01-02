@@ -18,7 +18,7 @@ from host.link import wire
 from host.base.linkvocab import Status
 from host.cal.calstore import CalStore
 from host.rtclient.machine import RtMachine
-from host.rtclient.env import Binary
+from host.rtclient.daemonbin import Binary
 from tests.calfixtures import seed_cal
 from tests.doubtrecorder import DoubtRecorder
 from tests.manualclock import ManualClock

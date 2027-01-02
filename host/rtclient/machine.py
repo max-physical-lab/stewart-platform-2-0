@@ -28,7 +28,7 @@ from host.sense.imumount import RANGE as IM_RANGE
 
 from .conn import RtClient, RtError
 from .daemonmachine import DaemonMachine
-from .env import Binary
+from .daemonbin import Binary
 from .health import TELEM_DROPPED, HealthFeed
 from .platerows import PlateRows
 from .turnsproof import TurnsProof
@@ -117,7 +117,7 @@ class RtMachine(DaemonMachine):
             STEWART.n,
             clock,
             log,
-            HealthFeed(log, clock, LinkWatch(log), wire.HealthMsg, drops),
+            HealthFeed(log, clock, LinkWatch(log, STEWART.ratio), wire.HealthMsg, drops),
             self._plate,
             rate_hz,
             link_timeout,

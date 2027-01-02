@@ -19,7 +19,7 @@ from hwc.ops import durable
 from host.link.calmodel import IDENTITY
 from host.rtclient import protocol as proto
 from host.rtclient.conn import RtClient, RtDaemonProcess, RtError
-from host.rtclient.env import Binary
+from host.rtclient.daemonbin import Binary
 from host.rtclient.daemonmachine import silence_s
 from host.rtclient.machine import RtMachine
 from host.rtclient.protocol import Telemetry

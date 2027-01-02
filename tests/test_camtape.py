@@ -209,7 +209,7 @@ class _Judge:
 
 
 def _stream(judge):
-    reads = ReadFeed(lambda: None, lambda: np.zeros(LEGS))
+    reads = ReadFeed(lambda: None, lambda: np.zeros(LEGS), LEGS)
     s = VisionStream(
         reads=reads,
         store_path="calibration.json",

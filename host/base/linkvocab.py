@@ -339,6 +339,14 @@ def aux_lost(prev: int | None, seq: int) -> int:
     return lost if lost < 0x8000 else 0
 
 
+class DiagRefused(ValueError):
+    """`diag` refused: `code` names why (streaming: a drive may be on; no_link: no live pipe; busy: the reader or the writer did not let go)."""
+
+    def __init__(self, code: str, why: str):
+        super().__init__(f"fw log refused ({code}): {why}")
+        self.code = code
+
+
 class LinkError(RuntimeError):
     """The machine cannot be reached or did not answer (not a refusal: that is a ValueError, as the simulator's)."""
 

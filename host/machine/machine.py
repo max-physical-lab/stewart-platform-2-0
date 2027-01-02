@@ -64,13 +64,6 @@ class EnableHeld(ValueError):
     is; a sweep of simulated trials tells a held boot (a trial outcome) from a bug by this type (evals/scenarios.py run)."""
 
 
-class DiagRefused(ValueError):
-    """`diag` refused: `code` names why (streaming: a drive may be on; no_link: no live pipe; busy: the reader or the writer did not let go)."""
-
-    def __init__(self, code: str, why: str):
-        super().__init__(f"fw log refused ({code}): {why}")
-        self.code = code
-
 
 # Holds that refuse MOTION and never Enable (#1559): a whole-turn doubt by continuity or a guard trip (lastpose `turn_doubt`), and the plate IMU's
 # rotation alarm (lastpose ROTATION_ALARM). Enable commands no

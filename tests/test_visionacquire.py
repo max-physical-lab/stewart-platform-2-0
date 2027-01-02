@@ -11,7 +11,7 @@ from host.link.readhist import ReadHistory
 
 class Feed:
     def __init__(self, moving=False, trusted=True):
-        self.history = ReadHistory()
+        self.history = ReadHistory(6)
         self.stopped = False
         if trusted:
             for t in np.arange(0, 4.1, 0.01):

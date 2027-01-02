@@ -28,7 +28,7 @@ from host.camera.visioncal import VisionCal
 from host.link import wire
 from host.link.calmodel import Calib
 from host.rtclient.conn import RtRpcRefused
-from host.rtclient.env import Binary
+from host.rtclient.daemonbin import Binary
 from host.rtclient.machine import RtMachine
 from host.rtclient.protocol import FLAG_CLEARABLE, FLAG_LINK_UP, FLAG_TRIM_FROZEN, TapeSample, Telemetry
 from host.safety import certify

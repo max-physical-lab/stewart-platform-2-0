@@ -10,7 +10,7 @@ import numpy as np
 
 from host.camera import camdfeed
 from host.cal.stills import KEYS, stills
-from host.link.readhist import machine_feed
+from host.link.sessionfeed import machine_feed
 
 FRAMES = 8  # frames per still (host/cal/stills.py keeps a run of at least this many: at camd's detection rate, 15 Hz, a still lasts ~0.55 s)
 ACQUIRE_S = 4.0  # s: the frames must come by then (camd detects at its MAX_FPS while asked, 15 Hz): else no still

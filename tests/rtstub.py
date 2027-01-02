@@ -17,7 +17,7 @@ from host.base.eventlog import EventLog
 from host.link.calmodel import IDENTITY, Calib
 from host.rtclient import env as rtenv
 from host.rtclient.conn import RtClient
-from host.rtclient.env import Binary
+from host.rtclient.daemonbin import Binary
 from host.rtclient.machine import RtMachine
 from tests import built
 

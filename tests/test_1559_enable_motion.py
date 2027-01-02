@@ -10,7 +10,7 @@ from typing import Any
 from host.cal import zerogate
 from host.link.calmodel import Calib
 from host.rtclient import machine as rtmachine
-from host.rtclient.env import Binary
+from host.rtclient.daemonbin import Binary
 from host.rtclient.machine import RtMachine
 from host.rules import zeros
 from tests.livestub import live_stub, session_stub

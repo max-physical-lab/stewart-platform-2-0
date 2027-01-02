@@ -66,7 +66,7 @@ def det(seq, mono, ids=None):  # (ruff B008: no call in a default; the 40 ids ar
 
 def make(rows, worker=None, tau=0.03, tau_sd=2e-4, exposure=1 / 30, geom=lambda: None):
     """A stream whose reads are fed by the test (its ReadFeed is never started: no machine here)."""
-    reads = ReadFeed(lambda: None, lambda: np.zeros(LEGS))
+    reads = ReadFeed(lambda: None, lambda: np.zeros(LEGS), LEGS)
     return VisionStream(
         reads=reads,
         store_path="calibration.json",
