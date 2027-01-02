@@ -34,3 +34,6 @@ boot1 cmd main boot1 { d=$(mktemp -d); git clone -q -b boot-once https://github.
 csc cmd core-split-pin coresplit-c sh -c "uv sync --frozen -q && sh tools/core-link.sh && make -C firmware/g474 test"
 cse cmd core-split-pin coresplit-emu sh -c "uv sync --frozen -q && sh tools/core-link.sh && npm ci --silent && npm run -s bootstrap && uv run --frozen pytest -q -p no:cacheprovider -n auto tests/test_emu_*.py tests/test_g474c_*.py"
 emufast-2 cmd main emufast-2 uv run --frozen pytest -q tests/test_apart.py tests/test_emu_*.py tests/test_emuworld.py tests/test_emutime.py tests/test_emureset.py tests/test_emurate.py tests/test_g474c_scenarios.py tests/test_rolling.py tests/test_lash.py tests/test_crank_lash_golden.py tests/test_geomsim.py tests/test_crankkernel.py tests/test_cal_sync.py tests/test_stepper.py
+csm cmd main coresplit-c-main sh -c "uv sync --frozen -q && sh tools/core-link.sh && make -C firmware/g474 test"
+csem cmd main coresplit-stall-main sh -c "uv sync --frozen -q && sh tools/core-link.sh && npm ci --silent && npm run -s bootstrap && uv run --frozen pytest -q -p no:cacheprovider tests/test_emu_stall.py"
+cses cmd core-split-pin coresplit-stall sh -c "uv sync --frozen -q && sh tools/core-link.sh && npm ci --silent && npm run -s bootstrap && uv run --frozen pytest -q -p no:cacheprovider tests/test_emu_stall.py"
