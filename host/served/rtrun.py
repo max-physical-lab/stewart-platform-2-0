@@ -17,7 +17,7 @@ from host.base.clock import Clock
 from host.base.fwcfg import const
 from host.base.linkvocab import LinkError
 from host.base.rate import HOST_HZ
-from host.base.threadguard import guarded
+from hwc.serve.machine.threadguard import guarded
 from host.rtclient.machine import RtMachine, silence_s
 from host.rtclient.protocol import TapeSample, Telemetry
 from host.rtclient.rises import Rises

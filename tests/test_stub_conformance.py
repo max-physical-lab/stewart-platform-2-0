@@ -7,9 +7,12 @@ a stand-in or a test still sets: that is read from the source. No built assets a
 from __future__ import annotations
 
 import ast
+import inspect
 import re
 from pathlib import Path
 
+from hwc.serve.machine import end
+from hwc.serve.machine.live import Live
 from tests import livestub
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -26,6 +29,7 @@ STUBS = {  # builder in tests/livestub.py -> the product file and class it stand
     "host_stub": ("host/session/host.py", "Host"),
     "resting_machine": ("host/rtclient/machine.py", "RtMachine"),
 }
+SHARED = {"RealLive": Live, "SessionEnd": end.SessionEnd}
 OTHERS = {
     "admitted",
     "snapshot_of",
@@ -70,14 +74,32 @@ def _class_names(cls: ast.ClassDef) -> set[str]:
 
 def surface_of(path: str, name: str) -> set[str]:
     cls = class_def(path, name)
-    return _class_names(cls) | _self_stores(cls)
+    names = _class_names(cls) | _self_stores(cls)
+    if name in SHARED:
+        base = _shared_def(name)
+        names |= _class_names(base) | _self_stores(base)
+    return names
+
+
+def _shared_def(name: str) -> ast.ClassDef:
+    """The hwc base of a product class (hwc.serve.machine), whose names it has, read from that source the same way."""
+    base = SHARED[name]
+    return class_def(inspect.getsourcefile(base), base.__name__)
+
+
+def _init_stores(cls: ast.ClassDef) -> set[str]:
+    init = next((n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == "__init__"), None)
+    return _self_stores(init) if init else set()
 
 
 def _fresh(path: str, name: str) -> set[str]:
     """The names a newly constructed object has."""
     cls = class_def(path, name)
-    init = next((n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name == "__init__"), None)
-    return _class_names(cls) | (_self_stores(init) if init else set())
+    names = _class_names(cls) | _init_stores(cls)
+    if name in SHARED:
+        base = _shared_def(name)
+        names |= _class_names(base) | _init_stores(base)
+    return names
 
 
 def _builders() -> dict[str, ast.FunctionDef]:

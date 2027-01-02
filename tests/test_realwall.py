@@ -279,7 +279,7 @@ def test_a_failed_walk_of_one_stream_does_not_end_the_next():
 
 def test_the_wall_thread_runs_under_the_sessions_guard_and_its_death_ends_the_session():
     """reallive.py: every thread is guarded. A wall whose poll raises used to end its thread silently (the session kept a stale `limit`)."""
-    from host.base.threadguard import guarded
+    from hwc.serve.machine.threadguard import guarded
 
     class Raising(FakeSafety):
         def poll(self):

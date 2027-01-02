@@ -12,8 +12,9 @@ import time
 import pytest
 
 from host.calrun.consistency import CAMERA
-from host.served import reallive, realframe
+from host.served import realframe
 from host.session.host import Follow, Hold
+from hwc.serve.machine.live import FRAME_FAILS
 
 from tests.realws import SlowEnable, cold_stop_answered, emu_server, frame_where, next_msg, run, until
 
@@ -135,7 +136,7 @@ def test_frames_that_keep_failing_end_the_session_at_once(monkeypatch):
 
             monkeypatch.setattr(realframe, "frame", boom)
             e = await next_msg(ws, "error", fatal=True, timeout=10)
-            assert "frames fail" in e["message"] and reallive.FRAME_FAILS == 12
+            assert "frames fail" in e["message"] and FRAME_FAILS == 12
             await until(lambda: live.closed)
             await ws.close()
 

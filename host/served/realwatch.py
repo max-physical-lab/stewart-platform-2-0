@@ -17,7 +17,7 @@ from .realhold import ended_unjudged
 def mode_state(live, h) -> tuple:
     """The watchdog's reading under the runner's lock: (who started it, the lease lost, the mode, a run, the run over, the trial over)."""
     by = live.started_by
-    lost = by is not None and live.lease.holder != by and not isinstance(h.mode, Hold)
+    lost = live.leader_gone() and not isinstance(h.mode, Hold)
     m = h.mode
     running = isinstance(m, (ScriptRun, realmove.Go))
     tr = live.trials.trial
