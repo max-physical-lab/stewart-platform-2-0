@@ -104,7 +104,8 @@ class SupplyWant:
         if self._off_since is None:
             self._off_since = now
         if now - self._off_since < motorsupply.DWELL_S:
-            self.why = f"the supply has read off for {now - self._off_since:.2f} s of the {motorsupply.DWELL_S:.2f} s dwell (link s)"
+            # no elapsed time in the words: note() says a reason again only when they change
+            self.why = f"the supply has not yet read off for the {motorsupply.DWELL_S:.2f} s dwell (link s)"
             return False
         if len(self._restores) == RESTORES_MAX and now - self._restores[0] < WINDOW_S:
             if not self._gave_up:

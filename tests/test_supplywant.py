@@ -83,3 +83,11 @@ def test_a_supply_that_keeps_going_off_is_left_off_until_asked_again(tmp_path):
     assert [_owed(want, 1000.0 + (WINDOW_S + 1) * i) for i in range(RESTORES_MAX + 2)] == [True] * (
         RESTORES_MAX + 2
     )  # (slow ones are not a loop)
+
+
+def test_a_dwell_waited_out_is_said_once_not_at_every_look(tmp_path, caplog):
+    want = SupplyWant(tmp_path / "motor_supply.json")
+    for look in range(int(motorsupply.DWELL_S * 10)):
+        assert not want.due("off", look / 10)
+        want.note(want.why, look / 10)
+    assert len([r for r in caplog.records if "is not switched on yet" in r.getMessage()]) == 1
