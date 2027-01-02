@@ -16,4 +16,5 @@ fail() { echo "firmware/g474/core: $1: run uv sync" >&2; exit 1; }
 [ -f "$site/hwc/motor/core/fw_cfg.h" ] || fail "no hwc core is installed in ${venv:-any environment}"
 pin=$(sed -n 's/.*hw-console?rev=[0-9a-f]*#\([0-9a-f]*\).*/\1/p' "$root/uv.lock" | head -n 1)
 grep -qs "\"commit_id\":\"$pin\"" "$site"/hwc-*.dist-info/direct_url.json || fail "$venv has another hwc than uv.lock pins (${pin:-no pin found})"
+[ -L "$root/firmware/g474/core" ] || [ ! -e "$root/firmware/g474/core" ] || fail "it is a folder, not the link: remove it, then"
 [ "$(readlink "$root/firmware/g474/core")" = "$site/hwc/motor/core" ] || ln -sfn "$site/hwc/motor/core" "$root/firmware/g474/core"

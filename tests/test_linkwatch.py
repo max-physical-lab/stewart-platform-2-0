@@ -145,7 +145,7 @@ def test_a_follow_diagnosis_is_a_row_with_every_register_its_status_and_its_time
             "answered_ms": 46.875,
             "raw": "ffffec00",
             "value": -2.25,
-            "unit": "crank deg, drive direction",
+            "unit": "output deg, drive direction",
         },
         {
             "reg": "0x35",
@@ -154,7 +154,7 @@ def test_a_follow_diagnosis_is_a_row_with_every_register_its_status_and_its_time
             "answered_ms": 78.125,
             "raw": "000000001234",
             "value": 10.125,
-            "unit": "crank deg",
+            "unit": "output deg",
         },
         {
             "reg": "0x32",

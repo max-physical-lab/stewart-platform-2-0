@@ -81,7 +81,7 @@ def test_a_fault_field_cut_inside_a_character_loses_that_character_whole():
         assert len(cut.encode()) <= wire.MAX_TEXT < len(text.encode()), n
         st = status(random.Random(3), fault=text)
         assert A.status_bytes(1, st, 2, 3, m=STEWART) == wire.encode(
-            wire.StatusMsg(1, status(random.Random(3), fault=cut), 2, 3), STEWART
+            wire.StatusMsg(1, status(random.Random(3), fault=cut), 2, 3, tgt=0, ack=0, qok=0x3F), STEWART
         ), n
 
 

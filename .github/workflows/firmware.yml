@@ -6,7 +6,7 @@ name: firmware
 on:
   push:  # main only, post-merge: a shipped branch push and its PR would each pay a GitHub-hosted build (budgeted, org flagged 12-03)
     branches: [main]
-    paths: ["firmware/g474/**", "tools/pio.sh", ".github/workflows/firmware.yml"]
+    paths: ["firmware/g474/**", "uv.lock", "tools/pio.sh", ".github/workflows/firmware.yml"]
 
 permissions:
   contents: read
@@ -28,6 +28,9 @@ jobs:
         with:
           path: ~/.platformio
           key: pio-${{ runner.os }}-${{ hashFiles('firmware/g474/platformio.ini', 'tools/pio.sh') }}
+
+      - name: Install the locked environment and link the C core it holds
+        run: uv sync --frozen && sh tools/core-link.sh
 
       - name: Build every env
         run: sh tools/pio.sh run -d firmware/g474

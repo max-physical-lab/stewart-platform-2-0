@@ -263,7 +263,9 @@ def test_a_recording_started_in_fault_keeps_the_fault_reason(monkeypatch, tmp_pa
     attach is snapshotted into the meta and lands in the tape header."""
     host, mach, rec = _recording(monkeypatch, tmp_path)
     fault = "injected fault: leg 2 silent"
-    mach.msg = StatusMsg(0, Status(np.zeros(6), np.zeros(6), state="fault", fault=fault), fw=1, cfg=2)
+    mach.msg = StatusMsg(
+        0, Status(np.zeros(6), np.zeros(6), state="fault", fault=fault), fw=1, cfg=2, tgt=0, ack=0, qok=0x3F
+    )
     rec.attach(host, cast(Any, mach), _runner())
     assert rec.meta.get("fault") == fault
     for k in range(3):

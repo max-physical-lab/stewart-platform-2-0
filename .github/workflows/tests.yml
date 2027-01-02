@@ -82,6 +82,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           uv sync --frozen
+          sh tools/core-link.sh
           npm ci
 
       - name: Pytest

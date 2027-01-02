@@ -307,7 +307,10 @@ def test_origin_decodes_field_by_field_to_the_golden_fields():
 def test_a_value_the_format_cannot_hold_is_a_wire_error_never_an_overflow():
     with pytest.raises(wire.WireError):
         wire.encode(
-            wire.StatusMsg(1, Status(np.zeros(6), np.full(6, 1e300), "on", ("on",) * 6, None, False, 0.0, 0.0)), STEWART
+            wire.StatusMsg(
+                1, Status(np.zeros(6), np.full(6, 1e300), "on", ("on",) * 6, None, False, 0.0, 0.0), 0, 0, 0, 0, 0x3F
+            ),
+            STEWART,
         )  # float32 overflow
     with pytest.raises(wire.WireError):
         wire.encode(wire.Target(1e300, np.zeros(6)), STEWART)  # int64 µs overflow
@@ -321,10 +324,13 @@ def test_a_value_the_format_cannot_hold_is_a_wire_error_never_an_overflow():
 
 def test_qok_names_the_legs_whose_angle_is_not_a_pose_and_reboot_carries_its_leg():
     assert wire.StatusMsg(
-        1, Status(np.zeros(6), np.zeros(6), "off", ("off",) * 6, None, False, 0.0, 0.0), qok=0x2F
+        1, Status(np.zeros(6), np.zeros(6), "off", ("off",) * 6, None, False, 0.0, 0.0), 0, 0, 0, 0, qok=0x2F
     ).bad_legs == [4]
     assert (
-        wire.StatusMsg(1, Status(np.zeros(6), np.zeros(6), "off", ("off",) * 6, None, False, 0.0, 0.0)).bad_legs == []
+        wire.StatusMsg(
+            1, Status(np.zeros(6), np.zeros(6), "off", ("off",) * 6, None, False, 0.0, 0.0), 0, 0, 0, 0, 0x3F
+        ).bad_legs
+        == []
     )
     for bad in (wire.PowerCmd(1, "reboot"), wire.PowerCmd(1, "reboot", 6), wire.PowerCmd(1, "stop", 2)):
         with pytest.raises(wire.WireError):

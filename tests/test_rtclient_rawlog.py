@@ -2,6 +2,7 @@
 (`raw_segment`) becomes the `clock` line `wall_time` maps that segment's link times by; a silent raw log is logged; and an EventLog
 whose raw log the daemon writes names its base."""
 
+import subprocess
 import time
 from pathlib import Path
 
@@ -11,7 +12,6 @@ from hwc.motor.clock import Clock
 from hwc.motor.eventlog import EventLog, wall_time
 from hwc.motor.linkvocab import LinkError
 from host.link.calmodel import IDENTITY
-from hwc.motor import conn
 from tests.rtstub import rt_machine
 
 # The daemon's stderr pump runs in a thread against the fake proc below: its death must fail
@@ -143,7 +143,7 @@ def _open_and_capture_command(monkeypatch: pytest.MonkeyPatch, binary: Path, log
         cmds.append(list(cmd))
         return _Exited()
 
-    monkeypatch.setattr(conn.subprocess, "Popen", popen)
+    monkeypatch.setattr(subprocess, "Popen", popen)
     m = rt_machine(IDENTITY, clock=Clock(1.0), log=log, binary=binary)
     with pytest.raises(LinkError):
         m.open()

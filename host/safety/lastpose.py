@@ -34,9 +34,9 @@ import numpy as np
 from numpy.typing import NDArray
 
 from . import continuity as c
-from hwc.motor import wire
 from ..rules.zeros import TurnsProvenHolder, end_turns_proven, power_lost
 from ..link.calmodel import TURN, Calib
+from ..base.machines import N, QOK_ALL, QREF_MAX
 from hwc.motor.linkvocab import LinkError
 from hwc.motor.linkvocab import Status
 
@@ -185,7 +185,7 @@ class Keeper:
         """The G474 angles at the last rest, as a CONFIG's reference (#517: every CONFIG carries one), while the file holds `calib`'s frame
         and every angle is within the CONFIG's range. None: the caller sends home instead."""
         last = c.read_last_pose(self.path, self.frame(calib))
-        if last is None or any(abs(x) > wire.QREF_MAX for x in last.q):
+        if last is None or any(abs(x) > QREF_MAX for x in last.q):
             return None
         return last.q
 
@@ -196,7 +196,7 @@ class Keeper:
         pass). A trip ends the turns-proven state (host/rules/zeros.py). `rotation`: the trip is the plate IMU's rotation guard and no other came
         with it; that alone, from angles followed until then, is the hold `dismiss` may lift: a machine turned by hand trips it as a slipped crank does."""
         end_turns_proven(self.machine)
-        legs = tuple(range(wire.N))
+        legs = tuple(range(N))
         with self._lk:
             clean = is_rotation_alarm(self.held) or (
                 self.held is None
@@ -228,7 +228,7 @@ class Keeper:
                 if st is not None and st.state == "fault":
                     raise ValueError("clear the safety stop first (power clear)")
                 followed = not self.paused and self._followed(jumps)
-                if st is None or m.lost is not None or m.qok != wire.QOK_ALL or not followed:
+                if st is None or m.lost is not None or m.qok != QOK_ALL or not followed:
                     raise ValueError("a leg's position was lost since the warning: calibrate (cal recalibrate)")
                 if not c.may_write(
                     linked=m.lost is None,
@@ -247,7 +247,7 @@ class Keeper:
                 self.seq += 1
                 changed = self.held is not held or m.jumps != jumps
                 if changed:
-                    self.mark = tuple(range(wire.N))
+                    self.mark = tuple(range(N))
             if changed:
                 self._write_mark()  # (the file just written says no doubt)
                 raise ValueError("the machine's state changed meanwhile: read the warning again")
@@ -273,9 +273,9 @@ class Keeper:
         m = self.machine
         if not is_rotation_alarm(self.held):
             return
-        if st is None or m.lost is not None or m.qok != wire.QOK_ALL or self.paused or not self._followed(m.jumps):
+        if st is None or m.lost is not None or m.qok != QOK_ALL or self.paused or not self._followed(m.jumps):
             why = "turn_doubt: a leg's position was lost during a rotation alarm"
-            self._hold(why, tuple(range(wire.N)))
+            self._hold(why, tuple(range(N)))
 
     def check(self) -> None:
         """Hold Enable when the angles disagree with the reference or there is none. Sticky: only `seed` (a rezero commit) lifts it.
@@ -294,7 +294,7 @@ class Keeper:
         """None: the G474 stands where the reference says (or cannot be judged yet); else what `_hold` takes: its message, the legs in doubt and,
         for a doubt the file kept, why and when it began."""
         m = self.machine
-        if m.qok != wire.QOK_ALL:
+        if m.qok != QOK_ALL:
             return None
         st = m.status()
         last = c.read_last_pose(self.path, self.frame())
@@ -373,7 +373,7 @@ class Keeper:
             while time.monotonic() < end:
                 m = self.machine
                 st = m.status()
-                if st.state == "on" or m.qok != wire.QOK_ALL:
+                if st.state == "on" or m.qok != QOK_ALL:
                     break
                 with self._lk:
                     if self._settled(st.state, _legs(st.q), m.rx):
@@ -458,7 +458,7 @@ class Keeper:
         qok = m.qok
         now = self.clock.now()
         frame = self.frame()
-        if qok != wire.QOK_ALL or not all(math.isfinite(x) for x in q):
+        if qok != QOK_ALL or not all(math.isfinite(x) for x in q):
             return None  # (never a write over a leg whose angle is unknown: may_write would refuse it too)
         rest = self._at_rest(st.state, q, m.rx)
         why = self._unpaced(rest, q, flush)
