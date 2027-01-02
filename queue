@@ -14,3 +14,14 @@ mcc2 cmd motor-client-cut2 mcc2 uv run --frozen pytest -q -p no:cacheprovider $(
 endh-rust cmd endless-fix endh-rust r=0; for m in stewart gimbal; do echo "== $m"; SP2_BUILD_MACHINE=$m CARGO_TARGET_DIR=rtcore/target/$m cargo clippy --locked --all-targets --manifest-path rtcore/Cargo.toml -- -D warnings || r=1; SP2_BUILD_MACHINE=$m CARGO_TARGET_DIR=rtcore/target/$m cargo test --locked --manifest-path rtcore/Cargo.toml || r=1; done; exit $r
 c2-t cmd land-c2 c2-t uv run --frozen pytest -q -p no:cacheprovider -n 4 tests/test_route_mounts.py tests/test_host_server.py tests/test_host_shutdown.py tests/test_spawn_main.py tests/test_server_check.py tests/test_stub_conformance.py
 sp2-t cmd splits-2 sp2-t uv run --frozen pytest -q -p no:cacheprovider -n 4 tests/test_camtape.py tests/test_ident_from_tape.py tests/test_provenance_keys.py tests/test_record_aux.py tests/test_run_save_peak.py tests/test_tape_export.py tests/test_realrecord_short.py tests/test_realrecord_attach.py tests/test_session_rec.py tests/test_reconcile_board_crc.py tests/test_rezero.py tests/test_rezero_handshake.py tests/test_rezero_reconcile.py tests/test_rezero_rest.py tests/test_rezero_still.py tests/test_rezero_settle.py tests/test_stop_trim_freeze.py tests/test_stop_zero_consistency.py tests/test_zerocheck.py tests/test_zerocheck_write.py tests/test_write_path_guard.py tests/test_zero_writes_end_the_state.py tests/test_powerrules.py tests/test_powerview.py tests/test_report_next.py tests/test_rotation_alarm.py
+stop-0102084134-11 stop
+stop-0102084134-10 stop
+stop-0102084134-9 stop
+stop-0102084134-8 stop
+stop-0102084134-7 stop
+stop-0102084134-6 stop
+stop-0102084134-5 stop
+stop-0102084134-4 stop
+stop-0102084134-3 stop
+stop-0102084134-2 stop
+stop-0102084134-1 stop
