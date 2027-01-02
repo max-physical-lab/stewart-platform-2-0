@@ -13,6 +13,7 @@ use crate::AXES;
 use crate::HOST_HZ;
 use crate::engine::TrajectoryStore;
 use crate::fw_cfg::{ACCEL, ENDLESS};
+use crate::machine::OverLimit;
 use crate::safety::RAMP;
 use crate::safety::accel::A_TRIM;
 use crate::safety::turnjump::v_max_rad_s;
@@ -65,13 +66,20 @@ pub fn brake_durations(v0: &[f64; AXES], _rho: f64) -> [f64; AXES] {
     core::array::from_fn(|i| v0[i].abs().to_degrees() / ACCEL_BUDGET[i])
 }
 
+/// The fastest a move may be planned (deg/s): the drive's speed less what the trim's and the source switch's ramps add to it.
+const PLAN_SPEED: [f64; AXES] = [
+    SPEED_MAX[0] - 2.0 * RAMP * 180.0 / std::f64::consts::PI,
+    SPEED_MAX[1] - 2.0 * RAMP * 180.0 / std::f64::consts::PI,
+];
+
 /// The first tick in `ticks` at which playing `traj` at `rate_hz`, from rest and back to rest, asks an axis for more than a move may be
-/// planned at (`A_AXIS`): the time (s) and the axis. It is the same second difference the guard reads.
-pub fn first_over_accel(
+/// planned at, in speed (`PLAN_SPEED`) or acceleration (`A_AXIS`, the same second difference the guard reads): the time (s), the axis and
+/// which.
+pub fn first_over_limit(
     traj: &TrajectoryStore,
     rate_hz: f64,
     ticks: std::ops::Range<u64>,
-) -> Option<(f64, usize)> {
+) -> Option<(f64, usize, OverLimit)> {
     let h = 1.0 / rate_hz;
     // A path ending between two ticks while moving stops dead at the tick after: that one is judged with the last slice.
     let past = u64::from(ticks.end == traj.ticks(rate_hz));
@@ -80,10 +88,17 @@ pub fn first_over_accel(
     ticks.into_iter().find_map(|k| {
         let k = k as f64;
         let (before, here, after) = (at(k - 1.0), at(k), at(k + 1.0));
-        (0..AXES)
-            .find(|&i| {
-                (after[i] - 2.0 * here[i] + before[i]).abs() / (h * h) > A_AXIS[i] * (1.0 + 1e-6)
-            })
-            .map(|i| (k * h, i))
+        (0..AXES).find_map(|i| {
+            let speed = (after[i] - here[i]).abs() / h;
+            let accel = (after[i] - 2.0 * here[i] + before[i]).abs() / (h * h);
+            let over = if speed > PLAN_SPEED[i] * (1.0 + 1e-6) {
+                OverLimit::Speed
+            } else if accel > A_AXIS[i] * (1.0 + 1e-6) {
+                OverLimit::Acceleration
+            } else {
+                return None;
+            };
+            Some((k * h, i, over))
+        })
     })
 }
