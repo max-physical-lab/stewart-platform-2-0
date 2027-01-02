@@ -28,6 +28,9 @@ ccl-5 cmd control-core-land ccl-5 git fetch -q origin +refs/heads/cloud/gate:ref
 ccl-6 cmd control-core-land ccl-6 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work control-core-land --again /tmp/again
 ccl-7 cmd control-core-land ccl-7 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work control-core-land --again /tmp/again
 ccl-8 cmd control-core-land ccl-8 git fetch -q origin +refs/heads/cloud/gate:refs/remotes/origin/cloud/gate && uv run python -m source.cloudgreen work control-core-land --again /tmp/again
+mnx-lint cmd motor-next mnx-lint sh tools/lint.sh
+mnx-c cmd motor-next mnx-c make -s -C firmware/g474 test; a=$?; uv run --frozen pytest -q -p no:cacheprovider tests/test_g474c_wire.py tests/test_g474c_scenarios.py tests/test_g474c_app.py tests/test_rtclient_e2e.py tests/test_rtcore_contract.py tests/test_wire.py; b=$?; echo C=$a PY=$b; [ $a = 0 ] && [ $b = 0 ]
+grun cmd gimbal-run grun uv run --frozen pytest -q -p no:cacheprovider tests/test_emu_gimbal_rt.py tests/test_emu_gimbal.py tests/test_rtcore_contract.py
 endf-lint cmd endless-fix endf-lint sh tools/lint.sh
 endf-rust cmd endless-fix endf-rust r=0; for m in stewart gimbal; do echo "== $m"; SP2_BUILD_MACHINE=$m CARGO_TARGET_DIR=rtcore/target/$m cargo clippy --locked --all-targets --manifest-path rtcore/Cargo.toml -- -D warnings || r=1; SP2_BUILD_MACHINE=$m CARGO_TARGET_DIR=rtcore/target/$m cargo test --locked --manifest-path rtcore/Cargo.toml || r=1; done; exit $r
 endf-mut cmd endless-fix endf-mut f=rtcore/crates/sp2-core/src/machine/gimbal/mod.rs; sed -i "s/^\( *SPEED_MAX\[[01]\]\) - 2.*,$/\1,/" $f; git diff --stat; SP2_BUILD_MACHINE=gimbal CARGO_TARGET_DIR=rtcore/target/gimbal cargo test --locked --manifest-path rtcore/Cargo.toml faster_than_an_axis
