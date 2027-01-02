@@ -14,21 +14,22 @@ from __future__ import annotations
 import numpy as np
 
 from host.emu import board as B
+from hwc.motor.emu import board as shared
 
 SECONDS = 20.0  # the stream (the board stalled ~6 times in 100 s)
 LONGEST = 0.045  # s: a position-read gap this long while ON is a stall (FW_STALL_READ)
 
 
-def longest_gaps(lib=None, seconds: float = SECONDS, seed: int = 3, fifo: int = B.FIFO) -> tuple[np.ndarray, int]:
+def longest_gaps(lib=None, seconds: float = SECONDS, seed: int = 3, fifo: int = shared.FIFO) -> tuple[np.ndarray, int]:
     """(each leg's longest gap between new position reads, s; the port's refusals) over `seconds` of the stream of a booted machine."""
     board = B.build(seed, "crude", booted=True, lib=lib, fifo=fifo)
     w, app, g = board.world, board.app, board.ghost
     assert g is not None
-    B.run_to(board, w.p.t + 1.0, g)
+    shared.run_to(board, w.p.t + 1.0, g)
     last, worst = np.array([app.get(4, i) for i in range(6)]), np.zeros(6)
     end = w.p.t + seconds
     while w.p.t < end:
-        B.run_to(board, w.p.t + B.STREAM, g)
+        shared.run_to(board, w.p.t + shared.STREAM, g)
         now = np.array([app.get(4, i) for i in range(6)])
         moved = now != last
         worst = np.where(moved, np.maximum(worst, now - last), worst)

@@ -18,9 +18,10 @@ from typing import Any
 import numpy as np
 import pytest
 
-from host.emu import lib as c
-from host.emu.plants import CrudePlant
-from host.emu.world import FACTORY, World
+from host.emu.corebuild import BUILD, build_of
+from hwc.motor.emu import lib as c
+from hwc.motor.emu.plants import CrudePlant
+from hwc.motor.emu.world import FACTORY, World
 from tests.conftest import cold_clocks
 from tests.g474c.appworld import q32, us
 from tests.g474c.world import cal_and_start
@@ -84,7 +85,9 @@ def run(events, seconds, seed=3, every=25, pattern=None, wire=False, c_world=Non
             cal,
             theta0,
             clocks,
-            fw=c.FwC(0.0, machine_name=machine) if pattern is None else c.FwC(0.0, pattern=pattern[0], f5n=pattern[1]),
+            fw=c.FwC(build_of(machine), 0.0)
+            if pattern is None
+            else c.FwC(BUILD, 0.0, pattern=pattern[0], f5n=pattern[1]),
         )
     )
     p: Any = w.p  # (a CrudePlant: its drives, and lo / hi, its stops)
@@ -296,11 +299,17 @@ WANT = {0x82: b"\x04", 0x83: b"\x06\x40", 0x84: b"\x10", 0x9B: b"\x04", 0x8C: b"
 
 
 def gimbal_world(abs0, cal, theta0, clocks):
-    fw = c.FwC(0.0, machine_name="gimbal")
+    fw = c.FwC(build_of("gimbal"), 0.0)
     theta = theta0 / np.array(fw.machine.ratio) * GEARS
     regs = [{**FACTORY, (0x84, None): b"\x08", (0x9B, None): b"\x02"} for _ in GEARS]
     w = World(
-        abs0, cal, theta, clocks, fw=fw, regs=regs, plant=lambda log: CrudePlant(abs0, clocks, theta, log, ratio=GEARS)
+        abs0,
+        cal,
+        theta,
+        clocks,
+        fw=fw,
+        regs=regs,
+        plant=lambda log: CrudePlant(abs0, clocks, theta, log, GEARS, fw.machine.build.vdc),
     )
     fw.supply(0.0, True)  # the host's MPWR on, copied onto its relay: the board is told, the drives get their supply
     w.motor(True)
@@ -365,7 +374,7 @@ def test_gimbal_both_axes_arrive_at_their_own_output_angles():
     # the stream ends 1.75 s after the boot (5.25 s), where the path 0.05 (1 - cos 4 pi t) is at its far end and at rest
     w, answers, seen, _ = gimbal([(0.2, "power", "enable"), (0.45, "stream", 1), (1.75, "stream", 0)], 2.6)
     assert answers == [""] and "fault" not in seen and all(w.snap()["locked"])
-    assert w.asked is not None and np.allclose(w.p.cranks(), w.asked, atol=np.radians(0.2)), (w.p.cranks(), w.asked)
+    assert w.asked is not None and np.allclose(w.p.outputs(), w.asked, atol=np.radians(0.2)), (w.p.outputs(), w.asked)
 
 
 def test_gimbal_silent_host_holds():
@@ -413,5 +422,5 @@ def test_a_drive_that_loses_its_supply_while_on_does_not_turn_when_it_returns(ma
     )
     assert any("no reply" in f for f in seen), seen
     assert w.asked is not None
-    stood, asked = w.p.cranks()[1], w.asked[1]
+    stood, asked = w.p.outputs()[1], w.asked[1]
     assert np.isclose(stood, asked, atol=np.radians(0.2)), (stood, asked)

@@ -1,6 +1,6 @@
 """The emulator as the pan-tilt gimbal (`--machine gimbal`): its own firmware build, two drive models on one bus, and the plant of an MJCF the
 caller names. The model here is a made-up two-hinge one (the gimbal's own lives in its repo), without friction and with
-ranges the moves pass: the emulator's joint settings (host/emu/gimbal.toml) and its endless axes are what let it enable and get there.
+ranges the moves pass: the emulator's joint settings (firmware/g474/machines/gimbal/sim.toml) and its endless axes are what let it enable and get there.
 """
 
 import math
@@ -14,7 +14,9 @@ import pytest
 
 from hwc.motor import fwcfg
 from host.base import machines
-from host.emu import board as B
+from hwc.motor.emu import board as B
+from hwc.motor.emu.emulator import build_board, machine_build
+from core import paths
 from host.emu.process import launch
 from hwc.motor import wire
 
@@ -43,7 +45,9 @@ class Rig:
     """The board, and a host that sends it frames at link time."""
 
     def __init__(self, mjcf, supply=True):
-        self.b = B.build(3, machine="gimbal", mjcf=mjcf)
+        self.b = build_board(
+            *machine_build(machines.header("gimbal").parent, (paths.FW_G474.parent / "common",)), mjcf, 3
+        )
         self.w, self.app = self.b.world, self.b.app
         if supply:
             B.switch_on(self.b)
@@ -87,7 +91,7 @@ class Rig:
 
     def at(self, q) -> np.ndarray:
         """How far each output stands from where the firmware's angle `q` is, deg."""
-        return np.degrees(self.w.p.cranks() - (np.asarray(q) - self.b.err))
+        return np.degrees(self.w.p.outputs() - (np.asarray(q) - self.b.err))
 
     def speed(self) -> np.ndarray:
         """Output deg/s."""
@@ -110,11 +114,11 @@ def test_a_silent_host_leaves_both_axes_standing_and_a_stream_that_comes_back_mo
     mid, goal = q0 + [0.3, -0.2], q0 + [0.6, -0.4]
     rig.stream(1.0, q0, mid)
     rig.run(1.0)  # silence
-    stood = rig.w.p.cranks()
+    stood = rig.w.p.outputs()
     assert rig.state() == ("on", "") and np.abs(rig.speed()).max() < 1.0, (rig.state(), rig.speed())
     assert np.abs(rig.at(mid)).max() < 1.0, rig.at(mid)
     rig.stream(1.0, mid, goal)  # no MOTION was asked for: the hold stands
-    assert np.degrees(np.abs(rig.w.p.cranks() - stood)).max() < 0.2
+    assert np.degrees(np.abs(rig.w.p.outputs() - stood)).max() < 0.2
 
 
 @pytest.mark.parametrize("leg", [0, 1])

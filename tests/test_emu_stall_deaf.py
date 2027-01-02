@@ -8,7 +8,8 @@ from types import SimpleNamespace
 import numpy as np
 
 from hwc.motor import wire
-from host.emu.emulator import USB_ONE_WAY, Emulator
+from host.emu.emulator import Emulator
+from hwc.motor.emu.emulator import USB_ONE_WAY
 from host.base.machines import STEWART
 
 

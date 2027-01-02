@@ -7,7 +7,7 @@ import pytest
 
 from host.served import sessionopen
 from host.calrun import rezero
-from host.emu.board import Board
+from hwc.motor.emu.board import Board
 from host.machine.machine import check_enable
 from host.session import machsel
 from tests.emufix import SCALE, powered, wait_booted

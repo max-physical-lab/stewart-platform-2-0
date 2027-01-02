@@ -6,10 +6,11 @@ from __future__ import annotations
 import ctypes as C
 import random
 
-from host.emu import lib
+from host.emu.corebuild import BUILD
+from hwc.motor.emu import lib
 from hwc.motor.emu.can import frame_bits
 
-L = lib.L
+L = lib.load(BUILD)
 L.fw_can_bits.restype, L.fw_can_bits.argtypes = C.c_uint, [C.c_uint16, C.c_uint8, C.c_char_p]
 
 

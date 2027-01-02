@@ -1,11 +1,12 @@
-"""The emulated G474's USB TX ring as the board's usb_cdc.c has it, frame by frame (firmware/g474/test/sim_app.c usb_write, set by
+"""The emulated G474's USB TX ring as the board's usb_cdc.c has it, frame by frame (hwc/motor/emu/c/sim_app.c usb_write, set by
 host/emu/emulator.py Emulator._ring): a STATUS (droppable) waits behind a busy endpoint, one at a time, a REPLY is taken while it fits and
 counted lost (up_lost) when it does not. Until 11-30 the emulator cut whole batches past the ring, REPLYs with the STATUS around them,
 and let STATUS queue: on a hub at scale 1 a third of the power commands "got no reply" and lost the link."""
 
 from hwc.motor import wire
-from host.emu.applib import AppC
-from host.emu.emulator import whole_frames
+from host.emu.corebuild import BUILD
+from hwc.motor.emu.app import AppC
+from hwc.motor.emu.emulator import whole_frames
 from hwc.motor.linkvocab import PowerCmd
 from host.base.machines import STEWART
 
@@ -19,7 +20,7 @@ def _kinds(app):
 def test_a_busy_endpoint_holds_one_status_and_takes_every_reply():
     """One STATUS waits behind a transfer in flight (it is a transfer late, not stale); the next is refused until the endpoint
     takes it. Until 12-04 every STATUS was refused while anything was in flight: the ESP's 1 kHz lines cost the host 9% of them."""
-    app = AppC(0.0)
+    app = AppC(BUILD, 0.0)
     app.run(0.05)
     app.up_bytes()
     app.set_busy(True)
@@ -37,7 +38,7 @@ def test_a_busy_endpoint_holds_one_status_and_takes_every_reply():
 
 
 def test_a_reply_the_ring_cannot_hold_is_the_firmwares_counted_loss():
-    app = AppC(0.0)
+    app = AppC(BUILD, 0.0)
     app.run(0.05)
     app.up_bytes()
     app.set_room(0)

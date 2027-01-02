@@ -211,12 +211,12 @@ MACHINE = {
     "firmware/g474/machines/stewart/machine.h": "\n",
     "firmware/g474/test/ut_reads.c": "\n",
     "firmware/g474/src/main.c": "\n",
-    "host/emu/lib.py": "\n",
+    "host/emu/corebuild.py": "\n",
     "tests/emufix.py": "\n",
     "tests/box.py": "from tests.emufix import *\n",
     "tests/test_opens.py": "from tests.emufix import *\n",
     "tests/test_opens_through_a_box.py": "from tests.box import *\n",
-    "tests/test_core.py": "from host.emu import lib\n",
+    "tests/test_core.py": "from host.emu import corebuild\n",
 }
 OPENS = ["test_opens.py", "test_opens_through_a_box.py"]
 

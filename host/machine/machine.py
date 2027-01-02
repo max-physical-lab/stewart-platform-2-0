@@ -28,8 +28,6 @@ from collections.abc import Callable, Sequence
 from typing import Protocol
 
 
-from hwc.motor.emu.drive import DRIVE_TICK
-
 from hwc.motor.clock import Clock
 from hwc.motor.eventlog import EventLog
 from host.base.machines import QOK_ALL, const
@@ -182,14 +180,3 @@ class AuxLink(Protocol):
     def _await_reply(self, seq: int) -> wire.Reply: ...
 
     def stats_snapshot(self) -> dict[str, int]: ...
-
-
-DRIFT = 0.005  # a drive's clock off by up to ±0.5 % (bench: +0.35 % on one, controller-g474.md §3)
-XTAL = 50e-6  # the G474's crystal: its F5 timer off 800 Hz by up to ±50 ppm (beats the host's)
-
-
-def machine_clocks(rng, n: int = 6) -> tuple[list, tuple]:
-    """A machine's clocks, drawn: each drive's (period, phase) (it serves frames off
-    its bus on its own tick, hwc/motor/emu/drive.py) and the G474's F5 timer's."""
-    drives = [(DRIVE_TICK * (1 + rng.uniform(-DRIFT, DRIFT)), rng.uniform(0, DRIVE_TICK)) for _ in range(n)]
-    return drives, (FW_TICK * (1 + rng.uniform(-XTAL, XTAL)), rng.uniform(0, FW_TICK))

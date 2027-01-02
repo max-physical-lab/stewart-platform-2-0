@@ -27,10 +27,6 @@
   "cc": 18,
   "stmts": 64
  },
- "host/emu/world.py::World.snap": {
-  "cc": 19,
-  "stmts": 0
- },
  "host/rules/planning.py::plan_move": {
   "cc": 20,
   "stmts": 0

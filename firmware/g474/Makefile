@@ -1,5 +1,5 @@
-# Host-side build of the G474 firmware core (core/*.c: plain C99, no HAL): the unit tests (build/<machine>/fwtest) and the
-# shared library the Python parity tests load (tests/test_g474c_*.py). The target firmware is built by PlatformIO
+# Host-side build of the G474 firmware core (core/*.c: plain C99, no HAL): the unit tests (build/<machine>/fwtest). The
+# simulation's shared library is hwc.motor.emu.lib's. The target firmware is built by PlatformIO
 # (platformio.ini). -D_DEFAULT_SOURCE: glibc hides M_PI under strict -std=c99 (macOS does not), so Linux builds need it. -ffp-contract=off: no fused multiply-add, so every double operation is the IEEE one the
 # Python model does (the parity tests compare bits).
 CC ?= cc
@@ -13,8 +13,6 @@ OBJ := $(CORE:core/%.c=$(B)/%.o)
 # (BP: the core built with -DHAL_PROF, the measurement hooks in, #939)
 OBJP := $(CORE:core/%.c=$(BP)/%.o)
 UT := $(wildcard test/ut_*.c)
-SIM := $(wildcard test/sim_*.c)
-SHLIB := $(if $(filter Darwin,$(shell uname -s)),dylib,so)
 
 # make compares modification times, so a source put back with its old time (cp -p, rsync -a, a backup copied over a mutation) looked up to date and
 # the stale binary ran: a mutation run kept its mutated build and printed its old result (2026-12-12). The stamp is named by the sources' content: any
@@ -25,7 +23,7 @@ $(STAMP): | $(B)
 	rm -f $(B)/stamp-*
 	touch $@
 
-all: $(B)/fwtest $(B)/libg474sim.$(SHLIB)
+all: $(B)/fwtest
 
 $(B)/%.o: core/%.c $(wildcard core/*.h) $(wildcard ../common/*.h) $(wildcard machines/*/*.h) $(STAMP) | $(B)
 	$(CC) $(FLAGS) -c $< -o $@
@@ -42,9 +40,6 @@ probe: $(BP)/fwprobe
 
 $(B)/fwtest: $(UT) test/ut.h $(wildcard test/*.h) src/hal_pwm.c src/hal_mpwr.c src/hal_halt.c machines/$(SP2_BUILD_MACHINE)/board.h $(OBJ) $(STAMP) | $(B)
 	$(CC) $(FLAGS) $(UT) $(OBJ) -lm -o $@
-
-$(B)/libg474sim.$(SHLIB): $(SIM) $(OBJ) $(wildcard test/*.h) $(STAMP) | $(B)
-	$(CC) $(FLAGS) -shared $(SIM) $(OBJ) -lm -o $@
 
 $(B):
 	mkdir -p $(B)

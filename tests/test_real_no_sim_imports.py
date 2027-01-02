@@ -16,18 +16,19 @@ SELECTED_BY = (
     "pyproject.toml",
 )  # any Python change can add a simulator import; the module list is read from pyproject.toml
 CONTRACT = "the real machine's modules do not import the simulator"
-# what loads the simulator: the libraries, and the emulator's modules that build and load its C core (host/emu/lib.py: a make and a
-# CDLL at import) or its plant. Their names in sys.modules after the real modules import are a violation.
+# what loads the simulator: the libraries, and the emulator's modules that build and load its C core (hwc/motor/emu/lib.py: a cc and a
+# CDLL) or its plant. Their names in sys.modules after the real modules import are a violation.
 SIMULATOR = (
     "mujoco",
     "coal",
-    "host.emu.lib",
+    "host.emu.corebuild",
+    "hwc.motor.emu.lib",
     "host.emu.applib",
     "host.emu.board",
     "host.emu.cmachine",
     "host.emu.emulator",
     "host.emu.plants",
-    "host.emu.world",
+    "hwc.motor.emu.world",
 )
 MODULES = next(
     c["source_modules"]
