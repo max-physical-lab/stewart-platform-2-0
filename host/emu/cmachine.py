@@ -42,11 +42,11 @@ from host.machine import motorsupply
 from host.machine.machine import BootReference, check_enable, machine_clocks
 
 from hw.ball import BENCH
-from hw.drive import REPLY_LATE
+from hwc.motor.emu.drive import REPLY_LATE
 from . import applib as A
 from . import board as B
 from .plants import MujocoPlant
-from .record import record
+from hwc.motor.emu.record import record
 from .world import World
 from hwc.motor.linkvocab import MPWR_ON
 
@@ -100,7 +100,7 @@ class CMachine:
         booted on (the fixture's boot) at the first call that needs the firmware; else a cold G474 until `configure`. `tim`: the
         G474's F5 timer (period s, phase s), default drawn with the drives' clocks (host/machine/machine.py machine_clocks). `usb`: a
         TARGET reaches the G474 over the PC's USB (hwc/motor/usb.py: its tick's jitter, the frame's latency; drawn from `seed`), else
-        on the host's own step. `keep`: the newest entries each of its records keeps (host/emu/record.py; None: every one)."""
+        on the host's own step. `keep`: the newest entries each of its records keeps (hwc/motor/emu/record.py; None: every one)."""
         rng = np.random.default_rng(seed)
         (clocks, drawn), abs0, self.log = machine_clocks(rng), rng.uniform(0, 2 * math.pi, 6), record(keep)
         tim = drawn if tim is None else tim

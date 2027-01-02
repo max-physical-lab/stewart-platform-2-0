@@ -17,12 +17,13 @@ from typing import Protocol
 import numpy as np
 
 from hw.ball import BENCH
-from hw.drive import Drive
+from hwc.motor.emu.drive import Drive
 from hw.params import HOLD_SOLIMP, HOLD_SOLREF
-from hw.servo import MACHINE_VDC, load, with_vdc
+from hw.supply import MACHINE_VDC
+from hwc.motor.emu.servo import load, with_vdc
 
-from .drivelink import DriveLink
-from .record import Record
+from hwc.motor.emu.drivelink import DriveLink
+from hwc.motor.emu.record import Record
 from host.base.machines import RATIO
 
 

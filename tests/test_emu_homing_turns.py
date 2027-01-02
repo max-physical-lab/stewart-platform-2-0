@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from host.emu.board import homing_turns, zero_error
-from host.emu.drivelink import Q, DriveLink, abs_qz
+from hwc.motor.emu.drivelink import Q, DriveLink, abs_qz
 from host.link.calmodel import TURN
 from host.base.machines import RATIO
 

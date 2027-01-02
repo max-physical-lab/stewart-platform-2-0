@@ -71,7 +71,7 @@
   "cc": 17,
   "stmts": 0
  },
- "hw/drive.py::Drive.step": {
+ "hwc/motor/emu/drive.py::Drive.step": {
   "cc": 24,
   "stmts": 0
  },

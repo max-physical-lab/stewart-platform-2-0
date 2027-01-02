@@ -1,4 +1,4 @@
-"""The host's motor-speed cap (hw/servo.py rpm_cap, Dynamics.rpm_max):
+"""The host's motor-speed cap (hwc/motor/emu/servo.py rpm_cap, Dynamics.rpm_max):
 K8's smooth ceiling at the bench's supply scaled to the machine's, within the
 F5 speed field the G474 sends (machine.h FW_F5_RPM), and its stall trip derived from it."""
 
@@ -7,11 +7,12 @@ import math
 import numpy as np
 import pytest
 
-from hw.motor_dq import kt_bench, torque
-from hw.servo import F5_RPM_MAX, K8_RPM, MACHINE_VDC, RPM, STALL_MARGIN, load, rpm_cap, smooth_rpm, stall_err, with_vdc
+from hwc.motor.emu.motor_dq import kt_bench, torque
+from hw.supply import MACHINE_VDC
+from hwc.motor.emu.servo import F5_RPM_MAX, K8_RPM, RPM, STALL_MARGIN, load, rpm_cap, smooth_rpm, stall_err, with_vdc
 from host.rules.dynamics import Dynamics
 from host.base.machines import const
-from hw.servo import RPM_MAX
+from hw.supply import RPM_MAX
 from host.rules.plan import budget
 
 
@@ -44,11 +45,11 @@ def test_the_stall_trip_is_derived_from_the_cap():
     p, _ = load()
     FW_TICK, STALL_ERR = const("TICK"), math.radians(const("STALL_ERR") / 100)
     lag = RPM_MAX * RPM * (1 / p["kp"] + FW_TICK / 2)
-    assert STALL_ERR == stall_err(p["kp"], FW_TICK) >= STALL_MARGIN * lag > STALL_ERR - np.radians(1)
+    assert STALL_ERR == stall_err(p["kp"], FW_TICK, RPM_MAX) >= STALL_MARGIN * lag > STALL_ERR - np.radians(1)
     assert np.degrees(STALL_ERR) == pytest.approx(129)  # 3 × 42.7°
 
 
 def test_the_firmwares_slew_is_the_motor_cap():
-    """hw/servo.py RPM_MAX owns the cap: the header's FW_RPM_MAX is a copy of it, pinned here (the core's slew
+    """hwc/motor/emu/servo.py RPM_MAX owns the cap: the header's FW_RPM_MAX is a copy of it, pinned here (the core's slew
     FW_SLEW(i) is that cap through each drive's gear)."""
     assert const("RPM_MAX") == RPM_MAX

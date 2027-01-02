@@ -1,9 +1,9 @@
 """The emulator reads the host's and the models' numbers, not copies: the gearbox ratio (host/emu/board.py) and the CAN bit rate's
-default (host/emu/applib.py bittime, read from hw/can.py at call time)."""
+default (host/emu/applib.py bittime, read from hwc/motor/emu/can.py at call time)."""
 
 import numpy as np
 
-from hw import can
+from hwc.motor.emu import can
 from host.emu import applib as A
 from host.emu import board
 

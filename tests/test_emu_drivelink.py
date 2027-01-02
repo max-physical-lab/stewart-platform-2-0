@@ -1,4 +1,4 @@
-"""The emulator's `turn` fault (host/emu/drivelink.py) is a relabel of a drive's count, nothing that moves the leg (#680): reads and F5
+"""The emulator's `turn` fault (hwc/motor/emu/drivelink.py) is a relabel of a drive's count, nothing that moves the leg (#680): reads and F5
 targets are in one count, as on the drive. A relabel put on an enabled drive is gone at its next 0x92; one put on a drive that is off stays
 past the 0x92s it gets while off (it stands for the G474 taking the wrong turn at boot) and is gone at the first one it gets enabled. And its
 `one_phase` counts enables, not F3 1 frames (#341). Fakes only."""
@@ -7,7 +7,7 @@ import math
 
 import pytest
 
-from host.emu.drivelink import Q, DriveLink
+from hwc.motor.emu.drivelink import Q, DriveLink
 
 MOTOR_TURN = 2 * math.pi  # one turn of the count, motor rad
 

@@ -1,4 +1,4 @@
-"""host/rules/streambudget.py catch_up: the drives' catch-up H(t) against six fitted servos (hw/servo.py), and the
+"""host/rules/streambudget.py catch_up: the drives' catch-up H(t) against six fitted servos (hwc/motor/emu/servo.py), and the
 overshoot of the normalized step response over the workspace (the peak the stream budget must room for)."""
 
 import numpy as np
@@ -6,7 +6,7 @@ import numpy as np
 from host.rules.dynamics import Dynamics
 from host.machine.machine import ACC
 from host.rules.streambudget import catch_up
-from hw.servo import Servo, load
+from hwc.motor.emu.servo import Servo, load
 
 
 def _jr(dyn: Dynamics, pose) -> np.ndarray:

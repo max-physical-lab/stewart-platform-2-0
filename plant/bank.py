@@ -1,4 +1,4 @@
-"""A plant's drives as arrays: hw/drive.py's model, stepped by numba
+"""A plant's drives as arrays: hwc/motor/emu/drive.py's model, stepped by numba
 (plant/kernel.py). Pure performance: the same frames, the same state
 changes in the same order, the same bits (tests/test_bank.py: step by step
 against the Python Drive, the reference). An F5 is data the kernel acts on;
@@ -18,7 +18,7 @@ import numpy as np
 
 from plant import kernel as K
 from plant.bankview import DriveView
-from hw.drive import RX_DEPTH, Drive
+from hwc.motor.emu.drive import RX_DEPTH, Drive
 from plant.kernel import (
     ABS0,
     BUSY,
@@ -61,7 +61,7 @@ class DriveBank:
         F[:, [OVER_SINCE, REENABLE_AT, PHASE_OFF]] = np.nan
         F[:, DEAF0], F[:, DEAF1], F[:, BUSY] = math.inf, -math.inf, -math.inf
         F[:, S_V] = F[:, S_SLEW] = math.inf  # Servo(p, 0, 0): target, r, rd 0
-        for i, c in enumerate(clocks):  # the delays a Drive derives, from a Drive (hw/drive.py owns them)
+        for i, c in enumerate(clocks):  # the delays a Drive derives, from a Drive (hwc/motor/emu/drive.py owns them)
             ref = Drive(p, td[i], float(abs0[i]), c)
             F[i, STALL_LAG] = ref.stall_lag  # 0x9D's lag past its window, where modeled
             if c:

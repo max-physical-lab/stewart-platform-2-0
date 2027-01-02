@@ -7,7 +7,7 @@
 #define MACHINE_H
 
 #define FW_N 6  /* drives (legs) */
-#define FW_NB 2      /* CAN buses: legs {0,1,2} {3,4,5} (hw/can.py BUSES) */
+#define FW_NB 2      /* CAN buses: legs {0,1,2} {3,4,5} (hwc/motor/emu/can.py BUSES) */
 #define FW_PER_BUS 3 /* drives on a bus (drive ids 1-3 on bus 0, 4-6 on bus 1: fw_config.c) */
 /* the LOG! text: six legs with ten-digit counters and the longest boot notes (about 3.9 KB), then the console history in what is left */
 #define FW_DIAG_TEXT_N 4736
@@ -49,7 +49,7 @@
 /* the check stroke of an Enable (fw_prove.c, #341): 2.7 mm of height at home. The limit is over what a
  * sound drive lags: at most 0.22 deg in 990 000 reads of the real machine's link logs (12-13 to 12-25,
  * target at 0.5 to 4.5 deg/s, legs loaded and not). The stroke is so long and so slow that the model of
- * a drive with one phase only (hw/drive.py phase_off, the law that fits the hangs seen; no current was
+ * a drive with one phase only (hwc/motor/emu/drive.py phase_off, the law that fits the hangs seen; no current was
  * measured) gets over the limit in all but 0.007 % of the cases tried (every place it can stand at,
  * friction 0.03 to 0.5 N.m and load to 0.6 N.m at the crank); of the strokes tried, 0.9 deg misses 8
  * times as many and 2 s gains little (1.0 deg / 2.0 s: none) */
@@ -84,7 +84,7 @@
 #define FW_Q_LO_EVEN (-2.36990)  /* legs 0 2 4: [-135.785, 115.138] deg */
 #define FW_Q_HI_EVEN (2.00954)
 /* the gearbox's ratio N and the motor-speed cap: the core's copies of rig JSON gearbox.ratio and
- * hw/servo.py RPM_MAX (tests/test_fw_pins.py, tests/test_rpm_cap.py pin them) */
+ * hwc/motor/emu/servo.py RPM_MAX (tests/test_fw_pins.py, tests/test_rpm_cap.py pin them) */
 #define FW_RATIO 16.0
 #define FW_RPM_MAX 2500.0
 /* crank acceleration ceiling (host/safety/accel.py A_LIM, pinned by tests/test_fw_pins.py): the

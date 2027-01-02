@@ -49,7 +49,8 @@ from host.rules.planning import (
 from host.safety.accel import V_BALANCE
 from hw.params import drive
 from plant.plant import ASSETS
-from hw.servo import F5_RPM_MAX, MACHINE_VDC, RPM, load, rpm_cap, with_vdc
+from hw.supply import MACHINE_VDC
+from hwc.motor.emu.servo import F5_RPM_MAX, RPM, load, rpm_cap, with_vdc
 
 CLOSE_M = 1e-9  # loop closure, m and rad (the floor is ~1e-12: the MJCF's 12 digits vs rig JSON)
 ITERS = 20  # Gauss–Newton steps from one start
@@ -95,7 +96,7 @@ def _bodies_only(spec: mujoco.MjSpec) -> None:
 
 class Dynamics:
     def __init__(self, rig: dict, xml: Path = ASSETS / "stewart.xml", rpm_max: float | None = None):
-        """rpm_max: the host's motor-speed cap (RPM; default hw/servo.py rpm_cap
+        """rpm_max: the host's motor-speed cap (RPM; default hwc/motor/emu/servo.py rpm_cap
         at the machine's supply), what its plans keep every motor under (host/rules/plan.py)."""
         spec = mujoco.MjSpec.from_file(str(xml))
         servo, fixed = load()

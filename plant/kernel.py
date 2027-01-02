@@ -1,7 +1,7 @@
-"""The drives' step in numba: hw/drive.py Drive STEP and hw/servo.py
+"""The drives' step in numba: hwc/motor/emu/drive.py Drive STEP and hwc/motor/emu/servo.py
 Servo STEP for all of a plant's drives at once, over plant/bank.py's arrays.
 
-Reference: the Python model (hw/drive.py Drive, hw/servo.py Servo and ceiling). This module is its compiled mirror, and the two stay
+Reference: the Python model (hwc/motor/emu/drive.py Drive, hwc/motor/emu/servo.py Servo and ceiling). This module is its compiled mirror, and the two stay
 separate on purpose: the reference is object- and dict-shaped, this one is array-shaped, and a shared function would run the reference
 through the very code it checks. A change to either is a change to both; tests/test_bank.py must stay green.
 
@@ -32,7 +32,7 @@ import numpy as np
 
 from source.jitcache import fresh
 
-from hw.drive import AT_REST, AT_TARGET, PHASE_PAIRS, RX_DEPTH
+from hwc.motor.emu.drive import AT_REST, AT_TARGET, PHASE_PAIRS, RX_DEPTH
 
 fresh(__file__)  # drive's constants are compiled in: keyed to them too (source/jitcache.py)
 
@@ -73,7 +73,7 @@ NF = 30
 # I columns
 CLOCKED, ENABLED, TRIPPED, STOPPED, BRAKING, N, DROPPED, REFUSED, PENDING, RX_HEAD, RX_LEN, Q_LEN = range(12)
 NI = 12
-# servo params (P): the fitted ones, then the dq ceiling's tables (hw/servo.py with_vdc;
+# servo params (P): the fitted ones, then the dq ceiling's tables (hwc/motor/emu/servo.py with_vdc;
 # DW 0: none): accelerating P[NP:NP+NDQ], braking P[NP+NDQ:NP+2·NDQ]
 KP, FF, KV, AMAX, PACC, PBRK, DT, DW, NDQ = range(9)
 NP = 9
@@ -100,7 +100,7 @@ def _clip(x, lim):
 
 
 def pack(p: dict) -> np.ndarray:
-    """P of a servo's params (hw/servo.py): its fitted values, its dq tables if any."""
+    """P of a servo's params (hwc/motor/emu/servo.py): its fitted values, its dq tables if any."""
     head = [p[k] for k in SERVO_KEYS]
     if "dq" not in p:
         return np.array(head + [0.0, 0.0], float)
@@ -112,7 +112,7 @@ def pack(p: dict) -> np.ndarray:
 
 @numba.njit(inline="always")
 def ceiling(P, a, omega):
-    """hw/servo.py ceiling, the same operations."""
+    """hwc/motor/emu/servo.py ceiling, the same operations."""
     w = abs(omega)
     if P[DW] > 0:
         n = int(P[NDQ])
@@ -200,7 +200,7 @@ def _f5_act(F, I, i, x, v, slew):
 
 
 @numba.njit(inline="always")
-def _by_phase(a, theta, off):  # hw/drive.py by_phase
+def _by_phase(a, theta, off):  # hwc/motor/emu/drive.py by_phase
     if math.isnan(off):
         return a
     s = math.sin(PHASE_PAIRS * (theta - off))

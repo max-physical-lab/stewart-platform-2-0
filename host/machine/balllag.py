@@ -11,7 +11,7 @@ from pathlib import Path
 from core import paths
 from hwc.motor.rate import HOST_HZ
 from hw.ball import BALLS
-from hw.servo import load
+from hwc.motor.emu.servo import load
 from source import assetsfresh
 
 OUT = paths.ASSETS / "ball_lag.json"
