@@ -143,7 +143,7 @@ main() {
     exit 1
   }
   rm -f "$node_log"
-  # the venvs and node_modules no run has used for 2 days (#349); their removal is not the job's result, nor waited for
+  # the venvs and node_modules past the two most recently used (#349); their removal is not the job's result, nor waited for
   ssh_ "$target" "cd $run && sh tools/felix-venv.sh gc \$HOME/.cache/sp2-venv; sh tools/felix-venv.sh gc \$HOME/.cache/sp2-node" >/dev/null 2>&1 9>&- &
   step_ node
   # the job runs in the keyed venv, with no sync of its own (the stamp says it matches this uv.lock)

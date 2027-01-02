@@ -13,7 +13,7 @@ the model is compiled into a directory of this process alone and not shared.
 A set (<name>.mjb, .json) is written by the compiling process through temporary files and renames, the json last: a set
 without its json, or one that does not load, is compiled again. SP2_MJB_CACHE moves the cache (default: core/storage.py cache_dir, the scratch drive while it is there, else ~/.cache/sp2-mjb). A set is
 ~49 MB and every change to the building code's closure names new ones, so each
-compile drops the sets not loaded for GC_DAYS, then the least recently loaded ones past CAP_BYTES (`python -m plant.mjb gc [days]` by hand)."""
+compile drops the least recently loaded ones past CAP_BYTES (`python -m plant.mjb gc` by hand)."""
 
 from __future__ import annotations
 
@@ -39,12 +39,9 @@ from plant.mjlib import load_binary
 from source.closure import ROOT
 from source.jitcache import key as source_key
 
-GC_DAYS = 2.0  # a set not loaded for this long is dropped at the next compile: a set is named by a code state, like a lane's venv (tools/felix-venv.sh gc,
-# 2 days). Measured on felix, 12-06 to 12-11: ~26 new sets (7.4 GB) a day; the first value, 30 days, never dropped one and the cache reached 37 GB (#516)
 CAP_BYTES = (
-    10 * 10**9
-)  # age alone does not bound a busy day: 111 sets (37 GB, ~290 MB each before #790) on felix left it 14 GB free (#703). on oscar,
-# 12-13, 22 sets were loaded within the last hour and 36 within the last three, so the code states being worked on stay
+    10**9
+)  # by size alone, ~20 sets: a set is named by a code state and those change by the hour, so any age in days holds a day's worth (6.8 GB on felix)
 COMPILE_S = 900  # s: the longest a compile may take (~70 s measured on oscar, 12-06)
 _ASSETS: dict[tuple, str] = {}  # (xml, the files' stats) -> their content's digest: once a process and file version
 _PRIVATE: list[str] = []
@@ -121,7 +118,7 @@ def compiled(inputs: dict) -> Compiled:
             _drop(out)
         _build(inputs, out, n)
     if n is not None:
-        gc(GC_DAYS)
+        gc()
     return _load(out)  # (a fresh set that does not load raises here: no compile loop)
 
 
@@ -158,18 +155,18 @@ def _build(inputs: dict, out: Path, n: str | None) -> None:
         )
 
 
-def gc(days: float = GC_DAYS, cap: int = CAP_BYTES) -> int:
-    """Drop the models not loaded for `days`, then the least recently loaded ones until the sets hold at most `cap` bytes (the last loaded stays
-    whatever its size), and what a killed compile left (a binary without its json, a temporary) a day old; -> how many sets. The lock files stay
-    (empty; removing one another process holds would split the lock)."""
+def gc(cap: int = CAP_BYTES) -> int:
+    """Drop the least recently loaded models until the sets hold at most `cap` bytes (the last loaded stays whatever its size), and what a killed
+    compile left (a binary without its json, a temporary) a day old; -> how many sets. The lock files stay (empty; removing one another process
+    holds would split the lock)."""
     gone, held, now = 0, 0, time.time()
     d = cache_dir()
     sets = sorted(
         ((used, meta.with_suffix("")) for meta in d.glob("*.json") if (used := _mtime(meta)) is not None), reverse=True
     )
-    for i, (used, base) in enumerate(sets):
+    for i, (_, base) in enumerate(sets):
         held += sum(_bytes(Path(str(base) + suffix)) for suffix in _SUFFIXES)
-        if used < now - days * 86400 or (i > 0 and held > cap):
+        if i > 0 and held > cap:
             _drop(base)
             gone += 1
     for f in [*d.glob("*.tmp"), *d.glob("*.mjb")]:
@@ -198,4 +195,4 @@ def _bytes(f: Path) -> int:
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["gc"]:
-        print(f"plant/mjb.py: {gc(float(sys.argv[2]) if len(sys.argv) > 2 else GC_DAYS)} models dropped")
+        print(f"plant/mjb.py: {gc()} models dropped")
