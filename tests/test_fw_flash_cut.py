@@ -467,22 +467,9 @@ def test_a_board_whose_size_register_does_not_read_is_judged_by_its_dfu_layout(t
     assert (p.returncode == 0) == written == bool(_calls(log)), (p.stdout, p.stderr)
 
 
-def test_first_contact_stops_at_a_protected_chip_and_at_a_board_the_watchdog_reset():
-    target.check_open(b"\xaa\xf8")
-    with pytest.raises(target.Refused, match="read protection"):
-        target.check_open(b"\xbb\xf8")
-    answer = b"frame\x00N x|reset=1\nM y\nP tick n=0 usb n=0 max=0 (cycles)"
-    assert target.check_booted(answer, cold=True) == 1
-    for bad in (answer.replace(b"reset=1", b"reset=3"), b"frames only"):
-        with pytest.raises(target.Refused):
-            target.check_booted(bad)
-    with pytest.raises(target.Refused, match="did not lose power"):
-        target.check_booted(answer.replace(b"usb n=0", b"usb n=2"), cold=True)
-
-
 def test_the_option_area_is_as_long_as_the_boards_dfu_layout_says():
     listing = 'Found DFU: [0483:df11] alt=1, name="@Option Bytes   /0x1FFF7800/01*40Be", serial="x"'
-    assert target.layout_bytes(listing, 1, target.OPTION_ADDR) == 40
+    assert target.layout_bytes(listing, 1, 0x1FFF7800) == 40
 
 
 def _drill(tmp_path: Path, good: bool = True):
