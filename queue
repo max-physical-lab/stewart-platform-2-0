@@ -1,3 +1,4 @@
+minipc-env cmd probe/minipc-env minipc-env bash probe/x.sh
 foldx3 cmd cloud/foldbase foldx3 git clone -q --depth 1 -b fold-e2e https://github.com/max-physical-lab/pan-tilt-gimbal /tmp/ptg && cd /tmp/ptg && unset VIRTUAL_ENV UV_PROJECT_ENVIRONMENT && uv sync -q && sh tools/core-link.sh && uv run python -m pytest -q -s -p no:cacheprovider tests/motor/test_emu_gimbal_rt.py -k 'folded and (900 or 1350.0-1)' > $OUT/pytest.txt 2>&1; rc=$?; grep -E 'FOLD|passed|failed|^E ' $OUT/pytest.txt; exit $rc
 hs-fix cmd hold-resume-test hs-fix uv run --frozen pytest -q tests/test_g474c_admit.py
 hs-p cmd bisect/hs-p hs-p uv run --frozen pytest -q tests/test_g474c_admit.py::test_a_host_stall_of_400_ms_mid_move_is_a_hold_that_the_stream_coming_back_does_not_end
