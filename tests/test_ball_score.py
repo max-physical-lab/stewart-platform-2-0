@@ -143,3 +143,86 @@ def test_the_balls_distance_does_not_share_the_plates_name():
         "a record kept before the rename"
     )
     assert ballscore.kept_ball(None) is None
+
+
+def test_the_worst_ball_distance_says_when_it_was():
+    s = ballscore.ball_score([(0.0, 0, 0), (0.05, 3, 4), (0.1, 0, 0)], 0.1, 20.0)
+    assert s["ball_mm"]["at_s"] == 0.05
+
+
+def _steps(x, t, marks=((0.0, 0.0), (1.0, 40.0))):
+    """step_score of a ball on the x axis: `x(t)` mm, told `marks` [(t, x)]."""
+    return ballscore.step_score(t, np.stack([x, np.zeros_like(x)], 1), [(w, to, 0.0) for w, to in marks])
+
+
+STEP_T = np.arange(0.0, 4.0, 0.05)
+
+
+def _arrives(to=40.0):
+    """At rest at the centre, told `to` mm at 1 s, there at 1.5 s."""
+    return np.where(STEP_T < 1.0, 0.0, np.clip((STEP_T - 1.0) / 0.5, 0.0, 1.0) * to)
+
+
+def test_the_step_score_reads_each_target_change():
+    x = _arrives()
+    x[(STEP_T > 1.55) & (STEP_T < 1.7)] = 44.0
+    s = _steps(x, STEP_T)
+    assert s["n"] == 1 and s["settled"] == 1, s
+    e = s["each"][0]
+    assert (
+        e["d_mm"] == 40.0 and 0.3 <= e["reach_s"] <= 0.55 and e["settle_s"] == e["reach_s"] and e["overshoot_mm"] == 4.0
+    ), e
+    assert e["exits"] == 0 and e["final_mm"] == 0.0 and s["tol_mm"] == ballscore.STEP_TOL_MM
+
+
+def test_a_ball_that_leaves_the_band_and_returns_counts_one_exit_and_settles_after_it():
+    x = _arrives()
+    x[(STEP_T > 1.975) & (STEP_T < 2.475)] = 60.0  # ten samples 20 mm past the point: one exit, not ten
+    e = _steps(x, STEP_T)["each"][0]
+    assert e["exits"] == 1 and e["reach_s"] < 0.55 and e["settle_s"] == 1.5, e  # (back in at 2.5 s, told at 1 s)
+
+
+def test_a_step_that_ends_outside_the_band_has_no_settle_time():
+    x = _arrives()
+    x[STEP_T > 3.0] = 60.0
+    s = _steps(x, STEP_T)
+    e = s["each"][0]
+    assert (
+        e["settle_s"] is None
+        and e["reach_s"] is not None
+        and e["exits"] == 1
+        and s["settled"] == 0
+        and s["settle_s"] is None
+    ), s
+
+
+def test_a_step_is_a_change_of_at_least_step_min_mm():
+    assert _steps(_arrives(20.0), STEP_T, ((0.0, 0.0), (1.0, 20.0)))["n"] == 1  # (20 mm is a step)
+    none = _steps(_arrives(10.0), STEP_T, ((0.0, 0.0), (1.0, 10.0)))  # (10 mm is the law's own noise)
+    assert (
+        none["n"] == 0
+        and none["each"] == []
+        and none["settled"] == 0
+        and none["settle_s"] is None
+        and none["overshoot_mm"] is None
+    ), none
+
+
+def test_the_rail_counts_the_balls_that_came_to_it_after_they_were_inside():
+    def rail(r):
+        return ballscore.rail_score(np.arange(len(r)) * 0.1, np.outer(r, [0.6, -0.8]))
+
+    never = {"contacts": 0, "secs": 0.0, "first_s": None}
+    assert rail([124, 125, 124, 60, 5]) == never  # (it started there)
+    assert rail([5, 119, 5, 119.9]) == never
+    assert rail([5, 232, 6, 5]) == never  # (a detector's jump)
+    # (one: it came off at 114)
+    assert rail([5, 121, 124, 119, 121, 114, 60]) == {"contacts": 1, "secs": 0.2, "first_s": 0.1}
+    # (over the edge of a plate without a rail)
+    assert rail([5, 121, 124, 60, 5, 130, 150, 200]) == {"contacts": 2, "secs": 0.1, "first_s": 0.1}
+    assert rail([]) == never
+    assert ballscore.rail_totals([rail([5, 121, 121, 60, 125, 125]), rail([5, 5])]) == {
+        "runs": 1,
+        "contacts": 2,
+        "secs": 0.0,
+    }

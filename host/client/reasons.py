@@ -1,7 +1,5 @@
 """Why a motion did not arrive: a Move's from the hub's job record, a stream's from what the frames and its score show (host/client/api.py)."""
 
-import re
-
 from hwc.serve.refused import Refused
 
 
@@ -33,12 +31,6 @@ def move_why(record: dict, mm: float, deg: float) -> str | None:
     if record["outcome"] == "stale":
         return "the encoders' reads were too old: where the plate stopped is not known"
     return f"the plate stopped {mm:.2f} mm, {deg:.2f} deg from the target"
-
-
-def saved_as(refusal: str) -> str | None:
-    """The name a refused `routines save` says this compiled routine is already under (hwc.serve.routines.store), else None."""
-    m = re.search(r"already saved as '([^']+)'", refusal)
-    return None if m is None else m.group(1)
 
 
 def counts_line(score: dict) -> str | None:
