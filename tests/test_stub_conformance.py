@@ -84,7 +84,7 @@ def surface_of(path: str, name: str) -> set[str]:
 def _shared_def(name: str) -> ast.ClassDef:
     """The hwc base of a product class (hwc.serve.machine), whose names it has, read from that source the same way."""
     base = SHARED[name]
-    return class_def(inspect.getsourcefile(base), base.__name__)
+    return class_def(str(inspect.getsourcefile(base)), base.__name__)
 
 
 def _init_stores(cls: ast.ClassDef) -> set[str]:

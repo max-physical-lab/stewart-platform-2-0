@@ -8,6 +8,7 @@ from host.session.holding import HOLDS as holding
 from hwc.serve.control import lease as leases
 from hwc.serve.control import bench as benchctl
 from hwc.serve.control import admission
+from hwc.serve.inbox import Inbox
 import contextlib
 import threading
 import time
@@ -79,7 +80,7 @@ def make_live(monkeypatch, build_hook):
     said: list = []
     live: Any = double_live(said.append, body={"_guarded": lambda self, fn, name: fn})
     live.policy = verbs.policy_for("real")
-    live.inbox = reallive.Inbox(live.policy)
+    live.inbox = Inbox(live.policy)
     live.session, live.lease = _session(), LeaseStub(holder=1, clock=lambda: 0.0, last=0.0)
     live.crank, live.planning = None, None
     live.started_by, live.recs.recording, live.wall = (

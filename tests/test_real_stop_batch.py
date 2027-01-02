@@ -17,6 +17,7 @@ from host.base.linkvocab import REPLY_TIMEOUT
 from host.served import reallive
 from host.session import powerverb
 from hwc.serve.control.stops import StopQueue
+from hwc.serve.inbox import Inbox
 from tests.livestub import LeaseStub
 
 HANG_GUARD_S = (
@@ -50,13 +51,13 @@ def _live(monkeypatch, refuse: dict | None = None, silent: float = 0.0, gate: th
     monkeypatch.setattr(
         reallive.realcmd,
         "refused",
-        lambda msg, why, page: {"type": "refused", "to": page, "re": msg["type"], "message": why},
+        lambda msg, why, page, code=None: {"type": "refused", "to": page, "re": msg["type"], "message": why},
     )
     live: Any = double_live(
         said.append, body={"_guarded": lambda self, fn, name: fn}
     )  # (the constructor's own queue, Stop counts and events)
     live.policy = verbs.policy_for("real")
-    live.inbox = reallive.Inbox(live.policy)
+    live.inbox = Inbox(live.policy)
     live.lease = LeaseStub(holder=None, clock=lambda: 0.0, last=0.0)
     live.crank = None
     return live, ran, said
@@ -337,7 +338,7 @@ def test_a_stop_does_not_wait_behind_a_motor_off_that_is_writing_the_last_pose(m
         session=session,
     )
     live.policy = verbs.policy_for("real")
-    live.inbox = reallive.Inbox(live.policy)
+    live.inbox = Inbox(live.policy)
     live.lease = LeaseStub(holder=None, clock=lambda: 0.0, last=0.0)
     live.crank = None
     monkeypatch.setattr(reallive.realcmd, "admit", lambda live, msg, page: True)
