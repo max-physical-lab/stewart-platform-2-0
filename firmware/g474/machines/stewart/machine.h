@@ -68,6 +68,7 @@
 #define FW_SILENCE_MS 300 /* 0x98 heartbeat ms (off too it hung as often: bench arm nosup 4/208) */
 #define FW_WORKMODE 5   /* 0x82: SR_vFOC (servo42d/04, 08) */
 #define FW_PID_WRITE 1
+#define FW_AUTO35_OFF 0                          /* no host ever had a drive send 0x35 by itself */
 #define FW_SUBDIV 0                              /* 0x84 and 0x9B are not written */
 #define FW_CURRENT_MA_CAP FW_CURRENT_MA_MAX      /* what a CONFIG may name */
 #define FW_ENDLESS 0 /* a crank has an end: the wire carries the angle as it is */

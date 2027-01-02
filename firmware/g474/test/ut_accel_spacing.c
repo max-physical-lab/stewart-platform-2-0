@@ -156,6 +156,15 @@ static stream joint(double a_g) {
     return st;
 }
 
+/* at rest, then one frame `gap` s later moving at `v_deg`: taken or faulted */
+static bool after_a_gap(double gap, double v_deg) {
+    on();
+    double q[FW_N] = {0}, tag = 100.0;
+    for (int k = 0; k < 4; k++, tag += 0.01) CHECK(fw_usb(&w.f, w.now + 0.01 * k, q, tag, true));
+    q[0] = v_deg / DEG * gap;
+    return fw_usb(&w.f, w.now + 0.03 + gap, q, tag - 0.01 + gap, true) && w.f.state == FW_ON;
+}
+
 void ut_accel_spacing(void) {
     stream st;
     double T = T_NOM;
@@ -253,6 +262,12 @@ void ut_accel_spacing(void) {
     }
     st = joint(4500.0);
     faults(&st);
+
+    /* a gap earns no more than FW_ACCEL_DT_MAX: 100 deg/s of change at 5000 deg/s^2, not the 275 of a 100 ms gap; one lost frame at
+     * 100 Hz (20 ms) still fits */
+    CHECK(after_a_gap(0.02, 70.0));
+    CHECK(after_a_gap(0.1, 90.0));
+    CHECK(!after_a_gap(0.1, 150.0));
 }
 #else
 UT_NOT_RUN(ut_accel_spacing, "six legs (the Stewart's numbers)")

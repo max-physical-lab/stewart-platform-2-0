@@ -26,7 +26,7 @@
 #include "fw_core.h"
 #include "fw_log.h"
 
-enum { B_ENQ, B_VER, B_ACK, B_MODE, B_CUR, B_SUB, B_HOLD, B_PID0, B_PID1, B_REACH, B_STALLQ, B_STALL, B_SILENCE, B_SYNC, B_AUTO, B_ORIGIN, B_ADOPT };
+enum { B_ENQ, B_VER, B_ACK, B_MODE, B_CUR, B_SUB, B_HOLD, B_PID0, B_PID1, B_REACH, B_STALLQ, B_STALL, B_SILENCE, B_SYNC, B_AUTO, B_AUTO35, B_ORIGIN, B_ADOPT };
 static const uint8_t FULL[] = {B_ENQ, B_VER, B_ACK, B_MODE, B_CUR,
 #if FW_SUBDIV
     B_SUB, B_HOLD,
@@ -34,7 +34,11 @@ static const uint8_t FULL[] = {B_ENQ, B_VER, B_ACK, B_MODE, B_CUR,
 #if FW_PID_WRITE
     B_PID0, B_PID1,
 #endif
-    B_REACH, B_STALLQ, B_STALL, B_SILENCE, B_SYNC, B_AUTO, B_ORIGIN};
+    B_REACH, B_STALLQ, B_STALL, B_SILENCE, B_SYNC, B_AUTO,
+#if FW_AUTO35_OFF
+    B_AUTO35,
+#endif
+    B_ORIGIN};
 static const uint8_t ADOPT[] = {B_ENQ, B_SILENCE, B_ADOPT}; /* (index 0 is shared with FULL: the 0x3A decides) */
 
 /* a setting read back with 0x00 code [sub] and written if it differs; ne = the bytes it ends with */
@@ -54,6 +58,9 @@ static const cfgstep CFG[] = {
     [B_REACH] = {0x95, -1, 3, {1, 0, 200}, 4, {0x95, 1, 0, 200}},
     [B_SYNC] = {0x4A, -1, 1, {0}, 2, {0x4A, 0}},
     [B_AUTO] = {0x01, -1, 0, {0}, 4, {0x01, 0x31, 0, 0}}, /* written blind: 0x31 auto-report off */
+#if FW_AUTO35_OFF
+    [B_AUTO35] = {0x01, -1, 0, {0}, 4, {0x01, 0x35, 0, 0}},
+#endif
 };
 
 /* the step's setting for leg i: B_CUR carries that leg's working current (the host's CONFIG: host/cal/calib.py current_ma) */
@@ -85,6 +92,21 @@ static int step_index(const fw_t *f, int i, int step) { /* where `step` sits in 
     return 0;
 }
 
+/* a setting's step: read back, or written */
+static void boot_setting(fw_t *f, int i, int s) {
+    cfgstep tmp;
+    const cfgstep *c = cfg_of(f, i, s, &tmp);
+    uint8_t id = f->addr[i];
+    fw_frame fr;
+    if (s == B_AUTO || s == B_AUTO35 || f->leg[i].boot_wr) {
+        can42d_make(&fr, id, c->wr, c->nw);
+        fw_request_frame(f, i, RQ_CFGW, &fr, c->wr[0], 0);
+    } else {
+        can42d_cfg_read(&fr, id, c->code, c->sub);
+        fw_request_frame(f, i, RQ_CFG, &fr, c->code, 0);
+    }
+}
+
 static void boot_step(fw_t *f, int i) {
     fw_leg *l = &f->leg[i];
     int s = step_of(f, i);
@@ -106,17 +128,7 @@ static void boot_step(fw_t *f, int i) {
     } else if (s == B_VER) {
         can42d_cmd(&fr, id, 0x40);
         fw_request_frame(f, i, RQ_CFG, &fr, 0x40, 6); /* (the real drive: 40 12 01 00 09 + crc) */
-    } else {
-        cfgstep tmp;
-        const cfgstep *c = cfg_of(f, i, s, &tmp);
-        if (s == B_AUTO || l->boot_wr) {
-            can42d_make(&fr, id, c->wr, c->nw);
-            fw_request_frame(f, i, RQ_CFGW, &fr, c->wr[0], 0);
-        } else {
-            can42d_cfg_read(&fr, id, c->code, c->sub);
-            fw_request_frame(f, i, RQ_CFG, &fr, c->code, 0);
-        }
-    }
+    } else boot_setting(f, i, s);
 }
 
 static void adopt(fw_t *f, int i);
@@ -504,7 +516,7 @@ void fw_boot_done(fw_t *f, int i, int kind, const fw_reply *r, double tr) {
     } else if (kind == RQ_CFGW && s >= 0) {
         l->boot_wr = false;
         /* 2: 0x83 saved nowhere; 0x01 (auto-report) answers [01, code, status] */
-        if (s == B_AUTO ? (r->dlc >= 4 && r->body[1] == 1) : (r->val == 1 || r->val == 2)) {
+        if (s == B_AUTO || s == B_AUTO35 ? (r->dlc >= 4 && r->body[1] == 1) : (r->val == 1 || r->val == 2)) {
             next_step(f, i, 1);
         } else {
             char m[96];
