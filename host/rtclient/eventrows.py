@@ -1,5 +1,5 @@
-"""The link log's rows for what sp2-daemon tells that changes nothing in the machine: its events that are only recorded (board state, tube exit,
-gyro, the raw log, the watch thread) and the telemetry's whole-turn relabels."""
+"""The link log's rows for what sp2-daemon tells that changes nothing in the machine: its events that are only recorded (board state, the raw
+log, the watch thread) and the telemetry's whole-turn relabels. The host's thermal level and stall picture come from the caller."""
 
 from __future__ import annotations
 
@@ -7,11 +7,9 @@ import time
 from collections.abc import Callable
 from typing import Any
 
-from core import cpuuse
-from host.base import stallctx
 from host.base.eventlog import EventLog
 
-from .protocol import GYRO_STATES, Telemetry
+from .protocol import Telemetry
 
 FAULT_TEXT_ROWS = 16  # fault_text rows per state: a fault text the G474 keeps rewriting is not a flood
 
@@ -22,7 +20,14 @@ def measured[T](value: object, kind: Callable[[Any], T]) -> T | None:
 
 
 class EventRows:
-    def __init__(self, log: EventLog) -> None:
+    def __init__(
+        self,
+        log: EventLog,
+        thermal: Callable[[], int | None],
+        snapshot: Callable[[Callable[..., object]], Any],
+    ) -> None:
+        """`thermal` reads the host's thermal pressure level; `snapshot(report)` builds the taker of the stall picture
+        (host/base/stallctx.py Snapshot), which reports to this log."""
         self.log = log
         # the last frame's per-leg relabel counts and reads, for the turn_jump line
         self._relabels_seen: tuple[tuple[int, ...], tuple[float, ...]] | None = None
@@ -32,9 +37,9 @@ class EventRows:
         # the fault text the last `board_state` event carried, and the fault_text rows the current state has written
         self._fault_text_seen: str | None = None
         self._fault_text_rows = 0
-        self._thermal = cpuuse.thermal()  # read as each daemon stall arrives: the level then
+        self._thermal = thermal  # read as each daemon stall arrives: the level then
         # a held silence of the link reader asks for the machine's picture here (`thread_hold`), as StallWatch asks its snapshot (#1272)
-        self._snapshot = stallctx.Snapshot(self._stall_context)
+        self._snapshot = snapshot(self._stall_context)
 
     def relabels(self, snap: Telemetry) -> None:
         """A leg whose relabel count moved since the last frame is logged `turn_jump`: its read now, and the read the last frame carried (`was`: up to one telemetry period before the relabel, the read the last frame carried)."""
@@ -66,33 +71,6 @@ class EventRows:
             self._fault_text_rows += 1
             self.log.add("fault_text", state=state, fault=fault)
         self._fault_text_seen = fault
-
-    def tube_exit(self, ev: dict[str, Any]) -> None:
-        """The daemon's pose filter left the tube of certified stream targets (sp2-core `Tube::observe`, #1539): the stream the host certified
-        was not followed within the certificate's error ball (space/error.py `ERR`). One row per excursion, with the pose it stood at and its
-        distance (mm, the ball metric) from the chain; the frame's `tube_exits` counts every tick outside."""
-        self.log.add(
-            "rt_tube_exit",
-            pose=[float(v) for v in ev.get("pose") or []],
-            dist_mm=float(ev.get("dist_mm", float("nan"))),
-        )
-
-    def gyro_blind(self, ev: dict[str, Any]) -> None:
-        """The daemon's moving-gyro alarm, driven, has been blind for longer than a gap and its refill (sp2-core `GyroAlarm::last_blind`, #1617):
-        told once per blind, with the cause (`GYRO_STATES`, by the telemetry's code), the daemon's link time it began and how long it had lasted. While
-        it lasts the frame's `gyro_state` says the same."""
-        state = ev.get("state")
-        cause = (
-            GYRO_STATES[state]
-            if isinstance(state, int) and not isinstance(state, bool) and 0 <= state < len(GYRO_STATES)
-            else f"unknown gyro state {state}"
-        )
-        self.log.add(
-            "gyro_blind",
-            cause=cause,
-            since_link_s=ev.get("since_link_s"),
-            blind_s=ev.get("blind_s"),
-        )
 
     def unknown(self, kind: Any) -> None:
         """An event this host does not know: logged, never dropped (rule 13)."""

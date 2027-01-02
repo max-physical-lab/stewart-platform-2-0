@@ -34,8 +34,9 @@ from host.machine.silence import HostSilence
 from .auxlink import DaemonAuxLink
 from .conn import RtClient, RtDaemonProcess, RtError, RtRpcRefused
 from .env import Binary
-from .eventrows import EventRows, measured
+from .eventrows import measured
 from .health import TELEM_DROPPED, HealthFeed
+from .platerows import PlateRows
 from .protocol import ENGINE_COUNTS, LINK_COUNTS, PROTOCOL, TapeSample, Telemetry
 from .rises import Rises
 from .turnsproof import TurnsProof
@@ -204,7 +205,7 @@ class RtMachine:
         # the G474's HEALTH frames, decoded by sp2-daemon ("health" events), and the rows of the events that change nothing here
         drops = (TELEM_DROPPED, ("tube_overflow", "the daemon's tube chain had no room for a certified target"))
         self._health = HealthFeed(self.log, self.clock, LinkWatch(self.log), wire.HealthMsg, drops)
-        self._rows = EventRows(self.log)
+        self._rows = PlateRows(self.log)
         # the stop outcomes heard (`stop_outcome`, #1303): close() waits for the one of its own stop before the daemon ends
         self._stops = threading.Condition()
         self._stops_heard = 0
