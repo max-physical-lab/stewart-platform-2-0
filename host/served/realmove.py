@@ -60,7 +60,7 @@ class Go:
         self.dropped: str | None = (
             None  # why the daemon did not carry it out (host/served/realwatch.py daemon_dropped, #1525; realstart.py): its verdict is `dropped`
         )
-        self.cut: str | None = None  # what ended it before its time was up (host/session/basicmodes.py cut)
+        self.cut: str | None = None  # what ended it before its time was up (hwc.serve.machine.modes cut)
 
     def pose(self, t: float, host) -> np.ndarray:
         if self.t0 is None:

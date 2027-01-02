@@ -42,7 +42,7 @@ from host.served import realreprobe, realturn
 from host.served import realmove
 from host.served.realwatch import broken, daemon_dropped
 from host.served.rtrun import RtRunner
-from host.session.basicmodes import Follow, Hold
+from hwc.serve.machine.modes import Follow, Hold
 from host.session.host import Host
 from host.tapes.runlog import SentLog
 from kin.crank import CrankIK

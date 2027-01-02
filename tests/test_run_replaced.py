@@ -14,7 +14,7 @@ from host.rtclient.conn import RtRpcRefused
 from host.served import realcmd, realhold, realmodes, realrecord, realsessionrec, runfiles
 from host.served.realmodes import Request
 from host.served.realmove import Go
-from host.session.host import Hold
+from hwc.serve.machine.modes import Hold
 from tests.machinestub import Answer
 from tests.test_real_stop_epoch import balance_fakes, make_live, plan_stub
 

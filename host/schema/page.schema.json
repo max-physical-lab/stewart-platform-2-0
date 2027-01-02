@@ -999,7 +999,7 @@
           "type": "boolean"
         },
         "stream": {
-          "description": "the running Stream's filter, or null (host/session/streammode.py Stream.state): target (mm, deg), moving, omega (its bandwidth, rad/s: the page's follow knob, host/rules/streamband.py).",
+          "description": "the running Stream's filter, or null (hwc.serve.machine.modes Stream.state): target (mm, deg), moving, omega (its bandwidth, rad/s: the page's follow knob, host/rules/streamband.py).",
           "type": [
             "object",
             "null"

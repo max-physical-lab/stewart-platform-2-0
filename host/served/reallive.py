@@ -43,8 +43,8 @@ from host.machine.absent import AbsentMachine
 from host.rules.opening import Opening
 from host.served.stopadmission import StopAdmission, TrimFreeze
 from host.session import machsel
-from host.session.basicmodes import cut
-from host.session.host import Hold
+from hwc.serve.machine.modes import cut
+from hwc.serve.machine.modes import Hold
 from host.session.scriptrun import ScriptRun
 
 from ..safety import certify

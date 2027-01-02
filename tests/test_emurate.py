@@ -6,16 +6,17 @@ from tests.livestub import live_stub
 
 import pytest
 
+from kin.crank import ZERO
 from host.base.clock import Clock
 from hwc.serve.machine import emurate as rates
-from host.session.basicmodes import Hold
+from hwc.serve.machine.modes import Hold
 from host.served.emurate import RateGovernor
 from tests.livestub import LeaseStub
 
 
 def _live(clock: Clock, **over):
     st = SimpleNamespace(state="off", drives=("off",) * 6)
-    host = SimpleNamespace(mode=Hold())
+    host = SimpleNamespace(mode=Hold(ZERO))
     session = SimpleNamespace(
         clock=clock, emulator=object(), waiting=None, mode="idle", host=host, status=lambda: st, st=st
     )
@@ -42,7 +43,7 @@ def test_an_unused_emulated_hub_slows_after_its_idle_time_and_is_restored_when_u
 def test_the_hold_a_finished_move_leaves_is_idle_though_it_keeps_the_moves_name():
     clock = Clock(1.0)
     live = _live(clock)
-    live.session.mode, live.session.host.mode = "move", Hold(label="move")  # (#1086)
+    live.session.mode, live.session.host.mode = "move", Hold(ZERO, label="move")  # (#1086)
     t = RateGovernor(live, idle_s=0.0, k=0.05)
     t.look(0.0)
     t.look(1.0)

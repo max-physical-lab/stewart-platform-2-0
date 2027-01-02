@@ -36,9 +36,10 @@ from host.link.calmodel import same_zeros
 from host.rtclient.conn import RpcTicket, RtClient, RtError, RtRpcRefused
 from host.rtclient.protocol import CMD_FREEZE_TRIM
 from host.rules import zeros
+from host.safety.accel import A_LIM
 from host.session import heard
-from host.session.basicmodes import Ends, Hold
-from host.session.brake import stop_mode
+from hwc.serve.machine.modes import Ends, Hold
+from hwc.serve.machine.brake import stop_mode
 from host.session.scriptrun import POSE_TTL_S, ScriptRun
 
 
@@ -229,7 +230,7 @@ class Orders:
     # ---- a hold ----
 
     def hold(self, label: str | None = "idle") -> None:
-        """Under the lock: the host holds where it is (host/session/brake.py stop_mode, `label` its) and the daemon is told to. A move that something ended is
+        """Under the lock: the host holds where it is (hwc.serve.machine.brake stop_mode, `label` its) and the daemon is told to. A move that something ended is
         logged with what did, ahead of what the daemon says of its stop: a recovery held ends in a power stop of the daemon's, whose row has no reason of
         the host's. With the connection over nothing is sent: the loop ends on that, and tells the drives to stop."""
         ended = self._r.host.mode
@@ -237,7 +238,7 @@ class Orders:
             self._say("hold", why=why)
         if not self._r.fresh(self._r.clock.now()):
             self._r.host.ticks.clear()
-        self._put(stop_mode(self._r.host, label), None)
+        self._put(stop_mode(self._r.host, label, A_LIM), None)
         if self._hold.sent is None and (client := self._client()) is not None:
             with contextlib.suppress(RtError):
                 self._hold.send(client)

@@ -9,7 +9,8 @@ import pytest
 from core.profile import along
 from host.session.delivery import STEADY, _Stepwise
 from host.emu.cmachine import CMachine
-from host.session.host import Follow, Host
+from host.session.host import Host
+from hwc.serve.machine.modes import Follow
 from host.machine.machine import machine_clocks
 from host.session.runner import Runner
 from plant.plant import Plant

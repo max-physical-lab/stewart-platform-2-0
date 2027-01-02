@@ -6,20 +6,21 @@ from types import SimpleNamespace
 
 import pytest
 
+from kin.crank import ZERO
 from host.base.refused import HOST_STALLED, LOOK_STALE
 from hwc.serve.refused import refused_for
 from host.cal import zerogate
 from host.calrun import consistency, tiltwatch
 from host.rtclient.protocol import telemetry_bytes, decode_telemetry
 from host.served import rtrun
-from host.session.host import Hold
+from hwc.serve.machine.modes import Hold
 from tests.livestub import live_stub, session_stub
 from tests.manualclock import ManualClock
 from host.base.machines import STEWART
 
 
 def _live(kind: str):
-    session = session_stub(host=SimpleNamespace(mode=Hold(label="idle")))
+    session = session_stub(host=SimpleNamespace(mode=Hold(ZERO, label="idle")))
     session.runner.host = session.host  # (as a session's runner has it)
     return live_stub(session=session, spec=SimpleNamespace(kind=kind), vision=None)
 
@@ -114,7 +115,7 @@ def _resting(looks: tuple = (), mode=None):
     seen = consistency.Consistency(clock=lambda: now[0])
     for watch, agreed in looks:
         seen.look(watch, agreed)
-    session = session_stub(host=SimpleNamespace(mode=Hold(label="idle") if mode is None else mode))
+    session = session_stub(host=SimpleNamespace(mode=Hold(ZERO, label="idle") if mode is None else mode))
     live = live_stub(session=session, consistency=seen, tilt=SimpleNamespace(on=True, look_now=lambda: asked.append(1)))
     return live, now, asked
 

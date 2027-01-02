@@ -15,7 +15,7 @@ from tests.poses import HOME
 from host.rules.excite import FULL, excite
 from host.served.realsession import Session
 from host.session import machsel
-from host.session.host import Follow
+from hwc.serve.machine.modes import Follow
 from tests.emufix import SCALE, powered
 from tests.realws import enable_at_rest
 

@@ -11,7 +11,7 @@ import pytest
 from control.balltests import REST_MM
 from host import client as hc
 from host.session import modes
-from host.session.host import Hold
+from hwc.serve.machine.modes import Hold
 from host.session.modes import Balance
 
 from tests import built

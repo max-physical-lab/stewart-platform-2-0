@@ -6,6 +6,7 @@ import threading
 from types import SimpleNamespace
 from typing import Any, cast
 
+from kin.crank import ZERO
 from host.link import calmodel
 from host.base.clock import Clock
 from host.base.eventlog import EventLog
@@ -13,12 +14,12 @@ from host.served import realhold
 from host.served.reallive import RealLive
 from host.served.realsession import Session
 from host.session import machsel
-from host.session.host import Hold
+from hwc.serve.machine.modes import Hold
 from tests.livestub import LeaseStub, host_stub, resting_machine, session_stub
 
 
 def _make_stub_session(label: str = "script", log_events: list | None = None):
-    stub = session_stub(host=host_stub(mode=Hold(label=label), t=1.0))
+    stub = session_stub(host=host_stub(mode=Hold(ZERO, label=label), t=1.0))
     if log_events is not None:
         stub.log = SimpleNamespace(add=lambda kind, **kw: log_events.append((kind, kw)))
     return stub
@@ -106,7 +107,7 @@ def test_session_mode_stop_never_blocks_on_runner_lock():
     powered: list[tuple[str, int | None]] = []
     machine = resting_machine(power=lambda action, leg=None: powered.append((action, leg)))
     s = Session(machine, calmodel.IDENTITY, clock, log)
-    s.host.mode = Hold(label="script")
+    s.host.mode = Hold(ZERO, label="script")
     finished = threading.Event()
     errors: list[BaseException] = []
 
@@ -137,7 +138,7 @@ def test_a_release_leaves_the_session_idle_and_a_read_of_the_mode_takes_no_lock(
     powered: list[tuple[str, int | None]] = []
     machine = resting_machine(power=lambda action, leg=None: powered.append((action, leg)))
     s = Session(machine, calmodel.IDENTITY, clock, log)
-    s.host.mode = Hold(label="move")  # (a finished move: still Move to the page)
+    s.host.mode = Hold(ZERO, label="move")  # (a finished move: still Move to the page)
     seen: list[str] = []
     with s.runner.lock:
         reader = threading.Thread(target=lambda: seen.append(s.mode))

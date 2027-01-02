@@ -25,7 +25,8 @@ from host.link.calmodel import TURN
 from host.safety import continuity as cont
 from host.safety.lastpose import Keeper
 from host.session import machsel
-from host.session.host import Follow, Host
+from host.session.host import Host
+from hwc.serve.machine.modes import Follow
 from host.session.runner import Runner
 from tests.calfixtures import verify_zeros
 from tests.emufix import SCALE, booted_session, powered

@@ -39,7 +39,7 @@ def test_a_frozen_trim_does_not_move_a_held_machine_while_its_zero_is_off():
 def test_a_stop_during_a_drive_holds_the_trim_through_the_drive_window_and_the_hold_after_it(rig_json):
     """Round 6 block 1: the Stop's freeze is set at admission, before the G474 reply; the drive still ticks until Hold, and the trim must
     not move during those ticks (the old release on the first non-Hold tick moved it 2.79 deg). Then Hold for 800 ticks: no motion."""
-    from host.session.host import Hold
+    from hwc.serve.machine.modes import Hold
 
     h, drive = drive_host(rig_json, 0.05)
     h.trim_frozen = True  # the daemon's freeze, mirrored in

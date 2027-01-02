@@ -21,7 +21,7 @@ from host.safety.trialmeter import Meter, Trial
 from host.served import realmodes, realsensor, rtrun, realwatch
 from host.served.realsensor import RealSensor
 from hwc.serve.machine.live import WATCH_HZ
-from host.session.host import Hold as HoldMode
+from hwc.serve.machine.modes import Hold as HoldMode
 from host.session.host import Host
 from host.session.modes import LOST, Balance
 from tests.ballbench import Bench

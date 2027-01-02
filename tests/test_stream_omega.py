@@ -11,7 +11,7 @@ from host.rules import streamband
 from host.rules.setpoint import OMEGA, StreamFilter
 from host.rules.streamparts import CrankBudget
 from host.session import streamverb
-from host.session.streammode import Stream
+from hwc.serve.machine.modes import Stream
 from tests.livestub import live_stub, session_stub, stops_for
 
 

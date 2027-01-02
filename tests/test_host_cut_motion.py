@@ -7,7 +7,8 @@ import numpy as np
 
 from tests import built
 from host.base.linkvocab import Status
-from host.session.host import Follow, Hold, Host
+from host.session.host import Host
+from hwc.serve.machine.modes import Follow, Hold
 from kin.crank import ZERO
 
 

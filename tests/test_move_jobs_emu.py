@@ -12,7 +12,7 @@ from host.rtclient.conn import RtRpcRefused
 from hwc.ops import appendlog
 from host.served import jobs
 from hwc.serve.machine import jobs as hwc_jobs
-from host.session.host import Hold
+from hwc.serve.machine.modes import Hold
 
 from tests.realws import emu_server, enable_on, next_msg, run, until
 

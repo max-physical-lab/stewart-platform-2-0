@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 import pytest
 
+from kin.crank import ZERO
 from host.camera import visioncal
 from host.base.linkvocab import Status
 from host.rules.opening import Opening
@@ -18,7 +19,7 @@ from host.served.realtwin import Twin
 from host.served.realpowerup import Powerup
 from host.served.realwall import RealWall
 from host.session import machsel
-from host.session.basicmodes import Hold
+from hwc.serve.machine.modes import Hold
 from host.session.policy import new_lease
 from tests.livestub import resting_machine, session_stub
 
@@ -118,7 +119,7 @@ def test_a_platform_hub_doubts_its_zeros_on_three_looks_over_the_threshold_and_r
             mode="idle",
             machine=machine,
             calib=SimpleNamespace(zero_error=np.zeros(6)),
-            host=SimpleNamespace(ik=ik, cad=ik, mode=Hold()),
+            host=SimpleNamespace(ik=ik, cad=ik, mode=Hold(ZERO)),
         )
         hub: Any = live  # (the hub's type does not admit a stand-in session: it is set through Any)
         hub.session = fake

@@ -6,7 +6,7 @@ from __future__ import annotations
 from host.base import heap
 from host.calrun import calcurrent
 from host.rules import zeros
-from host.session.host import Hold
+from hwc.serve.machine.modes import Hold
 from host.session.modes import LOST, Balance
 from host.session.scriptrun import ScriptRun
 

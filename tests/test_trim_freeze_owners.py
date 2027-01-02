@@ -11,7 +11,7 @@ import json
 import time
 
 from tests.poses import HOME
-from host.session.host import Hold
+from hwc.serve.machine.modes import Hold
 
 from tests.realws import claimed_ws, emu_server, enable_on, run, until
 

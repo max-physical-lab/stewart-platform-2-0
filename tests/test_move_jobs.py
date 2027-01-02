@@ -27,8 +27,8 @@ from host.served import jobs, realcmd, realhold, realmove
 from hwc.serve.machine import jobs as hwc_jobs
 from host.served.realmove import Go
 from host.session import powerverb
-from host.session.host import Hold
-from host.session.streammode import Stream
+from hwc.serve.machine.modes import Hold
+from hwc.serve.machine.modes import Stream
 from tests.built import home, rig
 from tests.livestub import (
     LeaseStub,
@@ -593,7 +593,7 @@ def test_a_wedged_disk_holds_the_shutdown_no_longer_than_its_bound_and_is_said(m
     go, s, live = running(tmp_path)
     gate, real = threading.Event(), appendlog.append_log
     monkeypatch.setattr(appendlog, "append_log", lambda path, row: (gate.wait(20.0), real(path, row)))
-    monkeypatch.setattr(jobs, "CLOSE_WAIT_S", 0.1)
+    monkeypatch.setattr(hwc_jobs, "CLOSE_WAIT_S", 0.1)
     t0 = time.monotonic()
     try:
         _shut_down(live, s)

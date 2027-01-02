@@ -35,7 +35,7 @@ from host.safety import certify
 from host.served import realhold, realscripts, realsession, realwatch, recalwait
 from host.served.reallive import RealLive
 from host.served.rtrun import RtRunner
-from host.session.host import Hold
+from hwc.serve.machine.modes import Hold
 from host.session.machsel import MachineSpec
 from kin.crank import CrankIK
 from space.scene import home_pose

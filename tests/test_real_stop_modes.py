@@ -3,7 +3,7 @@
 import pytest
 
 from host.served import realmove
-from host.session.host import Hold
+from hwc.serve.machine.modes import Hold
 from tests.test_real_stop_epoch import GO, admit_and_serve, make_live
 
 

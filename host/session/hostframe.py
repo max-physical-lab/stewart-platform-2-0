@@ -130,7 +130,7 @@ def block(
 
 
 # what only a running mode has (the frame: a move's progress, a script, Balance's estimate, the stream's limit and
-# walk and its filter (host/session/streammode.py Stream.state: target, moving, omega), a way out being certified, whose target it is):
+# walk and its filter (hwc.serve.machine.modes Stream.state: target, moving, omega), a way out being certified, whose target it is):
 # a frame says none of what its mode has not
 MODE_KEYS = frozenset(("move", "targetBy", "script", "est", "limit", "walking", "certifying", "stream"))
 

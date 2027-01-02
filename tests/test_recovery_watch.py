@@ -6,7 +6,7 @@ import pytest
 
 from host.rtclient.turnsproof import TurnsProof
 from host.served import realmove, realwatch
-from host.session.basicmodes import Hold
+from hwc.serve.machine.modes import Hold
 from tests.livestub import host_stub, live_stub, resting_machine, session_stub
 
 

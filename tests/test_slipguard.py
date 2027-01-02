@@ -8,12 +8,13 @@ import numpy as np
 import pytest
 
 from core.rig import rig_of
+from kin.crank import ZERO
 from host.cal.calstore import CalStore
 from host.calrun import consistency, zerocheck
 from host.calrun import slipguard as SG
 from host.link.calmodel import TURN_DEG
 from host.rules import zeros
-from host.session.basicmodes import Hold
+from hwc.serve.machine.modes import Hold
 from kin.crank import CrankIK
 from space.scene import home_pose
 from tests.calfixtures import GOOD
@@ -117,7 +118,7 @@ def test_a_slip_trip_ends_the_turns_proven_state_before_it_doubts_the_zeros(live
 def _driven(live, mode):
     """The session's mode by name, and the host's: a hold, unless a run drives."""
     live.session.mode = mode
-    live.session.host = SimpleNamespace(mode=SimpleNamespace() if mode == "run" else Hold(label=mode))
+    live.session.host = SimpleNamespace(mode=SimpleNamespace() if mode == "run" else Hold(ZERO, label=mode))
 
 
 def test_camera_alarm_invalidates_existing_doubt_proof_and_holds(live):

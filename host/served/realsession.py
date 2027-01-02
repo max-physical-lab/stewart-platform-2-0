@@ -27,7 +27,8 @@ from host.rules import zeros
 from host.machine.absent import AbsentMachine
 from host.rules.applied import Applied
 from ..link.calmodel import IDENTITY, Calib
-from host.session.host import Hold, Host
+from host.session.host import Host
+from hwc.serve.machine.modes import Hold
 from ..safety.lastpose import Keeper
 from ..safety.lampwant import LampWant
 from ..safety.supplywant import SupplyWant
@@ -46,7 +47,7 @@ from .realtwin import Twin
 from core.rig import rig_of  # (core/rig.py: the same read the deploy check gates with, host/tools/preflight.py)
 from hw.ball import BALLS, BENCH
 from .realsensor import open_sensor
-from host.session.basicmodes import cut
+from hwc.serve.machine.modes import cut
 
 if TYPE_CHECKING:
     from ..emu.process import EmuProcess

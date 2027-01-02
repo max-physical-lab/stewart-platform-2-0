@@ -11,7 +11,8 @@ import pytest
 
 from host.rules.dynamics import Dynamics
 from host.emu.cmachine import CMachine
-from host.session.host import Follow, Host
+from host.session.host import Host
+from hwc.serve.machine.modes import Follow
 from core.profile import along
 from host.session.runner import Runner
 from space.scene import ASSETS

@@ -46,7 +46,7 @@ from host.served import (
     routinerun,
 )
 from host.session import modegate
-from host.session.basicmodes import cut
+from hwc.serve.machine.modes import cut
 from host.contract.modereg import TRIAL_MODES, RUNS
 from host.world.actions import BALL_ACTIONS, DISTURB_ACTIONS
 

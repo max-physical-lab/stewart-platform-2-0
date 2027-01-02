@@ -24,7 +24,7 @@ from host.rtclient.protocol import FLAG_LINK_UP, telemetry_bytes, decode_telemet
 from host.rules.scriptmath import Script
 from host.served.realmove import Go
 from host.served.rtrun import RtRunner
-from host.session.host import Follow, Hold
+from hwc.serve.machine.modes import Follow, Hold
 from host.session.scriptrun import AtHome, ScriptRun
 from kin.lash import LashIK
 from space.error import ERR

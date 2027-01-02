@@ -13,8 +13,8 @@ from host.rules import streambudget
 from host.rules.setpoint import StreamFilter
 from host.rules.streamparts import CrankBudget
 from host.session import streamverb
-from host.session.host import Hold
-from host.session.streammode import Stream
+from hwc.serve.machine.modes import Hold
+from hwc.serve.machine.modes import Stream
 from host.served.realwall import RealWall
 from host.safety.guard import wire_of
 from tests.livestub import host_stub, live_stub, resting_machine, session_stub

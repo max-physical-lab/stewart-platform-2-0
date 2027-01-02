@@ -23,7 +23,7 @@ from host.contract.verbtable import VERBS
 from host.served import realcmd
 from host.served.realmove import Go
 
-from host.session.host import Hold
+from hwc.serve.machine.modes import Hold
 from tests.livestub import real_live, session_stub
 from tests.manualclock import ManualClock
 from tests.realws import SlowEnable, claimed_ws, emu_server, enable_on, frame_where, next_msg, rested, run, until

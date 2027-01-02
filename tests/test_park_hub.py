@@ -18,7 +18,7 @@ from host.rtclient.env import Binary
 from host.rtclient.machine import RtMachine
 from host.served import realpark
 
-from host.session.host import Hold
+from hwc.serve.machine.modes import Hold
 
 from tests.realws import emu_server, enable_on, next_msg, pumping, run, until
 from tests.rtstub import sp2_daemon_binary

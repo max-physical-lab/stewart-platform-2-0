@@ -24,7 +24,7 @@ from host.rtclient.daemonmachine import silence_s
 from host.rtclient.machine import RtMachine
 from host.rtclient.protocol import Telemetry
 from host.served.rtrun import RtRunner
-from host.session.basicmodes import Follow
+from hwc.serve.machine.modes import Follow
 from tests.livestub import host_stub
 from tests.manualclock import ManualClock
 from tests.test_rtclient_telemetry_golden import GOLDEN

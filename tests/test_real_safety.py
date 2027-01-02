@@ -13,7 +13,7 @@ import pytest
 
 from host.calrun.consistency import CAMERA
 from host.served import realframe
-from host.session.host import Follow, Hold
+from hwc.serve.machine.modes import Follow, Hold
 from hwc.serve.machine.live import FRAME_FAILS
 
 from tests.realws import SlowEnable, cold_stop_answered, emu_server, frame_where, next_msg, run, until
