@@ -1,5 +1,5 @@
 #!/bin/bash
-# sh tools/run.sh [--dry] [-m GB] [-i path …] [-o path …] <n> <command …>: a heavy job on the machine jobdesk picks. The same arguments as
+# sh tools/run.sh [--dry] [-m GB] [-o path …] <n> <command …>: a heavy job on the machine jobdesk picks. The same arguments as
 # `sh tools/lane.sh [-m GB] <n> <command …>`, which runs the job when it stays here. Where it goes is decided once, by `jobdesk place`
 # (the host table `jobdesk node list`, each machine's measured CPU and memory; felix first, this laptop last: 2026-12-02). What stays
 # here is only what stewart knows and jobdesk does not:
@@ -10,11 +10,10 @@
 #   - the pins (tools/lane-pin.sh): SP2_LOCAL=1, a job inside a lane job (SP2_LANE_HELD), and on felix a timing or serving command or pytest
 #     that may run timing tests. From oscar those last go to felix (forced).
 #   - what can be shipped: the pushed commit (a dirty tree on oscar goes as a snapshot commit, refs/sp2/snap/<pid>); a dirty tree from
-#     felix, a HEAD on no remote (except oscar -> felix) or a missing -i file stays here and says why.
+#     felix, or a HEAD on no remote (except oscar -> felix) stays here and says why.
 # SP2_PLACE=local|felix|oscar|<a jobdesk node> forces a machine (jobdesk sets it for the jobs it sends: the other one refused, exit 69).
 # Remote runs differ from local ones: the job runs on the HEAD commit in /tmp/sp2-run-* there (not the files here), from the same relative
-# directory; the caller's environment is NOT forwarded (`env FOO=1 cmd`); -i <path> ships a gitignored input of this checkout (law JSON
-# (generated in design/out/rl/); web/assets and cad/out go anyway), -o <path> (from the repo root, as for felix-run) comes back under
+# directory; the caller's environment is NOT forwarded (`env FOO=1 cmd`); of the gitignored files only web/assets and cad/out go; -o <path> (from the repo root, as for felix-run) comes back under
 # design/out/<machine>/<short ref>/ (never in place). A run that fails before the job started there runs here, with a line saying why
 # (refused, exit 75, when the products are stale here; a forced one exit 69). --dry prints "place: <here|felix|oscar|node> — why" and runs
 # nothing (an assets pull is judged, not done).
@@ -27,14 +26,13 @@ tool=run
 . "$here/plat.sh"
 . "$here/felix-lib.sh"  # felix, oscar, q
 . "$here/lane-pin.sh"
-usage() { echo "usage: sh tools/run.sh [--dry] [-m GB] [-i path …] [-o path …] <processes ≥ 1> <command …>  (a && b: sh -c 'a && b')" >&2; exit 2; }
+usage() { echo "usage: sh tools/run.sh [--dry] [-m GB] [-o path …] <processes ≥ 1> <command …>  (a && b: sh -c 'a && b')" >&2; exit 2; }
 
-dry= gb=${SP2_LANE_GB:-} ins=() outs=() note=
+dry= gb=${SP2_LANE_GB:-} outs=() note=
 [ "${1:-}" != --dry ] || { dry=1; shift; }
 while :; do
   case ${1:-} in
     -m) [ $# -ge 2 ] || usage; gb=$2; shift 2 ;;
-    -i) [ $# -ge 2 ] || usage; ins+=("$2"); shift 2 ;;
     -o) [ $# -ge 2 ] || usage; outs+=("$2"); shift 2 ;;
     *) break ;;
   esac
@@ -67,7 +65,7 @@ snapshot() {  # the working tree (tracked and untracked, not ignored) as a commi
 trap 'git update-ref -d "refs/sp2/snap/$$" 2>/dev/null' EXIT
 ref=HEAD
 shippable() {  # 0, or 1 with $why_not: the other Mac can run what is committed here (from oscar, a dirty tree as a snapshot commit: $ref)
-  local top head f
+  local top head
   top=$(git rev-parse --show-toplevel 2>/dev/null) || { why_not="not a git checkout"; return 1; }
   head=$(git rev-parse HEAD)
   if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
@@ -80,7 +78,6 @@ shippable() {  # 0, or 1 with $why_not: the other Mac can run what is committed 
   if [ "$me" != oscar ]; then  # (oscar -> felix: felix fetches the sha from oscar's repo itself)
     [ -n "$(git for-each-ref --count=1 --contains "$head" refs/remotes 2>/dev/null)" ] || { why_not="HEAD ${head:0:8} is on no remote (git push)"; return 1; }
   fi
-  for f in ${ins[@]+"${ins[@]}"}; do [ -e "$top/$f" ] || { why_not="-i $f does not exist here"; return 1; }; done
   return 0
 }
 refuse() {  # refuse <why> [status]: the job runs on neither Mac; the reason on stderr (dry or not), exit status (default 75: busy, this checkout's
@@ -97,7 +94,6 @@ go_remote() {  # go_remote <why>: felix-run on the other Mac; if nothing was sta
   cmd=; for a in "${CMD[@]}"; do cmd="${cmd:+$cmd }$(q "$a")"; done
   [ -z "$rel" ] || cmd="cd $(q "$rel") && $cmd"
   [ -z "$gb" ] || args+=(-m "$gb")
-  for a in ${ins[@]+"${ins[@]}"}; do args+=(-i "$a"); done
   started=$(mktemp -u "${TMPDIR:-/tmp}/sp2-run-started.XXXXXX")
   SP2_REMOTE=$peer SP2_RUN_STARTED=$started sh "$here/felix-run.sh" ${args[@]+"${args[@]}"} "$p" "$ref" "$cmd" ${outs[@]+"${outs[@]}"} &
   rp=$!

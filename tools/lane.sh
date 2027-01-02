@@ -8,8 +8,8 @@
 # output streams, its exit code comes back, and it stops when the caller is stopped. SP2_LANE_PRIO (default 1): a lower number goes first.
 # A compound command goes in sh -c '…'.
 #
-# Local only: `sh tools/run.sh` (same arguments) puts the job on whichever Mac has room, asking `lane.sh --room [-m GB] <n>` (one line,
-# "room <fit> <GB short> <n> <GB>": fit 1 would start now, 0 would wait, 2 can never run here; nothing started).
+# Local only: `sh tools/run.sh` (same arguments) is how jobdesk sends one to another machine.
+#
 # SP2_LOCAL=1 marks a timing measurement (space.bench, pytest -m timing): another CPU would make the number meaningless.
 # Exit 76: it can never fit this Mac; 77: under SP2_LANE_DISK_FLOOR_GB (10) free on $HOME's volume (#349); 78: no project python or no
 # jobdesk. On Linux without jobdesk (a CI or cloud box that runs one job) the command runs directly.
@@ -33,7 +33,6 @@ fi
 . "$(dirname "$0")/plat.sh"
 usage() { echo "usage: sh tools/lane.sh [-m GB] <processes ≥ 1> <command …>  (a && b: sh -c 'a && b')" >&2; exit 2; }
 jd=${SP2_JOBDESK:-$HOME/.local/bin/jobdesk}
-room=; [ "${1:-}" != --room ] || { room=1; shift; }
 
 if [ -n "${SP2_LANE_GB:-}" ]; then
   gb=$SP2_LANE_GB
@@ -46,19 +45,11 @@ if [ "${1:-}" = -m ]; then [ $# -ge 2 ] || usage; gb=$2; shift 2; fi
 case $gb in '' | *[!0-9.]* | .*) usage ;; esac
 case ${1:-} in '' | *[!0-9]* | 0*) usage ;; esac
 p=$1; shift
-[ $# -gt 0 ] || [ -n "$room" ] || usage
+[ $# -gt 0 ] || usage
 case ${1:-} in -*) usage ;; esac  # -m goes before the process count; after it, it would be read as the command
 slots() { awk -v p="$1" -v g="$gb" 'BEGIN { x = 2 * p * g; printf "%d", (x == int(x)) ? x : int(x) + 1 }'; }  # half-GB units, rounded up
 total() { awk -v p="$p" -v g="$gb" -v m="$1" 'BEGIN { t = p * g; printf "%g", (t > m) ? m : t }'; }  # GB of the whole job, at most m
 fit_processes() { awk -v m="$1" -v g="$gb" 'BEGIN { x = int(m / g); print (x < 1) ? 1 : x }'; }  # processes of GB each in m GB
-
-if [ -n "$room" ]; then
-  [ -x "$jd" ] || { echo "lane: no jobdesk at $jd" >&2; exit 78; }
-  set -- $("$jd" fit -c "$p" -m "$(total 1000000)")
-  [ $# -eq 2 ] || { echo "lane: jobdesk fit gave no answer" >&2; exit 1; }
-  echo "room $1 $2 $p $gb"
-  exit 0
-fi
 
 # The libraries size their thread pools by the machine's cores, not the job's: each is told the job's count (user 2026-12-13).
 thread_env() { echo "NUMBA_NUM_THREADS=$1 OMP_NUM_THREADS=$1 OPENBLAS_NUM_THREADS=$1 VECLIB_MAXIMUM_THREADS=$1 MKL_NUM_THREADS=$1"; }

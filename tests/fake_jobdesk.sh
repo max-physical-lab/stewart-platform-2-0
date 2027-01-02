@@ -7,7 +7,6 @@ verb=$1
 shift
 case $verb in
   room) printf '{"cpu": 8, "gb": 8, "max": %s, "waiting": 0, "idle": true}\n' "$(cat "$d/max" 2>/dev/null || echo 12)" ;;
-  fit) cat "$d/fit" 2>/dev/null || echo "1 0.00" ;;
   place) [ ! -e "$d/noplace" ] || { echo "jobdesk place: no machine answered" >&2; exit 1; }  # $d/noplace: the placement fails
     cat "$d/place" 2>/dev/null || echo here  # where `jobdesk place` says a job goes (a test writes the name)
     echo "jobdesk place: fake answer" >&2 ;;
