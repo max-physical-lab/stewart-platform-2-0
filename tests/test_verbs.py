@@ -209,8 +209,10 @@ def test_rows_unique_and_type_level_flags_are_uniform():
     for t in {v.type for v in rows}:
         assert len({(bool(v.drives), v.coalesced) for v in rows if v.type == t}) == 1, t
     assert all(v.lease in ("free", "lease") for v in rows)
+    assert verbs.axes is not None
+    types = (*ARG_TYPES, verbs.axes.name)
     assert all(
-        t in (*ARG_TYPES, verbs.axes.name) for v in rows for a in v.args for t in a.type.split("|")
+        t in types for v in rows for a in v.args for t in a.type.split("|")
     )  # a rig-typed argument names each of its types
 
 

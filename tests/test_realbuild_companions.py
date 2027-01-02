@@ -19,6 +19,7 @@ from host.served.realpowerup import Powerup
 from host.served.realwall import RealWall
 from host.session import machsel
 from host.session.basicmodes import Hold
+from host.session.policy import new_lease
 from tests.livestub import resting_machine, session_stub
 
 REAL = machsel.MachineSpec("real", "/dev/cu.usbmodem9", "D6B0C1")
@@ -50,7 +51,7 @@ def _absent_hub() -> RealLive:
         REAL,
         Opening(),
         lambda m: None,
-        None,
+        new_lease(),
         machsel.NoDevice("no USB device with serial 'D6B0C1' is plugged in"),
         Twin("golf"),
     )
