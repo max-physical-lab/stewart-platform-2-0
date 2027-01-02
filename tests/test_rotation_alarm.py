@@ -17,7 +17,8 @@ from host.cal import zerogate
 from host.safety import boardstate, lastpose, powerrules
 from host.safety import continuity as c
 from host.safety.lastpose import ROTATION_ALARM, Keeper
-from host.safety.powerrules import Ctx, View, next_steps
+from host.safety.powerrules import Ctx, View
+from host.safety.powersteps import next_steps
 from host.served import realhold
 from host.session import machsel
 from tests.emufix import SCALE, powered

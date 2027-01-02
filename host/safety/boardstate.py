@@ -2,7 +2,7 @@
 
 The states are mutually exclusive and checked in layer order (the first that holds is the state): a lower layer means nothing while
 a higher one is down (no drive state without a link, no position without the drives' reads). STATES is the one table of what each
-means (host/client/digest.py says it to an agent; what to run is host/safety/powerrules.py next_steps); `classify` is the one rule (frame.board).
+means (host/client/digest.py says it to an agent; what to run is host/safety/powersteps.py next_steps); `classify` is the one rule (frame.board).
 
     layer       state           holds when
     host        host_dead       the host's tick (or its legs loop) died
