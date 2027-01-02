@@ -16,7 +16,7 @@ import pytest
 
 from control.balancer import Balancer, ControlSpec
 from control.estimator import ball_accel
-from host.session import heard
+from hwc.serve.machine import heard
 from host.session.host import LAG
 from host.session.modes import LOST, Balance
 from hw.ball import BALLS

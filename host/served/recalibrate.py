@@ -29,7 +29,8 @@ from hwc.ops import jsonlog
 from host.base import tracking
 from host.base.machines import QOK_ALL
 from hwc.motor.linkvocab import Unanswered
-from host.base.refused import CAL_LATE, PASSING as PASSING_CODES
+from host.base.refused import PASSING as PASSING_CODES
+from hwc.serve.refused import CAL_LATE
 from hwc.serve.refused import Refused
 from host.calrun import slipguard
 from host.contract.verbtable import VERBS as verbs

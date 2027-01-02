@@ -11,7 +11,7 @@ import pytest
 
 from host.served import sessionopen
 from host.session import machsel, ready
-from host.session.host import Reading
+from hwc.serve.machine.reading import Reading
 from tests.emufix import SCALE, cold_fixture, powered
 from host.served import realsession
 from hwc.motor.linkvocab import LinkError, Status

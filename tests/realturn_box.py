@@ -17,7 +17,7 @@ from host.served import realreprobe
 from host.served.realpowerup import FAST_PERIOD, PERIOD
 from host.served.realreprobe import Waiting
 from host.served.realturn import Turns
-from host.session.host import Reading
+from hwc.serve.machine.reading import Reading
 from kin.crank import ZERO, CrankIK
 from space.scene import home_pose
 from space.trajectory import place

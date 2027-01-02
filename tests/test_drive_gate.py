@@ -7,12 +7,12 @@ from types import SimpleNamespace
 import pytest
 
 from kin.crank import ZERO
+from hwc.serve.machine import runner as runner_module
 from host.base.refused import HOST_STALLED, LOOK_STALE
 from hwc.serve.refused import refused_for
 from host.cal import zerogate
 from host.calrun import consistency, tiltwatch
 from hwc.motor.protocol import telemetry_bytes, decode_telemetry
-from host.served import rtrun
 from hwc.serve.machine.modes import Hold
 from tests.livestub import live_stub, session_stub
 from tests.manualclock import ManualClock
@@ -28,7 +28,7 @@ def _live(kind: str):
 def _stall_feed(monkeypatch, kind: str):
     live = _live(kind)
     clock = ManualClock()
-    monkeypatch.setattr(rtrun, "time", SimpleNamespace(monotonic=clock.now))
+    monkeypatch.setattr(runner_module, "time", SimpleNamespace(monotonic=clock.now))
     snap = decode_telemetry(bytes(telemetry_bytes(STEWART.n)), STEWART.n)
 
     def report(ms: float) -> None:

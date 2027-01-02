@@ -8,11 +8,11 @@ for the machine (host/machine/machine.py). Geometric safety is not checked per
 tick (a mesh query is 36 ms): a pose is certified before it is commanded,
 a stream's targets on the wall (host/safety/wallgate.py), a Go, a Script's way
 home and a way out (host/safety/guard.py, host/safety/certify.py), and Balance keeps
-its tilt under the cap certified at home (control/balancer.py). It keeps its last setpoints (`ticks`, host/session/heard.py), so a late camera frame (and an
+its tilt under the cap certified at home (control/balancer.py). It keeps its last setpoints (`ticks`, hwc.serve.machine.heard), so a late camera frame (and an
 external view) can be read against the plate pose of its exposure (`belief`): the setpoint in force LAG (4 ms) earlier, which is where the platform is (the
 drives follow their setpoint that far behind; an encoder zero error is invisible).
 The machine reports positions only; each drive's rate is the host's,
-from that drive's last two reads and their own timestamps (`Reading`).
+from that drive's last two reads and their own timestamps (hwc.serve.machine.reading `Reading`).
 
 Power: the host acts on the machine's state (Status.state: the G474's, hwc/motor/wire.py STATES). Only while it is "on" does the mode drive
 the setpoint; otherwise the host follows the encoders (setpoint = the measured pose, crank angles = the reads: what it sends is ignored,
@@ -26,10 +26,9 @@ as it is, Balance (host/session/modes.py), Stream and Go (hwc.serve.machine.mode
 
 from __future__ import annotations
 
-import math
 from collections import deque
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from typing import Any, Protocol
 
 import numpy as np
@@ -41,7 +40,8 @@ from host.clock.latency import LatencyMeter
 from host.clock.registry import Clocks
 from hwc.motor.fwcfg import const
 from host.rules.level import ramp, settle, tick_s
-from host.session import heard
+from hwc.serve.machine import heard
+from hwc.serve.machine.reading import AGE_MAX, Reading
 from hwc.serve.machine.modes import Hold
 from host.session.switch import SourceSwitch, tick as switch_tick
 from hwc.motor.linkvocab import Status
@@ -52,40 +52,7 @@ from host.session.posefind import PoseFinder
 ENABLE_FROM = STATES[
     "enable"
 ]  # the machine states an Enable starts from (host/safety/powerrules.py): the host's own request stands in them
-AGE_MAX = 0.1  # s: a read is carried this far at its rate, no farther (Reading.at; the G474's FW_READ_FRESH)
 LAG = 0.004  # s: the platform follows its setpoint this far behind (the drives' following lag); the plate pose belief reads it that late
-
-
-@dataclass(frozen=True)
-class Reading:
-    """The host's view of the encoders: per drive the last read (t, q) and
-    the rate between its last two reads (NaN: it has not been read twice, so its speed is not known)."""
-
-    t: np.ndarray
-    q: np.ndarray
-    qd: np.ndarray
-
-    @classmethod
-    def first(cls, t: np.ndarray, q: np.ndarray) -> Reading:
-        """Each drive's first read."""
-        return cls(t.copy(), q.copy(), np.full(len(q), np.nan))
-
-    def at(self, t: float) -> np.ndarray:
-        """Crank angles carried to time t: at most AGE_MAX s past the read (an older read is not carried further: a clock
-        map that is off, or a drive that stopped answering, would otherwise send its last rate on for seconds), never back.
-        A drive with no rate yet is not carried."""
-        return self.q + np.where(np.isfinite(self.qd), self.qd, 0.0) * np.clip(t - self.t, 0.0, AGE_MAX)
-
-    def update(self, st: Status) -> Reading:
-        """With the reads in `st`; a drive not read yet (t NaN: a machine still
-        booting) has no angle (NaN), its first read no rate."""
-        qd = [
-            ((q - q0) / (t - t0) if math.isfinite(t0) else math.nan) if math.isfinite(t) and not t <= t0 else qd0
-            for t, q, t0, q0, qd0 in zip(
-                st.t.tolist(), st.q.tolist(), self.t.tolist(), self.q.tolist(), self.qd.tolist(), strict=True
-            )
-        ]  # (per drive in floats: numpy's 6-wide ops cost ~4 µs)
-        return Reading(st.t.copy(), st.q.copy(), np.array(qd))
 
 
 class FreezeCell:
@@ -408,7 +375,7 @@ class Host:
             frame(f, self)
 
     def pose_at(self, t: float) -> tuple[np.ndarray, float] | None:
-        """(the pose the host believes the plate had at time t (mm, deg), s to the nearest tick known, 0: a tick tells it; host/session/heard.py `at`):
+        """(the pose the host believes the plate had at time t (mm, deg), s to the nearest tick known, 0: a tick tells it; hwc.serve.machine.heard `at`):
         the platform follows its setpoint LAG late, so that setpoint is where it was."""
         return heard.at(self.ticks, self.asked, t - LAG - 1e-12, 1 / self.rate)
 

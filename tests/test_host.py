@@ -5,7 +5,7 @@ import inspect
 import numpy as np
 import pytest
 
-from control.estimator import HISTORY
+from hwc.serve.machine.heard import HISTORY
 from core.profile import min_jerk
 from kin.crank import CrankIK
 from plant.plant import Plant
@@ -79,7 +79,7 @@ def test_the_belief_reads_the_setpoint_the_platform_follows_late(rig_json):
 
 
 def test_rates_come_from_each_drives_own_reads():
-    from host.session.host import Reading
+    from hwc.serve.machine.reading import Reading
     from hwc.motor.linkvocab import Status
 
     r = Reading(np.zeros(2), np.zeros(2), np.zeros(2))

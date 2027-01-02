@@ -9,8 +9,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from control.estimator import HISTORY
-from host.session import heard
+from hwc.serve.machine.heard import HISTORY
+from hwc.serve.machine import heard
 
 P = 1 / 800  # s between two ticks
 

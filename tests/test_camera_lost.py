@@ -17,9 +17,10 @@ import pytest
 
 from control.estimator import ball_accel
 from kin.crank import ZERO
+from hwc.serve.machine import runner as runner_module
 from hwc.motor.rate import HOST_HZ
 from host.safety.trialmeter import Meter, Trial
-from host.served import realmodes, realsensor, rtrun, realwatch
+from host.served import realmodes, realsensor, realwatch
 from host.served.realsensor import RealSensor
 from hwc.serve.machine.live import WATCH_HZ
 from hwc.serve.machine.modes import Hold as HoldMode
@@ -310,7 +311,7 @@ def run_until_camera_breaks(monkeypatch, runner, camera, clock, case, law):
 
     monkeypatch.setattr(threading.Event, "wait", sleep)
     if case == "uneven":
-        monkeypatch.setattr(rtrun, "SYNC_HZ", 1 / (10 * WAIT_S))
+        monkeypatch.setattr(runner_module, "SYNC_HZ", 1 / (10 * WAIT_S))
     if case == "paused":
         clock.pause(True)
     if case == "speed up":

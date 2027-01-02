@@ -43,7 +43,8 @@ from plant import joints
 from space.scene import stamp
 from hw.ball import Ball
 from hw.camera import Camera
-from control.estimator import HISTORY, KFSpec
+from control.estimator import KFSpec
+from hwc.serve.machine.heard import HISTORY
 from kin.crank import DEG
 from plant.plant import Plant
 from hw.camera import CameraSpec, ball_stream
