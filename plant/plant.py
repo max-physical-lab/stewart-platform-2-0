@@ -39,7 +39,6 @@ from pathlib import Path
 
 import mujoco
 import numpy as np
-from scipy.spatial.transform import Rotation
 
 from core.paths import ASSETS
 from core.rig import rig_of
@@ -53,7 +52,7 @@ from plant.reads import Reads
 from plant import hit, impact, rolling
 from plant.ballbody import pivot
 from kin import mech as MK
-from kin.crank import CrankIK, pose_of
+from kin.crank import CrankIK
 from kin.lash import LashIK
 from hw.params import DETENT, DETENTS, HOLD, drive
 from plant.bank import DriveBank
@@ -363,9 +362,8 @@ class Plant:
         if at == self._lashed:
             return  # (the plate where it was: the offset is its pose's alone, and most steps find it unmoved)
         self._lashed = at
-        R = Rotation.from_quat(self.d.qpos[pa + 3 : pa + 7], scalar_first=True).as_matrix()
         try:
-            self.off = self._lash.offset(pose_of(R, self.d.qpos[pa : pa + 3] * 1e3 - self.center))
+            self.off = self._lash.offset_at(self.d.qpos[pa + 3 : pa + 7], self.d.qpos[pa : pa + 3] * 1e3 - self.center)
         except ValueError:
             pass  # (held: see above)
         if self._stepper is not None:

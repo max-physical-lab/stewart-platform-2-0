@@ -85,6 +85,27 @@ class LashIK:
                 f"backlash: a singular pose {np.round(np.asarray(pose, float), 2).tolist()} (no load to rest on)"
             ) from e
 
+    def offset_at(self, quat, mm) -> np.ndarray:
+        """`offset` for a plate at the quaternion `quat` (w, x, y, z) and `mm` off its center, compiled."""
+        g = self.geo
+        try:
+            ok, off = KK.offset_at(
+                np.ascontiguousarray(quat),
+                np.ascontiguousarray(mm),
+                g.center,
+                g._K,
+                g.branch,
+                DOWN,
+                g.w,
+                self.beta,
+                BAND,
+            )
+        except np.linalg.LinAlgError as e:
+            raise ValueError("backlash: a singular pose (no load to rest on)") from e
+        if not ok:
+            raise ValueError("backlash: a leg does not reach (no load to rest on)")
+        return off
+
     def reach(self, pose, prev=None, branch=None) -> tuple[np.ndarray, np.ndarray]:
         """(encoder angles, ok per leg); ok False for every leg where any one does not reach or the pose is singular (the backlash's side
         needs every rod's force), the angles then the legs' own (prev's fallback where one does not close)."""
