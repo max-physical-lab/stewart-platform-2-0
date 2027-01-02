@@ -13,7 +13,7 @@ from hwc.motor.clock import HOLD_MAX, Clock
 from hwc.motor.fwcfg import const
 from hwc.motor.daemonmachine import TELEM_STRIDE, open_telemetry_s
 
-RT_LOOP = Path(__file__).resolve().parents[1] / "rtcore" / "crates" / "sp2-daemon" / "src" / "rt_loop.rs"
+RT_LOOP = Path(__file__).resolve().parents[1] / "rtcore" / "hwc" / "daemon" / "src" / "rt_loop.rs"
 
 
 def test_the_stride_is_the_daemons() -> None:

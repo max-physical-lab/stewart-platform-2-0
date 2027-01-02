@@ -43,7 +43,7 @@ from tests.rtstub import rt_machine
 from host.base.machines import STEWART
 from hwc.motor.wirehealth import HEALTH_PERIOD_S, HEALTH_STALE_FRAMES
 
-# the health event sp2-daemon sends with every tail set: the same file its Rust test reads (rtcore/crates/sp2-daemon/src/protocol.rs)
+# the health event sp2-daemon sends with every tail set: the same file its Rust test reads (rtcore/hwc/daemon/src/protocol.rs)
 GOLDEN = Path(__file__).parent / "fixtures" / "ipc_health_event.json"
 # the host clock reads this much more than the daemon's link time (the daemon's origin is its own): the telemetry offset maps it back (#1420)
 DAEMON_OFFSET = 1000.0

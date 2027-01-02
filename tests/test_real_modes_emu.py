@@ -275,7 +275,7 @@ def test_a_trials_end_brings_the_plate_level_before_it_holds_and_no_balance_star
 def test_a_balance_whose_commands_stop_reaching_the_plate_rests_there_and_goes_on_by_itself(tmp_path, monkeypatch):
     """The host is held up mid-balance: the daemon's 50 ms expiry brakes the plate to rest at once and logs it
     (`rt_stream_expired`); no age ends the balance (#2020), and when commands come back the same balance goes on by
-    itself to its own end. The expiry's timing on the daemon clock is rtcore/crates/sp2-core/tests/command_age.rs's
+    itself to its own end. The expiry's timing on the daemon clock is rtcore/sp2-daemon/tests/command_age.rs's
     and its logging tests/test_rtclient_clock_offset.py's; this holds only the plate at rest and the balance un-ended,
     asked from outside (the setpoint, the trial, the log)."""
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))

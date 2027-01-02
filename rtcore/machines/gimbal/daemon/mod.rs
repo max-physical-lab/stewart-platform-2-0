@@ -1,9 +1,9 @@
 //! The gimbal's rig: `{"kind": "axes"}`, nothing more. The angle is the axis' own, so there is no geometry, and both axes turn without limit;
 //! gear ratios are the firmware's (`machine.h`) and directions the config's `sign`.
 
+use rtcore::AXES;
+use rtcore::machine::{Kinematics, Lash};
 use serde::Deserialize;
-use sp2_core::AXES;
-use sp2_core::machine::{Kinematics, Lash};
 
 use crate::serial_port::PortFd;
 

@@ -36,7 +36,7 @@ FILES = (paths.ASSETS / "stewart.xml", paths.rig_json(), SERVO_JSON, materials.P
 # The G474's code: the core (fw_cfg.h, the drive and bus model's C copy) and the port (src/: hal_core.c turns each frame's SOF into the
 # reply's end time on the real board, hal_can.c sets the bit timing). C has no import closure to walk, so the whole of both
 # directories: a hand list is what drifted (the port's hal_core.c and hal_can.c were missing and edited without a stamp change).
-paths.link_fw_core()
+paths.link_hwc_sources()
 FIRMWARE = tuple(sorted({*(paths.FW_G474 / "core").glob("*.[ch]"), *(paths.FW_G474 / "src").glob("*.[ch]")}))
 # The Python code the measurement runs: every repo module host/session/delivery.py imports, transitively (closure.imports: 127 files).
 # Its code is not a term: any edit in that closure (provenance, the space search, the plant) staled the measurement, 81 commits from

@@ -45,7 +45,7 @@ def test_a_target_that_jumps_changes_the_speed_by_no_more_than_the_acceleration(
 
 def test_a_tick_moves_the_trim_by_the_time_that_passed_up_to_the_daemons_longest(rig_json):
     """Cut at a shorter span than the daemon's, the simulated host's trim fell behind the daemon's on every tick that came late."""
-    grid = (Path(__file__).parents[1] / "rtcore/crates/sp2-core/src/tag_grid.rs").read_text()
+    grid = (Path(__file__).parents[1] / "rtcore/hwc/core/src/tag_grid.rs").read_text()
     assert re.findall(r"const FILTER_DT_MAX_S: f64 = ([\d.]+)", grid) == [str(TICK_MAX_S)]
     assert [tick_s(t, 1.0, 800.0) for t in (1.02, 9.0, 0.9)] == pytest.approx([0.02, TICK_MAX_S, 0.0])
     assert tick_s(1.0, None, 800.0) == 1 / 800

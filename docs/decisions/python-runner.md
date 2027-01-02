@@ -8,7 +8,7 @@ SIM 和 REAL 曾可選不同的執行器。測試可能只驗到 Python 路徑�
 
 ## 維護分工
 
-下表左欄為標籤中的舊模組名。Rust 檔名以 `rtcore/crates/sp2-daemon/src/` 為起點。
+下表左欄為標籤中的舊模組名。Rust 檔名以 `rtcore/hwc/daemon/src/` 為起點。
 舊有量測及事件已在遷移完成時對映驗證（清冊在 git 歷史中）。
 
 | 舊模組 | 現在的責任歸屬 |
@@ -19,7 +19,7 @@ SIM 和 REAL 曾可選不同的執行器。測試可能只驗到 Python 路徑�
 | linkcore | `serial_io.rs` 負責連線收發，握手由 `serial_handshake.rs` 處理。 |
 | linkrx | daemon 接收裝置回報，RtMachine 將狀態和事件送入主機。 |
 | linksup | `serial_io.rs` 監督連線與重連，`stop_owed.rs` 追蹤尚未完成的停止。 |
-| turnjump | `rtcore/crates/sp2-core/src/safety/turnjump.rs` 判定整圈跳變，RtMachine 回報計數。 |
+| turnjump | `rtcore/hwc/core/src/safety/turnjump.rs` 判定整圈跳變，RtMachine 回報計數。 |
 | ask | RtMachine 透過 daemon 操作風扇與燈。ESP 命令和更新經 AUX 交給 `host/machine/espaux.py` 和 `host/machine/espota.py`。 |
 | mpwr | RtMachine 的 motor_power 經 daemon 操作馬達電源。 |
 | linklog | `rawlog.rs` 寫原始紀錄，`host/base/rawread.py` 的 read_raw 讀取分段資料。 |

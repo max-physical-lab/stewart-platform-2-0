@@ -1,6 +1,7 @@
 #!/bin/sh
-# firmware/g474/core (not in git) is a link to the C core in the installed hwc package, made here for the environment
-# this checkout runs in; another hwc than uv.lock pins is refused.
+# firmware/g474/core and rtcore/hwc (not in git) are links to the C core and the player's library in the installed hwc
+# package, made here for the environment this checkout runs in; another hwc than uv.lock pins is refused.
+# `--pin` also prints the pinned commit: what stands for the linked sources in a build's key.
 root=$(cd "$(dirname "$0")/.." && pwd -P)
 venv=${UV_PROJECT_ENVIRONMENT:-${VIRTUAL_ENV:-}}
 if [ -z "$venv" ]; then
@@ -12,9 +13,15 @@ if [ -z "$venv" ]; then
   fi
 fi
 site=$venv/lib/python3.13/site-packages
-fail() { echo "firmware/g474/core: $1: run uv sync" >&2; exit 1; }
+fail() { echo "hwc sources: $1: run uv sync" >&2; exit 1; }
 [ -f "$site/hwc/motor/core/fw_cfg.h" ] || fail "no hwc core is installed in ${venv:-any environment}"
+[ -f "$site/hwc/motor/rtcore/core/Cargo.toml" ] || fail "no hwc player library is installed in $venv"
 pin=$(sed -n 's/.*hw-console?rev=[0-9a-f]*#\([0-9a-f]*\).*/\1/p' "$root/uv.lock" | head -n 1)
 grep -qs "\"commit_id\":\"$pin\"" "$site"/hwc-*.dist-info/direct_url.json || fail "$venv has another hwc than uv.lock pins (${pin:-no pin found})"
-[ -L "$root/firmware/g474/core" ] || [ ! -e "$root/firmware/g474/core" ] || fail "it is a folder, not the link: remove it, then"
-[ "$(readlink "$root/firmware/g474/core")" = "$site/hwc/motor/core" ] || ln -sfn "$site/hwc/motor/core" "$root/firmware/g474/core"
+link() {
+  [ -L "$root/$1" ] || [ ! -e "$root/$1" ] || fail "$1 is a folder, not the link: remove it, then"
+  [ "$(readlink "$root/$1")" = "$site/$2" ] || ln -sfn "$site/$2" "$root/$1"
+}
+link firmware/g474/core hwc/motor/core
+link rtcore/hwc hwc/motor/rtcore
+[ "${1:-}" != --pin ] || echo "$pin"

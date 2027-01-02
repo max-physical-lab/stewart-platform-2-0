@@ -27,7 +27,7 @@ if os.environ.get("SP2_ASSETS_DIR"):  # tools/lint.sh: before any module below d
 from tests import allowance
 from tests.built import _built, missing_note, model_path
 
-paths.link_fw_core()  # the C sources some tests read and compile
+paths.link_hwc_sources()  # the C sources some tests read and compile
 
 ROOT = Path(__file__).resolve().parent.parent
 

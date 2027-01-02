@@ -1,12 +1,15 @@
 [workspace]
 resolver = "3"
+# `hwc` (not in git) links to the player's library in the installed hwc package (tools/core-link.sh).
 members = [
-    "crates/sp2-core",
-    "crates/sp2-daemon",
+    "sp2-daemon",
+    "hwc/core",
+    "hwc/daemon",
 ]
 default-members = [
-    "crates/sp2-core",
-    "crates/sp2-daemon",
+    "sp2-daemon",
+    "hwc/core",
+    "hwc/daemon",
 ]
 
 [workspace.package]

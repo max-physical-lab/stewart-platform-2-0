@@ -102,7 +102,7 @@ def relabelled(out: bytes, turns: dict[int, int]) -> bytes:
     """`out`, the G474's bytes on their way to the pty, with its first STATUS's read of each leg in `turns` moved that many whole motor turns
     (TURN), and `turns` emptied; with no STATUS in `out`, both as they were. A relabel of the G474's read with no step in the drive's count
     (#929's mislabel), which the firmware's own restart check (fw_turn.c fw_restart_seen) never sees: the host's relabel detector
-    (rtcore/crates/sp2-core/src/safety/turnjump.rs) is its only judge, on either runner (#1516). A frame that does not parse (a
+    (rtcore/hwc/core/src/safety/turnjump.rs) is its only judge, on either runner (#1516). A frame that does not parse (a
     partial one at the end) is passed on as it came."""
     if not turns:
         return out
