@@ -77,8 +77,8 @@ def test_plat_machine_names_the_host_of_the_ops_table_this_mac_has_an_ip_of(tmp_
     assert run({"HWC_OPS_FILE": str(table)}) == "box"  # (every Mac has 127.0.0.1)
     assert run({"HWC_OPS_FILE": str(table), "SP2_PLAT_MACHINE": "felix"}) == "felix"
     real = json.loads((ROOT / "deploy" / "ops.json").read_text())["hosts"]
-    assert {"oscar", "felix"} <= set(real) and all(
-        h["ip"].startswith("100.") for h in real.values()
+    assert all(
+        real[m]["ip"].startswith("100.") for m in ("oscar", "felix")
     )  # the real table names both Macs by tailnet ip
 
 

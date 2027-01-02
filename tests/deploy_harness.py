@@ -124,12 +124,13 @@ def felix_deploy(
     repair_msg: str = "",
     felix_copy: str = "",
     build_args: tuple[str, ...] | None = None,
+    machine: bool = True,
 ) -> tuple[subprocess.CompletedProcess, Path, str]:
     """deploy/deploy-felix.sh in a sandbox, the two halves in turn: `--prepare-only HEAD *prepare_args`, then (when it passes and not `only_prepare`)
     `<svc> HEAD *args`; returns the first one that fails, else the switch. A repo to deploy, ~/deploy with the twin's sp2-live (a checkout of its own) and
     an optional `<svc>` symlink, shims for uv (the read-only freshness judge, the switch's, answers fresh_rc and the repairing one, the prepare's, repair_rc; `dirty` leaves a stray file in the staged checkout), launchctl
     (`print` says installed), curl (answers the new sha, or `answers` when it is a sha string, or nothing, on /api/deploy:
-    the sim hub's and the poll's both). `camd_pid`: a REAL deploy's
+    the sim hub's and the poll's both; not `machine`: the new version answers without one). `camd_pid`: a REAL deploy's
     camd (restart_camd, #368): lsof names that pid as camd's listener, and camd's /status answers the new sha once it is gone. Returns (result, deploy dir, the new sha12). Nothing is loaded into launchd; the calls are in tmp/calls.
     `felix_copy`: the file the asset build's `assets-pull.sh --repairable felix` leaves in web/assets; `repairable` is the one a --repair that
     succeeds (repair_rc 0) turns fresh (#915). `build_args`: deploy/build-assets.sh alone with them, inside a jobdesk task, instead of the
@@ -149,6 +150,7 @@ def felix_deploy(
         DEPLOY / "camd.command", repo / "deploy" / "camd.command"
     )  # the launcher a live deploy writes (deploy/hooks/launcher.sh, #548)
     shutil.copytree(DEPLOY / "hooks", repo / "deploy" / "hooks")
+    shutil.copy(DEPLOY / "probe.sh", repo / "deploy" / "probe.sh")
     (repo / "deploy/build-rtcore.sh").write_text("")  # (the table's build_cmd: nothing to build here)
     _tool_stubs(repo, tmp, felix_copy)
     subprocess.run([*git, "init", "-q", str(repo)], check=True)
@@ -197,9 +199,11 @@ def felix_deploy(
     curl = (
         camd + f'case "$*" in *"/api/deploy"*) ;; *) exit 7;; esac\n'
         f'cur=$(readlink "{deploys}/{svc}" 2>/dev/null)\n'
-        f'case "$cur" in ""|"sp2-{sha12}") s={new_ans};; *) s={prev_ans};; esac\n'
+        f"m={'on' if machine else 'none'}\n"
+        f'case "$cur" in ""|"sp2-{sha12}") s={new_ans};; *) s={prev_ans}; m=on;; esac\n'
         'test -n "$s" || exit 7\n'
-        'echo "{\\"sha\\": \\"$s\\"}"'
+        'test $m = on && p=\'{"state": "off"}\' || p=null\n'
+        'echo "{\\"sha\\": \\"$s\\", \\"power\\": $p}"'
     )
     env = {
         **shims(
