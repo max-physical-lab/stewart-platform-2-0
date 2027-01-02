@@ -528,7 +528,13 @@ def test_a_drill_cut_between_the_two_flashes_writes_the_good_image_back(tmp_path
     drill, image = tmp_path / "drill.bin", tmp_path / "good.bin"
     drill.write_text("drill")
     image.write_text("good")
-    env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "HOME": str(tmp_path)}
+    env = {
+        **os.environ,
+        "PATH": f"{bindir}:{os.environ['PATH']}",
+        "HOME": str(tmp_path),
+        "SP2_BUILD_MACHINE": "stewart",  # (no machines/ beside the copy)
+        "SP2_PYTHON": "false",  # no serial port is ever seen
+    }
     p = subprocess.Popen(
         ["sh", str(fw / "bootdrill.sh"), str(drill), str(image)],
         env=env,
