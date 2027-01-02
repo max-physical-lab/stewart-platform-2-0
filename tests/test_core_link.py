@@ -1,4 +1,4 @@
-"""tools/core-link.sh: firmware/g474/core links only to the hwc core that uv.lock pins, and never over a folder."""
+"""tools/core-link.sh: firmware/g474/core and rtcore/hwc link only to the hwc that uv.lock pins, and never over a folder."""
 
 import os
 import shutil
@@ -41,6 +41,7 @@ def test_the_pinned_core_is_linked(tmp_path: Path) -> None:
     repo, venv = _checkout(tmp_path, PIN)
     assert _link(repo, venv).returncode == 0
     assert (repo / "firmware" / "g474" / "core" / "fw_cfg.h").is_file()
+    assert (repo / "rtcore" / "hwc" / "core" / "Cargo.toml").is_file()
 
 
 @pytest.mark.parametrize("folder", [False, True])

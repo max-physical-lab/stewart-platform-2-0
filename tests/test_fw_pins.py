@@ -8,6 +8,7 @@ import shutil
 import subprocess
 
 
+from core import paths
 from tests import built
 from hwc.motor import currents
 from hwc.motor.rate import FIRMWARE_HZ
@@ -56,7 +57,7 @@ def test_the_firmware_refusals_quote_the_header_numbers():
         "no C compiler: install the Xcode command line tools (xcode-select --install); the refusals' text is preprocessed with it"
     )
     out = subprocess.run(
-        [cc, "-E", "-P", "-I", str(CORE), "-I", str(CORE.parent / "machines" / "stewart"), str(CORE / "fw_config.c")],
+        [cc, "-E", "-P", "-I", str(CORE), "-I", str(paths.FW_G474 / "machines" / "stewart"), str(CORE / "fw_config.c")],
         capture_output=True,
         text=True,
         check=True,
@@ -100,7 +101,7 @@ def test_the_reply_time_is_the_firmwares_bit_for_bit(tmp_path):
             "-I",
             str(CORE),
             "-I",
-            str(CORE.parent / "machines" / "stewart"),
+            str(paths.FW_G474 / "machines" / "stewart"),
             str(src),
             "-o",
             str(exe),
@@ -116,7 +117,7 @@ def test_the_can_rate_is_the_models_and_the_firmware_types_it_once():
     """hwc/motor/emu/can.py CAN_BIT_RATE owns the bit rate; the header's FW_CAN_RATE is its C copy and the driver and the port read that one
     (no 500000 literal left in firmware/g474/src: a second spelling would drift on its own)."""
     assert const("CAN_RATE") == can.CAN_BIT_RATE
-    for f in sorted((CORE.parent / "src").glob("*.[ch]")):
+    for f in sorted((paths.FW_G474 / "src").glob("*.[ch]")):
         assert not _spellings_of(can.CAN_BIT_RATE, f.read_text()), (
             f"{f.name} types the CAN bit rate as a literal: use FW_CAN_RATE"
         )
@@ -156,8 +157,8 @@ def test_the_whole_turn_refusal_fraction_is_the_firmwares_and_the_hosts_continui
 
 
 # ---- the cooling fan on PC7 (firmware/g474/core/fw_fan.c, firmware/g474/src/hal_pwm.c): the pin and the timer are its alone; TIM2 (the clock) and TIM3 (the FDCAN timestamp counter) are untouched ----
-SRC = CORE.parent / "src"
-BOARD = CORE.parent / "machines" / "stewart" / "board.h"
+SRC = paths.FW_G474 / "src"
+BOARD = paths.FW_G474 / "machines" / "stewart" / "board.h"
 
 
 def _src(name: str) -> str:
@@ -298,7 +299,7 @@ def test_the_usb_dfu_path_is_exactly_as_it_was_and_the_fan_comes_after_it():
         < body.index("hal_clock_init();")
         < body.index("hal_fan_init();")
     )
-    flash = _norm((CORE.parent / "flash.sh").read_text())
+    flash = _norm((paths.FW_G474 / "flash.sh").read_text())
     assert (
         "printf 'DFU!\\n' > \"$port\"" in flash and "0483:df11" in flash and "-a 0 -s 0x08000000:leave" in flash
     )  # the host's side: the word, and the ROM's DFU id

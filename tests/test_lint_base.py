@@ -17,6 +17,7 @@ def checkout(tmp_path):
     """(a repo holding only lint.sh, the environment to run it in)."""
     (tmp_path / "tools").mkdir()
     shutil.copy(LINT, tmp_path / "tools" / "lint.sh")
+    (tmp_path / "tools" / "core-link.sh").write_text("exit 0\n")  # (a fake repo holds no hwc sources to link)
     (tmp_path / ".gitignore").write_text("node_modules\n")
     (tmp_path / "node_modules" / ".bin").mkdir(
         parents=True
