@@ -11,11 +11,10 @@ pub use wire::{Unwrap, wire_rad};
 
 use crate::AXES;
 use crate::engine::TrajectoryStore;
-use crate::fw_cfg::{ACCEL, ENDLESS};
+use crate::fw_cfg::{ACCEL, ENDLESS, RATIO, RPM_MAX};
 use crate::machine::OverLimit;
 use crate::safety::RAMP;
 use crate::safety::accel::A_TRIM;
-use crate::safety::turnjump::v_max_rad_s;
 use crate::tag_grid::{A_AXIS, A_G, MARGIN_DEG_S2, a_cap_at};
 
 pub const HAS_REGION: bool = false;
@@ -47,18 +46,19 @@ pub fn filter_budget(rho_max: f64) -> f64 {
     FILTER_A_MAX.iter().sum::<f64>() * (a_cap_at(rho_max) / A_G)
 }
 
-/// Each axis' drive speed (deg/s).
-pub const SPEED_MAX: [f64; AXES] = [
-    v_max_rad_s(0) * 180.0 / std::f64::consts::PI,
-    v_max_rad_s(1) * 180.0 / std::f64::consts::PI,
-];
+/// The fastest each axis may be commanded (deg/s): `FW_RPM_MAX` through its gearbox, under what its drive can run at.
+pub const SPEED_MAX: [f64; AXES] = [speed_max(0), speed_max(1)];
+
+const fn speed_max(i: usize) -> f64 {
+    RPM_MAX * 360.0 / 60.0 / RATIO[i]
+}
 
 /// Each axis stops on its own, at its own budget.
 pub fn brake_durations(v0: &[f64; AXES], _rho: f64) -> [f64; AXES] {
     core::array::from_fn(|i| v0[i].abs().to_degrees() / ACCEL_BUDGET[i])
 }
 
-/// The fastest a move may be planned (deg/s): the drive's speed less what the trim's and the source switch's ramps add to it.
+/// The fastest a move may be planned (deg/s): `SPEED_MAX` less what the trim's and the source switch's ramps add to it.
 const PLAN_SPEED: [f64; AXES] = [
     SPEED_MAX[0] - 2.0 * RAMP * 180.0 / std::f64::consts::PI,
     SPEED_MAX[1] - 2.0 * RAMP * 180.0 / std::f64::consts::PI,
