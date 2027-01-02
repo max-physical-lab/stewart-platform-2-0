@@ -688,15 +688,8 @@ pub(crate) mod offline_tests {
 
     fn config() -> SerialConfig {
         SerialConfig {
-            device: String::new(),
-            expected_fw: None,
-            addr: [1, 2, 3, 4, 5, 6],
-            sign: [1, -1, 1, -1, 1, -1],
-            turns: [0; AXES],
-            current: [3000; AXES],
-            q_ref: None,
             adoptable: vec![PENDING],
-            link_timeout_s: 0.3,
+            ..crate::serial_handshake::tests::serial([0; AXES])
         }
     }
 
@@ -709,6 +702,7 @@ pub(crate) mod offline_tests {
         let (_rt_tx, rt_rx) = RingBuffer::new(8);
         let (ipc_tx, ipc_rx) = RingBuffer::new(8);
         let (to_rt_tx, _to_rt_rx) = RingBuffer::new(8);
+        #[cfg(machine = "stewart")]
         let (imu_tx, _imu_rx) = RingBuffer::new(8);
         let (event_tx, event_rx) = RingBuffer::new(8);
         let (beat, _stream) = reader_history::channel(Arc::new(AtomicU64::new(0)));
@@ -718,6 +712,7 @@ pub(crate) mod offline_tests {
             rt_rx,
             ipc_rx,
             rt_tx: EventTx::new(to_rt_tx, Arc::new(std::sync::atomic::AtomicU64::new(0))),
+            #[cfg(machine = "stewart")]
             imu_tx: EventTx::new(imu_tx, Arc::new(std::sync::atomic::AtomicU64::new(0))),
             event_tx: EventTx::new(event_tx, Arc::new(std::sync::atomic::AtomicU64::new(0))),
             health_tx: Arc::new(DropOldestRing::new(
@@ -1234,7 +1229,7 @@ pub(crate) mod offline_tests {
     fn each_target_a_pass_does_not_write_counts_as_dropped() {
         let q = [0.0; AXES];
         let mut bad = q;
-        bad[2] = f64::NAN; // (a TARGET's q must be finite to encode)
+        bad[AXES - 1] = f64::NAN; // (a TARGET's q must be finite to encode)
         // (what it is called, the TARGETs queued, [fresh, stop, held, dead], what the pass gives back, (sent, dropped))
         type Case = (
             &'static str,
@@ -1352,7 +1347,8 @@ pub(crate) mod offline_tests {
     fn a_q_ref_in_an_outage_is_taken_and_one_the_config_cannot_carry_is_refused() {
         let (mut ch, mut ipc, mut ev) = channels();
         let mut cfg = config();
-        let good = [Some(0.25), None, Some(-0.5), None, None, Some(0.0)];
+        let six = [Some(0.25), None, Some(-0.5), None, None, Some(0.0)];
+        let good: [Option<f32>; AXES] = std::array::from_fn(|i| six[i]);
         ipc.push(IpcToSerial::QRef {
             ipc_id: 3,
             q_ref: good,
@@ -1365,18 +1361,12 @@ pub(crate) mod offline_tests {
         .unwrap();
         ipc.push(IpcToSerial::QRef {
             ipc_id: 5,
-            q_ref: [
-                None,
-                Some((qref_max(1) * 1.01) as f32),
-                None,
-                None,
-                None,
-                None,
-            ],
+            q_ref: std::array::from_fn(|i| (i == 1).then(|| (qref_max(1) * 1.01) as f32)),
         })
         .unwrap();
         drain_offline(&mut ch, &mut cfg, "link offline");
-        assert_eq!(reply(&mut ev), (3, true, "q_ref: 3 leg(s)".to_string()));
+        let named = good.iter().flatten().count();
+        assert_eq!(reply(&mut ev), (3, true, format!("q_ref: {named} leg(s)")));
         for id in [4, 5] {
             let (got, ok, text) = reply(&mut ev);
             assert!(
