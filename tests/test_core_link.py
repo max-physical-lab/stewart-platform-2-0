@@ -52,5 +52,5 @@ def test_another_hwc_and_a_real_folder_are_refused(tmp_path: Path, folder: bool)
         core.mkdir()
     done = _link(repo, venv)
     assert done.returncode != 0
-    assert ("it is a folder" if folder else "another hwc than uv.lock pins") in done.stderr
+    assert ("is a folder" if folder else "another hwc than uv.lock pins") in done.stderr
     assert not core.is_symlink() and not (core.is_dir() and list(core.iterdir()))
