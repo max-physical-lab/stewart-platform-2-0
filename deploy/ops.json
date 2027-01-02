@@ -41,7 +41,8 @@
     "build_cmd": "SP2_CARGO_TARGET=$HOME/.cache/sp2-rtcore/target sh deploy/build-rtcore.sh",
     "prepare_hint": "jobdesk run --why \"prepare {sha12}\" -c 4 -- sh deploy/deploy-felix.sh --prepare-only {sha12}",
     "legacy": {"sim": "sp2-live"},
-    "live_cmd": "sh deploy/hooks/launcher.sh"
+    "live_cmd": "sh deploy/hooks/launcher.sh",
+    "probe_cmd": "sh deploy/probe.sh \"$(ops_url $svc)$(ops_probe $svc)\" $svc"
   },
   "backup": {
     "dest": "/Volumes/SSD-OFFLOAD/sp2-state",

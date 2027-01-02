@@ -109,6 +109,11 @@ def test_a_refused_tag_push_leaves_the_deploy_live_and_says_so(tmp_path):
     assert "the tag deploy/" in r.stdout and "was not made or pushed" in r.stdout
 
 
+def test_a_sim_that_serves_without_its_machine_is_rolled_back(tmp_path):
+    r, deploys, sha12 = felix_deploy(tmp_path, answers=True, machine=False)
+    assert r.returncode != 0 and os.readlink(deploys / "sim") != f"sp2-{sha12}", r.stdout + r.stderr
+
+
 def test_first_deploy_failure_rolls_back_to_the_twins_checkout(tmp_path):
     r, deploys, sha12 = felix_deploy(
         tmp_path, prev_answers=True
