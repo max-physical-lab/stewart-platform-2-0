@@ -45,3 +45,4 @@ late1 cmd main late1 uv run --frozen pytest -q -m "not timing" tests/test_balanc
 plib-rust cmd player-lib plib-rust r=0; sh tools/rust_gate.sh || r=1; sh tools/rust-test.sh || r=1; exit $r
 late2 cmd main late2 uv run --frozen pytest -q -m "not timing" $(ls tests/test_espaux*.py tests/test_espota*.py)
 plib-py2 cmd player-lib plib-py2 uv run pytest tests/test_rust_gate.py tests/test_rig_keys_rust_schema.py tests/test_crank_lash_golden.py tests/test_rtcore_contract.py tests/test_repo_rules.py tests/test_gyro_alarm_emu.py tests/test_envvars.py -q
+plib-rust2 cmd player-lib plib-rust2 r=0; sh tools/rust_gate.sh || r=1; sh tools/rust-test.sh || r=1; exit $r
