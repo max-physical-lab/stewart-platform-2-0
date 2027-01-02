@@ -179,6 +179,7 @@ fn a_stop_raised_during_an_outage_reaches_a_faulted_board_on_reconnect() {
                 raw_base: raw_base_in(),
                 raw_segment_bytes: SEGMENT_BYTES,
                 hub: HubClass::Default,
+                limits: None,
             },
             d_sh,
         );

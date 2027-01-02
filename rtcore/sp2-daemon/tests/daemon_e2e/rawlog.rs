@@ -345,6 +345,7 @@ fn a_raw_log_that_cannot_be_opened_stops_the_daemon_at_start() {
         raw_base: Some(blocker.join("link.jsonl.raw")),
         raw_segment_bytes: SEGMENT_BYTES,
         hub: HubClass::Default,
+        limits: None,
     };
     let (tx, rx) = mpsc::channel();
     thread::spawn(move || {

@@ -76,6 +76,7 @@ impl Rig {
                     raw_base,
                     raw_segment_bytes: SEGMENT_BYTES,
                     hub: HubClass::Default,
+                    limits: None,
                 },
                 d_sh,
             );

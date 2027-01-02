@@ -172,6 +172,7 @@ fn exercise_daemon(slow_status: bool) {
                 raw_base: raw_base_in(),
                 raw_segment_bytes: SEGMENT_BYTES,
                 hub: HubClass::Default,
+                limits: None,
             },
             d_sh,
         );
@@ -403,6 +404,7 @@ fn enable_is_refused_while_the_board_status_stream_is_behind() {
                 raw_base: raw_base_in(),
                 raw_segment_bytes: SEGMENT_BYTES,
                 hub: HubClass::Default,
+                limits: None,
             },
             d_sh,
         );
