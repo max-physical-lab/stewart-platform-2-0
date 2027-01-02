@@ -449,6 +449,7 @@ fn quiet_channels() -> IpcChannels {
 mod tests {
     use super::*;
     use rtrb::RingBuffer;
+    use sp2_core::AXES;
 
     pub(super) use super::quiet_channels;
 
@@ -470,7 +471,7 @@ mod tests {
 
     /// A binary target: six float64s, then the TTL, little endian (`decode_fast_target`).
     fn target_payload(value: f64, ttl_s: f64) -> Vec<u8> {
-        let mut p: Vec<u8> = [value; 6]
+        let mut p: Vec<u8> = [value; AXES]
             .iter()
             .copied()
             .flat_map(f64::to_le_bytes)
