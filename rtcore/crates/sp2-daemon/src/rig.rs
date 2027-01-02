@@ -106,12 +106,16 @@ pub fn load_rig(path: &Path) -> Result<Kinematics, String> {
 mod tests {
     use super::*;
 
+    #[cfg(machine = "stewart")]
+    const HUB_CONFIG: &str = r#"{"addr": [1, 2, 3, 4, 5, 6], "sign": [1, 1, 1, 1, 1, 1], "turns": [-3, 2, -1, 3, -1, 2], "current": [3000, 3000, 3000, 3000, 3000, 3000], "q_ref": null, "expected_fw": 2765372184, "link_timeout_s": 0.3}"#;
+    #[cfg(machine = "gimbal")]
+    const HUB_CONFIG: &str = r#"{"addr": [1, 2], "sign": [1, 1], "turns": [-3, 2], "current": [1600, 1600], "q_ref": null, "expected_fw": 2765372184, "link_timeout_s": 0.3}"#;
+
     /// #1565: the config the hub writes (`host/rtclient/machine.py` `_calib_to_daemon_config`, rev 2063 of the REAL calibration) parses to the
     /// expected firmware. A null or missing expected fw would skip the handshake's check, so this is pinned on the exact JSON.
     #[test]
     fn the_hub_config_keeps_the_expected_firmware() {
-        let json = r#"{"addr": [1, 2, 3, 4, 5, 6], "sign": [1, 1, 1, 1, 1, 1], "turns": [-3, 2, -1, 3, -1, 2], "current": [3000, 3000, 3000, 3000, 3000, 3000], "q_ref": null, "expected_fw": 2765372184, "link_timeout_s": 0.3}"#;
-        let cfg: DaemonConfigFile = serde_json::from_str(json).unwrap();
+        let cfg: DaemonConfigFile = serde_json::from_str(HUB_CONFIG).unwrap();
         assert_eq!(cfg.expected_fw, Some(0xA4D4_3B18));
         assert_eq!(
             cfg.into_serial("dev".to_string(), 1.0).expected_fw,
