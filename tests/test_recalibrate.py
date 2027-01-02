@@ -123,7 +123,7 @@ class World:
         self.live.hold = self._hold
         self.live.vision = Camera(self, looks)
         monkeypatch.setattr(recalibrate.benchctl, "holder", lambda live: None)
-        monkeypatch.setattr(recalibrate.powerverb, "energize_locked", self._energize)
+        monkeypatch.setattr(recalibrate.powering, "energize_locked", self._energize)
         monkeypatch.setattr(recalibrate.realmove, "start", self._start)
         monkeypatch.setattr(self.live.jobs, "record", self._record)
         monkeypatch.setattr(recalibrate, "LOOK_S", 5.0)

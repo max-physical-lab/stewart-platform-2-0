@@ -7,7 +7,7 @@ host's tick loop on the wall clock, the power rules: not copied) and adds the th
 - the threads, the order a command is admitted and queued in, and the Stops beside the queue are hwc.serve.machine.live.Live's, which this
   class fills in: frames are host/served/realframe.py's, FRAME_HZ a second while a page watches, and the hub's loop never waits on the G474's
   reply (a power action takes up to REPLY_TIMEOUT). A platform Stop sends the G474 stop before any lock, and its trailing hold waits for the
-  runner's lock at most STOP_WAIT_S (host/session/powerverb.py); inline (only when the Stop's thread cannot start) the hub waits ~0.7 s at most
+  runner's lock at most STOP_WAIT_S (hwc.serve.machine.power); inline (only when the Stop's thread cannot start) the hub waits ~0.7 s at most
   for a power Stop.
 - the drive and its watchdog (`drive`, `watchdog` below): a mode the page that started it no longer leads is replaced by Hold at the setpoint. Never a
   Release: the machine stays braked and holding (and the G474's own hold and release, the link's loss and a killed server's close(stop=True) are behind it).
@@ -85,7 +85,7 @@ _LOG = logging.getLogger("host.served.reallive")
 class RealLive(Live):
     name = "real"
     end: SessionEnd  # (what session_end gives)
-    restops_after_enable = True  # host/session/powerverb.py: inline under the runner lock, after the Enable's write
+    restops_after_enable = True  # hwc.serve.machine.power: inline under the runner lock, after the Enable's write
     logger = _LOG
     plain_refusals = (ValueError, LinkError)
 
