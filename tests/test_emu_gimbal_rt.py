@@ -292,4 +292,4 @@ def test_diag_catch_up_with_no_fold(bench: Bench, far: float) -> None:
     tm = bench.latest()
     peak = max((log[i + 10][2][0] - log[i][2][0]) / (log[i + 10][0] - log[i][0]) for i in range(len(log) - 10))
     print("DIAG far", far, "state", tm.state, "went", bench.q()[0] - start[0], "peak deg/s", peak, "holds", sorted(set(bench.holds)))
-    print("DIAG events", bench.seen[-1].state, [(t.t_s, t.trips) for t in bench.seen if t.trips][:2])
+    print("DIAG fault", tm.fault if hasattr(tm, "fault") else [e for e in bench.other if "fault" in e[1]][:2])
