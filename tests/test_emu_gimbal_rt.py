@@ -85,6 +85,7 @@ class Bench:
 
     def power_up(self) -> None:
         self.connect()
+        time.sleep(3.0)  # the off-dwell of a board just booted (FW_MPWR_DWELL_S)
         self.client.rpc("mpwr", {"level": 1})
         time.sleep(6.0)  # the drives' boot
         self.enable()
