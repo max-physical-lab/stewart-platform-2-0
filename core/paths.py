@@ -29,6 +29,8 @@ def link_fw_core() -> None:
     from hwc.motor.fwcfg import CORE
 
     link = FW_G474 / "core"
+    if link.is_dir() and not link.is_symlink():
+        raise RuntimeError(f"{link} is a folder, not the link to hwc's core: remove it")
     if link.resolve() != CORE:
         link.unlink(missing_ok=True)
         with contextlib.suppress(FileExistsError):  # another process linked it in between

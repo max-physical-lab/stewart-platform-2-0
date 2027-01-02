@@ -172,13 +172,18 @@ fn main() -> Result<(), String> {
 
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").map_err(|e| e.to_string())?);
     let core = manifest.join("../../../firmware/g474/core");
-    assert!(core.join("fw_cfg.h").is_file(), "firmware/g474/core has no installed hwc core: run uv sync");
+    assert!(
+        core.join("fw_cfg.h").is_file(),
+        "firmware/g474/core has no installed hwc core: run uv sync"
+    );
     let machine_dir = manifest
         .join("../../../firmware/g474/machines")
         .join(&machine);
     let common = manifest.join("../../../firmware/common");
     // (the compiler follows the headers' own includes: any of these directories' files may be read)
-    for dir in [&core, &common, &machine_dir] {
+    // uv.lock too: another pin may install headers older than the last build
+    let pin = manifest.join("../../../uv.lock");
+    for dir in [&core, &common, &machine_dir, &pin] {
         println!("cargo::rerun-if-changed={}", dir.display());
     }
     let out_dir = PathBuf::from(std::env::var("OUT_DIR").map_err(|e| e.to_string())?);

@@ -33,6 +33,10 @@ def _status(**kw):
     return Status(**{**base, **kw})
 
 
+def _status_msg(seq, st, fw=0, cfg=0):
+    return wire.StatusMsg(seq, st, fw, cfg, tgt=0, ack=0, qok=0x3F)
+
+
 def _roundtrip(msg):
     dec = wire.Decoder(STEWART)
     out = dec.feed(wire.encode(msg, STEWART))
@@ -48,7 +52,7 @@ def test_a_target_keeps_its_angles_as_float32_and_its_tag_to_the_microsecond():
 
 def test_a_status_round_trips_with_its_nans_text_and_flags():
     st = _status()
-    got = _roundtrip(wire.StatusMsg(65535, st, 0xDEADBEEF, 0x12345678))
+    got = _roundtrip(_status_msg(65535, st, 0xDEADBEEF, 0x12345678))
     assert (got.seq, got.fw, got.cfg) == (65535, 0xDEADBEEF, 0x12345678)
     g = got.status
     assert (g.state, g.drives, g.fault, g.clearable) == (st.state, st.drives, st.fault, True)
@@ -58,17 +62,17 @@ def test_a_status_round_trips_with_its_nans_text_and_flags():
         and g.now == pytest.approx(st.now, abs=1e-6)
         and g.off == pytest.approx(-3.25)
     )
-    none = _roundtrip(wire.StatusMsg(1, _status(now=math.nan, off=math.nan, fault=None, clearable=False))).status
+    none = _roundtrip(_status_msg(1, _status(now=math.nan, off=math.nan, fault=None, clearable=False))).status
     assert math.isnan(none.now) and math.isnan(none.off) and none.fault is None and not none.clearable
 
 
 def test_the_drive_heartbeat_report_rides_the_status_flags_and_a_status_without_it_is_the_old_bytes():
     """#412: the legs whose drive is back are bits of STATUS.flags (the byte was already there; bit 0 is `clearable`), so a firmware without the
     heartbeat sends the bytes it always did and decodes to back None, while one with it says `pings` and the legs, possibly none."""
-    old = wire.encode(wire.StatusMsg(1, _status(clearable=True)), STEWART)
-    assert _roundtrip(wire.StatusMsg(1, _status(clearable=True))).status.back is None
+    old = wire.encode(_status_msg(1, _status(clearable=True)), STEWART)
+    assert _roundtrip(_status_msg(1, _status(clearable=True))).status.back is None
     for back in [(), (0,), (2, 5), tuple(range(6))]:
-        msg = wire.StatusMsg(1, _status(clearable=True, back=back))
+        msg = _status_msg(1, _status(clearable=True, back=back))
         got = _roundtrip(msg).status
         assert (
             got.back == back
@@ -78,7 +82,7 @@ def test_the_drive_heartbeat_report_rides_the_status_flags_and_a_status_without_
         )  # (same length: only the flags byte differs)
     assert wire.ST_PINGS == 0x02 and wire.ST_BACK_SHIFT == 2  # (firmware/g474/core/fw_wire.h)
     with pytest.raises(wire.WireError):
-        wire.encode(wire.StatusMsg(1, _status(back=(6,))), STEWART)
+        wire.encode(_status_msg(1, _status(back=(6,))), STEWART)
 
 
 def test_power_config_and_reply_round_trip():
@@ -93,8 +97,7 @@ def test_power_config_and_reply_round_trip():
         and cfg.crc == config_crc(cfg.addr, cfg.sign, cfg.turns, cfg.current) != IDENTITY.config().crc
     )
     assert (
-        wire.ConfigCmd(9, cfg.addr, cfg.sign, cfg.turns, (1000,) * 6).crc
-        != wire.ConfigCmd(9, cfg.addr, cfg.sign, cfg.turns).crc
+        wire.ConfigCmd(9, cfg.addr, cfg.sign, cfg.turns, (1000,) * 6).crc != cfg.crc
     )  # (the current is in the CRC: another current is another config)
     origin = wire.OriginCmd(5, (2, NO_TURN, -7, 40, NO_TURN, 0))
     assert _roundtrip(origin) == origin
@@ -154,9 +157,9 @@ def test_what_cannot_be_on_the_wire_is_refused_not_truncated():
     with pytest.raises(wire.WireError):
         wire.encode(wire.PowerCmd(1, "explode"), STEWART)
     with pytest.raises(wire.WireError):
-        wire.encode(wire.ConfigCmd(1, (1, 2, 3, 4, 5, 300), (1,) * 6, (0,) * 6), STEWART)
+        wire.encode(wire.ConfigCmd(1, (1, 2, 3, 4, 5, 300), (1,) * 6, (0,) * 6, (1000,) * 6), STEWART)
     with pytest.raises(wire.WireError):
-        wire.encode(wire.StatusMsg(1, _status(state="levitating")), STEWART)
+        wire.encode(_status_msg(1, _status(state="levitating")), STEWART)
 
 
 def test_cobs_round_trips_every_awkward_length_and_zeros():
@@ -244,7 +247,7 @@ def test_the_c_cobs_is_bit_equal_to_the_pure_python_codec_it_replaced():
 
 def test_a_stream_split_anywhere_gives_the_same_frames():
     msgs = [wire.Target(i * 1.25e-3, np.full(6, 0.01 * i)) for i in range(20)] + [
-        wire.StatusMsg(1, _status(), 5, 6),
+        _status_msg(1, _status(), 5, 6),
         wire.PowerCmd(1, "stop"),
     ]
     blob = b"".join(wire.encode(m, STEWART) for m in msgs)

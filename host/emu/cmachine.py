@@ -397,7 +397,7 @@ class CMachine:
     def msg(self) -> StatusMsg:
         """The latest STATUS as the link keeps it (hwc/motor/linkvocab.py StatusMsg): the firmware's hash, the CONFIG crc it holds, qok."""
         self._up()
-        return StatusMsg(0, self.status(), fw=B.FW_ID, cfg=self.app.cfg_crc, ack=self.app.ack, qok=self.qok)
+        return StatusMsg(0, self.status(), fw=B.FW_ID, cfg=self.app.cfg_crc, tgt=0, ack=self.app.ack, qok=self.qok)
 
     def health(self) -> list:
         """[(host s, HealthMsg)] the firmware's HEALTH frames, oldest first. They are handed over when read: the firmware's TX buffer is

@@ -4,7 +4,7 @@ name: rtcore
 on:
   push:  # main only, post-merge: a PR run would double each change's GitHub-hosted run (budgeted, org flagged 12-03)
     branches: [main]
-    paths: ["rtcore/**", "rust-toolchain.toml", "uv.lock", "firmware/g474/machines/stewart/machine.h", "firmware/g474/machines/gimbal/machine.h", "firmware/g474/core/fw_cfg.h", "firmware/g474/core/fw_wire.h", "firmware/g474/core/fw_fan.h", "firmware/g474/core/fw_mpwr.h", "firmware/g474/core/fw_app.h", "firmware/g474/core/fw_core.h", "firmware/g474/core/fw_can42d.h", "firmware/g474/core/fw_play.h", "firmware/g474/core/fw_tick.h", "firmware/g474/core/fw_aux.h", "firmware/common/nmea_line.h", "tests/fixtures/wire_frames.json", ".github/workflows/rtcore.yml"]
+    paths: ["rtcore/**", "rust-toolchain.toml", "uv.lock", "firmware/g474/machines/stewart/machine.h", "firmware/g474/machines/gimbal/machine.h", "firmware/common/nmea_line.h", "tests/fixtures/wire_frames.json", ".github/workflows/rtcore.yml"]
 
 permissions:
   contents: read
@@ -32,6 +32,11 @@ jobs:
           key: rtcore-${{ runner.os }}-${{ hashFiles('rust-toolchain.toml', 'rtcore/Cargo.toml', 'rtcore/Cargo.lock') }}
           restore-keys: |
             rtcore-${{ runner.os }}-
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2  # v10.3.3
+
+      - name: Install the locked environment and link the C core it holds
+        run: uv sync --frozen && sh tools/core-link.sh
 
       - name: Format and clippy gate
         run: sh tools/rust_gate.sh
