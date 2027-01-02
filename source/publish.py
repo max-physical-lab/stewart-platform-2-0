@@ -132,7 +132,9 @@ def keep_set(
         if refusals is None:
             from source.assetsfresh import refusals  # lazy: the signature's numba closure
 
-        if why := refusals():
+        from source.assetsfresh import cheap  # lazy: as above
+
+        if (why := refusals()) and not cheap(why):  # (stale small tables ship: the host that switches renews them)
             return f"publish: the set is not kept, it is not fresh: {why[0][:160]}"
         out = root / "cad" / "out"
         held = [

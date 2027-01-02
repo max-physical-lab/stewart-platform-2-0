@@ -31,6 +31,7 @@ REGISTRY: dict[str, str] = {
     "SP2_HUB": "the hub tools/fw-flash.sh talks to (default real)",
     "SP2_INCOMING": "the directory a shipped release arrives in on its target, removed by hwc's deploy-prepare.sh when done",
     "SP2_SHIPPED": "set by hwc's deploy.sh for a release that was shipped (copied over), not checked out",
+    "SP2_STALE_TABLES": "set by an emulator hub for itself and its children: a stale delivery table or ball lag is taken while it is measured again (source/renewal.py)",
     "SP2_TRUTH_BALL": "the emulated hub's physical ball when the host should not know it (rand:<seed>, tennis:roll_s=3e-3, ...: hw/ballsample.py); unset: the ball it believes (host.server --truth-ball)",
     "SP2_BALL": "Balance's ball on a hub (golf, tennis, ...: hw/ball.py BALLS); unset: the bench's ball, hw/ball.py BENCH (host.server --ball)",
     "SP2_CAMERA": "camera source a hub takes: none, emu, usb:<i>, video:<f> (host.server --camera)",

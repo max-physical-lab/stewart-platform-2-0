@@ -57,7 +57,7 @@ def timing(assets: Path | None = None) -> dict:
     return {
         "rate": RATE_INT,
         "rest": REST_HOLD_S,
-        "firmware": provenance.digests(FIRMWARE),
+        "firmware": sorted(provenance.code_token(f) for f in FIRMWARE),
         "latency": list(usb.LATENCY),
         "tick_jitter": usb.TICK_JITTER,
         "fw_tick": FW_TICK,

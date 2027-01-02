@@ -65,7 +65,7 @@ if [ -n "$ship" ]; then
   (cd "$dir" && sh deploy/build-rtcore.sh --ship) >&2 || { say "the rtcore daemon of $sha12 did not build or ship (the worktree stays at $dir)"; exit 1; }
 fi
 judge() {  # 0 fresh, 1 stale; a judge that gave no verdict ends the run: a crash is not a stale product (#827)
-  said=$(uv run python -m source.assetsfresh 2>&1); rc=$?
+  said=$(uv run python -m source.assetsfresh --built 2>&1); rc=$?
   case $rc in 0 | 1) return "$rc" ;; esac
   say "the freshness judge gave no verdict (status $rc): $said"
   exit 1

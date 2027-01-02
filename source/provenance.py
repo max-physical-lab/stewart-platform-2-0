@@ -105,6 +105,12 @@ def strip_c(text: str) -> str:
     return "\n".join(line.rstrip() for line in out.splitlines() if line.strip())
 
 
+def code_token(path: Path) -> str:
+    """A C source's content as the compiler reads it: no comments, no spacing, no name (a moved file is the same code)."""
+    said = "\n".join(" ".join(line.split()) for line in strip_c(Path(path).read_text()).splitlines())
+    return hashlib.sha256(said.encode()).hexdigest()[:16]
+
+
 @cache
 def _code(path: str, raw: str) -> str:  # (raw: the bytes' hash, the cache key that follows an edit)
     return C_SEMANTIC + hashlib.sha256(strip_c(Path(path).read_text()).encode()).hexdigest()[:16]
