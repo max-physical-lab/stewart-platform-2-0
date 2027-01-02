@@ -1299,7 +1299,7 @@
           ]
         },
         "tripped": {
-          "description": "the last runtime guard trip's why (host/served/rtrun.py `on_telemetry`: the drives stopped, the hub serves on), until the drives are on again; null: none.",
+          "description": "the last runtime guard trip's why (hwc/serve/machine/runner.py `on_telemetry`: the drives stopped, the hub serves on), until the drives are on again; null: none.",
           "type": [
             "string",
             "null"

@@ -219,7 +219,7 @@ def test_the_frames_from_before_a_hold_do_not_say_that_it_stands():
 
 @pytest.mark.parametrize("n", [0, 1, 2])
 def test_fewer_than_three_frames_since_the_hold_are_not_known_to_stand(n):
-    """Telemetry ends `n` frames after the hold (and with no link time in its frames the history is empty: host/served/rtrun.py mirror_host)."""
+    """Telemetry ends `n` frames after the hold (and with no link time in its frames the history is empty: hwc/serve/machine/runner.py mirror_host)."""
     s, now = holding(moves_until=0.0, stood_before=True, last_frame=n * FRAME)
     with pytest.raises(Refused, match=NOT_AT_REST):
         s.require_on(settle=True, still=start_watch())

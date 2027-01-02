@@ -1,4 +1,4 @@
-"""Handwritten stub of cobs 1.2.3's C codec (cobs/cobs), only the names host/link/wireframe.py uses (#494)."""
+"""Handwritten stub of cobs 1.2.3's C codec (cobs/cobs), only the names hwc/motor/wireframe.py uses (#494)."""
 
 class DecodeError(Exception): ...
 

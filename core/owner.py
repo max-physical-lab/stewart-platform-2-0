@@ -10,7 +10,7 @@ the token matches, so an older claim from this same process cannot remove a newe
 stdlib plus psutil (already a project dependency; the bench and lab tools import this module)."""
 
 from hwc.ops import owner as _owner
-from hwc.ops.owner import LSOF_TTL, START_TOLERANCE, Owned, Unreadable, alive, lsof
+from hwc.ops.owner import Owned, Unreadable, alive
 
 from . import paths
 
@@ -36,9 +36,7 @@ path, read, describe, draft, claim, release, refuse_if_owned, holder = (
     SERIAL.holder,
 )
 __all__ = [
-    "LSOF_TTL",
     "SERIAL",
-    "START_TOLERANCE",
     "Note",
     "Owned",
     "Unreadable",
@@ -47,7 +45,6 @@ __all__ = [
     "describe",
     "draft",
     "holder",
-    "lsof",
     "path",
     "read",
     "refuse_if_owned",

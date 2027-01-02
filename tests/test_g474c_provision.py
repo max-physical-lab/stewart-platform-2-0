@@ -1,4 +1,4 @@
-"""controller-g474 §6 step 2 on the C core, against drives at the manual's factory defaults (host/emu/world.py
+"""controller-g474 §6 step 2 on the C core, against drives at the manual's factory defaults (hwc/motor/emu/world.py
 FACTORY; #1760): ack mode on (0x8C 01 01, an ack-mode drive says "run done" after each F5 with a frame nobody
 asked for, which collides with the polling), mode and PID not ours (0x82 02, 0x96 manual), the rest already the
 provisioned values (0x95, 0x4A, and 0x83 at the default current). The boot provisions every drive before

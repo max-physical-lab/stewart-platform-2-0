@@ -1,4 +1,4 @@
-"""The end of work (host/served/idlepark.py) through the hub on the emulated machine: a hold waits, parks at the park pose and
+"""The end of work (hwc/serve/machine/idlepark.py) through the hub on the emulated machine: a hold waits, parks at the park pose and
 is released, and a fault during the wait holds. The rules one by one: tests/test_idlepark.py."""
 
 from host.session.holding import HOLDS as holding

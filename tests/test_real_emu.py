@@ -1,4 +1,4 @@
-"""The real link end to end without hardware: the host's real-machine code (host/rtclient/machine.py, host/served/rtrun.py,
+"""The real link end to end without hardware: the host's real-machine code (host/rtclient/machine.py, hwc/serve/machine/runner.py,
 host/served/realsession.py) over a pty to the emulated G474 (host/emu/emulator.py: the C firmware over the MuJoCo plant, in its own
 process). Link time runs at SCALE of wall time on both sides (hwc/motor/clock.py Clock), so a loaded computer keeps up; every
 time below is link seconds. Loads the simulator twice (this process's twin for Balance, the emulator's plant): in the lane

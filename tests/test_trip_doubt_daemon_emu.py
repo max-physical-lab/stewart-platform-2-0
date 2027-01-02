@@ -1,5 +1,5 @@
 """#1303 (behaviour:doubt_hook): on sp2-daemon a guard trip reaches the runner's doubt seam once, on its rising edge, from a real daemon on the
-emulated G474 (host/served/rtrun.py on_telemetry). The keeper's side of the seam, every leg doubted and marked, is tests/test_rtrun_trip_doubt.py.
+emulated G474 (hwc/serve/machine/runner.py on_telemetry). The keeper's side of the seam, every leg doubted and marked, is tests/test_rtrun_trip_doubt.py.
 #1517: the trip's lifecycle on the same daemon, what tests/test_brake_emu.py checks on the Python runner: a fault, not the host's death; the
 drives told stop and every one still enabled (#953); the report names it; the next Enable clears it."""
 

@@ -25,7 +25,7 @@ means (host/client/digest.py says it to an agent; what to run is host/safety/pow
                 turn_doubt      a leg may be a whole turn off (host/safety/lastpose.py): motion is refused, Enable is not
                 cal_pending     a calibration write's outcome is unknown: Enable is held
     ready       off             drives off, every check passed: Enable may be pressed
-                tripped         a runtime guard stopped the drives (host/served/rtrun.py on_telemetry): braked and holding, the hub serves on
+                tripped         a runtime guard stopped the drives (hwc/serve/machine/runner.py on_telemetry): braked and holding, the hub serves on
                 stopped         braked and holding (F7)
                 on              enabled, holding where it stands, no mode drives it
                 running         enabled, a mode drives it (stream, move, script, balance)
@@ -157,7 +157,7 @@ class Facts:
     held: str | None = None  # the machine's Enable hold (`turn_doubt: …` or `cal_pending: …`)
     mode: str = "idle"  # the host's mode
     tripped: str | None = (
-        None  # the runner's last guard trip, until the drives are on again (host/served/rtrun.py on_telemetry)
+        None  # the runner's last guard trip, until the drives are on again (hwc/serve/machine/runner.py on_telemetry)
     )
     back: tuple[int, ...] = ()  # the legs with no crank angle whose drive answers the heartbeat (STATUS.back)
     motor: str | None = (

@@ -49,7 +49,7 @@ def home_plan(
 ):
     """The way from `start` to `home` certified in the motion space (host/safety/guard.py move: ValueError if it leaves it) and planned
     (host/rules/plan.py plan_path); its crank acceleration at the tick is held to the cap here (host/safety/accel.py: ValueError, refused
-    before it runs; the runtime guard, the daemon's (seen as telemetry in host/served/rtrun.py), is the detector).
+    before it runs; the runtime guard, the daemon's (seen as telemetry in hwc/serve/machine/runner.py), is the detector).
     `speed` None (the fixed way): each leg takes at least `_fixed_s` (the plate's limits), and never less than the motors need (Tmin);
     a `speed` in (0, 1]: that share of the fastest move (an explicit Go/park speed).
     `progress(stage, fraction)` hears each stage (a way out's walk its own: host/safety/guard.py; fraction None: a stage not measured), `cancelled()`

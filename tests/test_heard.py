@@ -1,4 +1,4 @@
-"""host/session/heard.py: the setpoints heard of, put in the order of their times, and the one in force at a time. Where no tick tells it, it is worked out,
+"""hwc/serve/machine/heard.py: the setpoints heard of, put in the order of their times, and the one in force at a time. Where no tick tells it, it is worked out,
 and `at` says how far the nearest tick is: a pose of another time never passes for one of this."""
 
 from collections import deque

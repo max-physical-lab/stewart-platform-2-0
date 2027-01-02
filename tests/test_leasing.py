@@ -145,7 +145,7 @@ def test_the_claim_fact_outlives_the_connection_that_made_it(kind):
 
 
 class _IdlePark:
-    """What the watchdog tells the idle park (host/served/idlepark.py): a pin."""
+    """What the watchdog tells the idle park (hwc/serve/machine/idlepark.py): a pin."""
 
     def __init__(self) -> None:
         self.pinned: str | None = None

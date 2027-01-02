@@ -1,4 +1,4 @@
-"""The C firmware core, whole (host/emu/world.py World: the core over six SERVO42D models on the buses, a crude shaft under each
+"""The C firmware core, whole (hwc/motor/emu/world.py World: the core over six SERVO42D models on the buses, a crude shaft under each
 drive), through its scenarios: the cold boot, enable, the locked F5 stream, release, E-stop and resume, a blocked drive's
 follow fault and its Enable recovery, a silent host, a mute drive, a drive that restarts or loses its enable, commands out of turn. Each says what the firmware does (the
 states it passes, its faults and refusals in its own words) and is pinned bit for bit: every frame put on a bus, every command a
@@ -6,7 +6,7 @@ drive was sent and the firmware's state every `every` steps, hashed, against thi
 The stopped-disable scenario is pinned like the ON one: while held, the timer reads rotate through the flags
 (fw_reads.c), so a held drive that loses its enable faults within the read schedule.
 
-The goldens pin the C core over the drives' settings page (host/emu/world.py: the full provisioning boot
+The goldens pin the C core over the drives' settings page (hwc/motor/emu/world.py: the full provisioning boot
 runs, as on the bench). A change of what the firmware sends re-records them (--force-regen, reviewed)."""
 
 from __future__ import annotations

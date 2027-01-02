@@ -84,7 +84,7 @@ def _new_trip(run) -> str | None:
 def daemon_dropped(machine, runner, mode) -> str | None:
     """The run `mode` ended by the daemon (#1525): its why, once; None: none. A Go is marked dropped, so its verdict says `dropped` with the
     daemon's reason (realmove.ended) instead of running out its time and reading `short`. Only the abandon of `mode`'s own trajectory ends it:
-    the id it names is the one `mode`'s path was given (host/served/orders.py path_of), so an abandon read late never ends a later run, and a
+    the id it names is the one `mode`'s path was given (hwc/serve/machine/orders.py path_of), so an abandon read late never ends a later run, and a
     stream's (no id) is only the machine's log row. Each abandon is taken once, read or not. Under the runner's lock."""
     if (got := machine.take_abandon()) is None:
         return None
@@ -98,10 +98,10 @@ def daemon_dropped(machine, runner, mode) -> str | None:
 
 
 def broken(s, trip: str | None, cut: bool, by=None, since: int | None = None) -> str | None:
-    """Why a motion is over before its end: a guard trip (host/served/rtrun.py on_telemetry: drives stopped, the host in Hold, #417 review r1),
+    """Why a motion is over before its end: a guard trip (hwc/serve/machine/runner.py on_telemetry: drives stopped, the host in Hold, #417 review r1),
     the G474's host-silence hold while a run is on (`by`: who started it; SC3 #1199), or the machine no longer `on` (a fault, the supply, a
     reboot: #870). None: none. The hold abandons a run installed before it began. One asked for during the hold has ended it (`since`: that hold,
-    RealLive.started_hold; host/served/orders.py ready), whatever the last HEALTH still says."""
+    RealLive.started_hold; hwc/serve/machine/orders.py ready), whatever the last HEALTH still says."""
     if trip is not None:
         return f"guard trip: {trip}"
     if by is not None and (held := s.machine.motion_hold()) is not None and held != since:

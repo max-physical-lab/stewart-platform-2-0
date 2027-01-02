@@ -50,7 +50,6 @@ from . import float_env
 from core import paths
 from hwc.ops import durable
 from core.rig import physics
-from hwc.ops.describe import parse_describe  # noqa: F401  the one parse of `git describe` (hwc's, stdlib only): /api/deploy and camd's /status read the same
 
 ROOT = closure.ROOT
 PATH = paths.ASSETS / "provenance.json"

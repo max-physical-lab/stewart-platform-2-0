@@ -1,4 +1,4 @@
-"""A move home on the camera's whole-turn proof (host/served/orders.py `install`, `_renew`): the daemon is given its path marked as a recovery, and its
+"""A move home on the camera's whole-turn proof (hwc/serve/machine/orders.py `install`, host/served/orders.py `_renew`): the daemon is given its path marked as a recovery, and its
 start and each renewal only while the camera's evidence permits it and the turns-proven state the move was admitted under still holds (#1362). What
 ends either ends the move, and the proof with it."""
 

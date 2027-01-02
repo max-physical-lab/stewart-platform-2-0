@@ -1,6 +1,6 @@
 """The motor supply's switch on the emulated machine, the same C core as the board's (firmware/g474/core/fw_run.c fw_supply): when the switch goes on the
 G474 boots every drive again by itself, each leg on its own drive's answers, and the host sends nothing. The emulated drives power up as the real ones
-(host/emu/world.py motor: silent for a start, then answering, then enabled where the shaft stands, each at its own time).
+(hwc/motor/emu/world.py motor: silent for a start, then answering, then enabled where the shaft stands, each at its own time).
 
 Bench 12-11: with the recovery split between the firmware and the host, a power-on left the machine in fault for ever (the drives came up enabled at
 different times; a release was refused while a leg's boot had failed, a reboot while its drive was enabled: 4692 refused releases in one log), and the

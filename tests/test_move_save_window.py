@@ -281,7 +281,7 @@ def test_a_move_the_daemon_refuses_is_told_to_its_page_with_its_job_and_no_job_i
 
 
 def _park_refused(live) -> ValueError:
-    """The refusal of the idle park's start (host/served/idlepark.py `_park`: no page, under the hub's own work)."""
+    """The refusal of the idle park's start (hwc/serve/machine/idlepark.py `_park`: no page, under the hub's own work)."""
     with pytest.raises(ValueError) as e, live.under(leases.begin(live, Work(live.stops))):
         realpark.start(live, None, {})
     return e.value

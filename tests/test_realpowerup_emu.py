@@ -27,7 +27,7 @@ from tests.realws import enable_at_rest
 from tests.livestub import live_stub
 
 LOOKS = 24  # looks the session waits through before the power comes (each: a status read; the G474 reports the returns, #412)
-LATENCY_BOUND = 4.5  # link s from `power motor on` to a drivable session: the drives' power-up (bench 12-11: 3.1-3.2 s to their origins, host/emu/world.py UP_*) + the Powerup's period + a margin (#511: was 2.0 when a mute off was the supply)
+LATENCY_BOUND = 4.5  # link s from `power motor on` to a drivable session: the drives' power-up (bench 12-11: 3.1-3.2 s to their origins, hwc/motor/emu/world.py UP_*) + the Powerup's period + a margin (#511: was 2.0 when a mute off was the supply)
 
 
 @pytest.fixture

@@ -268,7 +268,7 @@ class PackedList:
 
 class SentLog:
     """The runner's sent samples of one recording (link s, crank angles sent, per tick), columnar: `append((t, q))` is the list it replaces
-    (host/served/rtrun.py), so a save's `sent` pickles as two buffers, not 96,000 tuples."""
+    (hwc/serve/machine/runner.py), so a save's `sent` pickles as two buffers, not 96,000 tuples."""
 
     def __init__(self) -> None:
         self.t, self.q = Floats(), Floats()

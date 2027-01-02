@@ -1,5 +1,5 @@
 """The simulated machine (host/machine/machine.py's interface): the G474's own C firmware (host/emu/applib.py AppC) and
-its six drives on the CAN buses (host/emu/world.py) over the MuJoCo plant, in a process of its own time (no pty, no wall clock): the
+its six drives on the CAN buses (hwc/motor/emu/world.py) over the MuJoCo plant, in a process of its own time (no pty, no wall clock): the
 machine a Runner (host/session/runner.py) steps.
 
 Boundary (docs/entrypoints.md): this is the offline/batch/replay stack -- plant clock, deterministic per seed, never served.
@@ -327,7 +327,7 @@ class CMachine:
 
     def motor_power(self, level: int) -> wire.MpwrState:
         """The motor supply's switch (MPWR) on the emulated G474, the same C core as the real one. The emulated supply follows the firmware's pin
-        (host/emu/world.py `_emit`, `motor`): an OFF the core takes unpowers the drives (silent, not enabled); an ON it accepts (the off-dwell passed)
+        (hwc/motor/emu/world.py `_emit`, `motor`): an OFF the core takes unpowers the drives (silent, not enabled); an ON it accepts (the off-dwell passed)
         powers them up as the real ones do, and the firmware boots them again by itself. A refusal is a ValueError with the firmware's words."""
         self._up()
         return self._mpwr(level)
@@ -421,7 +421,7 @@ class CMachine:
 
     # ---- the Runner's side ----
     def pre_step(self) -> None:
-        """A plant step's work before it (host/emu/world.py World STEP without the plant step: the buses due, the firmware)."""
+        """A plant step's work before it (hwc/motor/emu/world.py World STEP without the plant step: the buses due, the firmware)."""
         self._up()
         self._tick()
 

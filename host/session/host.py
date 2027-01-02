@@ -58,7 +58,7 @@ LAG = 0.004  # s: the platform follows its setpoint this far behind (the drives'
 class FreezeCell:
     """The trim's freeze, as one cell: on the served machine the daemon owns the freeze (rtcore TrimState, established by a Stop — its own
     for a power Stop, told `FreezeTrim` for one held in the host, #1678 — or by its trim drop) and the runner mirrors its telemetry bit into
-    this cell (host/served/rtrun.py `mirror_host`); the served machine binds one cell into every session it opens
+    this cell (hwc/serve/machine/runner.py `mirror_host`); the served machine binds one cell into every session it opens
     (host/served/stopadmission.py StopAdmission). A host alone (an emulator, a test) owns its own cell."""
 
     __slots__ = ("value",)
@@ -108,7 +108,7 @@ class Host:
         self.ticks: deque[heard.Tick] = deque()  # the setpoints and the ticks they came into force on
         self.asked: deque[heard.Tick] = (
             deque()
-        )  # what the daemon was sent, where one runs the ticks (host/served/orders.py)
+        )  # what the daemon was sent, where one runs the ticks (hwc/serve/machine/orders.py)
         self.unposed = 0  # camera frames with a ball in them whose plate pose no tick told
         self.unposed_s: float | None = (
             None  # how far the nearest tick was from the last of them; None: there was none, it was not read

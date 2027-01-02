@@ -43,7 +43,7 @@ class Answer:
 
 
 class DaemonStub:
-    """The daemon's client (hwc/motor/conn.py RtClient) as the host's orders drive it (host/served/orders.py). It takes every order at once, and keeps in
+    """The daemon's client (hwc/motor/conn.py RtClient) as the host's orders drive it (hwc/serve/machine/orders.py). It takes every order at once, and keeps in
     `sent` what it was sent, in order (`target`: a stream's), and in `params` what came with each. `answers`: command -> what its next ones are answered,
     in turn. `on(cmd)` runs as a command is about to go: what lands at that moment."""
 

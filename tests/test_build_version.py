@@ -22,7 +22,7 @@ from twin.buildterms import VERSION, build_terms
 # 12-07: core/durable.py, core/proc.py, core/owner.py and core/paths.py became thin imports of hw-console's hwc.ops (the same atomic writer, process
 # group, owner note and endpoint table: no build code reads a changed value): VERSION kept.
 # 12-07: core/paths.py's command line answers `state` with no endpoint table and names its own usage (#456), which no build code calls: VERSION kept.
-# 12-07: ops split, phases 1-3 (hwc.ops delegates: core/{durable,proc,owner,paths}.py, host/jsonlog.py; the ops.json table in core/paths.py; source/provenance.py's parse of `git describe` is hwc's (#465); twin/tessellation.py stamp_problem and space/scene.py's refusal text (#467)): no computation changed: VERSION kept. Also since the last pin: twin/tessellation.py collision_stamp streams the GLB hash (#410, the same digest).
+# 12-07: ops split, phases 1-3 (hwc.ops delegates: core/{durable,proc,owner,paths}.py, hwc/ops/jsonlog.py; the ops.json table in core/paths.py; source/provenance.py's parse of `git describe` is hwc's (#465); twin/tessellation.py stamp_problem and space/scene.py's refusal text (#467)): no computation changed: VERSION kept. Also since the last pin: twin/tessellation.py collision_stamp streams the GLB hash (#410, the same digest).
 # 12-11: VERSION 3, the model GLB's normals are normalized int8 (twin/glb.py quantize_normals, 12-07 21:45) and the build record still read
 # VERSION 2 as fresh: the served GLB built before it was stale and nothing noticed (#488). The closure grew by twin/displayterms.py's
 # TERMS entry in source/provenance.py (the display model's record, #488): pinned with it.

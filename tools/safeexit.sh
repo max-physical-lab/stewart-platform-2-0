@@ -5,9 +5,9 @@
 # bash only (BASH_SOURCE): the drill scripts are run with bash. The caller sets the release's environment first (UV_PROJECT_ENVIRONMENT:
 # a deploy's venv is outside the release, so a bare `uv run` there finds no numpy); the park inherits it.
 # While the park is being sent a second signal is ignored, by the script and by the client it starts (an ignored signal stays ignored
-# across exec), so a second Ctrl-C cannot cut the park short (#1153). A park the hub did not confirm (the client's codes, host/client/envelope.py:
+# across exec), so a second Ctrl-C cannot cut the park short (#1153). A park the hub did not confirm (the client's codes, hwc/client/envelope.py:
 # 2 refused, e.g. the machine off or in a fault; 3 timeout; 4 no connection) is said on stderr, and a script that would have exited 0 exits
-# with the client's code instead: the hold then parks after its own wait (host/served/idlepark.py PARK_AFTER), not after 20 s. A reply that
+# with the client's code instead: the hold then parks after its own wait (hwc/serve/machine/idlepark.py PARK_AFTER), not after 20 s. A reply that
 # says the hold will not park by itself (`why_not`) is a refusal too: a script that would have exited 0 exits 2 (#1171).
 
 sp2_safe_exit_release=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
