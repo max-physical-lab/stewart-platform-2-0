@@ -9,7 +9,7 @@
 .cells.pick > .btn { grid-column: 2; grid-row: 1; }
 .cells.pick .field select { width: 100%; min-width: 0; }
 /* the plate's SVG: its labels are drawn in the plate's own units (a 7 px label is not a text size) */
-.pad { width: 100%; max-width: 240px; margin: var(--space-2) auto 2px; display: block; touch-action: none; user-select: none; }
+.pad { width: 100%; max-width: 216px; margin: 0 auto; display: block; touch-action: none; user-select: none; }
 .pad .rim { fill: none; stroke: var(--field-line); stroke-width: 0.6; stroke-dasharray: 2 4; }
 .pad .plate { fill: var(--field); stroke: var(--field-line); stroke-width: 0.8; }
 .pad .cross { stroke: var(--field-line); stroke-width: 0.5; }

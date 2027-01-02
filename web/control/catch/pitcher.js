@@ -36,7 +36,7 @@ const listed = (list, v) => (v != null && list.includes(v) ? v : null);
 // sim(action, extra): a simulated-world action (web/control/link.js); plate: the plate's radius (mm);
 // onPreview(throw | null): the host's predicted throw to draw (aim.js); onThrow() when one is sent.
 export function pitcherCard(desk, sim, plate, { onPreview = (..._a) => {}, onThrow = (..._a) => {} } = {}) {
-  const status = inlineNote(), reason = reasonLine(), mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
+  const status = inlineNote(0), reason = reasonLine(), mini = el('span', { class: 'mini', 'data-c': 'only' }, '');
   let shownKind = null; // the ball kind the select and the mini view show (a frame's kind is written only when it differs from this)
   const kind = select('', [], null, (k) => {
     status.set('');
