@@ -1,5 +1,5 @@
 """tools/rtf.sh: one RTF job at a time (the second waits and names the holder), the quiet wait
-(a fake load) ends in a warning and still runs, the job sees SP2_LOCAL/SP2_WORKERS and the recorded
+(a fake load) ends in a warning and still runs, the job sees SP2_WORKERS and the recorded
 conditions, its exit status comes back; tools/lane.sh hints at rtf.sh for a timing command."""
 
 import subprocess
@@ -44,10 +44,10 @@ def test_exclusive_second_job_waits_and_names_the_holder(tmp_path):
 
 
 def test_job_environment_and_status(tmp_path):
-    p = rtf(tmp_path, f'echo "$SP2_LOCAL $SP2_WORKERS $SP2_RTF_LOAD_BEFORE $SP2_RTF_TWIN" >{tmp_path}/e; exit 3')
+    p = rtf(tmp_path, f'echo "$SP2_WORKERS $SP2_RTF_LOAD_BEFORE $SP2_RTF_TWIN" >{tmp_path}/e; exit 3')
     assert p.wait(10) == 3
-    local, workers, load, twin = (tmp_path / "e").read_text().split()
-    assert (local, workers, load) == ("1", "1", "0.1") and twin in ("paused", "busy", "down")
+    workers, load, twin = (tmp_path / "e").read_text().split()
+    assert (workers, load) == ("1", "0.1") and twin in ("paused", "busy", "down")
     err = stderr(p)
     assert "load before 0.1" in err and "after load" in err
 
@@ -83,7 +83,6 @@ def _lane_stderr(tmp: Path, command: str) -> str:
     never comes and the job would hold the test to its 600 s timer (46844361970 shard 8). The call's own lane (tmp) is reaped here."""
     tmp.mkdir(parents=True)
     e = env(tmp) | {
-        "SP2_LOCAL": "1",
         "SP2_LANE_GB": "0.5",
         "SP2_LANE_MAIN": "1",
         "SP2_JOBDESK": str(FAKE_JOBDESK),

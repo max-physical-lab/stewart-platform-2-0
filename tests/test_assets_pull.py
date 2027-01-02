@@ -5,11 +5,9 @@ and its wait are in tests/test_assets_pull_lock.py."""
 
 import os
 
-import pytest
 
 from tests.assets_pull_box import peer_checkout, pull, staged
 from tests.lane_box import Box, is_stale, mark_stale, remote_copy
-from tests.lane_harness import jobdesk_calls
 
 
 def test_fresh_local_assets_are_left_alone_with_no_ssh(tmp_path):
@@ -173,56 +171,6 @@ def test_a_lane_job_running_elsewhere_does_not_block_the_swap(tmp_path):
     r = pull(b)
     assert r.returncode == 0 and "pulled felix's" in r.stdout, (r.stdout, r.stderr)
     assert not is_stale(b)
-
-
-def test_fresh_local_assets_place_the_job_as_before(tmp_path):
-    """Fresh here (assets-pull exit 0): run.sh goes on to its felix-first placement; nothing on the busy path (set -u) stops it."""
-    b = Box(tmp_path)
-    r = b.run("--dry", "-m", "0.5", "1", "true")
-    assert r.returncode == 0 and "place:" in r.stdout and "unbound" not in r.stderr, (r.stdout, r.stderr)
-
-
-def test_a_busy_checkout_sends_the_job_to_felix_in_run_and_in_the_dry_verdict(tmp_path):
-    """The peer's copy is fresh but a job of this checkout runs here: run.sh places the job on felix (fits now, or queued there when it is
-    full) and never runs it here on the stale products."""
-    b = Box(tmp_path)
-    mark_stale(b)
-    remote_copy(b)
-    b.hold_lane(b.repo)
-    r = b.run("--dry", "-m", "0.5", "2", "true")
-    assert r.returncode == 0 and "place: felix" in r.stdout and "its copy is fresh" in r.stdout, (r.stdout, r.stderr)
-    r = b.run("-m", "0.5", "2", "sh", "-c", "true")
-    assert (
-        r.returncode == 0
-        and b.stub_args()[:1] == ["REMOTE=felix"]
-        and not any(c.startswith("exec ") for c in jobdesk_calls(tmp_path))
-    ), (r.stdout, r.stderr)
-    assert is_stale(b)
-    b.set_place(
-        "here"
-    )  # jobdesk would pick this Mac: the products are stale and a lane job holds the swap, so it still goes to felix
-    r = b.run("--dry", "-m", "0.5", "2", "true")
-    assert r.returncode == 0 and "place: felix" in r.stdout and "queued there if full" in r.stdout, (r.stdout, r.stderr)
-
-
-def test_a_fresh_copy_that_cannot_be_moved_in_here_sends_the_job_to_felix(tmp_path):
-    """assets-pull exit 71 (felix's copy is fresh, the move here failed and was undone): run.sh places the job on felix, never here on the
-    stale products."""
-    b = Box(tmp_path)
-    mark_stale(b)
-    remote_copy(b)
-    web = b.repo / "web"
-    os.chmod(web, 0o555)  # web/assets cannot leave web/: the swap fails and is undone
-    try:
-        r = b.run("-m", "0.5", "2", "sh", "-c", "true")
-    finally:
-        os.chmod(web, 0o755)
-    assert (
-        r.returncode == 0
-        and b.stub_args()[:1] == ["REMOTE=felix"]
-        and not any(c.startswith("exec ") for c in jobdesk_calls(tmp_path))
-    ), (r.stdout, r.stderr)
-    assert "could not be moved into place here" in r.stdout + r.stderr and is_stale(b), (r.stdout, r.stderr)
 
 
 def test_a_refused_take_back_keeps_the_replaced_copy_in_staging(tmp_path):
@@ -449,41 +397,6 @@ exec /bin/mv "$@"
     )
     assert sorted(p.name for p in cad.iterdir()) == ["local.step"] and (cad / "local.step").read_text() == "local\n"
     assert staged(b) == [], (r.stdout, r.stderr)
-
-
-@pytest.mark.parametrize("dry", [False, True])
-def test_a_busy_checkout_refuses_the_job_when_felix_cannot_take_it(tmp_path, dry):
-    """A lane job of this checkout runs here and felix's copy is fresh: felix cannot take the job (not shippable). The job is refused with the reason on stderr (dry or not) and exit 75, and never runs here on the stale products."""
-    b = Box(tmp_path)
-    mark_stale(b)
-    remote_copy(b)
-    b.hold_lane(b.repo)
-    args = ["-i", "missing.bin"]
-    r = b.run(
-        *(["--dry"] if dry else []), *args, "-m", "0.5", "2", "sh", "-c", "touch ran-marker"
-    )  # (no "pytest" in the line: that pins it)
-    assert (
-        r.returncode == 75 and "refused (exit 75)" in r.stderr and "a lane job of this checkout runs here" in r.stderr
-    ), (r.stdout, r.stderr)
-    assert not (b.repo / "ran-marker").exists() and b.stub_args() == [] and "place: here" not in r.stdout, (
-        r.stdout,
-        r.stderr,
-    )
-
-
-def test_a_busy_checkout_refuses_the_job_when_felix_fails_to_start_it(tmp_path):
-    b = Box(tmp_path)
-    mark_stale(b)
-    remote_copy(b)
-    b.hold_lane(b.repo)
-    (b.t / "stub-nostart").touch()  # felix-run fails before the job starts
-    (b.t / "stub-rc").write_text("1\n")
-    r = b.run("-m", "0.5", "2", "sh", "-c", "touch ran-marker")  # (no "pytest" in the line: that pins it)
-    assert r.returncode == 75 and "could not start it" in r.stderr and "refused (exit 75)" in r.stderr, (
-        r.stdout,
-        r.stderr,
-    )
-    assert not (b.repo / "ran-marker").exists(), (r.stdout, r.stderr)
 
 
 def test_a_main_checkout_one_deploy_behind_is_passed_over_for_a_deployed_build_that_is_fresh(tmp_path):

@@ -147,7 +147,7 @@ main() {
   ssh_ "$target" "cd $run && sh tools/felix-venv.sh gc \$HOME/.cache/sp2-venv; sh tools/felix-venv.sh gc \$HOME/.cache/sp2-node" >/dev/null 2>&1 9>&- &
   step_ node
   # the job runs in the keyed venv, with no sync of its own (the stamp says it matches this uv.lock)
-  job="cd $(q "$run") && nice -n 10 env PATH=\"\$HOME/.local/bin:/opt/homebrew/bin:\$PATH\" UV_FROZEN=1 UV_NO_SYNC=1 UV_PROJECT_ENVIRONMENT=$(q "$venv") SP2_LOCAL=1 sh tools/lane.sh ${gb:+-m $gb} $n sh -c $(q "$cmd")"
+  job="cd $(q "$run") && nice -n 10 env PATH=\"\$HOME/.local/bin:/opt/homebrew/bin:\$PATH\" UV_FROZEN=1 UV_NO_SYNC=1 UV_PROJECT_ENVIRONMENT=$(q "$venv") sh tools/lane.sh ${gb:+-m $gb} $n sh -c $(q "$cmd")"
   mkdir -p "$(dirname "$mirror")"
   [ -z "${SP2_RUN_STARTED:-}" ] || : >"$SP2_RUN_STARTED"  # from here the job may have run: tools/run.sh does not run it again here
   rjob start "$id" "$run" "$ref" "$short" "$n" "$gb" "$cmd" "$job" "$@" >/dev/null || {

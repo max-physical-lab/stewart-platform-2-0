@@ -3,7 +3,7 @@
 Not a gate: nothing reads its result (plant, assetsfresh and the push gate do not). Run it on felix
 after a change to the contact proxies (twin/proxies.py) or the model:
 
-    sh tools/run.sh 2 uv run python -m evals.contacts
+    jobdesk run -- uv run python -m evals.contacts
 
 Released where it is likely to lose its drives (`scenarios`: at home, each of the 63 sets of released
 drives, the others holding; every drive at once at pose zero, at every pose the motion space certified

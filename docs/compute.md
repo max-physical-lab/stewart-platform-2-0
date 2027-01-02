@@ -5,7 +5,7 @@
 ## 分工
 
 - **兩台 Mac 各有一個佇列：`jobdesk`**（獨立 repo `max-physical-lab/jobdesk`，`~/project/max-physical-lab/jobdesk`；2026-12-12 取代本 repo 的槽位 lane、記憶體看門狗、`where.sh`、`labctl.py`）。放行看 CPU 與記憶體，記憶體不足時暫停最新工作的整棵行程樹、有空間再繼續，每件工作記下實際耗時與佔用。看兩台：`jobdesk board`（在跑什麼、為何跑、等什麼）。
-- **重工作**（`npm run space`／`assets`／`delivery`、研究掃描、未標 `timing` 的 pytest 扇出）：`jobdesk run --why "…" -- <指令>`（放哪台由它在啟動那一刻決定，主機目前是否收件看 `jobdesk board`；**例外：把產物寫進 checkout 的指令**，即 `npm run build`／`assets`／`space`／`delivery` 等、其背後的模組與 `--force-regen`，清單在 `.jobdesk.toml` 的 `here = true` 規則，一律在送件那台跑，產物不會從別台搬回來；切細、有先後用 `--after`）；`sh tools/run.sh <n> <指令>` 仍可用（見〈放置〉），進的是同一個佇列。
+- **重工作**（`npm run space`／`assets`／`delivery`、研究掃描、未標 `timing` 的 pytest 扇出）：`jobdesk run --why "…" -- <指令>`（放哪台由它在啟動那一刻決定，主機目前是否收件看 `jobdesk board`；**例外：把產物寫進 checkout 的指令**，即 `npm run build`／`assets`／`space`／`delivery` 等、其背後的模組與 `--force-regen`，清單在 `.jobdesk.toml` 的 `here = true` 規則，一律在送件那台跑，產物不會從別台搬回來；切細、有先後用 `--after`）。
 - RTF／計時量測一律 `sh tools/rtf.sh <cmd>`（見下，等安靜機器）；`timing` 測試不在預設層（pyproject addopts 排除，#507），只在計時 lane 跑：`jobdesk timing <檔>`（`.jobdesk.toml` 的 `[task.timing]` 宣告任務，限 Mac 量測、不用租用 Linux 節點，內部經 `tools/rtf.sh` 判）；伺服器指令永遠本機。
 
 ## `tools/lane.sh`
@@ -22,21 +22,19 @@ sh tools/lane.sh [-m GB] <n> <指令…>
 - 仍在 `tools/stages.py` 下執行（log、狀態檔、心跳、停滯看門狗）。
 - 實機使用中，felix 上不屬於實機的工作由 jobdesk 降到背景 QoS（jobdesk README）；舊的 `lanewatch` 已於 2026-12-14 退役。
 
-## 放置：`tools/run.sh`
+## 送到別台：`tools/run.sh`
 
-`sh tools/run.sh [--dry] [-m GB] [-o 路徑]… <n> <指令…>`（參數同 `lane.sh`，加輸出清單）**不自己選機器**：放哪台只有一個擁有者，`jobdesk place`（主機表 `jobdesk node list`、各機實測的 CPU／記憶體、標籤）。它印出表內一台機器名或 `here`；run.sh 照辦：`here` → 本機 `lane.sh`（不多印一行）；其他 → `felix-run.sh`（已推的 commit 在 `/tmp/sp2-run-*` worktree，排在該機自己的 `jobdesk`；機器不必是 felix／oscar，`jobdesk node add` 加進表的 Linux 節點也行，產物由 felix-run 送過去）。沒有 jobdesk 就在本機跑。`SP2_PLACE=local|felix|oscar|<節點名>` 強制一台（jobdesk 送工作時用它；強制到對面失敗時不退回本機：退 69）。
+放哪台、排隊、等待只有一個擁有者：jobdesk。它決定送別台時呼叫 `SP2_PLACE=<機器> sh tools/run.sh [-m GB] [-o 路徑]… <n> <指令…>`；人與代理不直接叫它（沒有別台可送時 exit 64），一律 `jobdesk run -- <指令>`。run.sh 只做 stewart 才知道的兩件事（素材、送不送得出去），再交給 `felix-run.sh`。
 
-run.sh 只留 stewart 才知道、jobdesk 不知道的三件事（素材、釘住、送不送得出去）：
+**素材**（`tools/assets-pull.sh`；`.jobdesk.toml` 標 `assets = false` 的指令略過）：本 checkout 的 `web/assets`、`cad/out`（gitignored 建置產物）過期時，從目的機（節點則先找本機快取、再另一台 Mac）拉一份新鮮的：先只拉四個小檔判斷（leaf judge），過了才拉整份並跑 pair 檢查，暫存後才換入，本地新鮮的從不覆寫。本地新鮮就不取鎖直接返回；要拉的才在 `design/out/.assets-pull.lock` 下序列化（等待最多 `SP2_ASSETS_PULL_WAIT_S` 秒，預設 600）；等待逾時 exit 74；「沒被判斷」的其他情況 exit 73（lockf 的非忙碌錯誤、`$TMPDIR` 建不出標記檔、`SP2_ASSETS_PULL_WAIT_S` 不是非負整數、暫存目錄建不出、傳輸或解開失敗）；本 checkout 有 lane 工作在跑時不換（exit 75）。對面沒有 `cad/out` 時，本機的 `cad/out` 連同 `web/assets` 一起換掉；被拿出的本機 `cad/out` 保存在 `design/out/cad-out.replaced`，較舊的一份改名為 `design/out/cad-out.replaced.<UTC 時戳>`（絕不刪除；判決行印出兩個路徑）。換入後若保存失敗，拉取不算失敗：exit 0、判決行的 WARNING 指出暫存目錄裡的 `cad/out`。run.sh 不因這些拒絕工作：讀產物的指令在目的機上自己判。
 
-**素材先於放置**（`tools/assets-pull.sh`）：任何放置前先判斷本 checkout 的 `web/assets`、`cad/out`（gitignored 建置產物）。過期時，felix 的副本若對本 checkout 的程式是新鮮的，就先拉過來：先只拉四個小檔判斷（leaf judge），過了才拉整份並跑 pair 檢查，暫存後才換入，本地新鮮的從不覆寫。本地新鮮就不取鎖直接返回；要拉的才在 `design/out/.assets-pull.lock` 下序列化（同一 checkout 一次只一個，等待最多 `SP2_ASSETS_PULL_WAIT_S` 秒，預設 600）；等待逾時 exit 74（對面的副本沒被判斷）。對面的副本「沒被判斷」還有另一類 exit 73：lockf 的其他錯誤（非忙碌，例如鎖檔開不了）、`$TMPDIR` 建不出標記檔（在取鎖前就檢查）、`SP2_ASSETS_PULL_WAIT_S` 不是非負整數（最先檢查，本地新鮮也拒絕）、`design/out` 或暫存目錄建不出、對面副本傳輸或解開失敗；run.sh 把 73 與 74 一樣拒絕（`--dry` 也一樣）。felix 沒有 `cad/out` 時，本機的 `cad/out` 連同 `web/assets` 一起換掉；被拿出的本機 `cad/out` 保存在 `design/out/cad-out.replaced`，較舊的一份改名為 `design/out/cad-out.replaced.<UTC 時戳>`（絕不刪除；判決行印出兩個路徑）。換入後若保存失敗，拉取不算失敗：exit 0、判決行的 WARNING 指出暫存目錄裡的 `cad/out`。兩邊都過期則本機跑，理由寫在 `--dry` 的 `place:` 行（`assets stale here`）。對面的副本新鮮、但本 checkout 有 lane 工作在跑、換不進來（exit 75）時，工作改放對面（felix 有空就跑、滿了排隊）；對面也接不了（不可送、沒回應、永遠放不下、起不來）就拒絕（exit 75，stderr 印原因），不在本機用過期素材跑。鎖等到逾時（exit 74）同樣拒絕（exit 74，`--dry` 也一樣），不跑、也不說對面沒有新鮮副本。
-
-**不搬**（本機 lane，不問 jobdesk）：`SP2_LOCAL=1`、lane 工作內（`SP2_LANE_HELD`）、計時／伺服指令與可能跑 `timing` 測試的 pytest（`tools/lane-pin.sh`）。**送不出去**（felix 上工作樹有未 commit 的變更——felix 不做快照，對面拿的是 commit 不是檔案；HEAD 不在任何 remote——oscar → felix 例外，felix 依 sha 向 oscar 取）→ 排本機並說原因；對面起不來（`felix-run.sh` 在工作開始**前**失敗，以 `SP2_RUN_STARTED` 標記檔判斷）→ 本機跑一次，標記已在則絕不重跑。`SP2_PLACE=local|felix|oscar` 強制一台（對面時不退回本機：退 69）。
+**送不出去**（felix 上工作樹有未 commit 的變更——felix 不做快照；HEAD 不在任何 remote——oscar → felix 例外，felix 依 sha 向 oscar 取）與**對面起不來**（`felix-run.sh` 在工作開始**前**失敗，以 `SP2_RUN_STARTED` 標記檔判斷）都 exit 69，jobdesk 重排。
 
 **工作樹快照**（從 oscar 送，`tools/run.sh` 的 `snapshot()`；jobdesk 派送的 `remote.py` `snapshot()` 同此）：工作樹有未 commit 的變更時，在暫存索引上 `git add -A`，打成 HEAD 的子 commit 再送。送的是**追蹤檔加上未被 `.gitignore` 排除的未追蹤檔**（被 ignore 的不送）；run.sh 把它存於 `refs/sp2/snap/<pid>`，程序結束即刪。對面跑的是這份快照，不是任何已 push 的 commit，所以報告 gate 前須 commit、push、重跑（run.sh 會印 `DIRTY TREE` 提醒）。
 
-**遠端跑與本機跑的差別**：跑的是 HEAD commit（不是本機檔案），在同一個相對目錄；呼叫者的環境變數**不轉發**（`env FOO=1 cmd`）；gitignored 的輸入要 `-i` 才會送，`web/assets`、`cad/out` 照舊（簽名同就連到對面 main 的）；`-o`（相對 repo 根）回到 `design/out/<felix|oscar>/<短 ref>/`，不在原處。從 felix 送到 oscar（`SP2_REMOTE=oscar`）不會快轉 oscar 的 main——那是人的工作 checkout。
+**遠端跑與本機跑的差別**：跑的是 HEAD commit（不是本機檔案），在同一個相對目錄；呼叫者的環境變數**不轉發**（`env FOO=1 cmd`）；gitignored 的檔案只有 `web/assets`、`cad/out` 會送（簽名同就連到對面 main 的）；`-o`（相對 repo 根）回到 `design/out/<felix|oscar>/<短 ref>/`，不在原處。從 felix 送到 oscar（`SP2_REMOTE=oscar`）不會快轉 oscar 的 main——那是人的工作 checkout。
 
-測試：`tests/test_lane_place.py`（假 ssh、假 felix-run、假 jobdesk）。
+測試：`tests/test_lane_place.py`（假 ssh、假 felix-run）。
 
 ## felix
 
@@ -70,7 +68,7 @@ felix（M3 Air 常駐機，8 核 16 GB，`chenliangyu@100.118.39.104`）跑自�
 
 ## RTF／計時量測
 
-- `sh tools/rtf.sh <cmd>`（獨占、不 nice、等安靜）：`lockf /tmp/sp2-rtf.lock` 全機一次一個（等待者印持有者）、以 `taskpolicy -t 0 -l 0` 要最高 QoS（nice 10 會被排到效率核，同一核心 110 µs/step 對 P 核 56）、等 load < P 核數（`--quiet-min`，預設 5 分鐘，逾時警告後照跑）、stderr 與環境記錄 load 前後與其他 sim process、固定 `SP2_LOCAL=1 SP2_WORKERS=1`。例：`sh tools/rtf.sh uv run python -m evals.fidelity`。
+- `sh tools/rtf.sh <cmd>`（獨占、不 nice、等安靜）：`lockf /tmp/sp2-rtf.lock` 全機一次一個（等待者印持有者）、以 `taskpolicy -t 0 -l 0` 要最高 QoS（nice 10 會被排到效率核，同一核心 110 µs/step 對 P 核 56）、等 load < P 核數（`--quiet-min`，預設 5 分鐘，逾時警告後照跑）、stderr 與環境記錄 load 前後與其他 sim process、固定 `SP2_WORKERS=1`。例：`sh tools/rtf.sh uv run python -m evals.fidelity`。
 - 計時指令（`evals.fidelity` 取時間）一律經 `tools/rtf.sh`，別的 CPU 會讓數字失真；`timing` 測試不進預設層（負載下會失敗的界限不能擋正常測試，#507），只在計時 lane 經 `tools/rtf.sh` 跑（宣告任務 `jobdesk timing`，限 Mac；只給過／不過的判定，所以用 `--gate`：立刻量，紅了才等安靜機器再量一次，以那次為準——忙的時候守得住的界限，安靜時也守得住；要記錄的 RTF 數字也只在 Mac 量，照舊先等安靜）；伺服器指令永遠本機。
 
 ## 認證走查（`space/walkcover.py`＋`space/walkbatch.py`，`SP2_WALK_THREADS`）

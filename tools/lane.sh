@@ -10,7 +10,6 @@
 #
 # Local only: `sh tools/run.sh` (same arguments) is how jobdesk sends one to another machine.
 #
-# SP2_LOCAL=1 marks a timing measurement (space.bench, pytest -m timing): another CPU would make the number meaningless.
 # Exit 76: it can never fit this Mac; 77: under SP2_LANE_DISK_FLOOR_GB (10) free on $HOME's volume (#349); 78: no project python or no
 # jobdesk. On Linux without jobdesk (a CI or cloud box that runs one job) the command runs directly.
 #
