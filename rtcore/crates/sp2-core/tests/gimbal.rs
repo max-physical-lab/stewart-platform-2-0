@@ -307,22 +307,30 @@ fn the_jump_guard_is_each_axis_own() {
     }
 }
 
-/// A read that comes so late that the axis may have gone half a turn says nothing about the count, though it reads as no step at all.
+/// With the drives on, a read that comes so late that the axis may have gone half a turn says nothing about the count, though it reads as
+/// no step at all. Drives that were off when the reads stopped have not driven it anywhere.
 #[test]
 fn a_gap_of_half_a_turn_at_full_speed_leaves_the_count_unknown() {
     for i in 0..AXES {
         let half_turn = std::f64::consts::PI / v_max_rad_s(i);
-        for (gap, unknown) in [(0.9 * half_turn, false), (1.1 * half_turn, true)] {
+        for (on, gap, unknown) in [
+            (true, 0.9 * half_turn, false),
+            (true, 1.1 * half_turn, true),
+            (false, 1.1 * half_turn, false),
+        ] {
             let mut judge = TurnJudge::new();
             let q = [0.3; AXES];
-            let mut frame = |t: [f64; AXES]| judge.frame(true, QOK_ALL, &q, &t, &t);
-            assert!(frame([1.0; AXES]).is_none());
+            assert!(
+                judge
+                    .frame(on, QOK_ALL, &q, &[1.0; AXES], &[1.0; AXES])
+                    .is_none()
+            );
             let mut t = [1.0 + 0.01; AXES];
             t[i] = 1.0 + gap;
             assert_eq!(
-                frame(t).map(|r| r.legs),
+                judge.frame(true, QOK_ALL, &q, &t, &t).map(|r| r.legs),
                 unknown.then_some(1 << i),
-                "axis {i}"
+                "axis {i}, drives on {on}"
             );
         }
     }
