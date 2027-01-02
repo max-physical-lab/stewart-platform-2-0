@@ -88,6 +88,9 @@ void fw_at(fw_t *f, double t, int kind, unsigned mask, double until) {
 void fw_zero_here(fw_t *f, int i) {
     fw_leg *l = &f->leg[i];
     l->c = l->q;
+#if FW_ENDLESS
+    fw_fold_end(l);
+#endif
     l->epoch++;
     f->unzeroed &= ~(1u << i);
     fw_send_ctl(f, i, 0x92, false);

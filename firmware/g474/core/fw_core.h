@@ -120,6 +120,10 @@ typedef struct {
     double st_gap, st_wait, st_rt; /* the worst gap, split: the previous reply to the ask of this one (the scheduler's), the ask to its reply (bus, drive) */
     double pv_home, pv_off, pv_way;    /* the check stroke (crank rad): where the Enable found it and it ends, how far from there it starts, its whole way */
     fw_tick tick;
+#if FW_ENDLESS
+    uint8_t fold;                                    /* the fold under way (fw_fold.c); 0: none */
+    double fold_since, fold_target, fold_raw, fold_off; /* since when the target has stood and at what; the last 0x35 and the first pair's 0x35 - 0x31 (motor rad) */
+#endif
 } fw_leg;
 
 typedef struct {
@@ -289,6 +293,13 @@ bool fw_restart_seen(fw_t *f, int leg, double q, double t); /* a position read q
 bool fw_turn_pick(fw_t *f, int leg, double res, double *q); /* the origin's whole turn: continuity with q_ref, else the window; false: ambiguous, refused (fw_turn.c) */
 uint32_t fw_picked_crc(const fw_t *f);             /* the CONFIG CRC with each leg's picked turns in place of `turns` (fw_config.c) */
 void fw_boot_done(fw_t *f, int leg, int kind, const fw_reply *r, double tr);
+#if FW_ENDLESS
+bool fw_fold_holds(const fw_leg *l);                /* the fold's 0x92 is out: no F5 to this drive (fw_fold.c) */
+int fw_fold_rq(const fw_leg *l);                    /* the read the fold asks next; RQ_NONE: the slot's own */
+void fw_fold_end(fw_leg *l);                        /* a zero by another hand: nothing left to fold */
+void fw_fold_tick(fw_t *f);                         /* every fw_run: an axis at rest and far from its zero starts one */
+bool fw_fold_got(fw_t *f, int leg, int kind, int64_t counts, double t); /* a reply the fold takes */
+#endif
 int fw_diag_rq(const fw_leg *l); /* the request a leg's diagnosis asks next; RQ_NONE: none */
 void fw_diag_open(fw_t *f, int leg);                 /* a follow fault of `leg`, now: its record starts, its first register is asked next (fw_boot.c) */
 void fw_diag_end(fw_t *f, int leg, fw_dend end);     /* its diagnosis ends: the deferred hold goes out, the line is said */

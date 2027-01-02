@@ -215,6 +215,9 @@ void fw_run(fw_t *f, double t) {
     fw_ctl_flush(f); /* the control frames a bus could not take earlier (fw_ctl.c) */
     fw_stop_settle(f); /* a Stop's F7s that have just gone out (fw_power.c) */
     host_silence(f, t);
+#if FW_ENDLESS
+    fw_fold_tick(f);
+#endif
     if (t >= fw_send_wake(f)) fw_sends(f, t); /* the F5 timer, each locked drive's slots */
 }
 

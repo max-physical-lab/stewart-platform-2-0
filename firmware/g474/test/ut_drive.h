@@ -63,7 +63,8 @@ static inline void ud_track(udrive *d, double now) {
     double step = dt * FW_SLEW(0) * FW_RATIO_OF(0) * (FW_ABS_AXIS / FW_TWO_PI), e = (double)(d->tgt - d->pos);
     if (d->trail > 0) e = e > d->trail ? e - d->trail : e < -d->trail ? e + d->trail : 0.0;
     if (d->lag > 0) e *= 1.0 - exp(-dt / d->lag);
-    d->pos += (int64_t)llround(e > step ? step : e < -step ? -step : e);
+    int64_t moved = (int64_t)llround(e > step ? step : e < -step ? -step : e);
+    d->pos += moved, d->abs += moved;
 }
 
 /* one frame the core sent, answered */
