@@ -10,6 +10,7 @@
   "deploy_dir": "~/deploy",
   "launchd_prefix": "com.stewart2",
   "hosts": {
+    "runner": {"ssh": "runner", "role": "run", "supervisor": "systemd", "sync": "--no-dev", "target": "x86_64-unknown-linux-gnu"},
     "felix": {"ip": "100.118.39.104", "ssh": "chenliangyu@100.118.39.104", "role": "primary"},
     "oscar": {"ip": "100.79.106.79", "ssh": "chenliangyu@100.79.106.79"}
   },
