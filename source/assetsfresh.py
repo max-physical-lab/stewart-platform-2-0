@@ -242,6 +242,9 @@ def remedy(defer: bool = False) -> list[str]:
     lane; the ball lag after a ball-set or fit commit, ~1 min): each stale one is made again, instead of the deploy's `--build-assets` (every one of
     the ten asset stages, ~1 h 40 min: the full rebuild is for stale meshes)."""
     lines = refusals()
+    if any(_display(x) for x in lines):  # seconds, from the model already here: baked again, never left to a renewal
+        subprocess.run([sys.executable, "-m", "twin.display"], cwd=paths.ROOT, check=True)
+        lines = refusals()
     if _stamp_only(lines):
         from twin import (
             restamp,
@@ -260,6 +263,10 @@ def remedy(defer: bool = False) -> list[str]:
     return lines
 
 
+def _display(line: str) -> bool:
+    return "model_display.glb" in line or "model_preview.glb" in line
+
+
 def _stamp_only(lines: list[str]) -> bool:
     return len(lines) == 1 and STAMP_CHECK in lines[0]
 
@@ -270,7 +277,8 @@ def cheap(lines: list[str]) -> bool:
 
 def beyond_repair(lines: list[str]) -> list[str]:
     """`lines` when repair() has no remedy for them (only a build does), none when it has one or nothing is refused."""
-    return [] if _stamp_only(lines) or cheap(lines) else lines
+    left = [x for x in lines if not _display(x)]
+    return [] if not left or _stamp_only(left) or cheap(left) else lines
 
 
 def built() -> list[str]:

@@ -438,6 +438,15 @@ def test_a_prepare_measures_nothing_and_leaves_stale_tables_to_the_renewal(monke
     assert assetsfresh.prepare() == [] and started == [1]
 
 
+def test_a_missing_preview_is_baked_again_before_anything_else_is_judged(monkeypatch):
+    said = iter([["no assets/model_preview.glb: run `npm run display`"], []])
+    ran: list[list[str]] = []
+    monkeypatch.setattr(assetsfresh, "refusals", lambda: next(said))
+    monkeypatch.setattr(assetsfresh.subprocess, "run", lambda cmd, **k: ran.append(cmd[1:]))
+    assert assetsfresh.remedy(defer=True) == [] and ran == [["-m", "twin.display"]]
+    assert assetsfresh.beyond_repair(["no assets/model_preview.glb: run `npm run display`"]) == []
+
+
 def test_only_an_emulator_hub_reads_a_stale_delivery_table(tmp_path, monkeypatch):
     (tmp_path / "delivery.json").write_text('{"timing": {}, "spread": 0.002}')
     monkeypatch.setattr(provenance, "terms_now", lambda *a, **k: {"rate": 1})
