@@ -18,6 +18,8 @@ FLASH_SIZE_ADDR = 0x1FFF75E0  # the chip's flash size in KB, 16 bits (RM0440)
 IDCODE_ADDR = 0xE0042000  # DBGMCU_IDCODE; the ROM may refuse to read it
 OPTION_ADDR = 0x1FFF7800  # the option area (RM0440); its length is the ROM's DFU layout's
 FLASH_ADDR = 0x08000000
+USB_ID = (0x0483, 0x5740)  # both boards' (board.h BOARD_USB_VID/PID)
+DEV_ID = {"stewart": 0x469, "gimbal": 0x468}  # IDCODE's low 12 bits: the G47x and the G431 (RM0440)
 
 
 class Refused(Exception):
@@ -67,7 +69,7 @@ def pick_port(name: str, ports: list[tuple[str, str]]) -> str:
 def serial_ports() -> list[tuple[str, str]]:
     from serial.tools import list_ports
 
-    return [(p.device, p.product or "") for p in list_ports.comports() if "usbmodem" in p.device]
+    return [(p.device, p.product or "") for p in list_ports.comports() if (p.vid, p.pid) == USB_ID]
 
 
 def upload(dfu: str, alt: int, addr: int, size: int) -> bytes | None:
@@ -98,6 +100,13 @@ def flash_kb(dfu: str) -> int | None:
         return struct.unpack("<H", data)[0]
     size = layout_bytes(dfu_list(dfu), 0, FLASH_ADDR)
     return size // 1024 if size else None
+
+
+def check_die(name: str, idcode: bytes | None) -> None:
+    """The die of the board in DFU, where its ROM tells it (the flash size is checked beside it)."""
+    die = struct.unpack("<I", idcode)[0] & 0xFFF if idcode else None
+    if die is not None and die != DEV_ID[name]:
+        raise Refused(f"the board in DFU has chip id 0x{die:03X}: not a {name} board")
 
 
 def check_fits(size: int, name: str, kb: int | None) -> None:
@@ -144,7 +153,10 @@ VERBS = {
     "image": lambda bin, named="": print(image_machine(Path(bin).read_bytes(), named)),
     # <machine> -> its serial port, or nothing
     "port": lambda name: print(pick_port(name, serial_ports())),
-    "fits": lambda bin, name, dfu: check_fits(Path(bin).stat().st_size, name, flash_kb(dfu)),
+    "fits": lambda bin, name, dfu: (
+        check_die(name, upload(dfu, 0, IDCODE_ADDR, 4)),
+        check_fits(Path(bin).stat().st_size, name, flash_kb(dfu)),
+    ),
     "read-only": lambda dfu, out: read_only(dfu, Path(out)),
 }
 

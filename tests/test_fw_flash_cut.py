@@ -351,17 +351,18 @@ def test_the_write_is_judged_by_dfu_utils_status_or_its_success_line(tmp_path, l
 
 
 @pytest.mark.parametrize(
-    ("image", "named", "kb", "says"),
+    ("image", "named", "kb", "die", "says"),
     [
-        (b"x", "stewart", 512, "not a controller image"),
-        (GIMBAL, "stewart", 512, "is the gimbal's"),
-        (STEWART, "", 512, "does not say which it is"),
-        (STEWART, "stewart", 128, "not a stewart board"),
-        (GIMBAL + bytes(65536), "gimbal", 64, "the chip has 64 KB"),
+        (b"x", "stewart", 512, 0, "not a controller image"),
+        (GIMBAL, "stewart", 512, 0, "is the gimbal's"),
+        (STEWART, "", 512, 0, "does not say which it is"),
+        (STEWART, "stewart", 128, 0, "not a stewart board"),
+        (GIMBAL + bytes(65536), "gimbal", 64, 0, "the chip has 64 KB"),
+        (GIMBAL, "gimbal", 128, 0x469, "chip id 0x469"),
     ],
-    ids=["no-image", "other-machine", "unnamed-in-dfu", "other-chip", "too-big"],
+    ids=["no-image", "other-machine", "unnamed-in-dfu", "other-chip", "too-big", "other-die"],
 )
-def test_nothing_is_written_to_a_board_the_image_is_not_for(tmp_path, image, named, kb, says):
+def test_nothing_is_written_to_a_board_the_image_is_not_for(tmp_path, image, named, kb, die, says):
     bindir, log = tmp_path / "bin", tmp_path / "dfu.log"
     bindir.mkdir()
     size = f'printf "\\{kb & 0xFF:03o}\\{kb >> 8:03o}"'  # two bytes, little-endian
@@ -370,6 +371,10 @@ def test_nothing_is_written_to_a_board_the_image_is_not_for(tmp_path, image, nam
         "dfu-util",
         f'case "$*" in -l) echo "Found DFU: [0483:df11]" ;; *-U*) for f in "$@"; do :; done; {size} > "$f" ;; *) echo written >> {log} ;; esac\n',
     )
+    if die:  # the IDCODE read's four bytes, little-endian; without it the ROM refuses that read
+        body = f'for f in "$@"; do :; done; printf "\\{die & 0xFF:03o}\\{die >> 8:03o}\\000\\000" > "$f"; exit 0'
+        stub = (bindir / "dfu-util").read_text().replace("\n", f'\ncase "$*" in *0xE0042000*) {body} ;; esac\n', 1)
+        (bindir / "dfu-util").write_text(stub)
     img = tmp_path / "img.bin"
     img.write_bytes(image)
     env = {**os.environ, "PATH": f"{bindir}:{os.environ['PATH']}", "SP2_BUILD_MACHINE": named}
@@ -391,7 +396,7 @@ def test_the_port_is_picked_by_the_boards_product_string_never_by_its_place():
 
 @pytest.mark.parametrize("returns", [True, False], ids=["its-port-returns", "only-another-port-returns"])
 def test_flash_sh_tells_the_right_port_to_go_to_dfu_and_waits_for_the_right_one(tmp_path, returns):
-    bindir, ports, mine, other = (tmp_path / n for n in ("bin", "ports", "cu.usbmodem2", "cu.usbmodem1"))
+    bindir, ports, mine, other = (tmp_path / n for n in ("bin", "ports", "ttyACM2", "ttyACM1"))
     bindir.mkdir()
     fake = tmp_path / "py" / "serial" / "tools"
     fake.mkdir(parents=True)
@@ -400,7 +405,7 @@ def test_flash_sh_tells_the_right_port_to_go_to_dfu_and_waits_for_the_right_one(
     (fake / "list_ports.py").write_text(
         "import types\ndef comports():\n"
         f"    lines = open({str(ports)!r}).read().splitlines()\n"
-        "    return [types.SimpleNamespace(device=d, product=p) for d, p in (ln.split('=') for ln in lines)]\n"
+        "    return [types.SimpleNamespace(device=d, product=p, vid=0x0483, pid=0x5740) for d, p in (ln.split('=') for ln in lines)]\n"
     )
     ports.write_text(f"{other}=canable gs_usb\n{mine}=G474 controller\n")
     other.touch()
