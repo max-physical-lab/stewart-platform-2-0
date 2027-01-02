@@ -18,7 +18,7 @@ from host.emu.process import launch
 
 from host.rtclient.machine import _cfg_patch
 
-from hw.servo import load
+from hwc.motor.emu.servo import load
 from hwc.motor.conn import RtClient, RtDaemonProcess, RtRpcRefused
 from hwc.motor.protocol import Telemetry
 from tests.test_emu_gimbal import GIMBAL, MJCF

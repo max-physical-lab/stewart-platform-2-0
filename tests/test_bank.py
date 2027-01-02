@@ -15,6 +15,7 @@ from plant.bank import DriveBank
 from hwc.motor.emu import servo as servo_ref
 from hwc.motor.emu.drive import Drive
 from tests import test_drive
+from hw.supply import MACHINE_VDC
 from tests.built import servo
 
 STATE = (
@@ -186,7 +187,7 @@ def test_the_ceiling_mirror_is_the_reference_bit_for_bit(table):
     The step-by-step test above reaches these only through a whole drive; a mirror that drifts here is found here, first."""
     P, fixed = servo_ref.load()
     p = (
-        servo_ref.with_vdc(P, fixed, servo_ref.MACHINE_VDC) if table else P
+        servo_ref.with_vdc(P, fixed, MACHINE_VDC) if table else P
     )  # (the plant's servo: with_vdc gives it the dq tables)
     assert ("dq" in p) == table
     packed = K.pack(p)

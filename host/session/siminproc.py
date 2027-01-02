@@ -22,7 +22,7 @@ from host.safety.lastpose import Keeper
 from host.session.runner import Runner
 from hw.ball import BENCH
 from ..emu.cmachine import CMachine, machine_around, wired
-from ..emu.record import KEEP
+from hwc.motor.emu.record import KEEP
 
 if TYPE_CHECKING:
     from plant.plant import Plant

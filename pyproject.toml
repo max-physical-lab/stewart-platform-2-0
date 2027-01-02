@@ -176,6 +176,7 @@ strict = [
     "hw/__init__.py",
     "hw/ball.py",
     "hw/ballsample.py",
+    "hw/supply.py",
     "ident/__init__.py",
     "kin/__init__.py",
     "mech/__init__.py",
