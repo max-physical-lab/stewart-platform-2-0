@@ -33,8 +33,8 @@ class MujocoPlant:
         m = self.plant.m
         self._parts = np.ones(m.nq, bool)  # the qpos that move the machine's parts: not the ball's
         if self.plant.ball:
-            ball = int(m.joint("ball").qposadr[0])
-            self._parts[ball : ball + 7] = False
+            adr = int(m.joint("ball").qposadr[0])
+            self._parts[adr : adr + 7] = False
         self._watch()
 
     @classmethod
