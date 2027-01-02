@@ -1,3 +1,4 @@
+speed1 cmd motor-speed speed1 uv run pytest -q tests/test_emu_gimbal_rt.py tests/test_emu_gimbal.py tests/test_fw_pins.py tests/test_rpm_cap.py tests/test_f5_limits.py tests/test_g474c_scenarios.py -m 'not timing'; make -s -C firmware/g474 test
 lag1 cmd cloud/lag lag1 uv run --frozen --no-sync python lag.py
 catchup2 cmd cloud/catchup catchup2 uv run pytest -s -q tests/test_emu_gimbal_rt.py -k catch_up -m 'not timing'
 catchup1 cmd cloud/catchup catchup1 uv run pytest -s -q tests/test_emu_gimbal_rt.py -k catch_up -m 'not timing'
