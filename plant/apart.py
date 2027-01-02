@@ -25,32 +25,42 @@ class Apart:
     def __init__(self, p: Plant) -> None:
         m = p.m
         self.p, self.d, self.ticks = p, mujoco.MjData(m), 0
-        self.bits = (m.geom_contype, m.geom_conaffinity, m.body_contype, m.body_conaffinity)
+        self.bits = (m.geom_contype, m.geom_conaffinity, m.body_contype, m.body_conaffinity, p.world.px[1][:, 1:])
         self.dyn = [x & DYN for x in self.bits]
-        for x in self.bits:
-            x[:] &= ~DYN
-        p.world.px[1][
-            :, 1:
-        ] &= ~DYN  # (the bodies' bits as the ball's coming and going writes them, plant/hit.py parts)
+        self.search(False)
 
-    def look(self) -> None:
-        """Touching if two parts meet where the plant stands now."""
+    def search(self, on: bool) -> None:
+        """MuJoCo's own search for the parts' contacts with each other: on, or off. (px: the bodies' bits as the ball's coming
+        and going writes them, plant/hit.py parts.)"""
+        for x, dyn in zip(self.bits, self.dyn, strict=True):
+            x[:] &= ~DYN
+            if on:
+                x[:] |= dyn
+
+    def meeting(self, margin: float = 0.0) -> tuple[str, str] | None:
+        """Two parts that meet, or are within `margin` (m) of it, where the plant stands now; None: none."""
         m, d = self.p.m, self.d
         d.qpos[:] = self.p.d.qpos
         mujoco.mj_kinematics(m, d)
-        for x, dyn in zip(self.bits, self.dyn, strict=True):
-            x[:] |= dyn
+        simulated = bool((m.geom_contype & self.dyn[0]).any())
+        kept = m.geom_margin.copy()
+        self.search(True)
+        m.geom_margin[self.dyn[0] != 0] += margin
         try:
             mujoco.mj_collision(m, d)
         finally:
-            for x in self.bits:
-                x[:] &= ~DYN
+            m.geom_margin[:] = kept
+            self.search(simulated)
         for c in d.contact:
             a, b = int(c.geom1), int(c.geom2)
             if self.dyn[0][a] and self.dyn[0][b]:
-                raise Touching(
-                    f"{m.geom(a).name} touches {m.geom(b).name} at {self.p.t:.3f} s: this run needs its contacts simulated"
-                )
+                return m.geom(a).name, m.geom(b).name
+        return None
+
+    def look(self) -> None:
+        """Touching if two parts meet where the plant stands now."""
+        if pair := self.meeting():
+            raise Touching(f"{pair[0]} touches {pair[1]} at {self.p.t:.3f} s: this run needs its contacts simulated")
 
     def tick(self, _plant=None) -> None:
         if self.ticks % EVERY == 0:
