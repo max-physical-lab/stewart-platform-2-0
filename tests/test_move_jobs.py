@@ -22,7 +22,9 @@ from host.cal import calhist
 from host.client import cli
 from host.contract.verbtable import VERBS as verbs
 from host.rules.planning import Plan
+from hwc.ops import appendlog
 from host.served import jobs, realcmd, realhold, realmove
+from hwc.serve.machine import jobs as hwc_jobs
 from host.served.realmove import Go
 from host.session import powerverb
 from host.session.host import Hold
@@ -53,7 +55,7 @@ def status_of(j: jobs.Journal, job: str) -> str:
     return j.record(job)["status"]
 
 
-def _id(of: Go | jobs.JobRefused) -> str:
+def _id(of: Go | hwc_jobs.JobRefused) -> str:
     assert of.job is not None
     return of.job
 
@@ -103,7 +105,7 @@ def test_the_intent_is_fsynced_before_the_go_is_installed_and_the_reply_names_th
     monkeypatch.setattr(calhist.os, "fsync", lambda fd: (fsync(fd), events.append("fsync"))[0])
 
     def drive(page, mode, rec=None, since=None, work=None, action="move", rate_deg_s=None):
-        on_disk = calhist.read_log(tmp_path / "jobs.jsonl")
+        on_disk = appendlog.read_log(tmp_path / "jobs.jsonl")
         events.append(("install", [(r["job"], r["event"]) for r in on_disk]))
         live.jobs.placed(mode, live.session)
 
@@ -127,7 +129,7 @@ def test_an_intent_the_journal_cannot_save_refuses_the_move_before_its_install_n
     (tmp_path / "file").write_text("")
     live, told = mover(monkeypatch, tmp_path, lambda *a, **k: pytest.fail("installed with no intent on disk"))
     live.jobs = jobs.Journal(tmp_path / "file" / "jobs.jsonl")  # (its folder is a file: the append fails)
-    with pytest.raises(jobs.JobRefused) as e:
+    with pytest.raises(hwc_jobs.JobRefused) as e:
         _move(live)
     assert "job journal" in str(e.value) and str(tmp_path / "file" / "jobs.jsonl") in str(e.value)
     refusal = verbs.refusal({"type": "move"}, str(e.value), 1, "real")
@@ -164,21 +166,21 @@ def test_a_move_refused_at_its_install_for_its_setpoint_keeps_that_code_beside_i
 
 def test_a_wedged_disk_refuses_within_the_bound_and_its_late_intent_never_reads_as_sent(monkeypatch, tmp_path):
     gate = threading.Event()
-    real = calhist.append_log
-    monkeypatch.setattr(calhist, "append_log", lambda path, row: (gate.wait(5.0), real(path, row)))
-    monkeypatch.setattr(jobs, "INTENT_WAIT_S", 0.05)
+    real = appendlog.append_log
+    monkeypatch.setattr(appendlog, "append_log", lambda path, row: (gate.wait(5.0), real(path, row)))
+    monkeypatch.setattr(hwc_jobs, "INTENT_WAIT_S", 0.05)
     j = jobs.Journal(tmp_path / "jobs.jsonl")
-    with pytest.raises(jobs.JobRefused, match="not done within 0.05 s") as e:
+    with pytest.raises(hwc_jobs.JobRefused, match="not done within 0.05 s") as e:
         _intent(j)
     assert e.value.code == JOURNAL_LATE  # (a disk that has not answered: #1944)
     assert "give the move again" in str(e.value) and "writable" not in str(e.value)
     assert not (tmp_path / "jobs.jsonl").exists()  # (refused while the disk was still wedged)
     gate.set()
     deadline = time.monotonic() + 5.0
-    while len(calhist.read_log(tmp_path / "jobs.jsonl")) < 2:
+    while len(appendlog.read_log(tmp_path / "jobs.jsonl")) < 2:
         assert time.monotonic() < deadline, "the late rows were never written"
         time.sleep(0.01)
-    assert [r["event"] for r in calhist.read_log(tmp_path / "jobs.jsonl")] == ["intent", "refused"]
+    assert [r["event"] for r in appendlog.read_log(tmp_path / "jobs.jsonl")] == ["intent", "refused"]
     assert status_of(jobs.Journal(tmp_path / "jobs.jsonl"), _id(e.value)) == "not_sent"  # (a restart reads it so too)
 
 
@@ -188,15 +190,15 @@ def test_a_wedged_disk_refuses_within_the_bound_and_its_late_intent_never_reads_
 )
 def test_a_release_or_mode_idle_queued_while_the_intent_is_saved_refuses_the_move(monkeypatch, tmp_path, msg, why):
     live, told = mover(monkeypatch, tmp_path)
-    real = calhist.append_log
+    real = appendlog.append_log
 
     def append(path, row):
         if row["event"] == "intent":
             admission.stamp(live, dict(msg), 1)
         real(path, row)
 
-    monkeypatch.setattr(calhist, "append_log", append)
-    with pytest.raises(jobs.JobRefused, match=f"^not run: superseded by {why}$") as e:
+    monkeypatch.setattr(appendlog, "append_log", append)
+    with pytest.raises(hwc_jobs.JobRefused, match=f"^not run: superseded by {why}$") as e:
         _move(live)
     record = live.jobs.record(_id(e.value))
     assert (record["status"], record["reason"]) == ("not_sent", f"not run: superseded by {why}")
@@ -241,7 +243,7 @@ def test_a_torn_last_line_is_left_out_and_the_next_row_starts_its_own(tmp_path):
         f.write('{"job": "x-9", "boot": "x", "event": "outc')  # (the crash cut this row)
     now = jobs.Journal(path)
     b = _intent(now)
-    rows = calhist.read_log(path)
+    rows = appendlog.read_log(path)
     assert [(r["job"], r["event"]) for r in rows] == [(_id(a), "intent"), (_id(b), "intent")]
     listed = now.recent(10)
     assert [r["job"] for r in listed["jobs"]] == [_id(b), _id(a)] and listed["journal"]["jobs"] == 2
@@ -285,7 +287,7 @@ def test_a_not_found_says_that_the_earlier_rows_were_not_read_and_why(monkeypatc
     def refuses(path):
         raise PermissionError(13, "Permission denied")
 
-    monkeypatch.setattr(calhist, "read_log", refuses)
+    monkeypatch.setattr(appendlog, "read_log", refuses)
     with pytest.raises(ValueError, match="^not_found: ") as e:
         now.record(_id(earlier))
     assert "the rows of earlier hub runs were not read" in str(e.value) and "Permission denied" in str(e.value)
@@ -295,11 +297,11 @@ def test_a_not_found_says_that_the_earlier_rows_were_not_read_and_why(monkeypatc
 def test_the_list_is_newest_first_and_bounded(tmp_path):
     j = jobs.Journal(tmp_path / "jobs.jsonl")
     made = [_intent(j, target=[0.0, 0.0, 30.0 + i, 0.0, 0.0, 0.0]) for i in range(12)]
-    listed = j.recent(jobs.LIST_N)
-    assert [r["job"] for r in listed["jobs"]] == [_id(g) for g in made[::-1][: jobs.LIST_N]]
+    listed = j.recent(hwc_jobs.LIST_N)
+    assert [r["job"] for r in listed["jobs"]] == [_id(g) for g in made[::-1][: hwc_jobs.LIST_N]]
     assert listed["jobs"][0]["target"][2] == 41.0 and listed["jobs"][0]["by"] == BY and "note" not in listed
     _intent(j, target=[0.0, 0.0, 41.0, 0.0, 0.0, 0.0])
-    assert j.recent(jobs.LIST_N)["note"] == jobs.SAME_TARGET
+    assert j.recent(hwc_jobs.LIST_N)["note"] == hwc_jobs.SAME_TARGET
 
 
 def test_power_rows_are_listed_newest_first_beside_the_jobs(tmp_path):
@@ -317,12 +319,12 @@ def test_the_verb_answers_its_page_and_refuses_both_an_id_and_a_list(tmp_path):
     told: list = []
     live = live_stub(_out=told.append, jobs=jobs.Journal(tmp_path / "jobs.jsonl"))
     go = _intent(live.jobs)
-    jobs.verb(live, 3, {"type": "job", "job": _id(go), "id": "q1"})
-    jobs.verb(live, 3, {"type": "job", "list": 1, "id": "q2"})
+    hwc_jobs.verb(live, 3, {"type": "job", "job": _id(go), "id": "q1"})
+    hwc_jobs.verb(live, 3, {"type": "job", "list": 1, "id": "q2"})
     assert [(m["type"], m["to"], m["id"], m["ok"]) for m in told] == [("job", 3, "q1", True), ("job", 3, "q2", True)]
     assert told[0]["data"]["status"] == "running" and told[1]["data"]["jobs"][0]["job"] == _id(go)
     with pytest.raises(ValueError, match="not both"):
-        jobs.verb(live, 3, {"type": "job", "job": _id(go), "list": 1})
+        hwc_jobs.verb(live, 3, {"type": "job", "job": _id(go), "list": 1})
 
 
 def test_a_lookup_is_a_free_read_on_every_kind():
@@ -501,14 +503,14 @@ def test_a_row_a_full_disk_refused_is_saved_with_the_next_one_in_order(monkeypat
     j = jobs.Journal(tmp_path / "jobs.jsonl")
     first = _intent(j)
     j.placed(first, "session")
-    real, full = calhist.append_log, [True]
+    real, full = appendlog.append_log, [True]
 
     def append(path, row):
         if full:
             raise OSError(28, "No space left on device")
         real(path, row)
 
-    monkeypatch.setattr(calhist, "append_log", append)
+    monkeypatch.setattr(appendlog, "append_log", append)
     j.ended(first, {"outcome": "done", "t": 1.0}, stopped=False, pose=TARGET)
     deadline = time.monotonic() + 5.0
     while "No space left" not in j.record(_id(first))["evidence"][-1]["unsaved"]:
@@ -517,7 +519,7 @@ def test_a_row_a_full_disk_refused_is_saved_with_the_next_one_in_order(monkeypat
     full.clear()
     second = _intent(j)
     assert "unsaved" not in j.record(_id(first))["evidence"][-1]
-    rows = calhist.read_log(tmp_path / "jobs.jsonl")
+    rows = appendlog.read_log(tmp_path / "jobs.jsonl")
     assert [(r["job"], r["event"]) for r in rows] == [
         (first.job, "intent"),
         (first.job, "outcome"),
@@ -542,7 +544,12 @@ def test_a_row_written_but_not_synced_is_written_again_and_shown_once(monkeypatc
     j.ended(go, {"outcome": "done", "t": 1.0}, stopped=False, pose=TARGET)
     _intent(j)
     flushed(j)
-    assert [r["event"] for r in calhist.read_log(tmp_path / "jobs.jsonl")] == ["intent", "outcome", "outcome", "intent"]
+    assert [r["event"] for r in appendlog.read_log(tmp_path / "jobs.jsonl")] == [
+        "intent",
+        "outcome",
+        "outcome",
+        "intent",
+    ]
     after = jobs.Journal(tmp_path / "jobs.jsonl").record(_id(go))
     assert [r["event"] for r in after["evidence"]] == ["intent", "outcome"]
 
@@ -558,8 +565,8 @@ def test_an_orderly_shutdown_ends_every_open_job_with_its_reason_and_its_rows_ar
     live.jobs.placed(cut, s)
     live.jobs.placed(dropped, s)
     cut.cut, dropped.dropped = "power release", "trajectory_refused: discontinuous start"
-    real = calhist.append_log
-    monkeypatch.setattr(calhist, "append_log", lambda path, row: (time.sleep(0.05), real(path, row)))
+    real = appendlog.append_log
+    monkeypatch.setattr(appendlog, "append_log", lambda path, row: (time.sleep(0.05), real(path, row)))
     _shut_down(live, s)
     after = jobs.Journal(tmp_path / "jobs.jsonl")  # (the hub restarted: what is on disk as the shutdown returns)
     ends = {name: after.record(_id(g))["evidence"][-1] for name, g in (("run", go), ("cut", cut), ("dropped", dropped))}
@@ -574,8 +581,8 @@ def test_an_orderly_shutdown_ends_every_open_job_with_its_reason_and_its_rows_ar
 
 def test_an_end_told_just_before_the_shutdown_is_on_disk_when_it_returns(monkeypatch, tmp_path):
     go, s, live = running(tmp_path)
-    real = calhist.append_log
-    monkeypatch.setattr(calhist, "append_log", lambda path, row: (time.sleep(0.2), real(path, row)))
+    real = appendlog.append_log
+    monkeypatch.setattr(appendlog, "append_log", lambda path, row: (time.sleep(0.2), real(path, row)))
     live.jobs.ended(go, {"outcome": "done", "t": 1.0}, stopped=False, pose=TARGET)
     _shut_down(live, s)
     record = jobs.Journal(tmp_path / "jobs.jsonl").record(_id(go))
@@ -584,8 +591,8 @@ def test_an_end_told_just_before_the_shutdown_is_on_disk_when_it_returns(monkeyp
 
 def test_a_wedged_disk_holds_the_shutdown_no_longer_than_its_bound_and_is_said(monkeypatch, tmp_path, caplog):
     go, s, live = running(tmp_path)
-    gate, real = threading.Event(), calhist.append_log
-    monkeypatch.setattr(calhist, "append_log", lambda path, row: (gate.wait(20.0), real(path, row)))
+    gate, real = threading.Event(), appendlog.append_log
+    monkeypatch.setattr(appendlog, "append_log", lambda path, row: (gate.wait(20.0), real(path, row)))
     monkeypatch.setattr(jobs, "CLOSE_WAIT_S", 0.1)
     t0 = time.monotonic()
     try:

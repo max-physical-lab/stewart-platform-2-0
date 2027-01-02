@@ -22,7 +22,7 @@ from hwc.serve.refused import Reason, Refused, refused_for
 from host.contract.verbtable import VERBS
 from host.safety import certify
 from host.served import idlepark, realmove, realpark
-from host.served.jobs import JobRefused
+from hwc.serve.machine.jobs import JobRefused
 from host.served.realscripts import CertifyTimeout
 from host.session.basicmodes import cut
 

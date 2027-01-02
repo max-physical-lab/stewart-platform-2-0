@@ -16,10 +16,12 @@ from hwc.serve.access import ALLOW
 
 from host.base.refused import HOST_STALLED, PASSING, SETPOINT_MOVED, START_UNDER_WAY
 from hwc.serve.refused import HOLD_ENDED, Reason, Refused
-from host.cal import calhist, zerogate
+from host.cal import zerogate
 from host.rtclient.conn import RtRpcRefused
 from host.safety import certify
+from hwc.ops import appendlog
 from host.served import jobs, realhold, realpark, realwatch
+from hwc.serve.machine import jobs as hwc_jobs
 from host.served.realmove import Go
 
 from host.session.host import Hold
@@ -35,14 +37,14 @@ def _hub(monkeypatch, tmp_path, during=lambda live: None):
     """(a hub at rest under a Hold, its page's messages): `during(live)` runs while a Move's intent is being written, its row not on disk yet."""
     live, told = mover(monkeypatch, tmp_path)
     live.session.host.mode = Hold(live.session.host.setpoint.copy(), "idle")
-    real = calhist.append_log
+    real = appendlog.append_log
 
     def append(path, row):
         if row["event"] == "intent":
             during(live)
         real(path, row)
 
-    monkeypatch.setattr(calhist, "append_log", append)
+    monkeypatch.setattr(appendlog, "append_log", append)
     return live, told
 
 
@@ -225,7 +227,7 @@ def test_a_stops_hold_never_waits_for_the_disk_a_move_is_saved_on(monkeypatch, t
     """The save holds neither the runner's lock nor the session's: a Stop's hold is in while the disk still has the intent."""
     writing, disk = threading.Event(), threading.Event()
     live, told = _hub(monkeypatch, tmp_path, lambda live: (writing.set(), disk.wait(10.0)))
-    monkeypatch.setattr(jobs, "INTENT_WAIT_S", 10.0)
+    monkeypatch.setattr(hwc_jobs, "INTENT_WAIT_S", 10.0)
     got: list[dict] = []
     move = threading.Thread(target=lambda: got.append(refused_move(live, told)), daemon=True)
     move.start()
