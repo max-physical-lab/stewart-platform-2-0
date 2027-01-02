@@ -27,7 +27,7 @@ def test_the_cone_ends_a_circle_where_its_acceleration_is_all_the_cone_gives(ben
 
 def test_our_own_bounds_end_a_circle_before_the_machine_does(bench):
     ends = bench.fastest("circle", 100.0)
-    speeds = [ends[b][1] for b in ("tilt rate", "board's jump guard", CONE)]
+    speeds = [ends[b][1] for b in ("tilt rate", "balance crank speed", CONE)]
     assert speeds == sorted(speeds) and speeds[0] < 0.85 * speeds[2], "what mode F's levels past the 13th are set by"
     assert {b for b, x in ends.items() if x is None} == {
         "grip",
@@ -56,7 +56,7 @@ def test_the_fastest_crank_of_a_balance_is_the_daemons():
         assert found is not None, name
         return float(found[1])
 
-    jump, longest = const("safety/accel.rs", "JUMP_PER_TICK_RAD"), const("tag_grid.rs", "FILTER_DT_MAX_S")
+    jump, longest = const("tag_grid.rs", "G_STEP_RAD"), const("tag_grid.rs", "FILTER_DT_MAX_S")
     ramp = math.degrees(const("safety/level.rs", "RAMP"))
     assert V_BALANCE == pytest.approx(jump / longest - 2 * ramp, rel=1e-12)
     for motor, balance in ((937.5, V_BALANCE), (50.0, 50.0)):  # (a motor slower than that would be the bound)

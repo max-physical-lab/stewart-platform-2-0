@@ -17,7 +17,6 @@ use crate::engine::crank_check::CrankMap;
 use crate::engine::{StatusSnapshot, TrajectoryStore};
 use crate::fw_cfg::{ACCEL_LIM, ENDLESS, Q_HI, Q_LO};
 use crate::machine::OverLimit;
-use crate::safety::accel::JUMP_PER_TICK_RAD;
 use crate::tag_grid::{A_G, a_budget, a_cap_at};
 use kin::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, wrap};
 
@@ -89,8 +88,6 @@ pub fn brake_durations(v0: &[f64; AXES], rho: f64) -> [f64; AXES] {
     let vmax_deg = v0.iter().map(|v| v.abs().to_degrees()).fold(0.0, f64::max);
     [vmax_deg / a_cap_at(rho).min(A_G); AXES]
 }
-
-pub const JUMP_RAD: [f64; AXES] = [JUMP_PER_TICK_RAD; AXES];
 
 /// Each crank's guard limit less the ramps, the wire's rounding at its travel and the margin (`a_budget`).
 pub const ACCEL_BUDGET: [f64; AXES] = {

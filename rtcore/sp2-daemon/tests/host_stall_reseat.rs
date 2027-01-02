@@ -304,15 +304,13 @@ fn a_stall_counts_the_motion_it_abandons_and_none_in_a_hold() {
     assert_eq!(out.abandons, 0);
 }
 
-/// 0.10 s, not 0.24 s: a 240 ms gap moves the trajectory's first frame about 2.4 degrees, past the one-tick limit
-/// (`a_gap_just_under_the_stall_threshold_is_judged_by_the_jump_limit`).
+/// Just under the stall threshold nothing is abandoned: the first frame after the gap is the trajectory's own motion over it, within the board's slew.
 #[test]
 fn a_short_stall_keeps_the_trajectory() {
-    const UNDER_S: f64 = 0.10;
+    const UNDER_S: f64 = 0.24;
     const _: () = assert!(UNDER_S < FW_USB_QUIET_S);
     let mut r = ramp();
     let gap = stall_tick(&mut r, UNDER_S);
-    // Below the stall threshold nothing is abandoned, and the first frame after this gap is inside the one-tick limit.
     assert!(matches!(r.eng.mode, ControlMode::Trajectory { .. }));
     assert!(gap.send_q.is_some());
     assert!(max_leg(&diff(&gap.q_cmd, &r.pose)) > 0.01);
@@ -335,17 +333,17 @@ fn step_leg0(eng: &mut ControlEngine, q_hold: [f64; AXES], deg: f64) {
     hold_at_q(eng, q);
 }
 
-/// A tick 100 ms late (80 nominal ticks) carrying a 5 degree step. The nominal limit is one tick, 2 degrees: the gap
-/// must not widen it, so the late frame trips.
+/// A tick 100 ms late (80 nominal ticks) carrying a 12 degree step. A gap earns the board's credit of one TARGET (about 9.4 degrees) and no more,
+/// so the late frame trips.
 #[test]
-fn a_late_tick_does_not_admit_a_jump_the_nominal_limit_refuses() {
+fn a_late_tick_earns_no_more_than_the_boards_credit() {
     let ik = symmetric_ik();
     let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
     let mut eng = ControlEngine::new(ik, None, 800.0, 4096);
     let mut t = 0.0;
     let q_hold = bring_on(&mut eng, q0, &mut t);
     let t_late = t + 0.1;
-    step_leg0(&mut eng, q_hold, 5.0);
+    step_leg0(&mut eng, q_hold, 12.0);
     let out = tick(
         &mut eng,
         t_late,
@@ -360,13 +358,13 @@ fn a_late_tick_does_not_admit_a_jump_the_nominal_limit_refuses() {
                 ..
             })
         ),
-        "a 5 degree frame 100 ms late must trip the one-tick limit, got {:?}",
+        "a 12 degree frame 100 ms late is past the board's credit, got {:?}",
         out.tripped
     );
     assert!(out.send_q.is_none() && out.power_stop);
 }
 
-/// The same late tick with a 1.5 degree step is within one tick and goes out.
+/// The same late tick with a 1.5 degree step is well within what the gap earns and goes out.
 #[test]
 fn a_late_tick_sends_a_jump_within_the_nominal_limit() {
     let ik = symmetric_ik();
@@ -384,28 +382,6 @@ fn a_late_tick_sends_a_jump_within_the_nominal_limit() {
     );
     assert!(out.tripped.is_none());
     assert!(out.send_q.is_some());
-}
-
-/// Under the stall threshold the trajectory carries on, but its first frame after a 240 ms gap moves about 2.4
-/// degrees, past the one-tick limit: the gap must not admit it.
-#[test]
-fn a_gap_just_under_the_stall_threshold_is_judged_by_the_jump_limit() {
-    const GAP_S: f64 = 0.24;
-    const _: () = assert!(GAP_S < FW_USB_QUIET_S);
-    let mut r = ramp();
-    let gap = stall_tick(&mut r, GAP_S);
-    assert!(
-        matches!(
-            gap.tripped,
-            Some(GuardTrip::Jump {
-                from_reads: false,
-                ..
-            })
-        ),
-        "a 240 ms gap moves the trajectory past one tick, got {:?}",
-        gap.tripped
-    );
-    assert!(gap.send_q.is_none() && gap.power_stop);
 }
 
 fn bare_engine() -> ControlEngine {
