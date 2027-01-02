@@ -1,3 +1,4 @@
+allow2-py cmd pin-allow allow2-py uv run pytest tests/test_host_access.py tests/test_camd.py tests/test_envvars.py tests/test_repo_rules.py -q
 allow-py cmd pin-allow allow-py uv run pytest tests/test_host_access.py tests/test_camd.py tests/test_deploy_scripts.py tests/test_core_link.py tests/test_hwc_mount.py tests/test_web_fk.py tests/test_web_scene.py tests/test_envvars.py tests/test_repo_rules.py -q
 spd-rust cmd speed-cap spd-rust uv sync -q --frozen; r=0; sh tools/rust_gate.sh || r=1; sh tools/rust-test.sh --no-fail-fast || r=1; exit $r
 spd-py cmd speed-cap spd-py uv run pytest tests/test_rtcore_contract.py tests/test_envvars.py tests/test_emu_gimbal_rt.py tests/test_rtclient_e2e.py tests/test_core_link.py tests/test_pathlimits.py -q
