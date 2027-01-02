@@ -116,16 +116,14 @@ def test_failed_stop_keeps_recovery_note_and_retry_starts_hub(tmp_path):
 def test_drives_on_go_home_before_the_settle(tmp_path):
     (tmp_path / "on").mkdir()
     p, calls = _run(tmp_path / "on", "echo '{\"settled\": true}'", power="on")
-    asked = [c for c in calls if c.startswith("uv") and ("move" in c or "settle" in c) and "fwpin" not in c]
+    asked = [c for c in calls if "host.client" in c and ("move" in c or "settle" in c)]
     assert "moved home" in p.stdout and [("move" in a) for a in asked] == [True, False]
 
 
 def test_drives_off_are_not_moved(tmp_path):
     (tmp_path / "off").mkdir()
     p, calls = _run(tmp_path / "off", "echo '{\"settled\": true}'", power="off")
-    assert "moved home" not in p.stdout and not any(
-        "move" in c and "fwpin" not in c for c in calls if c.startswith("uv")
-    )
+    assert "moved home" not in p.stdout and not any("host.client" in c and "move" in c for c in calls)
 
 
 def _kinds(calls: list[str]) -> list[str]:
