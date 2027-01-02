@@ -91,7 +91,12 @@ void fw_read(fw_t *f, unsigned which, int reg) {
     for (int i = 0; i < FW_N; i++) {
         fw_leg *l = &f->leg[i];
         if (!(which >> i & 1) || !(f->now >= l->quiet)) continue;
-        int wanted = l->diag ? fw_diag_rq(l) : l->want == WANT_EN ? RQ_EN : l->want == WANT_TRIP ? RQ_TRIP : 0;
+#if FW_ENDLESS
+        int fold = fw_fold_rq(l);
+#else
+        const int fold = RQ_NONE;
+#endif
+        int wanted = fold ? fold : l->diag ? fw_diag_rq(l) : l->want == WANT_EN ? RQ_EN : l->want == WANT_TRIP ? RQ_TRIP : 0;
         /* every slot is a position read; the flags have their own gap (fw_slots.c).
          * held with no slot sending (a braked fault or boot, STOPPED, CLEARING park every slot): no locked gap will ask a flag, so
          * the timer reads rotate through them (0x3A once in six reads) or a held drive that loses its enable is never seen. Derived
@@ -265,6 +270,18 @@ static void note_repeat(fw_leg *l, int kind, const uint8_t *d, uint8_t dlc) {
     memcpy(l->raw_p, d + 1, sizeof l->raw_p);
 }
 
+/* a reply that answers the request out, to whom asked */
+static void take_reply(fw_t *f, int leg, int kind, const fw_reply *r, double t_end) {
+#if FW_ENDLESS
+    if (fw_fold_got(f, leg, kind, r->val, t_end)) return;
+#endif
+    if (kind == RQ_POS) fw_got_pos(f, leg, rad_of(r->val), t_end);
+    else if (kind == RQ_EN) fw_got_en(f, leg, r->val != 0);
+    else if (kind == RQ_TRIP) fw_got_trip(f, leg, r->val != 0);
+    else if (kind == RQ_PING) return; /* the heartbeat's answer: `heard` (fw_can_rx) is all it says */
+    else fw_boot_done(f, leg, kind, r, t_end);
+}
+
 /* a frame from drive `leg` in at t_end (its last bit): the answer to the request out, a late one's
  * (its tick only), or a reply to F3, 0x92, F7, 0x3D that nothing waits for (servo42d-model §1) */
 void fw_can_rx(fw_t *f, double now, int leg, const uint8_t *d, uint8_t dlc, double t_end) {
@@ -293,11 +310,7 @@ void fw_can_rx(fw_t *f, double now, int leg, const uint8_t *d, uint8_t dlc, doub
     l->misses = 0;
     if (l->req_ep != l->epoch) return; /* asked before a 0x92 or 0x3D: its reading means another coordinate */
     note_repeat(l, kind, d, dlc);
-    if (kind == RQ_POS) fw_got_pos(f, leg, rad_of(r.val), t_end);
-    else if (kind == RQ_EN) fw_got_en(f, leg, r.val != 0);
-    else if (kind == RQ_TRIP) fw_got_trip(f, leg, r.val != 0);
-    else if (kind == RQ_PING) return; /* the heartbeat's answer: `heard` above is all it says */
-    else fw_boot_done(f, leg, kind, &r, t_end);
+    take_reply(f, leg, kind, &r, t_end);
 }
 
 double fw_amin(const fw_t *f) {

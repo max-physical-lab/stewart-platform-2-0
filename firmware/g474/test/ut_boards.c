@@ -1,6 +1,7 @@
 /* The two-axis machine without fan, lamp or ESP link (the gimbal): their commands are refused with the reason, what its header
  * states differently from the Stewart's holds (current cap, endless turns, rest speed, check direction, acceleration), and its
  * motor supply, switched by the host after the state this board reports, is ruled as the Stewart's switch is. */
+#include <stdlib.h>
 #include <string.h>
 
 #include "fw_wire.h"
@@ -198,6 +199,100 @@ static void the_end_of_the_f5_range_is_a_hold_and_no_fault(void) {
     CHECK(strstr(w.log, "axis 1 is at the end of its F5 range") != NULL);
 }
 
+/* both axes ON and held, each `turns` motor turns from its drive's zero, the way a long stream leaves them: the angle unchanged */
+static void far_from_zero(double turns) {
+    board_reset(false);
+    fw_supply(&w.f, w.now, true);
+    drives_get_power(w.now);
+    for (int i = 0; i < FW_N; i++) b.d[i].frozen = false, b.d[i].zeroes = true;
+    CHECK(fw_power(&w.f, w.now, FW_POWER_ENABLE));
+    ud_run(&w, &b, w.now + 2.0);
+    CHECK(w.f.state == FW_ON);
+    int64_t counts = (int64_t)llround(turns * FW_ABS_AXIS);
+    for (int i = 0; i < FW_N; i++) {
+        fw_leg *l = &w.f.leg[i];
+        double x = (double)counts * FW_TWO_PI / FW_ABS_AXIS;
+        l->c -= w.f.cfg.sign[i] * x / w.f.cfg.ratio[i];
+        l->target += x;
+        b.d[i].pos += counts, b.d[i].tgt += counts;
+    }
+    w.n = b.done = 0;
+}
+
+/* held at rest by a silent host until the 0x92 is on the wire (`past` false: until the first 0x35 is) */
+static void run_into_the_fold(bool past) {
+    double end = w.now + 3.0;
+    while (w.now < end && sent(0, past ? 0x92 : 0x35) == 0) ud_run(&w, &b, w.now + 1e-3);
+}
+
+static void folded(const double *q, const int64_t *shaft) {
+    for (int i = 0; i < FW_N; i++) {
+        CHECK(fabs(w.f.leg[i].target) < 0.01 && llabs(b.d[i].pos) < 20); /* both at the drive's new zero */
+        CHECK(llabs(b.d[i].abs - shaft[i]) < 20);                        /* and the shaft did not move */
+        CHECK(fabs(w.f.leg[i].q - q[i]) < 1e-3);
+    }
+    CHECK(w.f.state == FW_ON && !w.f.has_fault);
+}
+
+static void an_axis_far_from_zero_folds_at_rest_with_nothing_moved(double turns, bool zero_taken) {
+    far_from_zero(turns);
+    double q[FW_N] = {w.f.leg[0].q, w.f.leg[1].q};
+    int64_t shaft[FW_N] = {b.d[0].abs, b.d[1].abs};
+    for (int i = 0; i < FW_N; i++) b.d[i].zeroes = zero_taken;
+    ud_run(&w, &b, w.now + 3.0);
+    CHECK(sent(0, 0x92) >= FW_N);
+    if (zero_taken) {
+        folded(q, shaft);
+        CHECK(sent(0, 0x92) == FW_N && sent(0, 0xF7) == FW_N && strstr(w.log, "folded") != NULL);
+        return;
+    }
+    for (int i = 0; i < FW_N; i++) CHECK(fabs(w.f.leg[i].q - q[i]) < 1e-3 && llabs(b.d[i].abs - shaft[i]) < 20); /* a lost 0x92: c did not move */
+    CHECK(w.f.state == FW_ON);
+}
+
+static void an_axis_that_is_moving_does_not_fold(void) {
+    far_from_zero(300.0);
+    CHECK(fw_motion(&w.f, w.now, w.f.quiet_n));
+    double t = w.now, q = w.f.leg[1].q, v = 0.0;
+    while (w.now < t + 2.0) {
+        v += v < 0.5 ? 5.0 * 2e-3 : 0.0; /* from rest, within the limit */
+        q += v * 2e-3;
+        double wire[FW_N] = {w.f.leg[0].q - FW_TWO_PI * ceil((w.f.leg[0].q - FW_TWO_PI / 2) / FW_TWO_PI), q - FW_TWO_PI * ceil((q - FW_TWO_PI / 2) / FW_TWO_PI)};
+        fw_usb(&w.f, w.now, wire, 0.0, false);
+        ud_run(&w, &b, w.now + 2e-3);
+    }
+    CHECK(w.f.state == FW_ON && !w.f.host_quiet);
+    CHECK(w.f.leg[1].fold == 0 && fabs(w.f.leg[1].target) > FW_F5_TURNS / 4.0 * FW_TWO_PI);
+}
+
+static void a_target_in_the_middle_of_a_fold_is_played_after_it(void) {
+    far_from_zero(300.0);
+    run_into_the_fold(true);
+    CHECK(fw_motion(&w.f, w.now, w.f.quiet_n));
+    int from = w.n;
+    double to = w.f.leg[1].q + 0.002;
+    double wire[FW_N] = {w.f.leg[0].q, to};
+    for (int i = 0; i < FW_N; i++) wire[i] -= FW_TWO_PI * ceil((wire[i] - FW_TWO_PI / 2) / FW_TWO_PI);
+    fw_usb(&w.f, w.now, wire, 0.0, false);
+    fw_run(&w.f, w.now);
+    CHECK(w.f.leg[1].fold != 0 && sent(from, 0xF5) == 0); /* no F5 names the old coordinate */
+    ud_run(&w, &b, w.now + 0.2);
+    CHECK(w.f.leg[1].fold == 0 && fabs(w.f.leg[1].q - to) < 1e-3 && fabs(w.f.leg[1].target) < 0.1);
+}
+
+static void a_lost_reply_in_the_middle_of_a_fold_is_asked_again(void) {
+    far_from_zero(-300.0);
+    double q[FW_N] = {w.f.leg[0].q, w.f.leg[1].q};
+    int64_t shaft[FW_N] = {b.d[0].abs, b.d[1].abs};
+    run_into_the_fold(true);
+    for (int i = 0; i < FW_N; i++) b.d[i].deaf[0x35] = true;
+    ud_run(&w, &b, w.now + 0.2);
+    CHECK(w.f.leg[0].fold != 0);
+    for (int i = 0; i < FW_N; i++) b.d[i].deaf[0x35] = false;
+    ud_run(&w, &b, w.now + 1.0);
+    folded(q, shaft);
+}
+
 static void the_wire_carries_a_wrapped_angle_and_health_is_124_bytes(void) {
     fw_status_t st = {0};
     st.q[0] = 3.5, st.q[1] = -10.0;
@@ -224,6 +319,12 @@ void ut_boards(void) {
     a_wrapped_stream_goes_on_through_the_turns();
     the_end_of_the_f5_range_is_a_hold_and_no_fault();
     the_wire_carries_a_wrapped_angle_and_health_is_124_bytes();
+    an_axis_far_from_zero_folds_at_rest_with_nothing_moved(300.0, true);
+    an_axis_far_from_zero_folds_at_rest_with_nothing_moved(-300.0, true);
+    an_axis_far_from_zero_folds_at_rest_with_nothing_moved(300.0, false);
+    an_axis_that_is_moving_does_not_fold();
+    a_target_in_the_middle_of_a_fold_is_played_after_it();
+    a_lost_reply_in_the_middle_of_a_fold_is_asked_again();
     config_current_and_turns();
     rest_speed_is_a_motor_speed();
     the_check_stroke_has_a_fixed_direction();
