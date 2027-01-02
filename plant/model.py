@@ -1,7 +1,7 @@
 """The plant's MuJoCo models, as specs: the one place that says what the physics model is (plant/plant.py loads it compiled, through
 plant/mjb.py). `inputs` is everything the specs depend on besides the assets and this code: plain JSON, so a model is named by it.
 
-    physics: stewart XML (web/assets) with the drives fitted (hw/servo.py: motors on the shaft, the rotor and belts as armature, the
+    physics: stewart XML (web/assets) with the drives fitted (hwc/motor/emu/servo.py: motors on the shaft, the rotor and belts as armature, the
              gearbox's hold friction), the identified legs laid in when `rig` is given (plant/identified.py), the ball and the world it
              can hit (plant/ballbody.py, plant/ballworld.py), without the visual meshes (plant/visual.py `strip`)
     lowest:  the world body's lowest point in the full model (plant/visual.py `world_lowest`): where the table goes

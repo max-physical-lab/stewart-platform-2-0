@@ -1,6 +1,6 @@
-"""The C firmware (core + USB codec, host/emu/lib.py, applib.py) over a machine's SERVO42D models on its CAN buses (hw/can.py): the
+"""The C firmware (core + USB codec, host/emu/lib.py, applib.py) over a machine's SERVO42D models on its CAN buses (hwc/motor/emu/can.py): the
 one simulated controller. What it sits on is an adapter (host/emu/plants.py: a crude unit-inertia shaft under each drive, or a MuJoCo
-machine); what a drive does wrong is another (host/emu/drivelink.py: mute, frozen, trip, lose_enable, set by `fault`). Each drive
+machine); what a drive does wrong is another (hwc/motor/emu/drivelink.py: mute, frozen, trip, lose_enable, set by `fault`). Each drive
 also keeps its settings page (FACTORY below: the config reads and writes the boot provisions from, controller-g474 §6 step 2), and in
 the factory's ack mode says a command is done with frames nobody asked for after each F5 (servo42d-model §1).
 
@@ -17,13 +17,13 @@ from typing import Protocol, runtime_checkable
 
 import numpy as np
 
-from hw.can import buses
+from hwc.motor.emu.can import buses
 
 from . import lib as c
 from hwc.motor.linkvocab import ACTIONS, POWER_STATES
-from .drivelink import Q, DriveLink, Supply
+from hwc.motor.emu.drivelink import Q, DriveLink, Supply
 from .plants import CrudePlant, Plant
-from .record import Record, record
+from hwc.motor.emu.record import Record, record
 
 FAULTS = ("mute", "frozen_f5")  # the attributes of DriveLink; `trip` and `lose_enable` are acts
 # The SERVO42D hard-stops 2.6 ms after the heartbeat it is set to (measured: 0x98 at 300 ms stops it at 302.6 ms,
@@ -134,7 +134,7 @@ class World:
         addr: each leg's drive address (default leg + 1): the bus is (address - 1) // 3; plant: its adapter, built on the
         world's drive log (`log`: one the caller already gave the plant; default: the crude shaft). believed: the legmap the firmware's CONFIG
         holds (the ID it takes each leg to be; default: addr, a correctly wired machine). jitter: (sigma s, tail share) of a drive's reply
-        time past its tick (None: none, the parity worlds'); see `_late`. keep: the newest entries each record keeps (host/emu/record.py;
+        time past its tick (None: none, the parity worlds'); see `_late`. keep: the newest entries each record keeps (hwc/motor/emu/record.py;
         None: every one). refuse: {(leg, code)}: that drive answers the write of that code with status 0. regs: per leg, the settings
         registers a drive starts from (default: FACTORY, as shipped; a caller may give one a previous boot wrote, shared across worlds)."""
         self.log: Record = record(keep) if log is None else log
@@ -346,7 +346,7 @@ class World:
             dv.request(ta, self.reply(leg, bytes([code, 2 if code == 0x83 and ok else int(ok)])))
 
     def fault(self, leg: int, kind: str, on: bool = True, k: int = 0) -> None:
-        """Give drive `leg` a fault (host/emu/drivelink.py): `mute`, `frozen_f5` (attributes: `on`), `trip`, `lose_enable`, `restart` (acts),
+        """Give drive `leg` a fault (hwc/motor/emu/drivelink.py): `mute`, `frozen_f5` (attributes: `on`), `trip`, `lose_enable`, `restart` (acts),
         `turn` (acts, k whole turns of count), `one_phase` (its next k enables)."""
         dv = self.p.drives[leg]
         if kind in FAULTS:

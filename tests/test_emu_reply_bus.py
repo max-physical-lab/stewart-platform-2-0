@@ -7,7 +7,7 @@ from collections.abc import Callable
 
 import numpy as np
 
-from hw import can
+from hwc.motor.emu import can
 from host.emu.lib import FwC
 from host.emu.world import FACTORY, World
 from tests.conftest import cold_clocks

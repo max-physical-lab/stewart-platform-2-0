@@ -11,7 +11,7 @@ import struct
 
 import numpy as np
 
-from hw.drive import ABS_AXIS
+from hwc.motor.emu.drive import ABS_AXIS
 from host.emu import lib as c
 from hwc.motor.fwcfg import const
 

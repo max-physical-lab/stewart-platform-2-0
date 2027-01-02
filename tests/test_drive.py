@@ -1,4 +1,4 @@
-"""The virtual SERVO42D (hw/drive.py) against the bench
+"""The virtual SERVO42D (hwc/motor/emu/drive.py) against the bench
 (docs/hardware/servo42d-model.md, the protection study), on a bare shaft and
 on the machine (plant/plant.py)."""
 
@@ -7,9 +7,9 @@ import math
 import numpy as np
 import pytest
 
-from hw.drive import AT_TARGET, BRAKE, DEAF, PHASE_PAIRS, REENABLE, STALL_SENT, Drive
+from hwc.motor.emu.drive import AT_TARGET, BRAKE, DEAF, PHASE_PAIRS, REENABLE, STALL_SENT, Drive
 from plant.plant import Plant
-from hw.servo import RPM
+from hwc.motor.emu.servo import RPM
 from tests.built import servo
 
 STALL = (math.radians(23), 0.202)  # the suggested 0x9D start values (servo42d-model §6)

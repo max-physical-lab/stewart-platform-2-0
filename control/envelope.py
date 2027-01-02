@@ -62,7 +62,7 @@ from space.space import FAST
 from space.runtime import Space, current_signature
 
 from hw.ball import BALLS
-from hw.servo import SERVO_JSON
+from hwc.motor.emu.servo import SERVO_JSON
 from plant.ballbody import pivot
 from kin.tilt import lean, tilt_pose, toward
 from plant.plant import Plant

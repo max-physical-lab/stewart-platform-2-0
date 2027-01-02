@@ -1,11 +1,11 @@
-"""The CAN buses (hw/can.py) and the clocked drive (hw/drive.py):
+"""The CAN buses (hwc/motor/emu/can.py) and the clocked drive (hwc/motor/emu/drive.py):
 wire time, one bus at a time, one frame per drive tick, the F5 delay."""
 
 import numpy as np
 import pytest
 
-from hw.can import Bus, frame_bits, frame_time, min_frame_time
-from hw.drive import BENCH_SERVE, REPLY_PROC, RX_DEPTH, DRIVE_TICK, WRITE, Drive
+from hwc.motor.emu.can import Bus, frame_bits, frame_time, min_frame_time
+from hwc.motor.emu.drive import BENCH_SERVE, REPLY_PROC, RX_DEPTH, DRIVE_TICK, WRITE, Drive
 from tests.built import servo
 
 F5 = bytes(

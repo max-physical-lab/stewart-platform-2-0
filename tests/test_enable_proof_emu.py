@@ -1,5 +1,5 @@
 """An Enable proves that every leg follows before the machine is on (#341, firmware/g474/core/fw_prove.c), over the emulated machine: a drive that
-comes up with one phase only (hw/drive.py `phase_off`) follows a fast move and sticks in a slow one. Without the check it is found later,
+comes up with one phase only (hwc/motor/emu/drive.py `phase_off`) follows a fast move and sticks in a slow one. Without the check it is found later,
 in a slow move, as a follow fault. Link seconds."""
 
 import json

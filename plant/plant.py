@@ -1,7 +1,7 @@
 """The machine's physics: MuJoCo platform + fitted drives + a ball.
 
 stewart XML (generated in web/assets/) (twin/mjcf.py) with, at load (MjSpec):
-- the crank servos replaced by the fitted SERVO42D (hw/servo.py) on the
+- the crank servos replaced by the fitted SERVO42D (hwc/motor/emu/servo.py) on the
   motor shaft, as mech/rigid.py: ctrl = motor torque J0·α_cmd, applied
   through the gear η·N; the rotor, pulleys and belts reflected onto the
   crank joint as armature (hw/params.py). Joint damping is zeroed: the
@@ -16,14 +16,14 @@ stewart XML (generated in web/assets/) (twin/mjcf.py) with, at load (MjSpec):
 - the model built by plant/model.py, compiled once in a process of its own and loaded from a MuJoCo binary (plant/mjb.py).
 Each step is one plain mj_step: nothing in the model is re-posed from Python.
 
-No host here: the drives (hw/drive.py: a SERVO42D each, with its enable state and protections) take
+No host here: the drives (hwc/motor/emu/drive.py: a SERVO42D each, with its enable state and protections) take
 frames (`f5` to all, or `drives[i]`) and hold their last target; the firmware that turns the host's crank
 angles into frames, and the host itself, are host/machine/machine.py and host/session/host.py. `powered`: the drives
 start enabled, zeroed at pose 0 (a booted machine: a plant nobody commands holds pose 0); else disabled,
 the shaft free. A disabled drive gives no torque: the cranks are back-driven by the load against the
 motor's detent (hw/params.py `DETENT`: a placeholder) and held by the gearbox's dry friction (`HOLD`, measured: docs/simulation.md).
 `clocks` (period, phase per drive): the drives take frames off the CAN buses, one per tick
-(hw/drive.py clocked; the live machine); else each command after its lumped delay (the fitted `td`).
+(hwc/motor/emu/drive.py clocked; the live machine); else each command after its lumped delay (the fitted `td`).
 The model must be constrained for the current motion space (space/constrain.py: its R1 ranges and
 signature; else refused). The crank ctrlrange it carries is an angle: the motors drop it. What a
 command may ask is the host's to check (space/runtime.py), not the physics'.
@@ -58,10 +58,11 @@ from kin.lash import LashIK
 from hw.params import DETENT, DETENTS, HOLD, drive
 from plant.bank import DriveBank
 from plant.gate import Gate
-from hw.drive import Drive
+from hwc.motor.emu.drive import Drive
 from plant.loads import External, to_xfrc, total
 from plant.fresh import admit
-from hw.servo import MACHINE_VDC, ceiling, load, with_vdc
+from hw.supply import MACHINE_VDC
+from hwc.motor.emu.servo import ceiling, load, with_vdc
 from plant.macro import Macro
 from plant.stepbind import BIG, Stepper
 from plant.stepper import Q0

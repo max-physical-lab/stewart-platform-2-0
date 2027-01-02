@@ -11,9 +11,10 @@ from hwc.motor import usb
 from host.base.machines import const
 from host.machine.machine import DRIFT, FW_TICK, XTAL
 from hwc.motor.rate import HOST_HZ
-from hw import can, drive
-from hw.drive import DRIVE_TICK
-from hw.servo import MACHINE_VDC, SERVO_JSON, load
+from hwc.motor.emu import can, drive
+from hwc.motor.emu.drive import DRIVE_TICK
+from hw.supply import BUSES, MACHINE_VDC
+from hwc.motor.emu.servo import SERVO_JSON, load
 from source import assetsfresh, provenance
 from source.terms import MACRO_DEFAULT, MULTIRATE_DEFAULTS
 from twin import materials
@@ -62,7 +63,7 @@ def timing(assets: Path | None = None) -> dict:
         "xtal": XTAL,
         "drive_tick": DRIVE_TICK,
         "drift": DRIFT,
-        "can": [can.CAN_BIT_RATE, [list(x) for x in can.BUSES]],
+        "can": [can.CAN_BIT_RATE, [list(x) for x in BUSES]],
         "can_jitter": list(drive.REPLY_LATE),
         "drive": [drive.SERVICE, drive.BENCH_SERVE, drive.RX_DEPTH, drive.WRITE],
         "version": VERSION,
@@ -70,7 +71,8 @@ def timing(assets: Path | None = None) -> dict:
         "servo": {k: p[k] for k in sorted(p)},
         "vdc": MACHINE_VDC,
         "files": {f"web/assets/{n}": (provenance.content if n == "rig.json" else provenance.sha)(a / n) for n in BUILT}
-        | provenance.digests(FILES[-2:]),
+        | provenance.digests([materials.PATH])
+        | {"hwc/motor/emu/servo.json": provenance.content(SERVO_JSON)},  # (a name the same in every environment)
         "plant": {"macro": MACRO_DEFAULT, **MULTIRATE_DEFAULTS},
     }
 

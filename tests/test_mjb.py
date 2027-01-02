@@ -16,7 +16,7 @@ import pytest
 from core.paths import ASSETS
 from hw.ball import BALLS
 from hw.params import drive as drive_of
-from hw.servo import load
+from hwc.motor.emu.servo import load
 from core.rig import rig_of
 from plant import mjb
 from plant import model as pm

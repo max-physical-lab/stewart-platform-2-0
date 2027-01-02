@@ -29,7 +29,7 @@ from hwc.motor.silence import HEALTH_STALE_S, HostSilence
 from host.contract.verbtable import VERBS as verbs
 from host.safety import powerrules, powersteps, powerview
 from hwc.serve.control.lease import LEASE_RENEW_S
-from hw.servo import RPM_MAX
+from hw.supply import RPM_MAX
 from host.base.aim import Aim
 from host.base.rigdata import REST_DEG, TORQUE_SHARE
 
