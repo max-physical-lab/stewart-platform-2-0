@@ -14,7 +14,6 @@ import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from host.base import machines
 from host.link.calmodel import Calib
 from hwc.motor.clock import Clock, shared_clock
 from hw.ball import BENCH
@@ -156,22 +155,9 @@ def _close_pipes(proc: subprocess.Popen, stdout: bool = True) -> None:
 
 
 def _child_args(
-    ball, seed, booted, timescale, plant, camera_fd, camera_truth, camera_marks, clock, addr, unpowered, machine, mjcf
+    ball, seed, booted, timescale, plant, camera_fd, camera_truth, camera_marks, clock, addr, unpowered
 ) -> list[str]:
     """The emulator child's command line (`launch`'s arguments, as its own flags)."""
-    if machine != "stewart":  # another machine is the shared process over its own headers and model
-        folder = machines.header(machine).parent
-        cmd = [sys.executable, "-m", "hwc.motor.emu.emulator", "--machine", str(folder)]
-        cmd += [
-            "--include",
-            str(folder.parents[1].parent / "common"),
-            "--seed",
-            str(seed),
-            "--timescale",
-            str(timescale),
-        ]
-        cmd += ([] if mjcf is None else ["--mjcf", str(mjcf)]) + (["--clock", clock] if clock else [])
-        return cmd + ([] if unpowered else ["--powered"])
     cmd = [
         sys.executable,
         "-m",
@@ -210,8 +196,6 @@ def launch(
     clock: str | None = None,
     addr: list | None = None,
     unpowered: bool = True,
-    machine: str = "stewart",
-    mjcf: str | Path | None = None,
 ) -> EmuProcess:
     """The emulator as a child process (its own plant), once it has printed its device and calibration; RuntimeError if it does not come up.
     camera_fd: a pipe's write end the child inherits (the same number there) for its camera's frames (host/emu/camwire.py). clock: the
@@ -232,8 +216,6 @@ def launch(
         clock,
         addr,
         unpowered,
-        machine,
-        mjcf,
     )
     proc = subprocess.Popen(
         cmd,

@@ -11,5 +11,3 @@ export PATH
 # (the machines' sources come in through build.rs, which cargo fmt does not follow: they are named)
 cargo fmt --manifest-path rtcore/Cargo.toml --all -- --check rtcore/machines/*/*/mod.rs
 cargo clippy --locked --manifest-path rtcore/Cargo.toml --all-targets -- -D warnings
-# the other machine of the same sources (build.rs), in a target directory of its own
-RTCORE_MACHINE=gimbal CARGO_TARGET_DIR=rtcore/target/gimbal cargo clippy --locked --manifest-path rtcore/Cargo.toml --all-targets -- -D warnings

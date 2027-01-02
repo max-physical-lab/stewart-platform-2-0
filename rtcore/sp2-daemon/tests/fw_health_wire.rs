@@ -10,11 +10,6 @@ use rtcore::wire::{Decoder, WireMsg, cobs_decode, encode};
 #[test]
 fn the_boards_health_frame_is_the_hosts() {
     let firmware = PathBuf::from(env!("RTCORE_REPO")).join("firmware");
-    let machine = if cfg!(machine = "gimbal") {
-        "gimbal"
-    } else {
-        "stewart"
-    };
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR"));
     let (source, exe) = (dir.join("health.c"), dir.join("health"));
     std::fs::write(
@@ -31,7 +26,7 @@ fn the_boards_health_frame_is_the_hosts() {
         .arg("-I")
         .arg(firmware.join("common"))
         .arg("-I")
-        .arg(firmware.join("g474/machines").join(machine))
+        .arg(firmware.join("g474/machines/stewart"))
         .arg(firmware.join("g474/core/fw_wire.c"))
         .arg(&source)
         .arg("-o")
@@ -52,5 +47,5 @@ fn the_boards_health_frame_is_the_hosts() {
     assert_eq!(encode(&msg).unwrap(), frame);
     // (the payload: less the type byte and the CRC)
     let payload = cobs_decode(&frame[..frame.len() - 1]).unwrap().len() - 3;
-    assert_eq!(payload, if cfg!(machine = "gimbal") { 124 } else { 257 });
+    assert_eq!(payload, 257);
 }
