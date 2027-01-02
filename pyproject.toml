@@ -165,7 +165,6 @@ strict = [
     "host/served/livestate.py",
     "host/served/seenball.py",
     "host/session/__init__.py",
-    "host/session/heard.py",
     "host/session/holding.py",
     "host/shadow/__init__.py",
     "host/tapes/__init__.py",
@@ -293,7 +292,7 @@ ignore_names = ["typingctx", "mtime", "mtime_ns", "exc", "no_figure", "size", "c
 
 [tool.uv.sources]
 # hwc (hw-console, the shared browser toolset; a public repo, so a hosted runner installs it with no credentials): pinned by git rev. Bump: docs/workflow.md 〈升 hwc 的 pin〉.
-hwc = { git = "https://github.com/max-physical-lab/hw-console", rev = "d5806e19a2ea29585c6f1e42bffeded72bb91191" }
+hwc = { git = "https://github.com/max-physical-lab/hw-console", rev = "c62ffee1565f03f6cccb465533cce983619b9fc8" }
 
 [tool.importlinter]
 include_external_packages = true

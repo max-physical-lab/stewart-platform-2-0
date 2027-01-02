@@ -23,7 +23,7 @@ from host.served.realpowerup import Powerup
 from host.served.realreprobe import Waiting, power_step
 from host.served.realsession import Session
 from host.session.ready import NotReady
-from host.session.host import Reading
+from hwc.serve.machine.reading import Reading
 from tests.fake_g474 import FakeG474
 from tests.livestub import host_stub, live_stub, resting_machine, session_stub
 from tests.rtstub import daemon_binary

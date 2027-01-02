@@ -21,7 +21,8 @@ def warm() -> None:
     its gains), run once. Milliseconds once loaded; seconds on a cold cache."""
     from control.balancer import Balancer  # lazy: defers numba
     from control.ctlkernel import tilt_poses  # lazy: defers numba
-    from control.estimator import HISTORY, BallKF  # lazy: defers numba
+    from control.estimator import BallKF
+    from hwc.serve.machine.heard import HISTORY
     from hw.camera import Camera  # lazy: defers numba
     from kin.crank import CrankIK  # lazy: defers numba
 

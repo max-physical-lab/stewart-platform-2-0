@@ -17,7 +17,7 @@ from host.link.calmodel import TURN
 from host.served import realturn
 from host.served.realpowerup import Powerup
 from host.served.realreprobe import Waiting
-from host.session.host import Reading
+from hwc.serve.machine.reading import Reading
 from space.scene import home_pose
 from tests.livestub import host_stub, live_stub, resting_machine, session_stub
 

@@ -6,7 +6,7 @@ import pytest
 
 from host.clock.model import ClockModel
 from hwc.motor.fwcfg import const
-from host.session.host import AGE_MAX, Reading
+from hwc.serve.machine.reading import AGE_MAX, Reading
 
 RISE, REBASE = const("RISE"), const("PLAY_REBASE")
 

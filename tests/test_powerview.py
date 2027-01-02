@@ -11,7 +11,7 @@ from hwc.motor.linkvocab import Status
 from host.safety import powerrules as R
 from host.safety import powersteps as S
 from host.safety import powerview
-from host.session.host import Reading
+from hwc.serve.machine.reading import Reading
 from host.session.ready import missing
 from tests.livestub import host_stub, resting_machine
 

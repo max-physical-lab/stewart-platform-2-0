@@ -10,7 +10,7 @@ import numpy as np
 
 from hwc.motor.linkvocab import Status
 from hwc.motor.protocol import FLAG_LINK_UP, telemetry_bytes, decode_telemetry
-from host.session.host import Reading
+from hwc.serve.machine.reading import Reading
 from tests.livestub import host_stub, resting_machine, rt_runner_stub
 from host.base.machines import STEWART
 

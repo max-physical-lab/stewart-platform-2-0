@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from control.estimator import HISTORY
+from hwc.serve.machine.heard import HISTORY
 from core import paths
 from ..safety import certify, powerrules, powerview
 from host.rules import zeros
