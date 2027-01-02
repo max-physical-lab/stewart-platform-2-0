@@ -10,7 +10,7 @@ install();
 const { pitchPad } = await import('../web/control/catch/pad.js');
 if (typeof globalThis.DOMPoint === 'undefined') globalThis.DOMPoint = class { constructor(x, y) { this.x = x; this.y = y; } matrixTransform() { return this; } };
 
-const PLATE = 40, P = PLATE * 1.3; // the pad's half-width: the plate times 1.3
+const PLATE = 40, P = PLATE * 1.2; // the pad's half-width: the plate times 1.2
 function padWith() {
   const aims = [], sides = [];
   const pad = pitchPad(PLATE, { onAim: (xy) => aims.push(xy), onAzimuth: (deg) => sides.push(deg) });
@@ -27,8 +27,8 @@ test('dragging the ball asks for an aim inside the disc, clamped on the moved ax
   w.down(w.ball);
   w.move(10, -5); // the pad is y-down: the screen's -5 is the plate's +5
   assert.deepEqual(w.aims, [[10, 5]]);
-  w.move(100, 0); // beyond the disc (R = plate × 1.2 = 48): x gives way
-  assert.deepEqual(w.aims.at(-1).map((v) => v + 0), [48, 0], '(+ 0: the identity map yields −0 for a zero y)');
+  w.move(100, 0); // beyond the disc (R = plate × 1.1 = 44): x gives way
+  assert.deepEqual(w.aims.at(-1).map((v) => v + 0), [44, 0], '(+ 0: the identity map yields −0 for a zero y)');
 });
 
 test('dragging the hand asks for the side: its angle in degrees, 0..359', () => {
@@ -55,7 +55,7 @@ test('draw() places the ball, the hand on the rim and the way between them; the 
   w.pad.draw({ aim: [12, -7], azimuth: 0, by: 'apex', distance: 300 });
   assert.equal(num(w.ball, 'cx'), 12);
   assert.equal(num(w.ball, 'cy'), 7, 'the plate y is up: the SVG y is its negative');
-  assert.ok(Math.abs(num(w.hand, 'cx') - PLATE * 1.2) < 1e-9 && Math.abs(num(w.hand, 'cy')) < 1e-9, 'azimuth 0 puts the hand on +x');
+  assert.ok(Math.abs(num(w.hand, 'cx') - PLATE * 1.1) < 1e-9 && Math.abs(num(w.hand, 'cy')) < 1e-9, 'azimuth 0 puts the hand on +x');
   assert.equal(w.hand.hasAttribute('hidden'), false);
   w.pad.draw({ aim: [0, 0], azimuth: 90, by: 'rest', distance: 0 });
   assert.equal(w.hand.hasAttribute('hidden'), true, 'at rest there is no side: the hand is hidden');
