@@ -16,6 +16,8 @@ import math
 
 import numba
 import numpy as np
+from numba.core import types
+from numba.experimental import structref
 
 from source.jitcache import fresh
 
@@ -378,3 +380,29 @@ def steps(
             C[RESUME] = -1
             break
     return done
+
+
+@structref.register
+class PackType(types.StructRef):
+    """`steps`' arguments as one object."""
+
+
+class Pack(structref.StructRefProxy):
+    pass
+
+
+# numba's dispatcher unboxes each argument on every call (~80 of them, 8 µs a call); one struct of them costs 0.7
+structref.define_proxy(Pack, PackType, ["args"])
+
+
+@numba.njit(cache=True)
+def pack(args):
+    """A Pack of `args`, compiled and cached (`Pack(args)` from Python compiles its constructor in every process)."""
+    return Pack(args)
+
+
+@numba.njit(nogil=True, cache=True)
+def packed(held):
+    """`steps` on a Pack's arguments (arrays by reference: what is written in place is seen; another object needs
+    another Pack)."""
+    return steps(*held.args)

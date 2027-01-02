@@ -9,16 +9,14 @@ callback changed (a frame on a bus) before the next step.
 from __future__ import annotations
 
 import operator
-from collections.abc import Callable
 
 import mujoco
-import numba
 import numpy as np
 
 from plant.gate import Gate
 from plant.macro import Macro
 from plant import multirate as MR
-from plant.stepper import CBID, END, FORCE, POST, PRE, READY, RESUME, S, S_POST, S_STOP, steps
+from plant.stepper import CBID, END, FORCE, POST, PRE, READY, RESUME, S, S_POST, S_STOP, Pack, pack, packed
 
 BIG = 2**62
 LREC = (
@@ -45,8 +43,6 @@ class Stepper:
     the drive bank `bank` whose views are its drives) and its passive-shaft
     constants `shaft` = (DETENT, DETENTS, HOLD)."""
 
-    _entry: Callable[..., int]  # steps' compiled overload for `_held` (`_call`)
-
     def __init__(self, plant, bank, shaft, gating: bool = True, macro: int = 1):
         m, d, n = plant.m, plant.d, plant.n
         self.gate = Gate(m, d) if gating and m.npair else None
@@ -66,9 +62,9 @@ class Stepper:
         self.lrec = np.zeros(LREC)  # step s's peak load over the drives, at s & (LREC − 1): `load_steps`
         self.mr = Macro(n, m.nv, macro, float(m.actuator_gear[0, 0]), m.opt.timestep)  # plant/macro.py
         self.L, self.C = np.full(4, np.inf), np.array([0, 0, BIG, -1, 0, 0], np.int64)
-        # steps' compiled overload for the arguments last checked (`_call`): numba's dispatcher resolves
-        # every argument's type on each call (12 vs 8 µs a call, oscar loaded; the same code)
-        self._held: tuple | None = None  # (and `_entry`, set with it)
+        # the arguments last packed (`_call`), and their Pack
+        self._held: tuple | None = None
+        self._pack: Pack
 
     def _bind(self) -> None:
         """The kernel's handles on the plant's MjModel and MjData (addresses, views of their arrays):
@@ -103,19 +99,18 @@ class Stepper:
             "views": None,
             "_qacc": None,
             "_gate": None,
-            "_entry": None,
+            "_pack": None,
             "_held": None,
         }  # this process's: _bind, _call
 
     def _call(self, args: tuple) -> None:
-        """steps(*args) through its compiled overload: their types (dtype, layout, read-only)
-        checked again whenever any argument is another object than at the last check (identity, in C:
-        1.2 µs for the ~80 of them, a tuple of ids 3.2), as numba's dispatcher checks them on every call."""
+        """steps(*args) through a Pack of them: made again whenever any argument is another object than at the last
+        call (identity, in C: 1.2 µs for the ~80 of them)."""
         held = self._held
         if held is None or len(args) != len(held) or not all(map(operator.is_, args, held)):
-            self._entry = steps.compile(tuple(numba.typeof(a) for a in args))
+            self._pack = pack(args)
             self._held = args
-        self._entry(*args)
+        packed(self._pack)
 
     def load_steps(self, s0: int, s1: int) -> tuple[np.ndarray, np.ndarray]:
         """(t, peak load over the drives) of each step s0 … s1 − 1 (t: the clock after it, `Plant.t` once it is done):
