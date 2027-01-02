@@ -383,7 +383,7 @@ mod gimbal_tests {
     #[test]
     fn a_path_faster_than_an_axis_drive_is_refused_at_the_upload() {
         let most = SPEED_MAX[0] - 2.0 * RAMP.to_degrees();
-        for (f, staged_one) in [(0.99, true), (1.01, false)] {
+        for (f, staged_one) in [(0.99, true), (1.001, false), (1.01, false)] {
             // from rest to `f * most` and back: a raised cosine of speed over 6 s, under 800 deg/s^2 all along
             let (peak, over) = (f * most, 6.0);
             let poses: Vec<[f64; AXES]> = (0..=600)
