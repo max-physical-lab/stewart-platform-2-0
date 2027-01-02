@@ -1,5 +1,5 @@
 //! The raw link log: every byte that crosses the serial link, stamped with the link time it crossed at, written as the
-//! segment files `host/base/eventlog.py` reads back (`read_raw`, `segments`).
+//! segment files `host/base/rawread.py` reads back (`read_raw`, `segments`).
 //!
 //! The serial thread pushes whole records into a byte ring of [`QUEUE_BYTES`] and never waits on the disk: a record that
 //! does not fit is dropped and counted, so the ring holds at most that many bytes (#1352). A push allocates nothing
