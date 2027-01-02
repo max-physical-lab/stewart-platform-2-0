@@ -50,6 +50,7 @@ void sl_fw_run(sl_fw *s, double now) { fw_run(&s->fw, now); }
 void sl_fw_usb(sl_fw *s, double now, const double *q, double tag, int tagged) { fw_usb(&s->fw, now, q, tag, tagged != 0); }
 int sl_fw_power(sl_fw *s, double now, int action) { return fw_power(&s->fw, now, action); }
 int sl_fw_reboot(sl_fw *s, double now, int leg) { return fw_reboot(&s->fw, now, leg); }
+void sl_fw_supply(sl_fw *s, double now, int on) { fw_supply(&s->fw, now, on != 0); }
 void sl_fw_can_rx(sl_fw *s, double now, int leg, const uint8_t *d, int dlc, double t_end) {
     fw_can_rx(&s->fw, now, leg, d, (uint8_t)dlc, t_end);
 }

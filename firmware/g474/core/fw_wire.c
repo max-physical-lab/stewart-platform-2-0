@@ -1,5 +1,6 @@
 #include "fw_wire.h"
 
+#include <math.h>
 #include <string.h>
 
 #if !defined(__BYTE_ORDER__) || __BYTE_ORDER__ != __ORDER_LITTLE_ENDIAN__
@@ -136,7 +137,11 @@ size_t fw_wire_status(uint8_t *out, uint16_t seq, const fw_status_t *s, uint32_t
     p = i64(p, us(s->now));
     p = i64(p, us(s->off));
     for (int i = 0; i < FW_N; i++) p = i64(p, us(s->t[i]));
+#if FW_ENDLESS
+    for (int i = 0; i < FW_N; i++) p = f32(p, s->q[i] - FW_TWO_PI * ceil((s->q[i] - FW_TWO_PI / 2) / FW_TWO_PI)); /* (-pi, pi] */
+#else
     for (int i = 0; i < FW_N; i++) p = f32(p, s->q[i]);
+#endif
     for (int i = 0; i < FW_N; i++) p = u8(p, drive_code[s->drive[i]]);
     p = u16(p, tgt);
     p = u16(p, ack);
