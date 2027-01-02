@@ -6,6 +6,8 @@ A delete asked with an `id` (host.client) is also answered to that page, `{type:
 
 from __future__ import annotations
 
+from hwc.serve import runs as hwcruns
+
 from core import paths
 
 from . import routinebook, runbundle
@@ -21,16 +23,7 @@ def verb(live, page, msg: dict) -> None:
 def delete(live, page, msg: dict) -> None:
     from . import runfiles  # lazy: the run-files child's worker
 
-    name = msg.get("name")
-
-    if not isinstance(name, str) or not paths.RECORD_NAME.fullmatch(name):
-        raise ValueError(f"runs delete: name {name!r}: a recording's name (letters, digits, '_', '.', '-')")
-    if name in live.recs.names():
-        raise ValueError(f"runs delete: {name} is being recorded or written")
-    try:
-        runbundle.trash(name)
-    except (FileNotFoundError, OSError) as e:
-        raise ValueError(f"runs delete: {e}") from e
+    name = hwcruns.delete(msg, busy=live.recs.names(), trash=runbundle.trash)
     # (the asking command's own answer, at once: the move is the delete; the run-files child may be busy writing a recording for longer than its ask waits)
     if isinstance(mid := msg.get("id"), str):
         live._out({**routinebook.message(page, mid), "data": {"name": name}})

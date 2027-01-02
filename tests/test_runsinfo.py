@@ -12,7 +12,8 @@ def test_the_catalogue_is_the_runs_folders_bundles_labelled_with_the_hubs_kind(t
     (tmp_path / "runs" / "old.json").write_text(
         "{}"
     )  # a run recorded before the manifests: listed from what its files say
-    got = runsinfo.catalogue("emu")
+    resp = asyncio.run(runsinfo.handler("emu")(None))  # type: ignore[arg-type]  # the handler never reads the request
+    got = json.loads(resp.body)
     assert got["schema"] == runsinfo.SCHEMA == "sp2.runs/1" and got["kind"] == "emu"
     assert [(r["name"], r.get("legacy")) for r in got["runs"]] == [("old", True)]
 

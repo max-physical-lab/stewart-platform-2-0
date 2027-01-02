@@ -9,7 +9,7 @@ from typing import Any
 
 from host.served import runbundle
 from host.tapes import tape
-from host.tapes.jsonsafe import json_safe
+from hwc.tape.jsonsafe import json_safe
 from host.tapes.runlog import RunLog
 from host.tapes.tapeout import SCRIPT_CHANNELS, write_run
 

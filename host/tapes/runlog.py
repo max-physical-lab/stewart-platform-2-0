@@ -11,7 +11,6 @@ follows are Run's methods (hwc/motor/reads.py holds the definitions once).
 from __future__ import annotations
 
 import dataclasses
-from array import array
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
@@ -20,10 +19,12 @@ import numpy as np
 
 from host.base.machines import FOLLOW_TRAVEL_DEG
 from hwc.motor import reads as rd
+from hwc.tape.columns import Floats
+from hwc.tape.ticks import TickColumns, TickLog
 from host.machine.machine import MachineView
 from host.sense.marker import MarkFrame, pad
 from host.tapes import tape as _tape
-from host.tapes.columns import DET, Floats, Frames, det_row
+from host.tapes.columns import DET, Frames, det_row
 
 
 FIELDS = (
@@ -176,7 +177,7 @@ class RunLog:
         """`from_tape` and the tape it was read from, in one pass over the file: the tick and sent columns fill as the lines come (`_Columns`,
         `SentLog`: no dict per tick is kept, so a long run costs its arrays, not its objects). The tape's `ticks` is left empty and its `events`
         hold no `sent` (they are the run's `sent_log`); its header, end line and other events are whole."""
-        cols, sent = _Columns(), SentLog()
+        cols, sent = TickColumns(6), SentLog()
         rec = _tape.read(str(path), frames=frames, on_tick=cols.add, on_sent=lambda e: sent.append((e["t"], e["q"])))
         run = cls(
             tick_t=cols.col("t"),
@@ -296,29 +297,16 @@ class SentLog:
         return self.t.arr(), self.q.arr(6)
 
 
-class Recorder:
+class Recorder(TickLog):
+    """The tick columns (hwc.tape.ticks) and the camera frames of one run of the served machine."""
+
     def __init__(self) -> None:
-        self._t, self._theta, self._aim_age = Floats(), Floats(), Floats()  # per tick (record_tick)
-        self._cols = {k: Floats() for k in ("sent", "setpoint", "stamp", "read_q")}  # per tick, six each (see run)
+        super().__init__(6)
         self.frames = Frames()  # per camera frame: arrival, exposure, pixels, plate pose (host/tapes/columns.py)
         self.ball_head = False  # the host's own frames carried a ball (not the board's corners) in this run: the ball head is on (host/served/realrecord.py cam_tap)
 
     def ticks(self) -> int:
-        return len(self._t.a)
-
-    def spaced(self) -> bool:
-        """Two ticks at distinct host times: the least a run's sample period (host/served/tape_export.py script_document: the median of the
-        tick intervals) is taken from. Fewer, or all at one time: no period, so no document."""
-        return bool(np.any(np.diff(self._t.arr()) > 0))
-
-    def record_tick(self, t: float, theta: float, q, setpoint, stamp, read_q, aim_age_ms: float) -> None:
-        """One tick: host s, the clock fit's theta, the crank angles sent, the setpoint, each drive's read time and angle, and the age of the command
-        the plate was following (ms; NaN: no pose stream followed)."""
-        self._t.add(t)
-        self._theta.add(theta)
-        self._aim_age.add(aim_age_ms)
-        for k, v in zip(("sent", "setpoint", "stamp", "read_q"), (q, setpoint, stamp, read_q), strict=True):
-            self._cols[k].add(v)
+        return len(self)
 
     def attach(self, host, machine: MachineView) -> Recorder:
         tick, frame = host.tick, host.frame
@@ -352,7 +340,8 @@ class Recorder:
         self.frames.add(ready, px, t_exp, pose)
 
     def run(self, **meta) -> RunLog:
-        t = self._t.arr()
+        a = self.arrays()
+        t = a["t"]
         health = (  # an untimed HEALTH (None: before the machine's first telemetry, host/rtclient/machine.py) belongs to no run's window
             Health.of([x for x in self.machine.health() if x[0] is not None and t[0] <= x[0] <= t[-1]])
             if self.machine.has_firmware
@@ -361,11 +350,11 @@ class Recorder:
         px, pose = self.frames.view()
         return RunLog(
             t,
-            self._cols["sent"].arr(6),
-            self._cols["setpoint"].arr(6),
-            self._cols["stamp"].arr(6),
-            self._theta.arr(),
-            self._cols["read_q"].arr(6),
+            a["sent"],
+            a["setpoint"],
+            a["stamp"],
+            a["theta"],
+            a["read_q"],
             self.frames.ready.arr(),
             px,
             health,
@@ -373,38 +362,8 @@ class Recorder:
             meta=meta,
             frame_pose=pose if self.frames.has_pose() else [],
             frame_det=self.frames.det.arr(len(DET)),
-            aim_age_ms=self._aim_age.arr(),
+            aim_age_ms=a["aim_age_ms"],
         )
-
-
-class _Columns:
-    """A tape's tick lines as flat float columns, filled as the lines come (`add` is the tape reader's `on_tick`): 8 bytes a number in an
-    `array`, where a dict per tick held ~1.5 KB; a null (a NaN the tape kept as null) is NaN."""
-
-    WIDE = ("sent", "setpoint", "stamp", "read_q")  # the six-vector fields of a tick line
-
-    def __init__(self) -> None:
-        self.t, self.theta = array("d"), array("d")
-        self.vec = {k: array("d") for k in self.WIDE}
-        self.age, self.aged = array("d"), False  # (`aged`: a tick line had the field)
-
-    def add(self, x: dict) -> None:
-        self.t.append(_num(x["t"]))
-        self.theta.append(_num(x["theta"]))
-        self.aged = self.aged or "aim_age_ms" in x
-        self.age.append(_num(x.get("aim_age_ms")))
-        for k, a in self.vec.items():
-            a.extend(_num(c) for c in x[k])
-
-    def col(self, key: str) -> np.ndarray:
-        return np.array(getattr(self, key), float)
-
-    def wide(self, key: str) -> np.ndarray:
-        return np.array(self.vec[key], float).reshape(-1, 6)
-
-    def aim_age_ms(self) -> np.ndarray | None:
-        """RunLog.aim_age_ms; None: a tape from before the field."""
-        return np.array(self.age, float) if self.aged else None
 
 
 def _frame_fields(frame_events: list[dict]) -> dict:
@@ -423,10 +382,6 @@ def _frame_fields(frame_events: list[dict]) -> dict:
             -1, len(DET)
         ),
     }
-
-
-def _num(c) -> float:
-    return float("nan") if c is None else c
 
 
 def _nan(rows) -> np.ndarray:

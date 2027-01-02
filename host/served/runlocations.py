@@ -2,24 +2,19 @@
 
 from __future__ import annotations
 
-import time
 from functools import cached_property
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from core import paths, storage
-from hwc.ops import durable
-from host.tapes import tapename
+from hwc import runs
 
 
-class RunLocations:
+class RunLocations(runs.Folder):
     """One catalogue scan or lookup. Never cache a mount or a trash decision across requests."""
 
     def __init__(self, state: Path | None = None):
-        self.state = state or paths.state_dir()
-        self.runs = self.state / "runs"
-        self.tapes = self.state / "tapes"
-        self.trash = self.state / "trash"
+        super().__init__(state or paths.state_dir())
 
     @cached_property
     def archive(self) -> Path | None:
@@ -59,9 +54,6 @@ class RunLocations:
         except FileNotFoundError:
             return False
 
-    def tape(self, name: str) -> Path:
-        return self.find(self.tapes / (name + tapename.SUFFIX), self.tapes / (name + tapename.OLD_SUFFIX))
-
     def documents(self) -> list[Path]:
         docs = {f.name: f for f in self.runs.glob("*.json") if f.is_file()}
         if self.archive is not None:
@@ -72,8 +64,7 @@ class RunLocations:
         return list(docs.values())
 
     def discard(self, name: str, parts: list[Path]) -> Path:
-        """Move local parts and references to cold parts together, with move_all's same-volume rollback."""
-        dest = durable.free_name(self.trash / f"{time.strftime('%Y%m%d-%H%M%S')}-{name}")
+        """Move local parts and references to cold parts together (hwc.runs' trash entry): a part outside this state stays where it is."""
         self.trash.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(dir=self.trash) as staging:
             files = []
@@ -84,5 +75,4 @@ class RunLocations:
                     note = Path(staging) / (part.name + ".offloaded")
                     note.write_text(str(part))
                     files.append(note)
-            durable.move_all(files, dest)
-        return dest
+            return super().discard(name, files)

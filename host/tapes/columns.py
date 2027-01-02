@@ -2,7 +2,7 @@
 
 A tap that held a tuple (or a dict) per tick or per frame held a Python object per sample: the collector walks the containers it can
 see, and a run's save copied and packed every one of them on the hub's thread (#486, #504). These hold the numbers in buffers instead:
-`Floats` is one `array('d')` per field (a row is its bytes, appended whole), and `Frames` is the camera frames as columns, the pixels
+`Floats` (hwc.tape.columns) is one `array('d')` per field (a row is its bytes, appended whole), and `Frames` is the camera frames as columns, the pixels
 and the plate poses ragged over one buffer each (`_Ragged`: per frame a row count, -1 for none). A run reads them as numpy arrays
 (copies) and as sequences of the per-frame arrays, so consumers keep the list they were given.
 """
@@ -15,27 +15,10 @@ from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
+from hwc.tape.columns import Floats
 
 PX_COLS = 2  # a camera frame's pixels: rows of (u, v) (a marker row, or the ball's one row)
 POSE_LEN = 6  # a frame's plate pose: 6 numbers (mm and deg, the host's frame)
-
-
-class Floats:
-    """Numbers filled as they come, in an `array` ('d': 8 bytes each): a row is its bytes, appended whole. `arr(width)` is the run's copy,
-    shaped (n, width) for a row column (width 0: flat)."""
-
-    def __init__(self) -> None:
-        self.a = array("d")
-
-    def add(self, x) -> None:
-        self.a.frombytes(np.asarray(x, float).tobytes())  # (one number, or a row: the caller's column width)
-
-    def arr(self, width: int = 0) -> np.ndarray:
-        out = np.array(self.a, float)
-        return out.reshape(-1, width) if width else out
-
-    def __len__(self) -> int:
-        return len(self.a)
 
 
 class _Ragged(Sequence):

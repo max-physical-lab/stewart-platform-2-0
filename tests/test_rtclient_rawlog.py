@@ -108,6 +108,7 @@ def test_records_the_raw_log_dropped_and_a_log_that_stopped_are_logged_with_thei
     assert dropped["dropped"] == 12
     [failed] = log.events("raw_failed")
     assert (failed["errors"], failed["dropped"], failed["reason"]) == (1, 40, "No space left on device (os error 28)")
+    assert log.health()["raw_dropped"] == 40  # the daemon's total, as status says it
     assert log.events("rt_event_unknown") == []
 
 

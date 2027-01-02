@@ -30,7 +30,7 @@ from host.sense.geometry import lens, pnp_pose
 from host.sense.geometry import moved
 from host.sense.marker import BOARD, pixels
 from host.cal.calstore import CalStore, Conflict
-from host.tapes import tapename
+from hwc.tape import names as tapename
 
 ROD_STEP = 1e-3  # mm
 

@@ -171,7 +171,6 @@ strict = [
     "host/session/holding.py",
     "host/shadow/__init__.py",
     "host/tapes/__init__.py",
-    "host/tapes/tapename.py",
     "host/tools/__init__.py",
     "host/world/__init__.py",
     "host/world/actions.py",
@@ -297,7 +296,7 @@ ignore_names = ["typingctx", "mtime", "mtime_ns", "exc", "no_figure", "size", "c
 
 [tool.uv.sources]
 # hwc (hw-console, the shared browser toolset; a public repo, so a hosted runner installs it with no credentials): pinned by git rev. Bump: docs/workflow.md 〈升 hwc 的 pin〉.
-hwc = { git = "https://github.com/max-physical-lab/hw-console", rev = "b5eebd3e5737c812549a02849bddc0ab25039b79" }
+hwc = { git = "https://github.com/max-physical-lab/hw-console", rev = "b5d678b7829f71062d595f1045da4c0dd2650294" }
 
 [tool.importlinter]
 include_external_packages = true

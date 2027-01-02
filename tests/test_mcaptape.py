@@ -11,7 +11,8 @@ import pytest
 from mcap.reader import make_reader
 
 from host.served import runbundle
-from host.tapes import lineio, mcaptape, sources, tape, tapename
+from hwc.tape import names as tapename
+from host.tapes import lineio, mcaptape, sources, tape
 from host.tapes.runlog import RunLog
 from host.tapes.tapeout import write_run
 from tests.test_tape_export import LEGACY_HEADER, served_run

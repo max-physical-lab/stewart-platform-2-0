@@ -1,7 +1,6 @@
 """The bench's pure modules (host/analysis): runstat on signals of known delay and on a real recorded run, the run file and its command
 hash, the start checks and error gates, and one run's progress. No machine."""
 
-import os
 import re
 from pathlib import Path
 
@@ -102,13 +101,6 @@ def test_command_is_the_executed_path_and_its_hash_is_its_identity():
     assert tape.command_hash(c + 2e-6) != h and tape.command_hash(c.copy()) == h  # (a hash to 1e-6 deg)
     half = c[::2]  # the same path at another spacing: resampled to DT
     assert tape.command_hash(half, 2 * tape.REPLAY_DT) != h and len(half) > 1000
-
-
-def test_run_files_are_never_overwritten(tmp_path):
-    a, b = tape.RunWriter.create(str(tmp_path), "S"), tape.RunWriter.create(str(tmp_path), "S")
-    a.close()
-    b.close()
-    assert sorted(os.listdir(tmp_path)) == ["run-S-2.mcap", "run-S.mcap"]
 
 
 # ---- the start checks ----

@@ -14,7 +14,6 @@ import contextlib
 import inspect
 import logging
 import math
-import os
 import threading
 import time
 from collections.abc import Collection
@@ -23,6 +22,7 @@ from pathlib import Path
 import numpy as np
 
 from core import paths
+from hwc.serve.machine.record import RunnerTap
 from host.emu import geomread
 from host.machine.espaux import is_beat
 from host.served import recvideo, runbundle
@@ -144,8 +144,7 @@ class ServedRecording:
             video_s,
             None,
         )  # camd's video of the run while it is on, at most video_s long (host/served/recvideo.py); None: none
-        self._runner, self._mark, self._log = None, None, None
-        self._end = None  # the runner's counters as the ticks' tap left this recording (`_tape_over`)
+        self._loop, self._log = RunnerTap(), None  # the ticks' tap on the runner
         self.gives_way = False  # over, and the next recording takes the streams' taps from it (`detach`)
         self._tee_lock = threading.Lock()  # the log's observer runs on whichever thread logged
         self.motion: Motion | None = None  # the automatic recording's: only what it spans is written
@@ -259,7 +258,7 @@ class ServedRecording:
                 self._start_video()
             if runner is not None:
                 # the counters at the tap's switch, not a mark taken apart from it: the daemon's tape comes on a thread of its own (#1528)
-                self._runner, self._mark = runner, runner.set_recording(self.sent, self.tap, self._tape_over)
+                self._loop.on(runner, self.sent, self.tap)
                 self.meta["rate"] = float(runner.rate)
         except BaseException:  # all or nothing: a failed attach leaves no tap, observer or sent log behind (the caller refuses the recording)
             self._unwind(host)
@@ -275,9 +274,7 @@ class ServedRecording:
             self._log.observer, self._log = None, None
         self._stop_video()
         self._untap()
-        if self._runner is not None:
-            self._runner.set_recording(None, None)
-            self._runner, self._mark = None, None
+        self._loop.drop()
 
     def detach(self, follows: bool = False) -> None:
         """Off the host, under the tick's lock. The daemon's ticks, the ESP's lines and the camera's detections come on threads of their own, which do
@@ -297,20 +294,13 @@ class ServedRecording:
 
     def let_go(self) -> None:
         """The end of a detached recording: the streams' taps still on it come off, and the loop's numbers over it are kept (`meta.loop`)."""
-        runner = self._runner
-        with (
-            contextlib.nullcontext() if runner is None else runner.lock
-        ):  # (every attach holds it: the taps looked at are the taps cleared)
+        with self._loop.lock():  # (every attach holds it: the taps looked at are the taps cleared)
             self._untap()
-            if runner is not None and self._end is None:
-                runner.set_recording(None, None)
-        if runner is not None and self._mark is not None and "loop" not in self.meta:
-            # the loop over this run: lateness (ms), overruns, ticks, and the computer's load as it ended (host/safety/ladder.py loop_health);
-            # its ticks are the ones between the tap's two switches, the span its tape covers (#1528)
-            self.meta["loop"] = {**runner.since(self._mark, self._end), "load1": round(os.getloadavg()[0], 2)}
-
-    def _tape_over(self, at) -> None:
-        self._end = at
+            self._loop.release()
+        # the loop over this run: lateness (ms), overruns, ticks, and the computer's load as it ended (host/safety/ladder.py loop_health);
+        # its ticks are the ones between the tap's two switches, the span its tape covers (#1528)
+        if "loop" not in self.meta and (loop := self._loop.loop()) is not None:
+            self.meta["loop"] = loop
 
     def _untap(self) -> None:
         """The ESP's lines and the camera's detections, off this recording where they are still on it (ours only)."""
@@ -353,7 +343,7 @@ class ServedRecording:
     def snapshot(self) -> tuple[RunLog, SentLog, list[dict]]:
         """`kept()` while still being written (a session recording a reader reads mid-run): copied under the
         locks its writers hold (the tick's, the tape's, the camera's), so no array is resized under the copy."""
-        runner = self._runner
+        runner = self._loop.runner
         with contextlib.ExitStack() as locks:
             if runner is not None:
                 locks.enter_context(runner.lock)

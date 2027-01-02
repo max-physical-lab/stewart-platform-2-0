@@ -1,66 +1,13 @@
 """What a run records: one declaration per source, the only list of its fields (the tape header's `channels` and the MCAP file's topics and
-schemas are both made from these; host/tapes/mcaptape.py).
-
-A source is one topic of the MCAP file and one kind of line of the `sp2.tape/1` tape: `line` is that kind ("tick", which the encoder and the
-command share, or an event's `type`). Its fields carry their shape, unit and meaning once. No heavy import: the hub loads this."""
+schemas are both made from these; host/tapes/mcaptape.py; the classes are hwc.tape.fields'). No heavy import: the hub loads this."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from hwc.tape.fields import T, Field, Source, tick_sources
 
-
-@dataclass(frozen=True)
-class Field:
-    name: str
-    shape: tuple[int, ...] = ()
-    unit: str = ""
-    frame: str = ""  # what it is measured in or against
-    kind: str = "number"  # the JSON type of each element
-
-    def channel(self) -> dict:
-        """The tape header's form of this field."""
-        return {"name": self.name, "shape": list(self.shape), "unit": self.unit, "frame": self.frame}
-
-    def schema(self) -> dict:
-        """JSON schema of one value (a non-finite number is null on file)."""
-        one: dict = {"type": self.kind}
-        for _ in self.shape:
-            one = {"type": "array", "items": one}
-        return {**one, "description": ", ".join(x for x in (self.unit, self.frame) if x)}
-
-
-@dataclass(frozen=True)
-class Source:
-    topic: str  # the MCAP topic without its leading slash
-    line: str  # the tape line it is
-    about: str
-    fields: tuple[Field, ...]
-
-    def schema(self) -> dict:
-        return {
-            "type": "object",
-            "title": self.topic,
-            "description": self.about,
-            "properties": {f.name: f.schema() for f in self.fields},
-        }
-
-
-T = Field("t", unit="s", frame="host clock")
-SENT = Field("sent", (6,), "rad", "crank (sent)")
 SETPOINT = Field("setpoint", (6,), "mm, deg", "pose setpoint")
-STAMP = Field("stamp", (6,), "s", "G474 clock")
-THETA = Field("theta", unit="s", frame="G474 minus host")
-READ_Q = Field("read_q", (6,), "rad", "crank (read, raw encoder)")
-AIM_AGE = Field(
-    "aim_age_ms",
-    unit="ms",
-    frame="since the daemon received the command the plate is following (null: no pose stream is followed; absent: a tape from before it was kept)",
-)
-
-ENCODER = Source("encoder", "tick", "each drive's last read as the host had it at the tick", (T, STAMP, THETA, READ_Q))
-COMMAND = Source("command", "tick", "what the tick commanded", (T, SENT, SETPOINT, AIM_AGE))
-# the tick line's fields in the order the tape header has always listed them
-TICK_FIELDS = (T, SENT, SETPOINT, STAMP, THETA, READ_Q, AIM_AGE)
+TICKS = tick_sources(6, "crank", SETPOINT, "plate")
+ENCODER, COMMAND = TICKS.encoder, TICKS.command
 
 CAMERA = Source(
     "camera",
