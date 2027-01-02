@@ -59,11 +59,17 @@ class SessionEnd(end.SessionEnd):
             }
         )
 
-    def halt(self) -> None:
-        from .relink import Relink  # lazy: defers numba
+    def shutdown(self) -> None:
+        from .relink import (
+            Relink,
+        )  # lazy: defers numba; before the shutdown's locks, so no import runs while they are held
 
+        self._relink: type = Relink
+        super().shutdown()
+
+    def halt(self) -> None:
         for c in self.o.companions:
-            if isinstance(c, Relink):
+            if isinstance(c, self._relink):
                 c.request_stop()
 
     def still_running(self, names: list[str]) -> None:

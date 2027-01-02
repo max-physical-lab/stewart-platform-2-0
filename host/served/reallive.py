@@ -84,6 +84,8 @@ _LOG = logging.getLogger("host.served.reallive")
 
 class RealLive(Live):
     name = "real"
+    end: SessionEnd  # (what session_end gives)
+    restops_after_enable = True  # host/session/powerverb.py: inline under the runner lock, after the Enable's write
     logger = _LOG
     plain_refusals = (ValueError, LinkError)
 
