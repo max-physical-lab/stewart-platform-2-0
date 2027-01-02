@@ -28,7 +28,6 @@
     "host/tools/calcli.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "host/cal/fwpin.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "host/session/holding.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
-    "firmware/g474/target.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
     "host/session/delivery.py": {"role": "build", "hardware": false, "owner_check": "n/a"},
     "host/session/balllag.py": {"role": "build", "hardware": false, "owner_check": "n/a"},
     "host/tools/deploygate.py": {"role": "tool", "hardware": false, "owner_check": "n/a"},
