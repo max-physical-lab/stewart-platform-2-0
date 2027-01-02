@@ -6,7 +6,7 @@ use std::mem;
 
 use sp2_core::AXES;
 use sp2_core::engine::{MAX_TRAJ_SAMPLES, TrajectoryStore};
-use sp2_core::machine::first_over_accel;
+use sp2_core::machine::{OverLimit, first_over_limit};
 
 use crate::client_out::ClientOut;
 use crate::protocol::IpcEvent;
@@ -126,13 +126,17 @@ pub(super) fn judge(out: &mut ClientOut, ch: &mut IpcChannels) -> bool {
     let ticks = store.ticks(ch.rate_hz);
     let slice = *next..ticks.min(*next + SLICE_TICKS);
     *next = slice.end;
-    if let Some((t, axis)) = first_over_accel(store, ch.rate_hz, slice.clone()) {
+    if let Some((t, axis, over)) = first_over_limit(store, ch.rate_hz, slice.clone()) {
         let id = staged.ipc_id();
         ch.upload = Upload::None;
+        let asked = match over {
+            OverLimit::Speed => "speed than it has",
+            OverLimit::Acceleration => "acceleration than it may",
+        };
         return refuse(
             out,
             id,
-            &format!("trajectory asks axis {axis} for more acceleration than it may at {t:.3} s"),
+            &format!("trajectory asks axis {axis} for more {asked} at {t:.3} s"),
         );
     }
     if let Some((t, near)) = store.first_unreachable_tick(&ch.ik, ch.rate_hz, slice) {
@@ -308,6 +312,8 @@ mod tests {
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod gimbal_tests {
     use rtrb::RingBuffer;
+    use sp2_core::machine::SPEED_MAX;
+    use sp2_core::safety::RAMP;
 
     use super::*;
     use crate::client_out::OUT_QUEUE_BYTES;
@@ -371,5 +377,42 @@ mod gimbal_tests {
             assert!(judge(&mut out, &mut ch));
         }
         assert!(staged.pop().is_err(), "a path that ends moving");
+    }
+
+    /// A gentle path whose speed passes what the drive has, less the ramps, is refused for it; one just under is staged.
+    #[test]
+    fn a_path_faster_than_an_axis_drive_is_refused_at_the_upload() {
+        let most = SPEED_MAX[0] - 2.0 * RAMP.to_degrees();
+        for (f, staged_one) in [(0.99, true), (1.01, false)] {
+            // from rest to `f * most` and back: a raised cosine of speed over 6 s, under 800 deg/s^2 all along
+            let (peak, over) = (f * most, 6.0);
+            let poses: Vec<[f64; AXES]> = (0..=600)
+                .map(|k| {
+                    let t = 0.01 * f64::from(k);
+                    let w = std::f64::consts::TAU / over;
+                    [0.5 * peak * (t - (w * t).sin() / w), 0.0]
+                })
+                .collect();
+            let mut ch = quiet_channels();
+            let (traj_tx, mut staged) = RingBuffer::new(1);
+            ch.traj_tx = traj_tx;
+            let mut out = ClientOut::new(OUT_QUEUE_BYTES);
+            let way = Path {
+                traj_id: 1,
+                dt: 0.01,
+                of: poses.len(),
+                recovery: false,
+            };
+            assert!(take(&mut out, &mut ch, 1, way, 0, &poses));
+            while ch.upload.judging() {
+                assert!(judge(&mut out, &mut ch));
+            }
+            assert_eq!(staged.pop().is_ok(), staged_one, "{f} of {most} deg/s");
+            if !staged_one {
+                let mut wire = Vec::new();
+                out.pump(&mut wire).unwrap();
+                assert!(String::from_utf8_lossy(&wire).contains("more speed"));
+            }
+        }
     }
 }
