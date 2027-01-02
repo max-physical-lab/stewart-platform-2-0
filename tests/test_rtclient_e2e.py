@@ -1242,9 +1242,7 @@ def test_a_trajectory_the_daemon_drops_on_an_unreadable_link_clock_ends_the_move
             # and stopped the drives (a link_loss stop), so the next trajectory needs a fresh Enable
             assert wait_until(lambda: machine.status().state == "stopped", 1.0), machine.status().state
             _assert_the_clock_is_named(machine)
-            assert wait_until(lambda: machine.qok == QOK_ALL, 3.0), (
-                "no valid STATUS again after the clock came back"
-            )
+            assert wait_until(lambda: machine.qok == QOK_ALL, 3.0), "no valid STATUS again after the clock came back"
             machine.power("enable")
             assert wait_until(lambda: machine.status().state == "on", 2.0)
             runs.run(later)  # read late: a new trajectory took the first's place before the watchdog's pass
