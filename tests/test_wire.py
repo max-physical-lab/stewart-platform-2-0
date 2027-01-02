@@ -80,7 +80,7 @@ def test_the_drive_heartbeat_report_rides_the_status_flags_and_a_status_without_
 
 def test_power_config_and_reply_round_trip():
     for action in wire.ACTIONS:
-        cmd = wire.PowerCmd(7, action, 2 if action in wire.LEG_ACTIONS else None)
+        cmd = wire.PowerCmd(7, action, 2 if action in wire.DRIVE_ACTIONS else None)
         assert _roundtrip(cmd) == cmd
     cfg = wire.ConfigCmd(
         9, (3, 1, 2, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, -3, 5, 0, 1, 40), (3000, 1000, 100, 2500, 1500, 3000)

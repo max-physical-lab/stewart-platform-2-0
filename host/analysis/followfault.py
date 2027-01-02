@@ -417,7 +417,7 @@ def cmd_enables(a: argparse.Namespace) -> int:
     rows = _enable_rows(a.bases)
     print(
         "per Enable (link s of the `on` STATUS); per leg: breakaway = target travel (deg) when the read left rest, lag = deg behind the target at "
-        f"{EXCURSION} deg of target travel, +0.3 s = read travel 0.3 s later (the firmware faults below {rd.FOLLOW_MOVE} deg), v = target speed there (deg/s)"
+        f"{EXCURSION} deg of target travel, +0.3 s = read travel 0.3 s later (the firmware faults below {FOLLOW_TRAVEL_DEG[0]} deg), v = target speed there (deg/s)"
     )
     for r in rows:
         _print_enable(r)

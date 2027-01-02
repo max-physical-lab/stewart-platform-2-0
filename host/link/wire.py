@@ -121,7 +121,7 @@ from host.base.linkvocab import (  # noqa: F401 — kept so wire.<name> still re
     AUX_NEVER,
     AUX_TEXT,
     DRIVES,
-    LEG_ACTIONS,
+    DRIVE_ACTIONS,
     MAX_TEXT,
     N,
     NO_TURN,
@@ -290,7 +290,7 @@ def _encode_power(msg: PowerCmd, m: MachineDef) -> bytes:
     if msg.action not in ACTIONS:
         raise WireError(f"power {msg.action!r}: one of {ACTIONS}")
     code = ACTIONS.index(msg.action) + 1
-    if msg.action in LEG_ACTIONS:
+    if msg.action in DRIVE_ACTIONS:
         if msg.leg is None or not 0 <= msg.leg < m.n:
             raise WireError(f"power {msg.action}: needs a leg 0-{m.n - 1}, not {msg.leg!r}")
         return frame(T_POWER, _POWER_LEG.pack(msg.seq, code, msg.leg))
@@ -372,7 +372,7 @@ def _decode_power(p: bytes, m: MachineDef) -> PowerCmd:
     if not 1 <= code <= len(ACTIONS):
         raise WireError(f"power action code {code}")
     action = ACTIONS[code - 1]
-    if action in LEG_ACTIONS:
+    if action in DRIVE_ACTIONS:
         if len(p) != _POWER_LEG.size or p[_POWER.size] >= m.n:
             raise WireError(f"power {action}: want one leg index 0-{m.n - 1}")
         return PowerCmd(seq, action, p[_POWER.size])

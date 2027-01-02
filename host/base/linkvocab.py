@@ -64,7 +64,7 @@ NO_TURN = -(2**15)  # ORIGIN: this leg's turn is left as it is
 ACTIONS = tuple(
     n for n, _ in enum("fw_core.h", "FW_POWER_ENABLE", "FW_POWER_")
 )  # the code is the index + 1 (FW_POWER_*: the index)
-LEG_ACTIONS = ("reboot",)  # the actions that carry a leg index
+DRIVE_ACTIONS = ("reboot",)  # the actions that carry a leg index
 from host.base.currents import CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN  # noqa: F401 — the working current's bounds (host/base/currents.py: the one source)
 
 RESETS = tuple(
