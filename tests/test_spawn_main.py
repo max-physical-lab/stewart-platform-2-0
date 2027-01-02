@@ -1,6 +1,6 @@
 """A spawn child imports its target, not the hub. multiprocessing's spawn re-imports the parent's __main__ by name in every child before the
 target runs; for `python -m host.server` that is the whole hub (inspect's child measured 195 MB where its own work is ~118 MB, 12-10).
-host/server.py `main()` clears what names __main__ to the spawn (`_spawn_children_skip_this_main`). This test runs an entry of the same shape
+host/server.py `main()` clears what names __main__ to the spawn (hwc.serve.lifecycle `spawn_skips_main`). This test runs an entry of the same shape
 (`python -m <module>` whose main calls host.server.main, here with --check so that it serves nothing) and spawns a child from it: the child
 must not have loaded host.server. Breaking the call in main() makes the child load it, and this test fails."""
 
