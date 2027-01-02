@@ -29,7 +29,7 @@ import logging
 import json
 import os
 import sys
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -40,6 +40,9 @@ from host.base import heap
 from host.base.buildid import BUILD
 from aiohttp import web
 from hwc.serve import gzipped
+from hwc.serve.machine.config import session_config
+from hwc.serve.pages import add_pages
+from hwc.serve.routes import Handlers, serve_table
 from hwc.serve.access import LOCAL, Allow
 from hwc.serve import lifecycle
 from hwc.serve.app import HUB, Config, make_app as hwc_app
@@ -69,33 +72,14 @@ def config(spec: machsel.MachineSpec, opening: Opening | None = None) -> Config:
     """hwc.serve's session hooks for the machine (host/served/reallive.py): nothing is kept (the machine is the state), a page is
     read-only until it claims the lease (its kind's policy: verbs.policy_for), and a host that died is not rebuilt by the next page: the server restarts.
     No agent gate: an agent drives the real machine under the lease like a page (user 11-30: the user is told aloud, not asked by a button)."""
-    last: list = []
-
-    def build(emit):
-        if last and last[0].fatal:
-            raise RuntimeError("the host died: restart the server (its drives were told stop)")
-        last[:] = [reallive.build(spec, opening or Opening(), emit, cfg.lease)]
-        return last[0]
-
     # max_msg: a legs.start trajectory (60 s at DT 0.005, ~650 kB) is past hwc's 64 KiB default
     lease = new_lease(verbs.policy_for(spec.kind), kind=spec.kind)
-    cfg = Config(build=build, lease=lease, allow_hint=ALLOW_HINT, max_msg=4 * 2**20)
-    return cfg
-
-
-async def index(_request: web.Request) -> web.Response:
-    """The machine's address opens its one page for a person: it watches until a command is pressed (the lease), and switches machine."""
-    raise web.HTTPFound("/control.html")
-
-
-async def page(request: web.Request) -> web.Response:
-    """One of the pages, stamped with the build this host runs: the page loads itself again once its host runs another (web/shared/fresh.js).
-    It carries no validator, so a browser asks for all of it every time and never shows a page an older host stamped."""
-    f = WEB / f"{request.match_info['page']}.html"
-    if not f.is_file():
-        raise web.HTTPNotFound()
-    stamp = f'<head>\n<meta name="build" content="{BUILD}">' if BUILD else "<head>"
-    return web.Response(text=f.read_text(encoding="utf-8").replace("<head>", stamp, 1), content_type="text/html")
+    return session_config(
+        lambda emit: reallive.build(spec, opening or Opening(), emit, lease),
+        lease=lease,
+        allow_hint=ALLOW_HINT,
+        max_msg=4 * 2**20,
+    )
 
 
 async def robot(_request: web.Request) -> web.Response:
@@ -112,10 +96,6 @@ class MountCtx:
     machine: machsel.MachineSpec
     runs: Path
     prewarm: bool = False  # the server's own run (not a test's app): what a mount reads once is read at startup
-
-
-Handler = Callable[[web.Request], Awaitable[web.StreamResponse]]
-Handlers = dict[tuple[str, str], Handler]  # (path, method) -> the handler a mount gives for that route
 
 
 def _simulate(c: MountCtx) -> Handlers:
@@ -152,8 +132,7 @@ def _place(c: MountCtx) -> Handlers:
     return {("/api/place", "POST"): inspect.handler("place", lambda a, body: a[place.PLACER].place(body))}
 
 
-# routetable.ROUTES names each route's mount (Route.mount); make_app registers each mount's rows by their table methods, so a route in
-# the table is served and one served is in the table (tests/test_route_mounts.py)
+# routetable.ROUTES names each route's mount (Route.mount); hwc.serve.routes serve_table registers them (tests/test_route_mounts.py)
 MOUNTS: dict[str, Callable[[MountCtx], Handlers]] = {
     "robot": lambda c: {("/api/robot", "GET"): robot},  # {id, robot_hash}
     "deploy": lambda c: {
@@ -205,17 +184,6 @@ STATIC_MOUNTS: dict[str, Callable[[MountCtx], object]] = {
 }
 
 
-def _register(app: web.Application, rows: tuple[routetable.Route, ...], handlers: Handlers) -> None:
-    """Serves each row's methods with the mount's handler for that path and method. The table's methods and the handlers are one set:
-    a method the table declares needs its handler, and a handler the table does not name is an error."""
-    adders = {"GET": app.router.add_get, "POST": app.router.add_post}
-    want = [(r.path, m) for r in rows for m in r.methods]
-    if set(want) != set(handlers):
-        raise RuntimeError(f"mount {rows[0].mount!r}: the table declares {want}, the mount gives {sorted(handlers)}")
-    for path, method in want:
-        adders[method](path, handlers[(path, method)])
-
-
 def make_app(
     prewarm: bool = False,
     bind: str | None = None,
@@ -237,36 +205,13 @@ def make_app(
     runs = paths.runs_dir()  # read when the app is made (SP2_STATE_DIR), not at import
     runs.mkdir(parents=True, exist_ok=True)
     ctx = MountCtx(app=app, machine=machine, runs=runs, prewarm=prewarm)
-    for name in routetable.mounts(
-        machine.kind
-    ):  # the table's order; what a kind has no business serving is not in its rows
-        if name in STATIC_MOUNTS:
-            STATIC_MOUNTS[name](ctx)
-        else:
-            _register(app, routetable.rows(machine.kind, name), MOUNTS[name](ctx))
-    app.router.add_get("/", index)
-    app.router.add_get(r"/{page:[\w-]+}.html", page)
-    app.router.add_get("/assets/{name:.+}", gzipped.handler(WEB / "assets"))  # large build products, gzipped
-    app.router.add_get(
-        "/{name:.+}", gzipped.handler(WEB, min_size=1024, keep=16)
-    )  # the page's JS/CSS/vendor, gzipped (three: 2.3 MB → 0.47 MB)
+    serve_table(app, routetable.ROUTES, machine.kind, ctx, MOUNTS, STATIC_MOUNTS)
+    add_pages(app, WEB, home="/control.html", build=BUILD)
     return app
 
 
-def _spawn_children_skip_this_main() -> None:
-    """A spawn child (host/base/worker.py's workers, core/procpool.py's pools) re-imports its parent's __main__ by name before it runs its target.
-    For `python -m host.server` that is this module, so every such child loaded the whole hub: the inspect child measured 195 MB where its own
-    work is ~118 MB (12-10). The entry point is `main()`, nothing a child needs: clear what names __main__ to the spawn, so it imports its
-    target alone (tests/test_spawn_main.py)."""
-    m = sys.modules.get("__main__")
-    if m is not None and m.__spec__ is not None:
-        m.__spec__ = None
-        if hasattr(m, "__file__"):
-            del m.__file__
-
-
 def main() -> None:
-    _spawn_children_skip_this_main()  # first: a child spawned from here on imports its own target, not this module
+    lifecycle.spawn_skips_main()  # first: a child spawned from here on imports its own target, not this module
     jsonlog.configure()  # the host's one log format (hwc.ops.jsonlog): every log line from here on is a JSON object on stderr
     check = (
         "--check" in sys.argv

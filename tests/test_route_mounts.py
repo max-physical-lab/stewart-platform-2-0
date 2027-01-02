@@ -13,6 +13,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from host.session import machsel
 from host.tools import routetable
 from host import server
+from hwc.serve.routes import mount_names
 
 
 def _registered(app) -> set[str]:
@@ -39,8 +40,8 @@ def test_the_simulated_server_serves_exactly_its_table():
 
 
 def test_simulate_is_mounted_for_every_kind():
-    assert "simulate" in routetable.mounts("emu") and "simulate" in routetable.mounts(
-        "real"
+    assert "simulate" in mount_names(routetable.ROUTES, "emu") and "simulate" in mount_names(
+        routetable.ROUTES, "real"
     )  # (the real hub's predicts only: test_real_hub_routes)
 
 
@@ -52,7 +53,7 @@ def test_every_mount_name_has_a_factory_and_every_factory_is_named():
 
 @pytest.mark.parametrize("kind", ["emu", "real"])
 def test_the_api_serves_each_table_method_and_no_other(kind):
-    """The server registers each row's methods (host/server.py _register), so the methods served on /api/ are the table's."""
+    """The server registers each row's methods (hwc.serve.routes serve_table), so the methods served on /api/ are the table's."""
     app = server.make_app() if kind == "emu" else server.make_app(machine=machsel.parse("real:/dev/null"))
     served = {
         (r.method, r.resource.canonical)
@@ -74,7 +75,7 @@ def test_a_method_the_table_drops_is_not_served(monkeypatch):
 
 
 def test_mounts_are_each_named_once_in_table_order():
-    m = routetable.mounts("emu")
+    m = mount_names(routetable.ROUTES, "emu")
     assert len(m) == len(set(m)) and m[0] == "robot"
 
 

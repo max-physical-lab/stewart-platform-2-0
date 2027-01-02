@@ -1,7 +1,7 @@
 """The HTTP routes' table: what host.client's route commands ask, and where each route is.
 
-A route is a row here. The server mounts by this table (host/server.py make_app: each route's `mount` names
-its factory in server.MOUNTS, and make_app calls each factory the table names for the server's kind, once); tests/test_route_mounts.py
+A route is a row here (hwc.serve.routes Route). The server mounts by this table (host/server.py make_app: each route's `mount` names
+its factory in server.MOUNTS, called once by hwc.serve.routes serve_table); tests/test_route_mounts.py
 catches a route the table names but no mount serves, and a mount the table does not name. `args` use the verb table's types (hwc/serve/verbtable.py
 ARG_TYPES); `body` turns a command's arguments into the request: None, a GET; else the POST's JSON body. Static routes (`/`, `/assets/`, web/)
 are not commands and are not listed."""
@@ -9,28 +9,9 @@ are not commands and are not listed."""
 from __future__ import annotations
 
 import json
-from urllib.parse import urlencode
-from collections.abc import Callable
-from dataclasses import dataclass
 
-from hwc.serve.verbs import ANY_KIND, Arg, args
-
-
-@dataclass(frozen=True)
-class Route:
-    path: str  # the URL path; `{name}` filled from the argument of that name
-    methods: tuple[str, ...]
-    kinds: frozenset[str] = ANY_KIND
-    cli: str | None = None
-    cli_why: str = ""
-    args: tuple[Arg, ...] = ()
-    body: Callable[[dict], dict | None] = lambda a: None  # the arguments -> the POST's body (None: a GET)
-    mount: str = ""  # the factory that serves it (host/server.py MOUNTS)
-    query: tuple[str, ...] = ()  # the arguments sent as the URL's query (a GET's options), each only when given
-
-    def url(self, a: dict) -> str:
-        q = urlencode({k: a[k] for k in self.query if a.get(k) is not None})
-        return self.path.format(**a) + (f"?{q}" if q else "")
+from hwc.serve.routes import Route
+from hwc.serve.verbs import args
 
 
 def _json(text: str) -> dict:
@@ -49,16 +30,6 @@ def _geom(what: str) -> Route:
         body=lambda a: _json(a["body"]),
         mount="inspect",
     )
-
-
-def mounts(kind: str) -> tuple[str, ...]:
-    """The mount factories a server of this kind needs, in the table's order, each once (host/server.py make_app)."""
-    return tuple(dict.fromkeys(r.mount for r in ROUTES if kind in r.kinds and r.mount))
-
-
-def rows(kind: str, mount: str) -> tuple[Route, ...]:
-    """The rows a server of this kind serves through one mount, in the table's order; their `methods` are what the server registers."""
-    return tuple(r for r in ROUTES if kind in r.kinds and r.mount == mount)
 
 
 ROUTES: tuple[Route, ...] = (
