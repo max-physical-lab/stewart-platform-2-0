@@ -1,5 +1,5 @@
 """The lane tests' sandbox (tests/test_lane_place.py, test_assets_pull*.py): a copy of tools/ with a stub felix-run.sh and a fake ssh,
-a pushed git checkout, this Mac's jobdesk faked (tests/fake_jobdesk.sh: its answers are files here: `place` is a name)."""
+a pushed git checkout, this Mac's jobdesk faked (tests/fake_jobdesk.sh: its answers are files here)."""
 
 import os
 import shutil
@@ -10,7 +10,7 @@ from tests.deploy_harness import MODES_HOLD, ops_sh
 from tests.lane_harness import FAKE_JOBDESK
 
 ROOT = Path(__file__).resolve().parent.parent
-FILES = ("run.sh", "felix-lib.sh", "lane-lib.sh", "lane-pin.sh", "lane.sh", "plat.sh", "assets-pull.sh", "lockf.sh")
+FILES = ("run.sh", "felix-lib.sh", "lane-lib.sh", "lane.sh", "plat.sh", "assets-pull.sh", "lockf.sh")
 FELIX, OSCAR = "chenliangyu@100.118.39.104", "chenliangyu@100.79.106.79"
 
 
@@ -48,9 +48,6 @@ case "$*" in *"tar -c"*) cat {tmp}/remote-assets.tar 2>/dev/null || exit 3 ;; es
             'grep -qx STALE "$1/motion_space.json" && { echo "judge: $1 is stale (test marker)" >&2; exit 1; }; exit 0'
             + "\n",
         )
-        self.set_place(
-            "felix" if me == "oscar" else "here"
-        )  # jobdesk says felix from oscar (felix first), here on felix, unless a test says otherwise
         (tmp / "home").mkdir(exist_ok=True)
         self.env = {k: v for k, v in os.environ.items() if not k.startswith("SP2_")} | {
             "PATH": f"{tmp}/bin:{os.environ['PATH']}",
@@ -90,10 +87,6 @@ case "$*" in *"tar -c"*) cat {tmp}/remote-assets.tar 2>/dev/null || exit 3 ;; es
 
     def git(self, *a: str) -> None:
         subprocess.run(["git", *a], cwd=self.repo, env=self.env, check=True, capture_output=True)
-
-    def set_place(self, where: str) -> None:
-        """What this Mac's `jobdesk place` answers: a machine of its table, or here."""
-        (self.t / "place").write_text(f"{where}\n")
 
     def hold_lane(self, cwd: Path) -> None:
         """A job of this Mac's queue runs in `cwd`: jobdesk answers "busy" for that checkout."""

@@ -9,7 +9,7 @@ each = true
 [task.timing]           # the timing tests of one file, judged by tools/rtf.sh (#507, #736); the nightly (deploy/nightly.sh) sends each file after the default tier
 cmd = "sh tools/rtf.sh --gate uv run pytest -q -p no:cacheprovider -m timing"
 each = true
-needs = ["darwin"]      # timing is measured on a Mac, never on a cloud machine (tools/lane-pin.sh); not alone: rtf.sh runs it at once, once more on a quiet machine when it is red, and records the load
+needs = ["darwin"]      # timing is measured on a Mac, never on a cloud machine; not alone: rtf.sh runs it at once, once more on a quiet machine when it is red, and records the load
 
 [task.ci-mac]  # nightly Mac-only tests, with the JUnit report in the caller's checkout
 cmd = "sh tools/pytest-run.sh -q -rs --junitxml=test-results/junit.xml tests/test_lane_place.py tests/test_deploy_scripts.py tests/test_thread_qos.py tests/test_rtcore_stamp.py tests/test_cpuuse.py tests/test_fw_flash_cut.py tests/test_kfkernel.py tests/test_rawlog_golden.py tests/test_vision_detect.py tests/test_avsource.py"
@@ -174,6 +174,11 @@ serves = "bench"
 # else it records a number, comparable only on one machine.
 match = 'host/server\.py|vision/camd|ident/camlatency|tools/calrun|tools/fw-flash\.sh|tools/rtf\.sh(?!.*\bpytest\b.* -m \S*timing\b)'
 needs = ["hardware"]
+
+# A timing number means something only on a Mac (a cloud machine's would not).
+[[rule]]
+match = '''space\.bench|pytest\b.*\s-m\s+['"]?timing\b'''
+needs = ["darwin"]
 
 # These write their product into the checkout they run in: sent to another machine it stays there, and this checkout is as stale as before.
 [[rule]]

@@ -1,7 +1,7 @@
 #!/bin/sh
 # sh tools/rtf.sh [--quiet-min N] [--gate] <command …>: an RTF / timing measurement on this machine.
 #
-# Why: SP2_LOCAL=1 sh tools/lane.sh runs a job niced (10), and on Apple Silicon a niced process
+# Why: sh tools/lane.sh runs a job niced (10), and on Apple Silicon a niced process
 # lands on the efficiency cores: the same kernel measured 110 µs/step there against 56 on a P core,
 # and sessions running side by side made the numbers incomparable. This script makes the number
 # clean:
@@ -15,7 +15,7 @@
 #  4. records the conditions on stderr and in the job's environment: SP2_RTF_LOAD_BEFORE,
 #     SP2_RTF_TWIN (paused|busy|down: the live twin on dev's port idles at ~0 CPU with no page
 #     connected), SP2_RTF_OTHERS (pids of other sim processes); a closing line has the load after;
-#  5. runs where it was started (SP2_LOCAL=1), one worker (SP2_WORKERS=1).
+#  5. one worker (SP2_WORKERS=1).
 # --gate: the command is a pass/fail check with a bound (the timing tests), not a number to keep. A bound that holds on a busy machine
 # holds on a quiet one, so it runs at once; only when it fails does it wait for a quiet machine and run again, and that run decides.
 #
@@ -98,7 +98,7 @@ measure() {
 }
 gate=${SP2_RTF_GATE:-}
 unset SP2_RTF_GATE  # a run of this script inside the command is its own
-export SP2_LOCAL=1 SP2_WORKERS=1
+export SP2_WORKERS=1
 if [ -z "${SP2_RTF_NO_TASKPOLICY:-}" ] && taskpolicy -t 0 -l 0 true 2>/dev/null; then
   set -- taskpolicy -t 0 -l 0 "$@"
 fi

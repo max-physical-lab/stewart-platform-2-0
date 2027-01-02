@@ -1,6 +1,6 @@
 """Time a routine's certification walk (host/safety/admission.py script, the call host/served/certjobs.py Walks makes) outside the hub.
 
-    sh tools/run.sh -m 1 5 uv run python tools/walktime.py <params file>: a sweep generator's params (host/routines/generators/sweep.py), compiled at amp 1 about home. --threads: the batched walk's
+    jobdesk run -- uv run python tools/walktime.py <params file>: a sweep generator's params (host/routines/generators/sweep.py), compiled at amp 1 about home. --threads: the batched walk's
 threads (0: `check` pose by pose, the definition; default SP2_WALK_THREADS, else the idle cores: space/walkbatch.py threads()). Prints one
 JSON line: the import and space build, each rep's walk in seconds, its CPU seconds (the cost whatever else runs; wall at idle ~ cpu / threads),
 the cover's tally (ticks, per ladder level the ticks covered and the checkpoints asked, ticks asked alone), the machine's load, and the verdict. The timing run's rules: a quiet machine, the same load for the runs compared (state it), reps after the

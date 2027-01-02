@@ -424,7 +424,7 @@ d、f、h、i 四筆的標頭相同（store rev 88、同一組零點、圈數 [�
 ## 10. 重現（已退役：在 tag `archive/calib-pre-rewrite` 上跑，現行樹無此程式）
 
 ```bash
-sh tools/run.sh 4 uv run python -m ident.geomstudy main anchor variants load rep pilot   # 重算全部實驗（數十分鐘，felix）
+jobdesk run -- uv run python -m ident.geomstudy main anchor variants load rep pilot   # 重算全部實驗（數十分鐘，felix）
 uv run python -m ident.geomstudy variants --only B-fixf@all                    # 只重算某個變體
 uv run python -m ident.geomstudy plots doc                                     # 從 JSON 重畫圖、重寫本檔的表
 uv run python -m ident.geomstudy summary                                       # 只印出表

@@ -24,8 +24,8 @@
 # When felix has no cad/out, the local cad/out is taken out with the swap (it was never judged for this checkout), so the tree equals felix's.
 # It is kept at design/out/cad-out.replaced; an older kept copy there is moved aside to design/out/cad-out.replaced.<UTC stamp> (never
 # deleted), and the verdict names both paths.
-# --dry runs the same judgments and prints the verdict a real run would give; it swaps nothing. tools/run.sh runs this before it places a
-# job, because a job on either Mac ships or reads these products.
+# --dry runs the same judgments and prints the verdict a real run would give; it swaps nothing. tools/run.sh runs this before it sends a job
+# away, which ships these products; it goes on whatever the status (what reads a product judges it there).
 # --repairable (deploy/build-assets.sh, #915) also takes, and also leaves alone here, a copy `source.assetsfresh --repair` has a remedy for
 # (a stale delivery table or ball lag, the collision stamp): that repair takes minutes where a build takes an hour. Read "fresh" below so.
 # Output: one verdict line on stdout when there is something to say (none when the local assets are fresh already); the judges' refusals
@@ -35,18 +35,16 @@
 #       after the swap is named in a WARNING and kept in the staging dir: the exit says what landed)
 #   1   stale here and the other Mac's copy is not fresh for this checkout (or it has no built assets)
 #   71  the other Mac's copy is fresh, but a move into place failed: undone (the local copies are as they were), or, when a rollback move
-#       failed too, kept in the staging dir the message names (tools/run.sh places the job on the other Mac, or refuses it)
+#       failed too, kept in the staging dir the message names
 #   2   usage
 #   69  stale here and the other Mac not answering ssh in 4 s (kept as it is)
 #   73  the other Mac's copy was NOT judged, for a reason before or outside the judging: the lock could not be taken for a reason other than
 #       busy (lockf's message is printed, no wait); the lock marker could not be created in $TMPDIR; SP2_ASSETS_PULL_WAIT_S is not a
 #       non-negative integer (checked first, so a bad value is refused even when the local copy is fresh); design/out or the staging dir could
 #       not be made; the copy did not transfer or unpack; the judge gave no verdict on it (it crashed, or uv is not on PATH: the judge runs with
-#       uv run). tools/run.sh refuses the job with this status, here and on a dry run
+#       uv run).
 #   74  the lock is still held by another pull after the wait: nothing is judged or taken, and the other Mac's copy is not judged either
-#       (tools/run.sh refuses the job with this status, here and on a dry run)
-#   75  busy: the other Mac's copy is fresh for this checkout, but a lane job of this checkout runs here, so nothing is taken (tools/run.sh
-#       refuses the job, or places it on the other Mac)
+#   75  busy: the other Mac's copy is fresh for this checkout, but a lane job of this checkout runs here, so nothing is taken
 # SP2_ASSETS_JUDGE overrides both judges' command (tests); SP2_ASSETS_PULL_WAIT_S overrides the lock wait (tests).
 #   sh tools/assets-pull.sh felix          # the usual call (tools/run.sh)
 #   sh tools/assets-pull.sh --dry oscar
@@ -157,7 +155,7 @@ if [ -z "${SP2_ASSETS_PULL_LOCKED:-}" ]; then
 fi
 
 # unjudged <clause>: the other Mac's copy was not judged (a failure of the pull's own steps, not of the copy): the verdict on stderr and exit 73,
-# whatever the local state is (absent too: the copy may be fresh, and tools/run.sh refuses the job rather than run it on local products)
+# whatever the local state is (absent too: the copy may be fresh, and the local products must not pass for judged)
 unjudged() {
   echo "assets: $word; $1" >&2
   exit 73

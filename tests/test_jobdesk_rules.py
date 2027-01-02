@@ -116,6 +116,10 @@ def test_rtf_around_the_timing_tests_needs_no_bench_machine_but_a_measured_numbe
         "sh tools/rtf.sh uv run pytest -m 'not timing' tests/test_linkio.py",
     ):
         assert "hardware" in needs(cmd), cmd
+    # a number measured without rtf.sh is still measured on a Mac
+    for cmd in ("uv run python -m space.bench", "uv run pytest -q -m timing tests/test_linkio.py"):
+        assert "darwin" in needs(cmd), cmd
+    assert "darwin" not in needs("uv run pytest -q -m 'not timing' tests/test_linkio.py")
 
 
 @pytest.mark.parametrize(

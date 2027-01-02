@@ -89,8 +89,9 @@ def test_a_job_lost_to_a_reboot_ends_the_client_nonzero_and_says_it_is_lost(tmp_
     (rec,) = s.records()
     until(lambda: mirror_has(s, b"tick 2\n"))
     machine_goes(rec)
-    err = p.communicate(timeout=120)[1].decode()
-    assert p.returncode != 0 and "is lost (no rc" in err, (p.returncode, err)
+    assert p.stderr is not None
+    err = p.stderr.read().decode()
+    assert p.wait(60) != 0 and "is lost (no rc" in err, (p.returncode, err)
 
 
 def test_felix_gc_keeps_a_job_that_ended_now_though_it_started_days_ago(tmp_path):
