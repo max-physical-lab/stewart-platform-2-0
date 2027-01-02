@@ -66,7 +66,6 @@ def _file_facts(rel: str, tree: ast.Module) -> dict[str, Any]:
 RULE_DATA = (  # what only the rules read: an edit to these keeps the cached facts
     "SELECTED_BY",
     "PKGS",
-    "SERVED",
     "STARTS",
     "DRIVERS",
     "SIMULATED",
@@ -89,7 +88,6 @@ def test_one_power_handler():
 
 # Pose control enters three ways only (CLAUDE.md 鐵律 10): real time (stream, balance), move (move, park), script (a compiled trajectory).
 # A new way to move the machine is a new verb of one of the three, started here; never a script or a job writing the host's mode itself.
-SERVED = {"host/served/orders.py"}  # what tells the daemon, and the host's mode with it (Orders)
 STARTS = {"host/served/realstart.py"}  # RealLive.drive: the checks every start passes
 DRIVERS = {
     "host/session/streamverb.py",
@@ -111,8 +109,9 @@ def _calls(attr: str) -> set[str]:
 
 
 def test_pose_control_enters_only_by_stream_balance_move_and_script():
+    """The served hub writes no mode of its own: hwc.serve.machine.orders tells the daemon, and the host's mode with it."""
     writers = {rel for rel, facts in _facts().items() if facts["modes"]}
-    assert writers == SERVED | SIMULATED, sorted(writers)
+    assert writers == SIMULATED, sorted(writers)
     starts = {rel for rel in _calls("install") if rel.startswith("host/served/")}
     assert starts == STARTS, sorted(starts)
     assert _calls("drive") == DRIVERS, sorted(_calls("drive"))
