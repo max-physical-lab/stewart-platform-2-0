@@ -5,6 +5,7 @@ thread running: it would step a plant under every later test)."""
 
 import asyncio
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, cast
 
@@ -124,3 +125,15 @@ def test_the_server_going_closes_every_page_and_a_silent_one_is_not_waited_on(mo
 
     asyncio.run(go())
     assert closed == [WSCloseCode.GOING_AWAY] * 3
+
+
+def test_a_build_that_outlasts_the_switch_window_prints_its_stacks(monkeypatch, capfd):
+    """A hub once built no session for 88 s and was rolled back with nothing to say where it stood (#2280)."""
+
+    def stuck_build(*_args):
+        time.sleep(0.5)
+
+    monkeypatch.setattr(server.reallive, "build", stuck_build)
+    monkeypatch.setattr(server, "BUILD_STACKS_S", 0.1)
+    server.config(machsel.MachineSpec()).build(lambda _frame: None)
+    assert "stuck_build" in capfd.readouterr().err
