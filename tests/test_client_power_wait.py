@@ -8,7 +8,7 @@ import time
 from typing import cast
 
 
-from host.base.fwcfg import const
+from host.base.machines import const
 from host.client.api import Client
 from host.rules.opening import Opening
 from host.served import reallive

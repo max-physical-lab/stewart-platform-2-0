@@ -117,7 +117,7 @@ def test_what_the_pc_sends_is_read_the_same():
         msgs.append(m)
         stream += wire.encode(m, STEWART)
     for action in wire.ACTIONS:
-        msgs.append(wire.PowerCmd(65535, action, 2 if action in wire.LEG_ACTIONS else None))
+        msgs.append(wire.PowerCmd(65535, action, 2 if action in wire.DRIVE_ACTIONS else None))
         stream += wire.encode(msgs[-1], STEWART)
     cfg = wire.ConfigCmd(
         9, (3, 1, 2, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, -3, 5, 0, 1, 40), (3000, 1000, 100, 2500, 1500, 3000)

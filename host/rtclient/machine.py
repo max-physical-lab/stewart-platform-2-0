@@ -74,6 +74,9 @@ def resume_params(cone: TiltCone | None) -> dict[str, Any] | None:
 
 
 class RtMachine(DaemonMachine):
+    enable_check: Callable[[], None] | None = None
+    hold_enable: str | None = None
+    zeros_unverified: str | None = None
     _adoptable = frozenset[int]()
 
     @property

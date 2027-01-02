@@ -6,6 +6,7 @@ import ctypes as C
 import numpy as np
 import pytest
 
+from host.base import machines
 from host.base.fwcfg import machine
 from host.emu import applib as A
 from host.emu import lib
@@ -16,13 +17,13 @@ MACHINES = ("stewart", "gimbal")
 
 @pytest.mark.parametrize("name", MACHINES)
 def test_the_definition_is_the_built_cores(name):
-    m, built = machine(name), lib.machine(name)
+    m, built = machine(machines.header(name)), lib.machine(name)
     assert (m.n, m.per_bus, m.ratio) == (built.n, built.per_bus, built.ratio)
 
 
 @pytest.mark.parametrize("name", MACHINES)
 def test_what_the_host_sends_the_core_reads(name):
-    m = machine(name)
+    m = machine(machines.header(name))
     core, msg = A.codec(m), A.msg_type(m.n)
     q = [0.125 * (i + 1) for i in range(m.n)]
     wiring = (
@@ -50,7 +51,7 @@ def test_what_the_host_sends_the_core_reads(name):
 
 @pytest.mark.parametrize("name", MACHINES)
 def test_what_the_core_sends_the_host_reads_and_writes_back(name):
-    m = machine(name)
+    m = machine(machines.header(name))
     ints = lambda start: tuple(range(start, start + m.n))
     status = wire.Status(
         np.arange(m.n, dtype=float),

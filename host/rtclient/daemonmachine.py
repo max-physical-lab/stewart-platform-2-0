@@ -71,9 +71,6 @@ class Abandon(NamedTuple):
 
 class DaemonMachine:
     has_firmware = True
-    enable_check: Callable[[], None] | None = None
-    hold_enable: str | None = None
-    zeros_unverified: str | None = None
     last_trip: str | None = None
     board_fault: str | None = None
     _motor_supply: str | None = None
