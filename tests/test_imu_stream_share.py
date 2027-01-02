@@ -4,6 +4,7 @@ production ones."""
 
 from __future__ import annotations
 
+from kin.crank import ZERO
 from host.session.policy import new_lease
 import dataclasses
 import json
@@ -18,7 +19,7 @@ from host.calrun import tiltwatch
 from host.sense import imumount as IM
 
 from host.served import realcmd, realsense
-from host.session.basicmodes import Hold
+from hwc.serve.machine.modes import Hold
 from kin.crank import CrankIK
 from tests.built import fresh_rig
 from tests.espstub import Esp, sends_to
@@ -57,7 +58,7 @@ def world(monkeypatch, rig, esp, q_reported, *, mode="idle", fault="", powered=F
         mode=mode,
         machine=machine,
         calib=SimpleNamespace(zero_error=np.zeros(6)),
-        host=SimpleNamespace(ik=ik, cad=ik, mode=SimpleNamespace() if mode == "run" else Hold(label=mode)),
+        host=SimpleNamespace(ik=ik, cad=ik, mode=SimpleNamespace() if mode == "run" else Hold(ZERO, label=mode)),
     )
     held: list[str] = []
     live = live_stub(session=session, hold=held.append)

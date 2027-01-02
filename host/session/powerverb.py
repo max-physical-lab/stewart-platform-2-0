@@ -20,7 +20,7 @@ from host.machine import light as lightmod
 from host.machine import motorsupply
 
 
-from host.session.basicmodes import at_rest, cut
+from hwc.serve.machine.modes import at_rest, cut
 
 
 # A platform Stop waits at most this long for the runner's lock (the machine is told first; see `_platform_stop`).

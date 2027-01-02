@@ -17,7 +17,7 @@ import numpy as np
 from hwc.motor.conn import RtError, RtRpcRefused
 from host.served.rtrun import RtRunner
 from host.served.stopadmission import StopAdmission, TrimFreeze
-from host.session.host import Follow
+from hwc.serve.machine.modes import Follow
 from tests.livestub import host_stub, live_stub, rt_runner_stub, session_stub, started
 from tests.machinestub import Answer, DaemonStub
 

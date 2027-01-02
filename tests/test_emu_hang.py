@@ -7,7 +7,7 @@ import pytest
 
 from host.served import sessionopen
 from host.session import machsel
-from host.session.host import Follow
+from hwc.serve.machine.modes import Follow
 from host.rules.excite import FULL, excite
 from tests.poses import HOME
 from tests.realws import enable_at_rest

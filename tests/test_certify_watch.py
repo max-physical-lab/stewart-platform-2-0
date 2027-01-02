@@ -5,6 +5,7 @@ is tests/test_real_move.py's business): its calls run on a thread, after the Wat
 
 from __future__ import annotations
 
+from kin.crank import ZERO
 from hwc.serve.control.work import STOP_CAME
 from hwc.serve.control.work import Work
 import threading
@@ -293,7 +294,7 @@ def test_a_stop_while_only_a_certification_runs_cancels_it_and_succeeds():
     holds: list = []
     live = live_stub(
         planning=watch,
-        session=session_stub(host=SimpleNamespace(mode=realscripts.Hold())),
+        session=session_stub(host=SimpleNamespace(mode=realscripts.Hold(ZERO))),
         hold=lambda *a, **k: holds.append(a),
     )
     realscripts.stop(live)

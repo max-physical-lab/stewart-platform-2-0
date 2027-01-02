@@ -6,7 +6,7 @@ import threading
 
 from hwc.motor import stopnote
 from host.session import powerverb
-from host.session.host import Follow, Hold
+from hwc.serve.machine.modes import Follow, Hold
 from tests.livestub import host_stub, live_stub, session_stub, stops_for
 
 

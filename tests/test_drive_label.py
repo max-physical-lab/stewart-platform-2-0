@@ -18,7 +18,7 @@ from tests.livestub import LeaseStub
 
 def test_the_modes_that_run_carry_their_own_label():
     from host.session.scriptrun import ScriptRun
-    from host.session.streammode import Stream
+    from hwc.serve.machine.modes import Stream
 
     assert (Go.label, ScriptRun.label, Stream.label) == ("move", "script", "stream")
 
@@ -61,16 +61,17 @@ def test_move_installs_a_mode_that_says_move_and_writes_no_label_after_the_drive
 
 
 def test_a_stop_keeps_the_label_of_the_mode_it_replaces_and_takes_another_when_asked():
-    """stop_mode (host/session/brake.py): the hold a stop leaves says what it replaced (a finished move is still Move); a label asked for wins,
+    """stop_mode (hwc.serve.machine.brake): the hold a stop leaves says what it replaced (a finished move is still Move); a label asked for wins,
     and a brake already under way is relabelled, not replaced (its end does not move)."""
     import numpy as np
 
-    from host.session.brake import Brake, stop_mode
+    from host.safety.accel import A_LIM
+    from hwc.serve.machine.brake import Brake, stop_mode
 
     host = SimpleNamespace(mode=Go.__new__(Go), ticks=(), setpoint=np.zeros(6))
-    assert stop_mode(host).label == "move"
-    assert stop_mode(host, "idle").label == "idle"
+    assert stop_mode(host, None, A_LIM).label == "move"
+    assert stop_mode(host, "idle", A_LIM).label == "idle"
     brake = Brake(np.zeros(6), np.ones(6), 1.0, 0.0, "move")
     host.mode = brake
-    assert stop_mode(host) is brake and brake.label == "move"
-    assert stop_mode(host, "idle") is brake and brake.label == "idle"
+    assert stop_mode(host, None, A_LIM) is brake and brake.label == "move"
+    assert stop_mode(host, "idle", A_LIM) is brake and brake.label == "idle"

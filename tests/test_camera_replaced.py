@@ -16,7 +16,8 @@ from host.served import realmodes, realsensor, realwatch
 from host.served.realmodes import Request
 from host.served.realsensor import RealSensor
 from host.session import automodes, modegate
-from host.session.host import Hold, Host
+from host.session.host import Host
+from hwc.serve.machine.modes import Hold
 from host.session.modegate import Snapshot
 from tests.test_camera_hold import Camd, lazy, until
 from tests.test_camera_lost import Balancing

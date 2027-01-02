@@ -16,7 +16,7 @@ from hwc.serve.refused import Refused
 from host.rules import zeros
 from host.served.realmove import Go
 from host.served.rtrun import RtRunner
-from host.session.host import Hold
+from hwc.serve.machine.modes import Hold
 from tests.livestub import host_stub, rt_runner_stub, started
 from tests.machinestub import DaemonStub
 from tests.test_real_stop_epoch import plan_stub

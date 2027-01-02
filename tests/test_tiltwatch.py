@@ -13,13 +13,14 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
+from kin.crank import ZERO
 from kin.crank import CrankIK
 
 from host.cal import imucal, zerogate
 from host.calrun import consistency, tiltwatch
 from host.machine import espaux
 from host.rules import zeroswatch
-from host.session.basicmodes import Hold, at_rest
+from hwc.serve.machine.modes import Hold, at_rest
 from tests.built import fresh_rig
 from tests.livestub import live_stub
 from tests.realws import emu_server, enable_on, next_msg, pumping, run, until
@@ -72,7 +73,9 @@ def watch_of(
         mode=mode,
         machine=machine,
         calib=SimpleNamespace(zero_error=np.zeros(6)),
-        host=SimpleNamespace(ik=legs or ik, cad=ik, mode=SimpleNamespace() if mode == "run" else Hold(label=mode)),
+        host=SimpleNamespace(
+            ik=legs or ik, cad=ik, mode=SimpleNamespace() if mode == "run" else Hold(ZERO, label=mode)
+        ),
     )
     held: list[str] = []
     live = live_stub(session=session, hold=held.append)

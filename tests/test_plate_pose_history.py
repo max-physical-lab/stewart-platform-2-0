@@ -21,8 +21,10 @@ from host.link.calmodel import IDENTITY
 from hwc.motor.protocol import FLAG_LINK_UP, TapeSample, Telemetry
 from host.served.rtrun import RtRunner
 from host.session import heard
-from host.session.brake import Brake, stop_mode
-from host.session.host import LAG, Follow, Host
+from host.safety.accel import A_LIM
+from hwc.serve.machine.brake import Brake, stop_mode
+from host.session.host import LAG, Host
+from hwc.serve.machine.modes import Follow
 from core.rig import rig_of
 from tests.livestub import rt_runner_stub, started
 from tests.manualclock import ManualClock
@@ -215,11 +217,11 @@ def test_a_tick_with_no_link_time_leaves_no_history_a_stop_would_brake_from(gap:
     d = Daemon()
     d.run(0.1)
     d.host.mode = Follow(plate)  # (a run under way: what a stop brakes)
-    assert isinstance(stop_mode(d.host), Brake)  # moving: two timed ticks a stop would brake from
+    assert isinstance(stop_mode(d.host, None, A_LIM), Brake)  # moving: two timed ticks a stop would brake from
     if gap == "untimed":
         d.timed = False
         d.run(0.02)
-        mode = stop_mode(d.host)
+        mode = stop_mode(d.host, None, A_LIM)
     else:
         d.clock.sleep(5)
         d.runner.orders.hold()
@@ -237,7 +239,7 @@ def test_a_tape_from_before_the_link_time_was_lost_is_not_read_as_now():
     d.runner.mirror_host()
     assert not d.host.ticks and d.host.pose_at(d.clock.now() - LATE) is None
     d.host.mode = Follow(plate)  # (a run under way: what a stop brakes)
-    assert not isinstance(stop_mode(d.host), Brake)
+    assert not isinstance(stop_mode(d.host, None, A_LIM), Brake)
 
 
 def test_a_stop_brakes_at_the_speed_of_the_last_two_ticks_whichever_stream_brought_them():
@@ -248,7 +250,7 @@ def test_a_stop_brakes_at_the_speed_of_the_last_two_ticks_whichever_stream_broug
     for _ in range(40):
         d.run(4 * P)
         if len(d.host.ticks) >= 2:
-            brake = stop_mode(d.host)
+            brake = stop_mode(d.host, None, A_LIM)
             assert isinstance(brake, Brake)
             speeds.append((float(brake.u0[2]), brake.T))
     assert [v for v, _ in speeds] == pytest.approx([30.0] * len(speeds), rel=1e-6)
@@ -259,7 +261,7 @@ def test_a_stop_of_a_move_that_speeds_up_brakes_from_the_speed_it_had_last():
     d = Daemon(move=lambda t: np.array([0.0, 0.0, 100.0 * (t - 5.0) ** 2, 0.0, 0.0, 0.0]))
     d.host.mode = Follow(plate)  # (a run under way: what a stop brakes)
     d.run(0.2)
-    brake, last = stop_mode(d.host), d.host.ticks[-1][0]
+    brake, last = stop_mode(d.host, None, A_LIM), d.host.ticks[-1][0]
     assert isinstance(brake, Brake) and brake.u0[2] == pytest.approx(200.0 * (last - P / 2 - 5.0), rel=1e-6)
 
 
@@ -269,7 +271,7 @@ def test_a_stop_with_one_tick_known_holds_the_setpoint():
     d.run(STRIDE * P)
     d.host.mode = Follow(plate)  # (a run under way: what a stop brakes)
     assert len(d.host.ticks) == 1
-    mode = stop_mode(d.host)
+    mode = stop_mode(d.host, None, A_LIM)
     assert not isinstance(mode, Brake) and np.allclose(mode.target, d.host.setpoint)
 
 

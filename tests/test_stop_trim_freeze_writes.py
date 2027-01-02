@@ -13,7 +13,8 @@ from tests.trim_freeze_support import drive_host, run
 
 from host.calrun.consistency import CAMERA
 from hwc.motor.linkvocab import Status
-from host.session.host import Hold, Host
+from host.session.host import Host
+from hwc.serve.machine.modes import Hold
 
 
 def _status(t: float, q: np.ndarray) -> Status:
@@ -78,7 +79,7 @@ def test_a_hold_that_is_not_a_stop_leaves_the_freeze_as_it_is(rig_json):
     """Round 9 decision 4: only a Stop freezes the trim (its trailing hold passes `stopped`). A watchdog's hold on an UNFROZEN trim leaves it
     unfrozen, so the trim keeps repairing the held machine (user 11-30: in any mode except after a Stop); a hold on a frozen trim leaves it
     frozen (a hold re-asserts nothing and thaws nothing)."""
-    from host.session.host import Hold
+    from hwc.serve.machine.modes import Hold
 
     h, _ = drive_host(rig_json, 0.05)
     live = _real(h)

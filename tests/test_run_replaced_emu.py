@@ -13,7 +13,7 @@ from hwc.client.envelope import Fail
 from host.client.trials import run_trial
 from host.machine.absent import AbsentMachine
 from host.served import realrecord, runbundle
-from host.session.host import Hold
+from hwc.serve.machine.modes import Hold
 from host.tapes import tape
 
 from tests import built

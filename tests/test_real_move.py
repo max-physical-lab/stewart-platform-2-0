@@ -15,7 +15,7 @@ from hwc.motor.linkvocab import LinkError
 from host.base.rigdata import PARK_POSE
 from host.served import realpark, realsession
 from host.served.realmove import Go
-from host.session.host import Hold
+from hwc.serve.machine.modes import Hold
 from tests.poses import HOME
 
 from tests.realws import claimed_ws, emu_server, enable_on, frame_where, loaded, next_msg, run, until

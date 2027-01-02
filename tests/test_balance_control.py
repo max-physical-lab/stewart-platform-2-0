@@ -13,7 +13,7 @@ from hwc.motor.rate import HOST_HZ
 from host.session.simtrial import Trial, fit_lag
 from plant.plant import Plant
 from evals.scenarios import NAMED, run
-from host.session.host import Follow
+from hwc.serve.machine.modes import Follow
 from host.session.siminproc import assemble
 
 

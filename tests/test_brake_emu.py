@@ -15,8 +15,8 @@ import pytest
 from host.served import sessionopen
 from host.safety.accel import A_LIM
 from host.session import machsel
-from host.session.brake import Brake, stop_mode
-from host.session.host import Follow, Hold
+from hwc.serve.machine.brake import Brake, stop_mode
+from hwc.serve.machine.modes import Follow, Hold
 from tests.emufix import SCALE, commanded_accel, powered, sent_with_status
 from tests.livestub import started
 
@@ -64,7 +64,7 @@ def test_a_stop_brakes_within_the_cap_and_the_host_lives(emu):
     assert s.runner.failed is None, s.runner.failed
     assert got and max(got) < A_LIM, max(got)
     with s.runner.lock:
-        assert stop_mode(s.host) is m  # a second stop keeps the brake (its end does not move)
+        assert stop_mode(s.host, None, A_LIM) is m  # a second stop keeps the brake (its end does not move)
         a, b = s.host.ticks[-2][1], s.host.ticks[-1][1]
     assert np.abs(np.asarray(a) - np.asarray(b)).max() < 1e-9  # at rest
     s.drive_power("stop")
@@ -80,5 +80,5 @@ def test_a_still_host_is_held_not_braked(emu):
     )  # (on, and the host's tick has taken it in: a motion installed before that tick is dropped, #863)
     s.clock.sleep(0.3)
     with s.runner.lock:
-        m = stop_mode(s.host)
+        m = stop_mode(s.host, None, A_LIM)
     assert type(m) is Hold

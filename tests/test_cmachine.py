@@ -11,7 +11,8 @@ from host.emu.cmachine import CMachine
 from host.base.machines import const
 from hw.ball import BALLS
 from plant.plant import Plant
-from host.session.host import Follow, Host
+from host.session.host import Host
+from hwc.serve.machine.modes import Follow
 from host.rules.plan import budget, plan_move
 from host.session.runner import Runner
 from space.scene import ASSETS

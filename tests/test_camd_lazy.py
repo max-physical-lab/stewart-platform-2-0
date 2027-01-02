@@ -18,8 +18,9 @@ import cv2
 import pytest
 import numpy as np
 
+from kin.crank import ZERO
 from host.machine.absent import AbsentMachine
-from host.session.basicmodes import Hold
+from hwc.serve.machine.modes import Hold
 from host.camera import camproxy, visioncal, visionstream
 from tests.waiting import holds_within
 from vision import camd, camd_http
@@ -278,7 +279,7 @@ def _cal(tmp_path, emulated=False, state="off", drives=("off",) * 6, waiting=Non
     session = SimpleNamespace(
         machine=machine,
         waiting=waiting,
-        host=SimpleNamespace(lost=lost, mode=Hold()),
+        host=SimpleNamespace(lost=lost, mode=Hold(ZERO)),
         status=lambda: SimpleNamespace(state=state, drives=drives),
     )
     live = live_stub(session=session)

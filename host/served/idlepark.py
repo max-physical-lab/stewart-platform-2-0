@@ -33,7 +33,7 @@ from host.base.refused import PASSING
 from hwc.serve.refused import Refused
 
 
-from host.session.host import Hold
+from hwc.serve.machine.modes import Hold
 from . import realmove, realpark, realsession
 from .realscripts import CertifyTimeout
 

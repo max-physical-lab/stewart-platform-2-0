@@ -24,9 +24,9 @@ from host.safety import certify
 from host.served import idlepark, realmove, realpark
 from hwc.serve.machine.jobs import JobRefused
 from host.served.realscripts import CertifyTimeout
-from host.session.basicmodes import cut
+from hwc.serve.machine.modes import cut
 
-from host.session.host import Hold
+from hwc.serve.machine.modes import Hold
 
 
 @pytest.fixture(autouse=True)

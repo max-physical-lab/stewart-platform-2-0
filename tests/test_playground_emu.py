@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from host.session.host import Hold
+from hwc.serve.machine.modes import Hold
 from tests.poses import HOME
 
 from tests.realws import RESTED_S, emu_server, frame_where, fresh, next_msg, rested, run, until

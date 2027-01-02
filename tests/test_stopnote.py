@@ -2,7 +2,7 @@
 
 from hwc.motor import stopnote
 from host.session import powerverb
-from host.session.host import Follow, Hold
+from hwc.serve.machine.modes import Follow, Hold
 from hwc.serve.control.stops import StopQueue
 from tests.livestub import double_live, host_stub, live_stub, session_stub, stops_for
 import threading

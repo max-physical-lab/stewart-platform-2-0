@@ -33,7 +33,7 @@ from host.machine.timing import check_rate
 from host.safety import admission
 from host.safety.accel import A_PLAN
 from host.rules.dynamics import Dynamics, model_for
-from host.session.host import Follow
+from hwc.serve.machine.modes import Follow
 from host.session.siminproc import assemble
 from host.session.modes import Balance, Policy
 from host.rules.plan import budget, plan_move

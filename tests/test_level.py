@@ -9,7 +9,8 @@ import numpy as np
 import pytest
 
 from host.safety.accel import A_LIM, guard_readings
-from host.session.host import Hold, Host
+from host.session.host import Host
+from hwc.serve.machine.modes import Hold
 from host.rules.level import RAMP, RAMP_ACC, TICK_MAX_S, ramp, tick_s
 from hwc.motor.linkvocab import Status
 

@@ -4,13 +4,14 @@ from types import SimpleNamespace
 
 import pytest
 
+from kin.crank import ZERO
 from hwc.serve.refused import Refused
 from hwc.motor import wire
 from host.safety import supplywant
 from host.safety.supplywant import SupplyWant
 from host.served import realcmd
 from host.session import powerverb
-from host.session.basicmodes import Hold
+from hwc.serve.machine.modes import Hold
 from tests.livestub import host_stub, live_stub, session_stub, stops_for
 from tests.livestub import LeaseStub
 
@@ -68,7 +69,7 @@ def motor_live(*, drives, supply, **fields):
 
     machine = SimpleNamespace(motor_power=motor_power, motor_supply=lambda: supply)
     session = session_stub(
-        machine=machine, host=SimpleNamespace(mode=Hold()), status=lambda: SimpleNamespace(drives=drives)
+        machine=machine, host=SimpleNamespace(mode=Hold(ZERO)), status=lambda: SimpleNamespace(drives=drives)
     )
     live = live_stub(session=session, hold=lambda: None, lease=LeaseStub(holder="t"), **fields)
     live.stops = stops_for(live)

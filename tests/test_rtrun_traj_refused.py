@@ -12,7 +12,7 @@ import pytest
 from hwc.motor.linkvocab import LinkError
 from hwc.motor.conn import RtError, RtRpcRefused
 from host.served import realmove, realstart
-from host.session.host import Hold
+from hwc.serve.machine.modes import Hold
 from tests.machinestub import Answer
 from tests.test_real_stop_epoch import make_live, plan_stub
 

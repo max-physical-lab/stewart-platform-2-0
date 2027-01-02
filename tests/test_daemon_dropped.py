@@ -11,12 +11,13 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from kin.crank import ZERO
 from hwc.motor.eventlog import EventLog
 from hwc.motor.linkvocab import Status
 from host.rtclient.turnsproof import TurnsProof
 from host.served import realmove, realwatch
 from host.served.realwatch import daemon_dropped
-from host.session.basicmodes import Hold
+from hwc.serve.machine.modes import Hold
 from tests.livestub import (
     LeaseStub,
     host_stub,
@@ -81,7 +82,7 @@ def test_a_dropped_trajectory_ends_its_move_dropped_with_the_daemons_reason():
             "unloaded",
         ),  # a stream's, while the run in hand has no trajectory id either: still not its
         ("Trajectory", LOADED - 1, "go"),  # an earlier trajectory's, read late: the Go in hand is not the one it ended
-        ("Trajectory", LOADED, Hold()),  # no run in hand: nothing to end
+        ("Trajectory", LOADED, Hold(ZERO)),  # no run in hand: nothing to end
         (None, None, "go"),  # nothing abandoned
     ],
 )

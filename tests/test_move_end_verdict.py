@@ -11,8 +11,8 @@ import pytest
 
 from hwc.motor.linkvocab import Status
 from host.served import realmove, reallive, realwatch
-from host.session.basicmodes import cut
-from host.session.host import Hold
+from hwc.serve.machine.modes import cut
+from hwc.serve.machine.modes import Hold
 from tests.livestub import LeaseStub, host_stub, real_live, runner_stub, session_stub
 from tests.manualclock import ManualClock
 from tests.test_move_jobs import running

@@ -24,8 +24,8 @@ import numpy as np
 from hwc.serve.refused import refused_for
 from host.cal import zerogate
 from host.routines import compiled
-from host.session.basicmodes import cut
-from host.session.host import Hold
+from hwc.serve.machine.modes import cut
+from hwc.serve.machine.modes import Hold
 from host.session.policy import CERTIFY_S
 from host.session.scriptrun import AtHome, ScriptRun
 

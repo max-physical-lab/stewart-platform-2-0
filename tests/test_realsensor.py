@@ -93,7 +93,7 @@ class StubHost:
 
     def __init__(self, mode):
         self.mode, self.setpoint, self.frames = mode, np.array([0.0, 0.0, 10.0, 0.0, 0.0, 0.0]), []
-        self.ticks = ()  # (no command history: a stop holds, host/session/brake.py stop_mode)
+        self.ticks = ()  # (no command history: a stop holds, hwc.serve.machine.brake stop_mode)
 
     def belief(self, t):
         return np.eye(3), np.zeros(3), 0.0

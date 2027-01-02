@@ -13,7 +13,7 @@ import pytest
 from control.estimator import BallKF
 from host.served import realmodes
 from host.session import automodes, modegate
-from host.session.host import Hold
+from hwc.serve.machine.modes import Hold
 from host.session.modes import Balance
 from tests import built
 from tests.realws import emu_server, enable_on, next_msg, run, until

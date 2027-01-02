@@ -40,7 +40,7 @@ from host.served import realmove, realturn
 from host.served import recallevel
 from host.served.recalwait import PASSING_S, End, Wait
 from host.session import powerverb
-from host.session.basicmodes import cut
+from hwc.serve.machine.modes import cut
 from host.session.ready import NotReady
 
 ROUNDS = 4  # looks: the park pose, home on turns alone, home on a coarse fraction, one lost to a dropped move

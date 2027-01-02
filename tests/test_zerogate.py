@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from kin.crank import ZERO
 from host.cal import zerogate
 from tests.livestub import live_stub, resting_machine, session_stub
 
@@ -70,7 +71,7 @@ def test_the_gate_asks_the_check_while_the_fraction_is_pending(clock, monkeypatc
     from hwc.motor.linkvocab import Status
     from host.link.calmodel import Calib
     from host.rules import zeros
-    from host.session.basicmodes import Hold
+    from hwc.serve.machine.modes import Hold
     from tests.livestub import host_stub
     from tests.rtstub import rt_machine
 
@@ -82,7 +83,7 @@ def test_the_gate_asks_the_check_while_the_fraction_is_pending(clock, monkeypatc
     )  # (at rest: a check asked now will run, so the proof ends for it)
     v = Vision()
     live = live_stub(
-        session=session_stub(machine=m, host=host_stub(mode=Hold())),
+        session=session_stub(machine=m, host=host_stub(mode=Hold(ZERO))),
         vision=v,
         admitted_epoch=lambda: 7,
     )

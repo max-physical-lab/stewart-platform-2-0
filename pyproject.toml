@@ -417,7 +417,6 @@ source_modules = [
     "host.served.realmove",
     "host.served.realscripts",
     "host.session.streamverb",
-    "host.session.streammode",
     "host.served.realcmd",
     "host.served.realsession",
     "host.tapes.tape",

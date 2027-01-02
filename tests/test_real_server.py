@@ -11,7 +11,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from host.calrun.consistency import CAMERA
 from host.session import machsel
 from host.served import reallive
-from host.session.host import Follow, Hold
+from hwc.serve.machine.modes import Follow, Hold
 from host.rules.opening import Opening
 from host.server import make_app
 from hwc.serve.app import HUB

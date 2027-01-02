@@ -38,7 +38,7 @@ from host.calrun.calreads import store
 from host.machine import espaux
 from host.rules import zeros, zeroswatch
 from host.sense import imumount as IM
-from host.session.basicmodes import at_rest
+from hwc.serve.machine.modes import at_rest
 
 SECS, MIN_SAMPLES = 1.0, 50  # s of gravity read at rest, samples it needs
 WINDOWS = 3  # reads of SECS at most until MIN_SAMPLES (REAL 12-07, the drives on in the probe: one read gave 45; off and stopped: 100/s)

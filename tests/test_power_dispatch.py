@@ -8,9 +8,10 @@ from typing import Any
 import numpy as np
 import pytest
 
+from kin.crank import ZERO
 from host.served.realsession import ON_SETTLE_S, Session
 from hwc.serve.refused import Refused
-from host.session.host import Hold
+from hwc.serve.machine.modes import Hold
 from host.link.calmodel import IDENTITY
 from hwc.motor.clock import Clock
 from hwc.motor.eventlog import EventLog
@@ -43,7 +44,7 @@ def host(reads=None, lost=None):
         cal=None,
         lost=lost,
         reads=lambda t, z: reads,
-        mode=Hold(label="script"),
+        mode=Hold(ZERO, label="script"),
         ticks=(),
         setpoint=np.zeros(6),
         asked=[],

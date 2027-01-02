@@ -18,7 +18,7 @@ from host.rules import robotjson
 from tests.poses import HOME
 from host.emu.board import FW_ID
 from host.tapes.runlog import RunLog
-from host.session.host import Follow, Hold
+from hwc.serve.machine.modes import Follow, Hold
 from host.session.scriptrun import ScriptRun
 
 from tests.helpers import routine_cmd
