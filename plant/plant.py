@@ -140,6 +140,7 @@ class Plant:
         self.a_adr = np.array([self.m.jnt_qposadr[self.m.actuator_trnid[i, 0]] for i in range(self.n)])
         self.a_dof = np.array([self.m.jnt_dofadr[self.m.actuator_trnid[i, 0]] for i in range(self.n)])
         self.q0 = self.d.qpos[self.a_adr].copy()  # crank angles at pose 0 (= space/legkin.py q[0] = 0)
+        self._lashed: tuple | None = None  # (what `off` was last taken at)
         self._lash: LashIK | None = None  # (its offset is the drives' backlash at a pose)
         if lash is not None:
             assert isinstance(self.host_ik, LashIK)  # (mech given: kin/mech.py `identified` wraps it)
@@ -357,6 +358,10 @@ class Plant:
         if self._lash is None:
             return
         pa = self.m.jnt_qposadr[self.m.joint("plate").id]
+        at = (self.d.qpos[pa : pa + 7].tobytes(), self._stepper)
+        if at == self._lashed:
+            return  # (the plate where it was: the offset is its pose's alone, and most steps find it unmoved)
+        self._lashed = at
         R = Rotation.from_quat(self.d.qpos[pa + 3 : pa + 7], scalar_first=True).as_matrix()
         try:
             self.off = self._lash.offset(pose_of(R, self.d.qpos[pa : pa + 3] * 1e3 - self.center))
