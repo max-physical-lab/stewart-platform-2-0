@@ -26,10 +26,20 @@
  * subdivisions and rpm x 16 / subdivision otherwise (same document); the boot provisions FW_SUBDIV */
 #define FW_RPM_MAX 1500.0
 #define FW_F5_RPM 1500
+/* Both axes turn endlessly: on the wire a position is wrapped to (-pi, pi] of the output, both ways; the board unwraps a TARGET to the
+ * value nearest the one before (fw_admit.c) and keeps the whole angle itself */
+#define FW_ENDLESS 1
+
 /* deg/s^2 of each output, as followed on the real gimbal (pan-tilt-gimbal 46d0259^ docs/gimbal-motion-control-design.md, runs of
- * 2026-10-09): tilt 180 deg in T_ref 0.5 s on the 7th-order law, planned peak 5409 (from research_notes motion_profiles.md); pan only
- * to 1202 in the same runs */
-#define FW_ACCEL_LIM_OF(i) ((i) ? 5400.0 : 1200.0)
+ * 2026-10-09): tilt 180 deg in T_ref 0.5 s on the 7th-order law, planned peak about 5408 (research_notes motion_profiles.md): the limit below allows that move in slightly more than
+ * 0.5 s, and no higher one is measured; pan only
+ * to 1202 in the same runs. What a plan and a brake use */
+#define FW_ACCEL_OF(i) ((i) ? 5400.0 : 1200.0)
+/* the guard's trip: the followable value plus what the wire's f32 adds to its second difference. A wrapped position is within
+ * [-pi, pi], where an f32 step is 2^-22 rad: each sample is off by half a step, the second difference by four halves over the
+ * shortest spacing FW_PLAY_DT squared (437 deg/s^2), whatever the turns */
+#define FW_ACCEL_ROUNDING (2.0 * 2.384185791015625e-7 / (FW_PLAY_DT * FW_PLAY_DT) * 180.0 / 3.14159265358979323846)
+#define FW_ACCEL_LIM_OF(i) (FW_ACCEL_OF(i) + FW_ACCEL_ROUNDING)
 #define FW_ACCEL_SEED 1 /* checked from the first TARGET after an Enable, against the held position at rest */
 
 /* no end stop and no software range: the only bound is the F5 coordinate's signed 24 bits (+-511.99 motor turns of 16384 counts
