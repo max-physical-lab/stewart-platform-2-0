@@ -33,8 +33,9 @@ from host.rules import robotjson
 from host.rules.rigmap import to_target
 from host.safety.ladder import loop_health
 from host.served import runbundle
-from host.tapes import imutape, tape, tapename, tapestat
-from host.tapes.jsonsafe import json_safe
+from hwc.tape import names as tapename
+from host.tapes import imutape, tape, tapestat
+from hwc.tape.jsonsafe import json_safe
 from host.tapes.tape import TapeFile, run_meta
 from plant import joints
 

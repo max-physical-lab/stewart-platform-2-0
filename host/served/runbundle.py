@@ -8,18 +8,15 @@ a raw record is never deleted by a button; nothing empties the trash: it is the 
 from __future__ import annotations
 
 import hashlib
-import json
-import os
 import re
-import time
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
 from core import paths
-from hwc.ops import durable
+from hwc import runs
 from host.base import ballscore
-from host.tapes import tapename
+from hwc.tape import names as tapename
 from host.served.runlocations import RunLocations
 
 SCHEMA = "sp2.bundle/1"
@@ -103,33 +100,14 @@ def write_manifest(
         "tape": {"file": tape.name, "bytes": tape.stat().st_size, "sha256": _sha256(tape)},
         "doc": {"file": doc_path.name, "bytes": doc_path.stat().st_size},
     }
-    out = (tape.parent if into is None else into) / f"{doc['name']}.manifest.json"
-    part = out.with_name(out.name + f".{os.getpid()}.part")
-    try:
-        part.write_text(json.dumps(m))
-        durable.replace_path(part, out)
-    finally:
-        part.unlink(missing_ok=True)
-    return out
+    return runs.write_manifest(tape.parent if into is None else into, m)
 
 
 def manifest_fields(doc: Path, files: RunLocations | None = None) -> dict | None:
-    """The manifest of the run document `doc` (<runs>/<name>.json; its manifest is `manifest_file(doc.stem)`), or None. The manifest is written
-    after its document (tape_export.export), so one whose `doc.bytes` is not the document's size is an earlier export's and is not used: the
-    catalogue and the replay list then read what the document says."""
-    try:
-        m = json.loads(manifest_file(doc.stem, files).read_text())
-        size = doc.stat().st_size
-    except (OSError, ValueError):
-        return None
-    if (
-        not isinstance(m, dict)
-        or m.get("schema") != SCHEMA
-        or not isinstance(m.get("doc"), dict)
-        or m["doc"].get("bytes") != size
-    ):
-        return None
-    return {**m, "ball": ballscore.kept_ball(m["ball"])} if "ball" in m else m
+    """The manifest of the run document `doc` (hwc.runs.manifest_of: a current one, or None), its ball verdict in today's form. A replay
+    list then reads what the document says."""
+    m = runs.manifest_of(files or RunLocations(), doc, SCHEMA)
+    return None if m is None else {**m, "ball": ballscore.kept_ball(m["ball"])} if "ball" in m else m
 
 
 STAMPED = re.compile(r"real-.+-\w+-\d{4}-\d{6}")  # a name the host made (realrecord.stamp_name), not one a person typed
@@ -152,83 +130,19 @@ def doc_title(doc: Mapping[str, Any]) -> str:
     return titled({**doc, "routine": (doc.get("meta") or {}).get("routine")})["title"]
 
 
-def _entry(doc: Path, files: RunLocations) -> dict | None:
-    """One bundle's catalogue line: the manifest's, or (a run recorded before it) what its files say. None: the run left while it was read."""
-    name = doc.stem
-    try:
-        at, size = doc.stat().st_mtime, doc.stat().st_size
-    except FileNotFoundError:
-        return None
-    m = manifest_fields(doc, files)
-    if m is not None:
-        return {**m, **titled(m), "at": at, "tape_present": _record(files, name, m).is_file()}
-    return {
-        "name": name,
-        "label": name,
-        **titled({"name": name}),
-        "kind": None,
-        "machine": None,
-        "ended": None,
-        "duration_s": None,
-        "samples": None,
-        "legacy": True,
-        "at": at,
-        "tape_present": files.tape(name).is_file(),
-        "doc": {"file": doc.name, "bytes": size},
-    }
-
-
 def listing() -> list[dict]:
     """Every run of the runs folder, newest first (the replay page's own list is hwc's index of the folder: this one says more)."""
     files = RunLocations()
-    rows = (e for f in files.documents() if (e := _entry(f, files)) is not None)
-    return sorted(rows, key=lambda e: e["at"], reverse=True)
+    return runs.listing(files, lambda doc: manifest_fields(doc, files), titled)
 
 
-def _replay_fields(doc: Path, files: RunLocations, at: float) -> dict | None:
-    """A run's fields for the replay page's list: called what every list calls it, and when (its rows have the one line)."""
-    m = manifest_fields(doc, files)
-    when = time.strftime("%m/%d %H:%M", time.localtime(at))
-    return None if m is None else {**m, "label": f"{titled(m)['title']} · {when}"}
-
-
-def replay_index(runs: Path) -> list[dict]:
+def replay_index(runs_dir: Path) -> list[dict]:
     """The replay page sees the same union as Recorder, even after a drive reconnect or a local reindex."""
-    from hwc import runindex
-
-    files = RunLocations(runs.parent)
-    docs = files.documents()
-    stamps = {}
-    for doc in docs:
-        try:
-            stamps[doc] = doc.stat().st_mtime_ns
-        except FileNotFoundError:
-            continue
-    return [
-        runindex.index_entry(doc, lambda _name, path=doc: _replay_fields(path, files, stamps[path] / 1e9))
-        for doc in sorted(stamps, key=stamps.__getitem__, reverse=True)
-    ]
-
-
-def _record(files: RunLocations, name: str, manifest: dict | None) -> Path:
-    """An export can name a tape with another stem."""
-    tape = (manifest or {}).get("tape")
-    leaf = tape.get("file") if isinstance(tape, dict) else None
-    if isinstance(leaf, str) and Path(leaf).name == leaf and leaf.endswith((tapename.SUFFIX, tapename.OLD_SUFFIX)):
-        return files.find(files.tapes / leaf)
-    return files.tape(name)
+    files = RunLocations(runs_dir.parent)
+    return runs.replay_index(files, lambda doc: manifest_fields(doc, files), titled)
 
 
 def trash(name: str) -> list[str]:
     """Move the local parts together, document last. Retained originals stay on their disk."""
     files = RunLocations()
-    if not paths.RECORD_NAME.fullmatch(name) or name == "index":
-        raise FileNotFoundError(f"run {name!r}: there is no such recording")
-    doc = files.find(files.runs / f"{name}.json")
-    if not doc.is_file():
-        raise FileNotFoundError(f"run {name!r}: there is no such recording")
-    tape = _record(files, name, manifest_fields(doc, files))
-    parts = [f for f in (tape, manifest_file(name, files)) if f.is_file()]
-    parts.append(doc)
-    files.discard(name, parts)
-    return [f.name for f in parts]
+    return runs.trash(files, name, lambda doc: manifest_fields(doc, files))

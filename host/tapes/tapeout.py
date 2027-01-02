@@ -10,35 +10,21 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import numpy as np
+from hwc.tape.jsonsafe import json_safe
+from hwc.tape.ticks import row, tick_line
 
 from host.tapes import sources
 from host.tapes.columns import DET
-from host.tapes.jsonsafe import json_safe
 
 SCRIPT_CHANNELS = {
-    "tick": [f.channel() for f in sources.TICK_FIELDS],
+    "tick": [f.channel() for f in sources.TICKS.fields],
     "event": {s.line: s.about for s in sources.EVENT_SOURCES},
 }
 
 
-def _row(a) -> list:
-    """A row of numbers for JSON: a non-finite one is null (the tape keeps what the run had; the reader turns None back into NaN).
-    Through `tolist` then json_safe: 0.36 times the time of a per-element float check (20000 rows of 6, with NaNs)."""
-    return json_safe(np.asarray(a, float).ravel().tolist())
-
-
 def _tick(run, i: int) -> dict:
-    age = {} if run.aim_age_ms is None else {"aim_age_ms": json_safe(run.aim_age_ms[i])}
-    return {
-        "kind": "tick",
-        "t": json_safe(run.tick_t[i]),
-        "sent": _row(run.sent[i]),
-        "setpoint": _row(run.setpoint[i]),
-        "stamp": _row(run.stamp[i]),
-        "theta": json_safe(run.theta[i]),
-        "read_q": _row(run.read_q[i]),
-        **age,
-    }
+    age = None if run.aim_age_ms is None else run.aim_age_ms[i]
+    return tick_line(run.tick_t[i], run.theta[i], run.sent[i], run.setpoint[i], run.stamp[i], run.read_q[i], age)
 
 
 def detection(row) -> dict:
@@ -63,8 +49,8 @@ def _frames(run) -> Iterator[dict]:
             "type": "frame",
             "t_ready": json_safe(t),
             "t_exp": exp,
-            "px": None if px is None else [_row(p) for p in np.asarray(px, float).reshape(-1, 2)],
-            "pose": None if pose is None else _row(pose),
+            "px": None if px is None else [row(p) for p in np.asarray(px, float).reshape(-1, 2)],
+            "pose": None if pose is None else row(pose),
             "simulated": bool(run.frame_simulated),
             **said,
         }
@@ -86,7 +72,7 @@ def _health(run) -> Iterator[dict]:
 
 def _sent(sent) -> Iterator[dict]:
     for t, q in [] if sent is None else sent:
-        yield {"kind": "event", "type": "sent", "t": json_safe(t), "q": _row(q)}
+        yield {"kind": "event", "type": "sent", "t": json_safe(t), "q": row(q)}
 
 
 def _logs(events) -> Iterator[dict]:
@@ -130,7 +116,7 @@ def write_run(path: Path, header: dict, run, *, trim, loop, ended, sent=None, ev
     end = {
         "kind": "end",
         "ended": ended,
-        "trim": None if trim is None else _row(trim),
+        "trim": None if trim is None else row(trim),
         "loop": loop,
         "ticks": len(run.tick_t),
         "frames": len(run.frame_t),

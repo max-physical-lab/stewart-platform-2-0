@@ -7,21 +7,15 @@ hash of the run it replays (`cmd_sha1`, `replay_of`); `command_hash` is the hash
 
 from __future__ import annotations
 
-import logging
 import hashlib
 import json
-import math
-import os
-import queue
 import re
 import socket
-import threading
 from collections.abc import Callable
-from dataclasses import dataclass, field
 from functools import cache
-from typing import IO, cast
 
-from hwc.ops import endpoints, jsonlog
+from hwc.ops import endpoints
+from hwc.tape import reader
 import numpy as np
 
 from core import paths
@@ -36,203 +30,14 @@ SCHEMA, LEGACY = "sp2.tape/1", "sp2.tape/0"
 # echo; a key added here must be in every header (tests/test_provenance_keys.py pins it).
 PROVENANCE_KEYS = ("machine", "fw", "cfg", "git", "calibration_sha")
 REPLAY_DT = 0.005  # s: the sampling of a replayed command (prog axis)
-QUEUE = 8192  # lines: about 40 s of 200 Hz ticks in hand before a line is dropped (the drop is counted, never silent)
-CHUNK = 32 * 1024  # bytes of lines in one MCAP chunk: what a kill can lose (about 0.15 s of a REAL run's lines)
-STAT_WAIT = 30.0  # s the file stays open after its end line for the run's stat (`join` gives it); then it is finished without one
 
 
-class _Sink:
-    """The MCAP writer's file: whatever the RunWriter's `fh` is at the time (a test swaps it for a failing one)."""
-
-    def __init__(self, w: RunWriter):
-        self.w = w
-
-    def write(self, data: bytes) -> int:
-        return self.w.fh.write(data)
-
-    def flush(self) -> None:
-        self.w.fh.flush()
-
-    def tell(self) -> int:
-        return self.w.fh.tell()
-
-
-class RunWriter:
-    """One tape's file, written as a stream (MCAP, mcaptape.Stream): created exclusively at start (`open(path, "xb")`: a taken name is
-    refused before the run begins), the lines handed to the file by a writer thread, a CHUNK at a time, so a crash keeps every chunk
-    written before it (the tape is the raw record: "keep all raw data"). The control tick only queues lines (`line`, `close`) and never
-    waits on the disk; a full queue drops the line and counts it. A write that fails is recorded in `error` and passed to `on_error`
-    (ScriptRun's run state): the rest of the lines are dropped and counted, and the end line is still tried, carrying `write_error`.
-    `join(stat=...)` puts the run's stat after the end line, finishes the file and returns the error."""
-
-    def __init__(self, path: str, on_error: Callable[[str], None] | None = None):
-        from host.tapes import mcaptape  # lazy: the first run loads the mcap package, not the hub's start
-
-        self.path = path
-        self._fh = open(path, "xb")  # FileExistsError: a taken name is refused here, before the run starts
-        self.dropped = 0
-        self.error = ""  # the first write that failed (repr); "" while the file is whole
-        self._on_error = on_error
-        self._q: queue.Queue = queue.Queue(maxsize=QUEUE)
-        self._closing = threading.Event()
-        self._final: tuple[str, dict] = ("end", {})
-        self._stat: dict | None = None
-        self._stat_given = threading.Event()
-        self._thread = threading.Thread(target=self._write, name="run-writer", daemon=True)
-        try:
-            self._stream = mcaptape.Stream(
-                cast(IO[bytes], _Sink(self)), CHUNK
-            )  # (a file-like; the writer uses write, flush, tell)
-            self._thread.start()
-        except BaseException:  # a run that never started leaves no record: the empty file is ours
-            self._fh.close()
-            os.unlink(path)
-            raise
-
-    @classmethod
-    def create(cls, directory: str, stamp: str, on_error: Callable[[str], None] | None = None) -> RunWriter:
-        """`run-<stamp>.mcap` in `directory`; a second run in the same second gets `-2`, `-3`... (never overwrites a record)."""
-        for n in range(1, 1000):
-            path = os.path.join(directory, f"run-{stamp}.mcap" if n == 1 else f"run-{stamp}-{n}.mcap")
-            try:
-                return cls(path, on_error)
-            except FileExistsError:
-                continue
-        raise FileExistsError(f"no free run file name for {stamp} in {directory}")
-
-    def line(self, kind: str, **fields) -> None:
-        """Queue one line (never blocks: a full queue drops it and counts it). Only the tick thread calls this, before `close`."""
-        try:
-            self._q.put_nowait((kind, fields))
-        except queue.Full:
-            self.dropped += 1
-
-    def close(self, kind: str = "end", **fields) -> None:
-        """Queue the file's last line (`kind` + `fields` + `dropped`) and let the writer finish. Returns at once; `join` waits."""
-        self._final = (kind, fields)
-        self._closing.set()
-
-    def join(self, timeout: float | None = None, stat: dict | None = None) -> str:
-        """Finish the file (after `close`): `stat` (tapestat's, when given) is its last line. Returns the write error ('' when every line
-        is on the file); 'still writing' when the writer has not finished by the timeout."""
-        if not self._stat_given.is_set():
-            self._stat = stat
-            self._stat_given.set()
-        self._thread.join(timeout)
-        return self.error if self.done else "still writing"
-
-    @property
-    def done(self) -> bool:
-        return not self._thread.is_alive()
-
-    def _fail(self, err: str) -> None:
-        if self.error:
-            return
-        self.error = err
-        if self._on_error is not None:
-            try:
-                self._on_error(err)
-            except Exception as e:  # noqa: BLE001 a callback never stops the writer
-                jsonlog.event(
-                    logging.getLogger(__name__),
-                    logging.ERROR,
-                    "on_error_failed",
-                    f"run writer: on_error failed ({type(e).__name__}: {e}); the first write error is {err!r}",
-                )
-
-    @property
-    def fh(self):
-        """Underlying output stream owned by the `run-writer` thread."""
-        return self._fh
-
-    @fh.setter
-    def fh(self, value) -> None:
-        """Replace the output stream; only safe before any lines are queued onto `run-writer` (fault-injection hook)."""
-        self._fh = value
-
-    def emit(self, kind: str, fields: dict, *, final: bool = False) -> None:
-        if (
-            self.error and not final
-        ):  # after a failed write the lines are dropped and counted; the end line is still tried
-            self.dropped += 1
-            return
-        try:
-            self._stream.add({"kind": kind, **fields})
-        except Exception as e:  # noqa: BLE001 recorded in `error` (the first failure)
-            self._fail(repr(e))
-
-    def _write(self) -> None:
-        try:
-            while True:
-                # read before the get: a True here means every line the producer queued is already in the queue, so an empty get
-                # that follows is the true end (a flag read after an empty get could be set by a line queued just before it)
-                closing = self._closing.is_set()
-                try:
-                    kind, fields = self._q.get(timeout=0.1)
-                except queue.Empty:
-                    if closing:
-                        break
-                    continue
-                self.emit(kind, fields)
-            kind, fields = self._final
-            self.emit(
-                kind,
-                {**fields, "dropped": self.dropped, **({"write_error": self.error} if self.error else {})},
-                final=True,
-            )
-            self._stat_given.wait(STAT_WAIT)
-            if self._stat is not None:
-                self.emit("stat", self._stat, final=True)
-            try:
-                self._stream.finish()
-            except Exception as e:  # noqa: BLE001 recorded in `error` (the first failure)
-                self._fail(repr(e))
-        finally:
-            try:
-                self._fh.close()
-            except Exception as e:  # noqa: BLE001 recorded in `error` (the first failure)
-                self._fail(repr(e))
-
-
-@dataclass
-class TapeFile:
-    path: str
-    header: dict = field(default_factory=dict)
-    ticks: list[dict] = field(default_factory=list)
-    end: dict | None = None
-    stat: dict | None = None  # the stat line, if the run has one
-    events: list[dict] = field(default_factory=list)  # `event` lines (frame, health)
-    schema: str = LEGACY  # what the file says it is (LEGACY: it says nothing, a tape/0 file, read through `_tape0`)
+TapeFile = reader.TapeFile
 
 
 def header_of(path: str) -> dict:
-    """The tape's header line alone (the first line that is one; {} if there is none): a reader that needs only what the run is, not its samples."""
-    for d in lineio.lines(path):
-        if d.get("kind") == "header":
-            return d
-    return {}
-
-
-def _finite_time(path: str, i: int, tick: dict) -> None:
-    """A tick's time is a finite number, or the file is refused: a clock fault writes it as null (NaN once read), and a reader that takes it
-    as an abscissa places the tick nowhere and misclassifies the run with no error (#1382). Refused here, in tape.read: the one reader of
-    tick lines that takes `t`."""
-    if "t" not in tick:  # no `t` at all (a wall-clock tick): this check is for a time that is present
-        return
-    t = tick["t"]
-    if isinstance(t, bool) or not isinstance(t, int | float) or not math.isfinite(t):
-        raise ValueError(
-            f"{path}: tick {i} has no finite time (t={t!r}): the tick clock gave no reading while it was recorded, so the file cannot be "
-            "analysed; re-record the run with a readable clock"
-        )
-
-
-def _schema(path: str, header: dict) -> str:
-    """What the header says the file is, LEGACY when it says nothing. A newer format is refused by name, never read as if it were today's."""
-    schema = header.get("schema", LEGACY)
-    if schema not in (SCHEMA, LEGACY):
-        raise ValueError(f"{path}: schema {schema!r}: this version reads {SCHEMA!r}")
-    return schema
+    """The tape's header line alone ({} if there is none): a reader that needs only what the run is, not its samples."""
+    return reader.header_of(lineio.lines(path))
 
 
 def read(
@@ -242,35 +47,10 @@ def read(
     on_tick: Callable[[dict], None] | None = None,
     on_sent: Callable[[dict], None] | None = None,
 ) -> TapeFile:
-    """The whole tape. `on_tick`, when given, takes each tick line as it is read and the tick is not kept in `ticks` (a reader that builds
-    its own arrays holds no dict per tick: host/tapes/runlog.py RunLog.read_tape). `frames=False` keeps no frame event (a camera frame's pixel
-    lists are most of a long run's objects; a reader that does not need them skips them). `on_sent`, when given, takes each `sent` event (one a
-    tick) the way `on_tick` takes the ticks: it is not kept in `events`. A tick whose time is not a finite number raises ValueError (#1382), and so
-    does a schema this version does not know (`_schema`)."""
-    rec = TapeFile(path)
-    n_ticks = 0
-    for d in lineio.lines(path):
-        kind = d.get("kind")
-        if kind == "tick":
-            _finite_time(path, n_ticks, d)
-            n_ticks += 1
-            if on_tick is None:
-                rec.ticks.append(d)
-            else:
-                on_tick(d)
-        elif kind == "header":
-            rec.header = d
-            rec.schema = _schema(path, d)
-        elif kind == "end":
-            rec.end = d
-        elif kind == "stat":
-            rec.stat = {k: v for k, v in d.items() if k != "kind"}
-        elif kind == "event":
-            what = d.get("type")
-            if what == "sent" and on_sent is not None:
-                on_sent(d)
-            elif frames or what != "frame":
-                rec.events.append(d)
+    """The whole tape (hwc.tape.reader.read), a tape/0 file read as the current format (`_tape0`)."""
+    rec = reader.read(
+        path, lineio.lines(path), schema=SCHEMA, legacy=LEGACY, frames=frames, on_tick=on_tick, on_sent=on_sent
+    )
     if rec.schema == LEGACY:
         _tape0(rec)
     return rec

@@ -40,6 +40,7 @@ from host.base import heap
 from host.base.buildid import BUILD
 from aiohttp import web
 from hwc.serve import gzipped
+from hwc.serve import runs as hwcruns
 from hwc.serve.machine.config import session_config
 from hwc.serve.pages import add_pages
 from hwc.serve.routes import Handlers, serve_table
@@ -176,14 +177,10 @@ def _runs(c: MountCtx):
     def compressed(folder: Path):
         return gzipped.handler(folder, keep=2)
 
-    async def get(request: web.Request) -> web.StreamResponse:
-        filename = request.match_info["name"]
-        if filename == "index.json":
-            return web.json_response(await asyncio.to_thread(runbundle.replay_index, c.runs))
-        if not filename.endswith(".json") or Path(filename).name != filename:
-            raise web.HTTPNotFound()
-        doc = await asyncio.to_thread(RunLocations(c.runs.parent).find, c.runs / filename)
+    async def send(request: web.Request, doc: Path) -> web.StreamResponse:
         return await compressed(doc.parent)(request)
+
+    get = hwcruns.files_handler(lambda: RunLocations(c.runs.parent), lambda: runbundle.replay_index(c.runs), send)
 
     return c.app.router.add_get("/runs/{name:.+}", get)
 

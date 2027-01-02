@@ -28,7 +28,8 @@ from typing import Any
 
 from core import paths, storage
 from host.base import rawread
-from host.tapes import tape, tapename
+from hwc.tape import names as tapename
+from host.tapes import tape
 
 Row = dict[str, Any]
 LINK = re.compile(r"link-(\d{8}-\d{6})\.jsonl$")

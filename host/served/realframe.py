@@ -36,7 +36,7 @@ from . import realroutines, realsessionrec, realturn
 from .realmove import Go
 from hwc.serve.machine.modes import Stream
 from host.session.scriptrun import ScriptRun
-from ..tapes.jsonsafe import json_safe
+from hwc.tape.jsonsafe import json_safe
 from host.base.buildid import BUILD
 
 FRAME_HZ = (
