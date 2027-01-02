@@ -130,8 +130,16 @@ def test_the_drives_stay_dark_until_the_motor_supply_is_on_and_are_set_up_when_i
     rig = Rig(mjcf, supply=False)
     rig.send(encode(rig.b.calib.config(1)))
     rig.run(2.0)
-    assert rig.state()[0] != "fault" and rig.w.writes == [0, 0], (rig.state(), rig.w.writes)
+    state, fault = (
+        rig.state()
+    )  # (as the Stewart: a CONFIG with no supply is refused by a fault, and the host sends it again once it is on)
+    assert state == "fault" and fault.startswith("motor power off") and rig.w.writes == [0, 0], (
+        state,
+        fault,
+        rig.w.writes,
+    )
     B.switch_on(rig.b)
+    rig.send(encode(rig.b.calib.config(1)))
     rig.run(6.0)
     assert rig.state() == ("off", "")
     assert [r[(0x82, None)] for r in rig.w.regs] == [b"\x04", b"\x04"]  # SR_CLOSE, over the factory's b"\x02"

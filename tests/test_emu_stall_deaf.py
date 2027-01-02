@@ -15,7 +15,7 @@ def emulator(base=10.0, c0=2.0, world_t=math.inf) -> Any:
     e: Any = object.__new__(Emulator)
     e.clock, e.base, e.c0, e._rx_last = SimpleNamespace(path="/shared"), base, c0, -math.inf
     e.board = SimpleNamespace(
-        world=SimpleNamespace(p=SimpleNamespace(t=world_t))
+        world=SimpleNamespace(m=SimpleNamespace(n=6), p=SimpleNamespace(t=world_t))
     )  # (the world's now, plant s: ahead of every read by default)
     return e
 
