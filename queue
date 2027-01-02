@@ -1,2 +1,3 @@
 boot3 cmd main boot3 { d=$(mktemp -d); git clone -q https://github.com/max-physical-lab/hw-console $d && cd $d && git log --oneline -1 && uv run pytest -q tests/test_ops*.py tests/test_repo_rules.py tests/test_sim_new*.py > $OUT/full.txt 2>&1; echo hwc=$?; tail -40 $OUT/full.txt; } > $OUT/r.txt 2>&1
 # ID shard BRANCH I K | ID cmd BRANCH NAME CMD...      most urgent first; the runner (branch cloud/runner) takes the first unclaimed one
+cmdl2 cmd main cmdlayer-client-2 uv run pytest -q tests/test_keeper_winddown.py tests/test_hold_takeover.py tests/test_stop_rests.py tests/test_move_job_emu.py tests/test_ball_score.py tests/test_client_stop_result.py tests/test_park_fault.py > $OUT/r.txt 2>&1; echo rc=$? >> $OUT/r.txt
