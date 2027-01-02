@@ -188,7 +188,7 @@ def test_a_lock_with_no_room_for_its_tag_keeps_a_second_writer_out(tmp_path, mon
     def no_room(*a):
         raise OSError(errno.ENOSPC, "No space left on device")
 
-    monkeypatch.setattr(calhist.os, call, no_room)
+    monkeypatch.setattr(os, call, no_room)
     lock = tmp_path / "c.lock"
     with flock(lock, 0.0, "first"):
         with pytest.raises(LockBusy), flock(lock, 0.0, "second"):
