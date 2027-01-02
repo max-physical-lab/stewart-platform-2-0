@@ -56,7 +56,7 @@ def _event(w, p, kind, arg, answers):
         answers.append("" if w.fw.reboot(p.t, arg[0]) else w.fw.err)
         w.emit()
     elif kind == "look":  # where the axes stand now
-        answers.append(np.array(p.cranks()))
+        answers.append(np.array(p.outputs()))
     elif kind == "trip":
         w.fault(arg[0], "trip")
     elif kind in ("disable", "held_disable"):
@@ -383,10 +383,10 @@ def test_gimbal_both_axes_arrive_at_their_own_output_angles():
 def test_gimbal_silent_host_holds():
     w, _, seen, _ = gimbal([(0.2, "power", "enable"), (0.45, "stream", 1), (1.0, "silent", 1)], 4.0)
     assert "fault" not in seen and w.snap()["state"] == "on"
-    held = np.array(w.p.cranks())
+    held = np.array(w.p.outputs())
     assert w.asked is not None and np.allclose(held, w.asked, atol=np.radians(0.5)), (held, w.asked)
     go(w, w.p.t + 1.0)
-    assert np.allclose(w.p.cranks(), held, atol=np.radians(0.1)), (w.p.cranks(), held)
+    assert np.allclose(w.p.outputs(), held, atol=np.radians(0.1)), (w.p.outputs(), held)
 
 
 def test_gimbal_stop_then_release():
