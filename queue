@@ -36,3 +36,4 @@ hwm2 cmd main hwm2 D=$(mktemp -d); git clone -q -b motor-core-hwc https://github
 tcut cmd tools-cut tcut uv run --frozen pytest -q tests/test_lane_place.py tests/test_lane.py tests/test_felix_job.py tests/test_felix_recover.py tests/test_felix_venv.py tests/test_assets_pull.py tests/test_assets_pull_lock.py tests/test_assets_pull_cache.py tests/test_assets_pull_local.py tests/test_assets_cache.py tests/test_affected.py tests/test_test_changed.py tests/test_rtf.py tests/test_jobdesk_rules.py tests/test_nightly.py
 mfix cmd motor-fix-main mfix sh firmware/g474/test/run.sh
 mfix2 cmd fold-auto mfix2 make -C firmware/g474 test && uv run --frozen pytest -q -m "not timing" tests/test_g474c_*.py
+gapr cmd gap-land gapr sh tools/rust-test.sh
