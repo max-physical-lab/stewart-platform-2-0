@@ -1,7 +1,6 @@
 #!/bin/sh
 # firmware/g474/core and rtcore/hwc (not in git) are links to the C core and the player's library in the installed hwc
 # package, made here for the environment this checkout runs in; another hwc than uv.lock pins is refused.
-# `--pin` also prints the pinned commit: what stands for the linked sources in a build's key.
 root=$(cd "$(dirname "$0")/.." && pwd -P)
 venv=${UV_PROJECT_ENVIRONMENT:-${VIRTUAL_ENV:-}}
 if [ -z "$venv" ]; then
@@ -24,4 +23,3 @@ link() {
 }
 link firmware/g474/core hwc/motor/core
 link rtcore/hwc hwc/motor/rtcore
-[ "${1:-}" != --pin ] || echo "$pin"

@@ -11,7 +11,6 @@ never builds a session: a real check is safe while another process owns the G474
 
 from __future__ import annotations
 
-import sys
 
 from hwc.ops import preflight
 
@@ -100,11 +99,3 @@ def check(spec, camera: str = "none") -> dict:
         ],
         {"machine": str(spec), "state_dir": str(paths.state_dir())},
     )
-
-
-# deploy/deploy-felix.sh --prepare-only runs the daemon check alone, before the prepare's slow steps.
-if __name__ == "__main__":
-    _problems = daemon_problems()
-    if _problems:
-        print("\n".join(_problems), file=sys.stderr)
-    sys.exit(1 if _problems else 0)

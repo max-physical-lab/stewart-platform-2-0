@@ -72,13 +72,17 @@ SP2_BUILD_MACHINE=${SP2_BUILD_MACHINE:-stewart}
 export SP2_BUILD_MACHINE
 export RTCORE_MACHINE="$SP2_BUILD_MACHINE"  # what the player's library reads (.cargo/config.toml says stewart)
 git -C "$root" rev-parse --verify -q "HEAD:firmware/g474/machines/$SP2_BUILD_MACHINE/machine.h" >/dev/null || { echo "build-rtcore: SP2_BUILD_MACHINE=$SP2_BUILD_MACHINE has no firmware/g474/machines/$SP2_BUILD_MACHINE/machine.h" >&2; exit 64; }
-target=$root/rtcore/target
+target=${SP2_CARGO_TARGET:-$root/rtcore/target}  # a deploy's is shared between releases, so it stays warm
 [ "$SP2_BUILD_MACHINE" = stewart ] || target=$target/$SP2_BUILD_MACHINE
 key_text=$(printf '%s\n%s' "$SP2_BUILD_MACHINE" "$rt_tree")
-# the player's library comes with the hwc pin, outside git
+# the player's library comes with the installed hwc, outside git: its files' contents are the key's part, so a pin that leaves them alone
+# rebuilds nothing
 if [ -f "$root/tools/core-link.sh" ]; then
-  pin=$(sh "$root/tools/core-link.sh" --pin) || exit 1
-  key_text=$(printf '%s\n%s' "$key_text" "$pin")
+  sh "$root/tools/core-link.sh" || exit 1
+  lib=$(cd "$root/rtcore/hwc/" && files=$(find . -type f ! -path './target/*' | LC_ALL=C sort) && printf '%s\n' "$files" &&
+    printf '%s\n' "$files" | xargs git hash-object) || lib=
+  [ -n "$lib" ] || { echo "build-rtcore: no player library in rtcore/hwc" >&2; exit 1; }
+  key_text=$(printf '%s\n%s' "$key_text" "$lib")
 fi
 committed=
 for input in $inputs; do
