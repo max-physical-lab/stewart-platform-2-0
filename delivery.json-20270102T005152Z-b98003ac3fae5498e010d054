@@ -1,0 +1,168 @@
+{
+ "record": {
+  "code": "35f760535d897587",
+  "commit": "deploy/20270102T000922Z-6c8e1251544f-66-ge5ffebd0ce91",
+  "inputs": {
+   "hw/servo.json": "j1:6332437144a91bb5",
+   "twin/materials.json": "j1:b38841b52553cd05",
+   "web/assets/rig.json": "j1:9fcb55ab4b6812f2",
+   "web/assets/stewart.xml": "20d1ab28b9303884"
+  },
+  "platform": "linux-x86_64-openblas",
+  "producer": "host.session.delivery",
+  "rerun": "npm run delivery",
+  "roots": [
+   "host/session/delivery.py"
+  ],
+  "terms": {
+   "can": [
+    500000.0,
+    [
+     [
+      0,
+      1,
+      2
+     ],
+     [
+      3,
+      4,
+      5
+     ]
+    ]
+   ],
+   "can_jitter": [
+    5e-05,
+    0.015
+   ],
+   "drift": 0.005,
+   "drive": [
+    0.00065,
+    0.000334,
+    6,
+    0.004750000000000001
+   ],
+   "drive_tick": 0.000995,
+   "files": {
+    "hw/servo.json": "j1:6332437144a91bb5",
+    "twin/materials.json": "j1:b38841b52553cd05",
+    "web/assets/rig.json": "j1:9fcb55ab4b6812f2",
+    "web/assets/stewart.xml": "20d1ab28b9303884"
+   },
+   "firmware": {
+    "firmware/g474/core/fw_admit.c": "c1:7aa0920bf19a0a92",
+    "firmware/g474/core/fw_app.c": "c1:7bf4759c00ff1450",
+    "firmware/g474/core/fw_app.h": "c1:b01116e05eecc444",
+    "firmware/g474/core/fw_aux.c": "c1:28a23aa41c18af38",
+    "firmware/g474/core/fw_aux.h": "c1:7d8128ab5cc3587e",
+    "firmware/g474/core/fw_bittime.c": "c1:9e3b5d13594446ff",
+    "firmware/g474/core/fw_bittime.h": "c1:61f9576621ae6bba",
+    "firmware/g474/core/fw_boot.c": "c1:ef7189c696a99ee5",
+    "firmware/g474/core/fw_bootdrill.h": "c1:ca8934d982bf50ca",
+    "firmware/g474/core/fw_bootloop.c": "c1:c80dbda78e78c988",
+    "firmware/g474/core/fw_bootloop.h": "c1:215ce1d19c78d872",
+    "firmware/g474/core/fw_buserr.c": "c1:07b52c72e9e6eeec",
+    "firmware/g474/core/fw_can42d.c": "c1:07d8607df2de7517",
+    "firmware/g474/core/fw_can42d.h": "c1:951d2e7e91fe256e",
+    "firmware/g474/core/fw_canbits.c": "c1:79c0800cc76b0939",
+    "firmware/g474/core/fw_canbits.h": "c1:d6cbf1e9382f91f9",
+    "firmware/g474/core/fw_canbits_tables.h": "c1:d99a32c90030c26f",
+    "firmware/g474/core/fw_cfg.h": "c1:d833edd43d3f0dd6",
+    "firmware/g474/core/fw_config.c": "c1:4405740dc7e580d7",
+    "firmware/g474/core/fw_core.h": "c1:366c330674f16460",
+    "firmware/g474/core/fw_ctl.c": "c1:2a0ef7a6d67a12de",
+    "firmware/g474/core/fw_diag.c": "c1:3af0f5ccd9690bed",
+    "firmware/g474/core/fw_diag.h": "c1:fda5ccaf3f63f622",
+    "firmware/g474/core/fw_fan.c": "c1:3af338b595e95183",
+    "firmware/g474/core/fw_fan.h": "c1:109d372c614bc795",
+    "firmware/g474/core/fw_fault.c": "c1:3b5d38de0a82a7b4",
+    "firmware/g474/core/fw_fold.c": "c1:914a832e7babe1a9",
+    "firmware/g474/core/fw_log.c": "c1:3480b3b42db644cd",
+    "firmware/g474/core/fw_log.h": "c1:9d174242b275561f",
+    "firmware/g474/core/fw_mpwr.c": "c1:a889619949f4b277",
+    "firmware/g474/core/fw_mpwr.h": "c1:9a74c48ff9ad6944",
+    "firmware/g474/core/fw_ping.c": "c1:24c01b4454429d5e",
+    "firmware/g474/core/fw_play.c": "c1:e0ca4a73538db5e2",
+    "firmware/g474/core/fw_play.h": "c1:4ad9aa401b2d924d",
+    "firmware/g474/core/fw_power.c": "c1:30bb5f4973324fb5",
+    "firmware/g474/core/fw_prove.c": "c1:c3e015dccb45d11f",
+    "firmware/g474/core/fw_reads.c": "c1:3f077ef73f01744d",
+    "firmware/g474/core/fw_run.c": "c1:557d1602c8f414ca",
+    "firmware/g474/core/fw_send.c": "c1:0f5a9e2d3e0e2144",
+    "firmware/g474/core/fw_slots.c": "c1:e6df0e907acece70",
+    "firmware/g474/core/fw_steps.c": "c1:fc845e6dcee1c89e",
+    "firmware/g474/core/fw_text.c": "c1:93a1e1dcba1dac3f",
+    "firmware/g474/core/fw_tick.c": "c1:06e12e7cece8b3a8",
+    "firmware/g474/core/fw_tick.h": "c1:f238b47545f4c640",
+    "firmware/g474/core/fw_turn.c": "c1:e50ec3543b913c23",
+    "firmware/g474/core/fw_wire.c": "c1:895683ee2b2bde8b",
+    "firmware/g474/core/fw_wire.h": "c1:a38665b4c474b87b",
+    "firmware/g474/src/app_priv.h": "c1:594ce53d162456ec",
+    "firmware/g474/src/hal_aux.c": "c1:106f76ba9d1e441f",
+    "firmware/g474/src/hal_can.c": "c1:3479c00cc50bee6a",
+    "firmware/g474/src/hal_can.h": "c1:d62feb324bdb8178",
+    "firmware/g474/src/hal_can_irq.c": "c1:904fecad060e13a7",
+    "firmware/g474/src/hal_clock.c": "c1:36afd2b244dfa04c",
+    "firmware/g474/src/hal_core.c": "c1:cd9fde76e3715fd4",
+    "firmware/g474/src/hal_dcmp.c": "c1:b4035ff84ff916cb",
+    "firmware/g474/src/hal_halt.c": "c1:98e3677febed613b",
+    "firmware/g474/src/hal_mpwr.c": "c1:4db2f9c47d47090f",
+    "firmware/g474/src/hal_prof.c": "c1:504c114a5be5f0ae",
+    "firmware/g474/src/hal_pwm.c": "c1:6f41449d238b7a06",
+    "firmware/g474/src/hal_stall.c": "c1:3dff408ee7dd7341",
+    "firmware/g474/src/hal_time.c": "c1:d99682265235b683",
+    "firmware/g474/src/hal_trace.c": "c1:7fd1455522adceef",
+    "firmware/g474/src/hal_uart.c": "c1:a0133183b66b944d",
+    "firmware/g474/src/main.c": "c1:a2a2c9215b2f3494",
+    "firmware/g474/src/usb_cdc.c": "c1:55a4815f26e4fd53",
+    "firmware/g474/src/usb_conf.c": "c1:0bfb1f6515a0913b",
+    "firmware/g474/src/usb_desc.c": "c1:bf9190fcdcfa647a",
+    "firmware/g474/src/usb_link.c": "c1:af8f886ed58983b9"
+   },
+   "fw_tick": 0.00125,
+   "latency": [
+    0.000125,
+    0.001
+   ],
+   "plant": {
+    "a_every": 0.004,
+    "fd_delta": 0.001,
+    "macro": 5,
+    "rest_slip": 0.005,
+    "rest_t": 0.003,
+    "rest_v": 0.05,
+    "rest_wh": 0.34
+   },
+   "protocol": [
+    16,
+    [
+     1,
+     2,
+     3
+    ],
+    2.5,
+    0.5,
+    3000.0,
+    200
+   ],
+   "rate": 800,
+   "rest": 2.0,
+   "servo": {
+    "acc": 1.4500000000000004,
+    "amax": 30250.644505471293,
+    "dt": 0.0001,
+    "ff": 1.0,
+    "kp": 450.38590585143635,
+    "kv": 388.9553986384117,
+    "pacc": 1138975.1084230694,
+    "pbrk": 2405169.8520372584,
+    "td": 0.0008160291397767583
+   },
+   "tick_jitter": 3e-05,
+   "vdc": 24.0,
+   "version": 1,
+   "xtal": 5e-05
+  }
+ },
+ "sha256": "218f5f5529e30485e929ac6834dc7c01e10a95e0faac1d40c9f17ce6fdc58e6e",
+ "table": "{\n \"spread\": 0.002556120645168653,\n \"peak\": 333.37816354873803,\n \"kvkp\": 175180.02955156757,\n \"even\": 109.48751846972974,\n \"runs\": [\n  {\n   \"seed\": 1,\n   \"phase\": 0.0,\n   \"max\": 321.674470759558,\n   \"p999\": 308.7693656924998\n  },\n  {\n   \"seed\": 1,\n   \"phase\": 0.0625,\n   \"max\": 321.41127256022594,\n   \"p999\": 309.29998589311845\n  },\n  {\n   \"seed\": 1,\n   \"phase\": 0.125,\n   \"max\": 322.40243183474325,\n   \"p999\": 308.9030080186237\n  },\n  {\n   \"seed\": 1,\n   \"phase\": 0.1875,\n   \"max\": 319.9948676618317,\n   \"p999\": 309.1093247002393\n  },\n  {\n   \"seed\": 1,\n   \"phase\": 0.25,\n   \"max\": 316.73371026435666,\n   \"p999\": 309.5925635502299\n  },\n  {\n   \"seed\": 1,\n   \"phase\": 0.3125,\n   \"max\": 316.11288807655353,\n   \"p999\": 309.5360335639626\n  },\n  {\n   \"seed\": 1,\n   \"phase\": 0.375,\n   \"max\": 321.4112725602234,\n   \"p999\": 309.47910462145177\n  },\n  {\n   \"seed\": 1,\n   \"phase\": 0.4375,\n   \"max\": 321.3397490725116,\n   \"p999\": 308.99961546674206\n  },\n  {\n   \"seed\": 1,\n   \"phase\": 0.5,\n   \"max\": 319.4676939746908,\n   \"p999\": 307.8263905624745\n  },\n  {\n   \"seed\": 1,\n   \"phase\": 0.5625,\n   \"max\": 318.67481162638063,\n   \"p999\": 307.6072650216422\n  },\n  {\n   \"seed\": 1,\n   \"phase\": 0.625,\n   \"max\": 319.4314226364565,\n   \"p999\": 309.58227730130386\n  },\n  {\n   \"seed\": 1,\n   \"phase\": 0.6875,\n   \"max\": 316.3951288672431,\n   \"p999\": 309.30277044567777\n  },\n  {\n   \"seed\": 1,\n   \"phase\": 0.75,\n   \"max\": 319.06134524494166,\n   \"p999\": 308.32549100075914\n  },\n  {\n   \"seed\": 1,\n   \"phase\": 0.8125,\n   \"max\": 319.38760767659846,\n   \"p999\": 309.58222823502854\n  },\n  {\n   \"seed\": 1,\n   \"phase\": 0.875,\n   \"max\": 323.04149471847444,\n   \"p999\": 309.8056514424091\n  },\n  {\n   \"seed\": 1,\n   \"phase\": 0.9375,\n   \"max\": 319.0129901989636,\n   \"p999\": 309.4344589303584\n  },\n  {\n   \"seed\": 2,\n   \"phase\": 0.0,\n   \"max\": 328.10597156257984,\n   \"p999\": 306.95123115305745\n  },\n  {\n   \"seed\": 2,\n   \"phase\": 0.0625,\n   \"max\": 328.3360757174589,\n   \"p999\": 306.7694415189177\n  },\n  {\n   \"seed\": 2,\n   \"phase\": 0.125,\n   \"max\": 319.7002188439291,\n   \"p999\": 307.2156244643454\n  },\n  {\n   \"seed\": 2,\n   \"phase\": 0.1875,\n   \"max\": 319.92814924747756,\n   \"p999\": 307.32640970873615\n  },\n  {\n   \"seed\": 2,\n   \"phase\": 0.25,\n   \"max\": 328.08154759836134,\n   \"p999\": 307.29112270229933\n  },\n  {\n   \"seed\": 2,\n   \"phase\": 0.3125,\n   \"max\": 322.3317540743523,\n   \"p999\": 307.6001846976343\n  },\n  {\n   \"seed\": 2,\n   \"phase\": 0.375,\n   \"max\": 333.37816354873803,\n   \"p999\": 308.17204470198493\n  },\n  {\n   \"seed\": 2,\n   \"phase\": 0.4375,\n   \"max\": 322.30925386791114,\n   \"p999\": 306.8936359573299\n  },\n  {\n   \"seed\": 2,\n   \"phase\": 0.5,\n   \"max\": 319.31947148198986,\n   \"p999\": 307.4987416257312\n  },\n  {\n   \"seed\": 2,\n   \"phase\": 0.5625,\n   \"max\": 323.2543371254278,\n   \"p999\": 306.86876128721195\n  },\n  {\n   \"seed\": 2,\n   \"phase\": 0.625,\n   \"max\": 317.7030894168033,\n   \"p999\": 307.11880967329404\n  },\n  {\n   \"seed\": 2,\n   \"phase\": 0.6875,\n   \"max\": 320.7633407086599,\n   \"p999\": 307.24826480344996\n  },\n  {\n   \"seed\": 2,\n   \"phase\": 0.75,\n   \"max\": 320.26504618661755,\n   \"p999\": 306.7289425186378\n  },\n  {\n   \"seed\": 2,\n   \"phase\": 0.8125,\n   \"max\": 321.9795283679429,\n   \"p999\": 307.1674526924274\n  },\n  {\n   \"seed\": 2,\n   \"phase\": 0.875,\n   \"max\": 318.27111312819324,\n   \"p999\": 307.26983579699396\n  },\n  {\n   \"seed\": 2,\n   \"phase\": 0.9375,\n   \"max\": 318.44678983410506,\n   \"p999\": 307.40274294117785\n  },\n  {\n   \"seed\": 3,\n   \"phase\": 0.0,\n   \"max\": 324.08920631641854,\n   \"p999\": 308.0757367378458\n  },\n  {\n   \"seed\": 3,\n   \"phase\": 0.0625,\n   \"max\": 325.4983274617264,\n   \"p999\": 308.0165648092749\n  },\n  {\n   \"seed\": 3,\n   \"phase\": 0.125,\n   \"max\": 318.1562702473571,\n   \"p999\": 307.833376152249\n  },\n  {\n   \"seed\": 3,\n   \"phase\": 0.1875,\n   \"max\": 326.3454583356749,\n   \"p999\": 308.18484896224743\n  },\n  {\n   \"seed\": 3,\n   \"phase\": 0.25,\n   \"max\": 316.4690173175139,\n   \"p999\": 308.33686036941504\n  },\n  {\n   \"seed\": 3,\n   \"phase\": 0.3125,\n   \"max\": 317.9873282563381,\n   \"p999\": 308.0964245257305\n  },\n  {\n   \"seed\": 3,\n   \"phase\": 0.375,\n   \"max\": 323.1817667232108,\n   \"p999\": 307.6565856949585\n  },\n  {\n   \"seed\": 3,\n   \"phase\": 0.4375,\n   \"max\": 323.56320716153067,\n   \"p999\": 307.5772154904682\n  },\n  {\n   \"seed\": 3,\n   \"phase\": 0.5,\n   \"max\": 317.8032715845627,\n   \"p999\": 308.11871859181576\n  },\n  {\n   \"seed\": 3,\n   \"phase\": 0.5625,\n   \"max\": 323.4462295550972,\n   \"p999\": 307.6075743200652\n  },\n  {\n   \"seed\": 3,\n   \"phase\": 0.625,\n   \"max\": 325.9516209132651,\n   \"p999\": 308.26438322056396\n  },\n  {\n   \"seed\": 3,\n   \"phase\": 0.6875,\n   \"max\": 316.8510421203358,\n   \"p999\": 307.9251983150334\n  },\n  {\n   \"seed\": 3,\n   \"phase\": 0.75,\n   \"max\": 327.0764301106045,\n   \"p999\": 308.57140490923575\n  },\n  {\n   \"seed\": 3,\n   \"phase\": 0.8125,\n   \"max\": 325.95162091324016,\n   \"p999\": 308.2643832204391\n  },\n  {\n   \"seed\": 3,\n   \"phase\": 0.875,\n   \"max\": 317.56667803074845,\n   \"p999\": 308.07964602843913\n  },\n  {\n   \"seed\": 3,\n   \"phase\": 0.9375,\n   \"max\": 323.38736223127773,\n   \"p999\": 307.5452525353404\n  }\n ],\n \"timing\": {\n  \"rate\": 800,\n  \"rest\": 2.0,\n  \"firmware\": {\n   \"firmware/g474/core/fw_admit.c\": \"c1:7aa0920bf19a0a92\",\n   \"firmware/g474/core/fw_app.c\": \"c1:7bf4759c00ff1450\",\n   \"firmware/g474/core/fw_app.h\": \"c1:b01116e05eecc444\",\n   \"firmware/g474/core/fw_aux.c\": \"c1:28a23aa41c18af38\",\n   \"firmware/g474/core/fw_aux.h\": \"c1:7d8128ab5cc3587e\",\n   \"firmware/g474/core/fw_bittime.c\": \"c1:9e3b5d13594446ff\",\n   \"firmware/g474/core/fw_bittime.h\": \"c1:61f9576621ae6bba\",\n   \"firmware/g474/core/fw_boot.c\": \"c1:ef7189c696a99ee5\",\n   \"firmware/g474/core/fw_bootdrill.h\": \"c1:ca8934d982bf50ca\",\n   \"firmware/g474/core/fw_bootloop.c\": \"c1:c80dbda78e78c988\",\n   \"firmware/g474/core/fw_bootloop.h\": \"c1:215ce1d19c78d872\",\n   \"firmware/g474/core/fw_buserr.c\": \"c1:07b52c72e9e6eeec\",\n   \"firmware/g474/core/fw_can42d.c\": \"c1:07d8607df2de7517\",\n   \"firmware/g474/core/fw_can42d.h\": \"c1:951d2e7e91fe256e\",\n   \"firmware/g474/core/fw_canbits.c\": \"c1:79c0800cc76b0939\",\n   \"firmware/g474/core/fw_canbits.h\": \"c1:d6cbf1e9382f91f9\",\n   \"firmware/g474/core/fw_canbits_tables.h\": \"c1:d99a32c90030c26f\",\n   \"firmware/g474/core/fw_cfg.h\": \"c1:d833edd43d3f0dd6\",\n   \"firmware/g474/core/fw_config.c\": \"c1:4405740dc7e580d7\",\n   \"firmware/g474/core/fw_core.h\": \"c1:366c330674f16460\",\n   \"firmware/g474/core/fw_ctl.c\": \"c1:2a0ef7a6d67a12de\",\n   \"firmware/g474/core/fw_diag.c\": \"c1:3af0f5ccd9690bed\",\n   \"firmware/g474/core/fw_diag.h\": \"c1:fda5ccaf3f63f622\",\n   \"firmware/g474/core/fw_fan.c\": \"c1:3af338b595e95183\",\n   \"firmware/g474/core/fw_fan.h\": \"c1:109d372c614bc795\",\n   \"firmware/g474/core/fw_fault.c\": \"c1:3b5d38de0a82a7b4\",\n   \"firmware/g474/core/fw_fold.c\": \"c1:914a832e7babe1a9\",\n   \"firmware/g474/core/fw_log.c\": \"c1:3480b3b42db644cd\",\n   \"firmware/g474/core/fw_log.h\": \"c1:9d174242b275561f\",\n   \"firmware/g474/core/fw_mpwr.c\": \"c1:a889619949f4b277\",\n   \"firmware/g474/core/fw_mpwr.h\": \"c1:9a74c48ff9ad6944\",\n   \"firmware/g474/core/fw_ping.c\": \"c1:24c01b4454429d5e\",\n   \"firmware/g474/core/fw_play.c\": \"c1:e0ca4a73538db5e2\",\n   \"firmware/g474/core/fw_play.h\": \"c1:4ad9aa401b2d924d\",\n   \"firmware/g474/core/fw_power.c\": \"c1:30bb5f4973324fb5\",\n   \"firmware/g474/core/fw_prove.c\": \"c1:c3e015dccb45d11f\",\n   \"firmware/g474/core/fw_reads.c\": \"c1:3f077ef73f01744d\",\n   \"firmware/g474/core/fw_run.c\": \"c1:557d1602c8f414ca\",\n   \"firmware/g474/core/fw_send.c\": \"c1:0f5a9e2d3e0e2144\",\n   \"firmware/g474/core/fw_slots.c\": \"c1:e6df0e907acece70\",\n   \"firmware/g474/core/fw_steps.c\": \"c1:fc845e6dcee1c89e\",\n   \"firmware/g474/core/fw_text.c\": \"c1:93a1e1dcba1dac3f\",\n   \"firmware/g474/core/fw_tick.c\": \"c1:06e12e7cece8b3a8\",\n   \"firmware/g474/core/fw_tick.h\": \"c1:f238b47545f4c640\",\n   \"firmware/g474/core/fw_turn.c\": \"c1:e50ec3543b913c23\",\n   \"firmware/g474/core/fw_wire.c\": \"c1:895683ee2b2bde8b\",\n   \"firmware/g474/core/fw_wire.h\": \"c1:a38665b4c474b87b\",\n   \"firmware/g474/src/app_priv.h\": \"c1:594ce53d162456ec\",\n   \"firmware/g474/src/hal_aux.c\": \"c1:106f76ba9d1e441f\",\n   \"firmware/g474/src/hal_can.c\": \"c1:3479c00cc50bee6a\",\n   \"firmware/g474/src/hal_can.h\": \"c1:d62feb324bdb8178\",\n   \"firmware/g474/src/hal_can_irq.c\": \"c1:904fecad060e13a7\",\n   \"firmware/g474/src/hal_clock.c\": \"c1:36afd2b244dfa04c\",\n   \"firmware/g474/src/hal_core.c\": \"c1:cd9fde76e3715fd4\",\n   \"firmware/g474/src/hal_dcmp.c\": \"c1:b4035ff84ff916cb\",\n   \"firmware/g474/src/hal_halt.c\": \"c1:98e3677febed613b\",\n   \"firmware/g474/src/hal_mpwr.c\": \"c1:4db2f9c47d47090f\",\n   \"firmware/g474/src/hal_prof.c\": \"c1:504c114a5be5f0ae\",\n   \"firmware/g474/src/hal_pwm.c\": \"c1:6f41449d238b7a06\",\n   \"firmware/g474/src/hal_stall.c\": \"c1:3dff408ee7dd7341\",\n   \"firmware/g474/src/hal_time.c\": \"c1:d99682265235b683\",\n   \"firmware/g474/src/hal_trace.c\": \"c1:7fd1455522adceef\",\n   \"firmware/g474/src/hal_uart.c\": \"c1:a0133183b66b944d\",\n   \"firmware/g474/src/main.c\": \"c1:a2a2c9215b2f3494\",\n   \"firmware/g474/src/usb_cdc.c\": \"c1:55a4815f26e4fd53\",\n   \"firmware/g474/src/usb_conf.c\": \"c1:0bfb1f6515a0913b\",\n   \"firmware/g474/src/usb_desc.c\": \"c1:bf9190fcdcfa647a\",\n   \"firmware/g474/src/usb_link.c\": \"c1:af8f886ed58983b9\"\n  },\n  \"latency\": [\n   0.000125,\n   0.001\n  ],\n  \"tick_jitter\": 3e-05,\n  \"fw_tick\": 0.00125,\n  \"xtal\": 5e-05,\n  \"drive_tick\": 0.000995,\n  \"drift\": 0.005,\n  \"can\": [\n   500000.0,\n   [\n    [\n     0,\n     1,\n     2\n    ],\n    [\n     3,\n     4,\n     5\n    ]\n   ]\n  ],\n  \"can_jitter\": [\n   5e-05,\n   0.015\n  ],\n  \"drive\": [\n   0.00065,\n   0.000334,\n   6,\n   0.004750000000000001\n  ],\n  \"version\": 1,\n  \"protocol\": [\n   16,\n   [\n    1,\n    2,\n    3\n   ],\n   2.5,\n   0.5,\n   3000.0,\n   200\n  ],\n  \"servo\": {\n   \"acc\": 1.4500000000000004,\n   \"amax\": 30250.644505471293,\n   \"dt\": 0.0001,\n   \"ff\": 1.0,\n   \"kp\": 450.38590585143635,\n   \"kv\": 388.9553986384117,\n   \"pacc\": 1138975.1084230694,\n   \"pbrk\": 2405169.8520372584,\n   \"td\": 0.0008160291397767583\n  },\n  \"vdc\": 24.0,\n  \"files\": {\n   \"web/assets/stewart.xml\": \"20d1ab28b9303884\",\n   \"web/assets/rig.json\": \"j1:9fcb55ab4b6812f2\",\n   \"hw/servo.json\": \"j1:6332437144a91bb5\",\n   \"twin/materials.json\": \"j1:b38841b52553cd05\"\n  },\n  \"plant\": {\n   \"macro\": 5,\n   \"rest_v\": 0.05,\n   \"rest_slip\": 0.005,\n   \"rest_wh\": 0.34,\n   \"rest_t\": 0.003,\n   \"a_every\": 0.004,\n   \"fd_delta\": 0.001\n  }\n },\n \"source\": \"host/session/delivery.py\"\n}"
+}
