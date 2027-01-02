@@ -10,7 +10,7 @@ firmware/g474/core fw_send.c / fw_slots.c, run by host/emu/cmachine.py:
 locked to each drive's tick, the reference holds one tick or, at the
 pattern's gap, two), the CAN buses (host/emu/world.py) and each drive's own
 tick (reads take ticks
-too, hw/drive.py). No closed form holds every term (a hand composition
+too, hwc/motor/emu/drive.py). No closed form holds every term (a hand composition
 both double-counted and missed some), so it is measured: the live machine
 (clocked drives, the G474's C firmware, USB) runs a 1 Hz yaw sweep (~330 RPM peak) for
 SECONDS at each of PHASES G474 timer phases over a host period (the
@@ -22,7 +22,7 @@ half their peak. Stored: the worst phase's peak as `spread` s, the band
 beyond the even step it amounts to (coefficient = KV·KP·(1/rate + spread)/2),
 so a servo refit rescales it. USB's rare hiccups (LATE, a late PC tick, a
 lost frame: ASSUMED 1e-3 a frame) and the drives' rare late replies (0.2-1 ms
-past their tick, 1.5 % of replies: hw/drive.py REPLY_LATE, the share the
+past their tick, 1.5 % of replies: hwc/motor/emu/drive.py REPLY_LATE, the share the
 bench's) are left out: they pile frames up or move one F5 a tick, and the
 drives saturate for a tick or two (measured 11-30: with them the worst peak
 is 1.3-2x; before FW_LOST_N one late reply restarted the G474's tick fit and
@@ -51,8 +51,8 @@ import numpy as np
 from core import procpool
 from hwc.ops import durable
 from plant.plant import Plant
-from hw.drive import REPLY_LATE
-from hw.servo import load
+from hwc.motor.emu.drive import REPLY_LATE
+from hwc.motor.emu.servo import load
 from source.terms import MACRO_DEFAULT
 from source import kept, provenance
 from space.cores import workers

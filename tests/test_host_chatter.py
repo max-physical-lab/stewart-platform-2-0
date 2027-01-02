@@ -9,7 +9,7 @@ import json
 import numpy as np
 import pytest
 
-from hw.drive import DRIVE_TICK
+from hwc.motor.emu.drive import DRIVE_TICK
 from host.session.delivery import OUT, PHASES, RATE_INT, SEEDS, run_one
 from host.rules.dynamics import Dynamics
 from hwc.motor.fwcfg import const

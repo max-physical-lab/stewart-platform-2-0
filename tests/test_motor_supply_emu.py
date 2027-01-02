@@ -19,7 +19,7 @@ from host.served import sessionopen
 from host.base.machines import STEWART, const
 from host.emu import world as emu_world
 from host.emu.cmachine import CMachine
-from host.emu.drivelink import Supply
+from hwc.motor.emu.drivelink import Supply
 from hwc.motor import wire
 from host.machine import motorsupply
 from host.served.realpowerup import Powerup

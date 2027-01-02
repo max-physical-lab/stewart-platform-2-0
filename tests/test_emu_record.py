@@ -1,4 +1,4 @@
-"""A long-running simulated machine keeps bounded records (host/emu/record.py): the emulator, the SIM hub's in-process machine and the
+"""A long-running simulated machine keeps bounded records (hwc/motor/emu/record.py): the emulator, the SIM hub's in-process machine and the
 REAL hub's shadow grew by every frame they ever sent (11 GB each after 14 h on felix, 2026-12-02)."""
 
 import ast
@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from host.emu import board as B
-from host.emu.record import KEEP, record
+from hwc.motor.emu.record import KEEP, record
 
 
 def test_a_record_keeps_every_entry_or_only_the_newest():

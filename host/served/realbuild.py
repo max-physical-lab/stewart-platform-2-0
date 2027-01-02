@@ -27,7 +27,7 @@ from .realtwin import Twin, shared
 from host.base.worker import Worker
 from host.camera.visionwork import judge_worker
 from core.rig import rig_of
-from hw.servo import load
+from hwc.motor.emu.servo import load
 
 _LOG = logging.getLogger("host.served.realbuild")
 

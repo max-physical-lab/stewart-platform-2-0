@@ -11,7 +11,7 @@ import pytest
 
 from kin.crank import CrankIK, pose_of, pose_rotation
 from hw.params import drive
-from hw.servo import Servo, load
+from hwc.motor.emu.servo import Servo, load
 from twin.massmodel import mech_model
 from space.scene import load_scene
 from tests import jsfixture

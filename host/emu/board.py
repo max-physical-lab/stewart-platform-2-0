@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 
 from hw.ball import BENCH
-from hw.drive import REPLY_LATE
+from hwc.motor.emu.drive import REPLY_LATE
 from host.base.rigdata import HOME_TOL
 from hwc.motor import wire
 from hwc.motor.fwcfg import const
@@ -26,10 +26,10 @@ from host.link.calmodel import IDENTITY, Calib
 from host.machine.machine import machine_clocks
 
 from . import applib as A
-from .drivelink import abs_qz
+from hwc.motor.emu.drivelink import abs_qz
 from . import lib as c
 from .plants import CrudePlant, MjcfPlant, MujocoPlant
-from .record import record
+from hwc.motor.emu.record import record
 from . import world as emu_world
 from hwc.motor.linkvocab import MPWR_ON
 from host.base.machines import RATIO
@@ -141,7 +141,7 @@ def build(
         machine_clocks(rng, m.n)[0],
         rng.uniform(0, 2 * math.pi, m.n),
         record(keep),
-    )  # keep: host/emu/record.py
+    )  # keep: hwc/motor/emu/record.py
     p, enc0 = _plant(m, plant, mjcf, abs0, clocks, log, rng, ball, mech, lash)
     ratio = np.array(m.ratio)
     land = p.cranks()

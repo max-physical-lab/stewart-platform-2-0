@@ -15,7 +15,8 @@ from hwc.motor import linkvocab as wiremsg
 from hwc.motor.fwcfg import CORE
 from host.base.machines import const
 from host.safety import accel
-from hw import can, drive
+from hw.supply import BUSES
+from hwc.motor.emu import can, drive
 from source.provenance import strip_c
 from host.base.machines import RATIO
 
@@ -71,18 +72,18 @@ def test_the_firmware_refusals_quote_the_header_numbers():
 
 
 def test_the_drive_and_bus_timings_are_the_firmwares():
-    """hw/drive.py and hw/can.py own the drive's and the buses' numbers (the Python model); the header's copies must equal them, and the
+    """hwc/motor/emu/drive.py and hwc/motor/emu/can.py own the drive's and the buses' numbers (the Python model); the header's copies must equal them, and the
     firmware's tick must be the host's FIRMWARE_HZ (hwc/motor/rate.py)."""
     assert const("DRIVE_TICK") == drive.DRIVE_TICK
     assert const("REENABLE") == drive.REENABLE
-    assert const("NB") == len(can.BUSES)
-    assert all(len(bus) == const("PER_BUS") for bus in can.BUSES)
+    assert const("NB") == len(BUSES)
+    assert all(len(bus) == const("PER_BUS") for bus in BUSES)
     assert const("TICK") == 1 / FIRMWARE_HZ
 
 
 def test_the_reply_time_is_the_firmwares_bit_for_bit(tmp_path):
     """FW_REPLY_C is a macro with arithmetic (const() reads numbers only): the header is compiled and its value compared exactly with
-    hw/drive.py's REPLY_PROC, without fp contraction (the header's own rule)."""
+    hwc/motor/emu/drive.py's REPLY_PROC, without fp contraction (the header's own rule)."""
     cc = shutil.which("cc")
     assert cc is not None, (
         "no C compiler: install the Xcode command line tools (xcode-select --install); the header's macros are evaluated with it"
@@ -112,7 +113,7 @@ def test_the_reply_time_is_the_firmwares_bit_for_bit(tmp_path):
 
 
 def test_the_can_rate_is_the_models_and_the_firmware_types_it_once():
-    """hw/can.py CAN_BIT_RATE owns the bit rate; the header's FW_CAN_RATE is its C copy and the driver and the port read that one
+    """hwc/motor/emu/can.py CAN_BIT_RATE owns the bit rate; the header's FW_CAN_RATE is its C copy and the driver and the port read that one
     (no 500000 literal left in firmware/g474/src: a second spelling would drift on its own)."""
     assert const("CAN_RATE") == can.CAN_BIT_RATE
     for f in sorted((CORE.parent / "src").glob("*.[ch]")):

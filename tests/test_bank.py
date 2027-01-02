@@ -1,4 +1,4 @@
-"""plant/bank.py (the drives in numba) against hw/drive.py (the Python
+"""plant/bank.py (the drives in numba) against hwc/motor/emu/drive.py (the Python
 reference): the same frames at the same times, step by step, bit for bit —
 α_cmd, every piece of state, every reply. Random frames of every kind on
 clocked and lumped drives, with trips, clears (deaf windows), brakes,
@@ -12,8 +12,8 @@ import pytest
 
 from plant import kernel as K
 from plant.bank import DriveBank
-from hw import servo as servo_ref
-from hw.drive import Drive
+from hwc.motor.emu import servo as servo_ref
+from hwc.motor.emu.drive import Drive
 from tests import test_drive
 from tests.built import servo
 
@@ -181,7 +181,7 @@ def test_drive_bench_cases_on_a_bank(case, args, monkeypatch):
 
 @pytest.mark.parametrize("table", [True, False])
 def test_the_ceiling_mirror_is_the_reference_bit_for_bit(table):
-    """plant/kernel.py ceiling (the numba mirror) and hw/servo.py ceiling (the reference), on their own: both branches (accelerating,
+    """plant/kernel.py ceiling (the numba mirror) and hwc/motor/emu/servo.py ceiling (the reference), on their own: both branches (accelerating,
     braking), the dq table's interior and its nodes, its end (held), and the form with no table, over a grid of commands and speeds.
     The step-by-step test above reaches these only through a whole drive; a mirror that drifts here is found here, first."""
     P, fixed = servo_ref.load()

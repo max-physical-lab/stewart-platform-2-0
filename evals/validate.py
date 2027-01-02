@@ -33,7 +33,7 @@ from space.scene import load_scene
 from hw.ball import BALLS
 from hw.ballsample import resolve
 from plant.plant import Plant
-from hw.servo import load
+from hwc.motor.emu.servo import load
 from core.profile import min_jerk
 from core.units import G_M as G
 

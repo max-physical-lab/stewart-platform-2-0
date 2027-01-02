@@ -10,7 +10,7 @@ from functools import cache
 
 import numpy as np
 
-from hw import can
+from hwc.motor.emu import can
 from hwc.motor import fwcfg
 from host.base import machines
 from hwc.motor.fwcfg import MachineDef
@@ -201,7 +201,7 @@ def cobs_decode(b: bytes) -> bytes | None:
 
 
 def bittime(clk: int, rate: int | None = None, sample: float = 0.8) -> BitTime | None:
-    """The bit timing for `rate` bit/s (default: the bus's CAN_BIT_RATE, read at call time: hw/can.py is its one owner)."""
+    """The bit timing for `rate` bit/s (default: the bus's CAN_BIT_RATE, read at call time: hwc/motor/emu/can.py is its one owner)."""
     bt = BitTime()
     rate = int(can.CAN_BIT_RATE) if rate is None else rate
     return bt if L.fw_bittime_choose(clk, rate, sample, C.byref(bt)) else None

@@ -107,8 +107,8 @@ def home() -> np.ndarray:
 
 @cache
 def servo() -> tuple[dict, dict]:
-    """hw/servo.py's load(): (fitted params, fixed bench values) from hw/servo.json."""
-    from hw.servo import load
+    """hwc/motor/emu/servo.py's load(): (fitted params, fixed bench values) from hwc/motor/emu/servo.json."""
+    from hwc.motor.emu.servo import load
 
     return load()
 

@@ -1,4 +1,4 @@
-"""hw/can.py frame_bits (the numba kernel) against the bit-serial reference it replaced, kept here verbatim: the same integer on
+"""hwc/motor/emu/can.py frame_bits (the numba kernel) against the bit-serial reference it replaced, kept here verbatim: the same integer on
 random and structured frames of every length, every standard id's edge ids, and the frames the drives exchange. The kernel is
 pure performance (17.6 µs -> ~1 µs a frame); the reference is the model."""
 
@@ -8,7 +8,7 @@ import random
 
 import numpy as np
 
-from hw.can import TAIL_BITS, frame_bits
+from hwc.motor.emu.can import TAIL_BITS, frame_bits
 
 
 def _crc15(bits: list[int]) -> int:

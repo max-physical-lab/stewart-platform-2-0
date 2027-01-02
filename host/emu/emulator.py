@@ -23,14 +23,14 @@ Not modelled for the gimbal:
     belt and gear backlash  the output follows the rotor rigidly, and the encoders read it exactly
 
 Faults for tests: SIGUSR1 toggles MUTE (the uplink goes silent, the downlink still works), SIGUSR2 DEAF (host frames are ignored: a
-G474 whose USB RX hung; its USB_FAULT then fires); and, as lines on stdin (host/emu/process.py: the host's side of this process; its EOF stops the emulator), the drives' (host/emu/drivelink.py):
+G474 whose USB RX hung; its USB_FAULT then fires); and, as lines on stdin (host/emu/process.py: the host's side of this process; its EOF stops the emulator), the drives' (hwc/motor/emu/drivelink.py):
 `fault <leg> mute|frozen_f5|trip|lose_enable [off]`, `fault <leg> one_phase <n>` (its next n enables leave it one phase only), `ec <bus> <tec> <rec>` (the bus's error counters, as its ECR would read), and `reboot <cause>` (the firmware powers up again, the drives as they were).
 The world (mujoco plant): `ball <act> [json]` (the hand; needs `--camera-fd N`, whose camera looks at the plant and writes its
 frames to fd N: host/emu/camwire.py, read by host/emu/emucam.py) and `disturb <json>` (host/emu/worldwire.py). Each line is answered, once
 it is done, by one on stdout (EMU_ANSWER), and every 1/30 plant s an EMU_WORLD line reports what only a simulation knows.
 
 What it does not model: the USB bus (no latency, jitter or loss beyond the pty's; hwc/motor/usb.py has those for the simulated link),
-bus-off and error frames (the buses are hw/can.py's); the ESP32-C3 only as host/emu/espwire.py has it (mujoco plant: its plate IMU, gravity and rate); a wiring other than the identity one only by the drive IDs on the legs (`--addr`: the frames of the IDs a swap names reach the other leg's drive; the CONFIG the host gets stays the identity's).
+bus-off and error frames (the buses are hwc/motor/emu/can.py's); the ESP32-C3 only as host/emu/espwire.py has it (mujoco plant: its plate IMU, gravity and rate); a wiring other than the identity one only by the drive IDs on the legs (`--addr`: the frames of the IDs a swap names reach the other leg's drive; the CONFIG the host gets stays the identity's).
 
 Boundary (docs/entrypoints.md): this is the served stack -- the only prod-identical simulated machine (the SIM hub, the dev hub,
 agentbench, the served/safety/link tests), on the link clock behind sp2-daemon. The offline/batch/replay stack is
@@ -64,8 +64,8 @@ from hwc.motor.rate import HOST_HZ
 from host.emu import board as B
 from host.emu import geomsim
 from host.emu.plants import CrudePlant, MjcfPlant, MujocoPlant
-from host.emu.record import KEEP
-from host.emu.timing import PassTiming
+from hwc.motor.emu.record import KEEP
+from hwc.motor.emu.timing import PassTiming
 from host.emu.worldwire import WorldWire
 from hwc.motor import wire
 from host.link.calmodel import TURN

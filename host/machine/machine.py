@@ -28,7 +28,7 @@ from collections.abc import Callable, Sequence
 from typing import Protocol
 
 
-from hw.drive import DRIVE_TICK
+from hwc.motor.emu.drive import DRIVE_TICK
 
 from hwc.motor.clock import Clock
 from hwc.motor.eventlog import EventLog
@@ -190,6 +190,6 @@ XTAL = 50e-6  # the G474's crystal: its F5 timer off 800 Hz by up to ±50 ppm (b
 
 def machine_clocks(rng, n: int = 6) -> tuple[list, tuple]:
     """A machine's clocks, drawn: each drive's (period, phase) (it serves frames off
-    its bus on its own tick, hw/drive.py) and the G474's F5 timer's."""
+    its bus on its own tick, hwc/motor/emu/drive.py) and the G474's F5 timer's."""
     drives = [(DRIVE_TICK * (1 + rng.uniform(-DRIFT, DRIFT)), rng.uniform(0, DRIVE_TICK)) for _ in range(n)]
     return drives, (FW_TICK * (1 + rng.uniform(-XTAL, XTAL)), rng.uniform(0, FW_TICK))

@@ -75,7 +75,7 @@ def test_a_speed_above_slew_within_accel_is_cut_and_an_accel_spike_faults():
     n0, slewed0 = len(w.log), ad.count(15)
     stream(w, ad, lambda s: q0 + np.where(np.arange(6) == 0, 0.5 * 80.0 * s * s, 0.0), 0.23)
     assert ad.state == "on", ad.status(w.p.t)["fault"]
-    assert isinstance(w.log, list)  # a test's world keeps every entry (host/emu/record.py)
+    assert isinstance(w.log, list)  # a test's world keeps every entry (hwc/motor/emu/record.py)
     f5 = [e[3] for e in w.log[n0:] if e[1] == 0 and e[2] == "f5"]
     steps = np.abs(np.diff(f5))
     assert steps.max() < 1.0 and steps.max() > 0.05 and ad.count(15) > slewed0

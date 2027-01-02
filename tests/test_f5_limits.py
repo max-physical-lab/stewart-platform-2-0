@@ -4,7 +4,7 @@ to it here, and sp2-core's V_MAX_RAD_S is pinned to it in safety/turnjump.rs."""
 import json
 from pathlib import Path
 
-from hw.servo import F5_RPM_MAX
+from hwc.motor.emu.servo import F5_RPM_MAX
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "f5_limits.json"
 
