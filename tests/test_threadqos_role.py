@@ -61,9 +61,9 @@ def mac(monkeypatch):
     return m
 
 
-def _said(caplog, m, kind="real") -> list[logging.LogRecord]:
+def _said(caplog, m) -> list[logging.LogRecord]:
     with caplog.at_level(logging.INFO, logger=threadqos.log.name):
-        threadqos.install(kind)
+        threadqos.install()
     return [r for r in caplog.records if "priority" in r.getMessage()]
 
 
@@ -74,11 +74,6 @@ def test_a_real_process_gets_the_role_the_class_and_the_hook_and_says_nothing(ma
         and ROLE in mac.asked
         and ("class", 0x19) in mac.asked
     )
-
-
-@pytest.mark.parametrize("kind", ["emu", "sim"])
-def test_another_kind_asks_for_nothing(mac, caplog, kind):
-    assert _said(caplog, mac, kind) == [] and mac.asked == []
 
 
 def test_another_system_is_asked_for_nothing(mac, caplog):
@@ -137,7 +132,7 @@ def test_interactive_off_mac_asks_for_nothing(mac):
 
 
 def test_the_hook_raises_a_thread_once_as_it_begins(mac, monkeypatch):
-    threadqos.install("real")
+    threadqos.install()
     (hook,) = [a[1] for a in mac.asked if a[0] == "hook"]
     asked = []
     monkeypatch.setattr(threadqos, "set_class", lambda c: asked.append((threading.current_thread().name, c)))

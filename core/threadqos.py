@@ -1,6 +1,6 @@
-"""Every thread a REAL hub or its camera daemon starts runs at priority 37 (macOS), not only the server's loop and the tick; a SIM hub's stay at the default
-class, below the REAL hub's (one static rule by the machine kind, no switching at run time: felix runs both, and in a board window the SIM hub and its emulator
-had competed with the REAL hub at the same class, Agent3's snapshot 12-15).
+"""Every thread a hub (SIM or REAL), its emulator or the camera daemon starts runs at priority 37 (macOS), not only the server's loop and the tick: a SIM hub
+left at the default class was starved by felix's builds (2027-01-02: its emulator ran 0.3-0.6x real time and a dragged plate trailed by 160-240 ms; raised,
+0.65x and 110 ms). The REAL hub's motion is carried by sp2-daemon's real-time threads, which are above all of these.
 
 A Python thread does not inherit its creator's class: all of the hub's 31 other threads ran at base priority 31 (the default class) beside the loop's 37 and
 the tick's 97 (felix 12-15, `ps -M` of the REAL hub; measured again by `QOSINH` of 12-15: a thread made after `qos.interactive()` reads 0x15). Under felix's other
@@ -25,18 +25,19 @@ below launchd — and what they got is read back and said in the log when it is 
 the hub's threads and the daemon stay ahead of the board detector and the picture and video writers, which keep 37. The capture queue takes the
 camera's frames at user-interactive too (vision/avsource.py).
 
-`install(kind)` hooks `threading.setprofile`: the first event of every thread started afterwards puts it in the class and removes the hook. A thread that wants less
+`install()` hooks `threading.setprofile`: the first event of every thread started afterwards puts it in the class and removes the hook. A thread that wants less
 (host/base/lowthread.py asks for the default class on purpose) sets it afterwards and keeps it. Call it before the first thread starts; a thread that already runs is left at its class and named in the log (`threadqos_late`). A no-op elsewhere."""
 
 from __future__ import annotations
 
 import ctypes
 import logging
+import os
 import sys
 import threading
 
 from hwc.ops import jsonlog
-from hwc.serve.qos import USER_INTERACTIVE, set_class
+from hwc.serve.qos import LIVE_ENV, USER_INTERACTIVE, set_class
 
 log = logging.getLogger(__name__)
 
@@ -102,12 +103,11 @@ def _raise() -> None:
         jsonlog.event(log, logging.WARNING, "threadqos_priority", why)
 
 
-def install(kind: str) -> list[str]:
-    """`kind` is the machine's (host/session/machsel.py KINDS). For `real`, the calling thread (the server's loop) and every thread `threading` starts from now on
-    take the class when they begin; any other kind changes nothing. Returns the names of the threads already running (other than the main one):
+def install() -> list[str]:
+    """The calling thread (the server's loop) and every thread `threading` starts from now on take the class when they begin, and the children that ask
+    (`hwc.serve.qos.follow_parent`: the emulator). Returns the names of the threads already running (other than the main one):
     they are not covered, and say so in the log."""
-    if kind != "real":
-        return []
+    os.environ[LIVE_ENV] = "1"
     late = [t.name for t in threading.enumerate() if t is not threading.main_thread()]
     if sys.platform == "darwin":
         _raise()

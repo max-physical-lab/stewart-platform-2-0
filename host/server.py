@@ -230,8 +230,8 @@ def main() -> None:
     if runner != "rtcore":
         print(rtenv.real_refusal() or rtenv.runner_reason(spec.kind), file=sys.stderr)
         sys.exit(2)
-    # before any thread starts: a REAL hub's threads take the higher class (a GIL holder is not queued behind other work, #1111), a SIM hub's stay below it
-    threadqos.install(spec.kind)
+    # before any thread starts: a hub's threads take the higher class (a GIL holder is not queued behind other work, #1111)
+    threadqos.install()
     if check:
         from host.tools import preflight  # lazy: keeps host.server startup unchanged
 
