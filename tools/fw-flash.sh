@@ -193,7 +193,7 @@ else
     }
     sh tools/core-link.sh || exit 2
     # uv.lock: another pin may install a core older than the image. A failed rebuild leaves the last image and its sidecar, consistent with each other: only the build inputs' mtimes show it is stale (#1280).
-    stale_inputs=$(find firmware/g474/core/ firmware/g474/machines/stewart firmware/g474/src firmware/g474/include firmware/g474/link.ld firmware/g474/platformio.ini \
+    stale_inputs=$(find -L firmware/g474/core firmware/g474/machines/stewart firmware/g474/src firmware/g474/include firmware/g474/platformio.ini \
         firmware/g474/extra.py firmware/g474/fwid.py uv.lock -newer "$bin" | head -3)
     [ -z "$stale_inputs" ] || {
         echo "$bin is older than its build inputs ($(echo $stale_inputs)): rebuild it with pio run -d firmware/g474 -e drg_st10; refused before anything moved" >&2

@@ -1,5 +1,5 @@
 #!/bin/sh
-# firmware/g474/core and rtcore/hwc (not in git) are links to the C core and the player's library in the installed hwc
+# firmware/g474/{core,src,include,build tools} and rtcore/hwc (not in git) are links to the C core, HAL, firmware tools and player's library in the installed hwc
 # package, made here for the environment this checkout runs in; another hwc than uv.lock pins is refused.
 root=$(cd "$(dirname "$0")/.." && pwd -P)
 venv=${UV_PROJECT_ENVIRONMENT:-${VIRTUAL_ENV:-}}
@@ -22,4 +22,7 @@ link() {
   [ "$(readlink "$root/$1")" = "$site/$2" ] || ln -sfn "$site/$2" "$root/$1"
 }
 link firmware/g474/core hwc/motor/core
+link firmware/g474/src hwc/motor/hal
+link firmware/g474/include hwc/motor/hal_include
+for f in platformio.ini extra.py fwid.py target.py flash.sh bootdrill.sh pio.sh; do link "firmware/g474/$f" "hwc/motor/g474/$f"; done
 link rtcore/hwc hwc/motor/rtcore

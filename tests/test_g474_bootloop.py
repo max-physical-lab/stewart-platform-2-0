@@ -113,14 +113,11 @@ def test_the_port_glue_is_in_place() -> None:
 
 
 def test_the_drill_is_only_in_its_own_env() -> None:
-    ini = (G474 / "platformio.ini").read_text()
-    assert (
-        len(re.findall(r"-DHAL_BOOT_DRILL", ini)) == 3
-    )  # the fault drill and the hang drill (=2), the gimbal's fault drill, nowhere else
+    ini = (G474 / "machines" / "stewart" / "envs.ini").read_text()
+    assert len(re.findall(r"-DHAL_BOOT_DRILL", ini)) == 2  # the fault drill and the hang drill (=2), nowhere else
     for name, value, base in (
         ("drg_st10_bootdrill", 1, "drg_st10"),
         ("drg_st10_bootdrill_hang", 2, "drg_st10"),
-        ("canable2_bootdrill", 1, "canable2"),
     ):
         env = ini[ini.index(f"[env:{name}]") :].split("\n[", 1)[0]
         assert f"-DHAL_BOOT_DRILL={value}" in env and f"extends = env:{base}\n" in env

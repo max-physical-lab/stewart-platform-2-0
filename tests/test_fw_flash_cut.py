@@ -40,7 +40,7 @@ def _stub(d: Path, name: str, body: str) -> None:
 
 
 STEWART = struct.pack("<I", 0x20020000) + b"G474 controller\0"  # what firmware/g474/target.py knows an image by
-GIMBAL = struct.pack("<I", 0x20008000) + b"Gimbal controller\0"
+TWO_AXIS = struct.pack("<I", 0x20008000) + b"Two-axis controller\0"
 # a stand-in dfu-util's answer to target.py's size read: 512 KB, as the DRG ST-10's chip
 SIZE = 'case "$*" in *-U*) for f in "$@"; do :; done; printf "\\000\\002" > "$f"; exit 0 ;; esac\n'
 
@@ -95,9 +95,9 @@ def _staged_pin(calls: list[str], original: Path, fw_id: str = FW_ID) -> tuple[s
 def test_another_machines_image_is_refused_before_the_plate_moves(tmp_path):
     env, log, pend = _rig(tmp_path, 'echo "flash start" >> LOG\n')
     _stub(tmp_path / "bin", "uv", f'echo "uv $*" >> {log}\nshift 4\nexec {sys.executable} "$@"\n')
-    img = _firmware_image(tmp_path / "fw.bin", GIMBAL)
+    img = _firmware_image(tmp_path / "fw.bin", TWO_AXIS)
     out = subprocess.run(["sh", "tools/fw-flash.sh", str(img)], env=env, cwd=ROOT, capture_output=True, text=True)
-    assert out.returncode == 2 and "is the gimbal's" in out.stderr
+    assert out.returncode == 2 and "is the two_axis's" in out.stderr
     assert [c for c in _calls(log) if "target.py" not in c] == [] and not pend.exists()
 
 
@@ -354,11 +354,11 @@ def test_the_write_is_judged_by_dfu_utils_status_or_its_success_line(tmp_path, l
     ("image", "named", "kb", "die", "says"),
     [
         (b"x", "stewart", 512, 0, "not a controller image"),
-        (GIMBAL, "stewart", 512, 0, "is the gimbal's"),
+        (TWO_AXIS, "stewart", 512, 0, "is the two_axis's"),
         (STEWART, "", 512, 0, "does not say which it is"),
         (STEWART, "stewart", 128, 0, "not a stewart board"),
-        (GIMBAL + bytes(65536), "gimbal", 64, 0, "the chip has 64 KB"),
-        (GIMBAL, "gimbal", 128, 0x469, "chip id 0x469"),
+        (TWO_AXIS + bytes(65536), "two_axis", 64, 0, "the chip has 64 KB"),
+        (TWO_AXIS, "two_axis", 128, 0x469, "chip id 0x469"),
     ],
     ids=["no-image", "other-machine", "unnamed-in-dfu", "other-chip", "too-big", "other-die"],
 )
@@ -391,7 +391,7 @@ def test_nothing_is_written_to_a_board_the_image_is_not_for(tmp_path, image, nam
 
 def test_the_port_is_picked_by_the_boards_product_string_never_by_its_place():
     ports = [("/dev/cu.usbmodem1", "canable gs_usb"), ("/dev/cu.usbmodem2", "G474 controller")]
-    assert target.pick_port("stewart", ports) == "/dev/cu.usbmodem2" and target.pick_port("gimbal", ports) == ""
+    assert target.pick_port("stewart", ports) == "/dev/cu.usbmodem2" and target.pick_port("two_axis", ports) == ""
 
 
 @pytest.mark.parametrize("returns", [True, False], ids=["its-port-returns", "only-another-port-returns"])
@@ -436,11 +436,11 @@ def test_flash_sh_tells_the_right_port_to_go_to_dfu_and_waits_for_the_right_one(
     ("image", "named", "layout", "written"),
     [
         (STEWART, "stewart", "", True),
-        (GIMBAL, "gimbal", "", False),
+        (TWO_AXIS, "two_axis", "", False),
         (STEWART, "stewart", "256*02Kg", True),
         (STEWART, "stewart", "64*02Kg", False),
-        (GIMBAL, "gimbal", "64*02Kg", True),
-        (GIMBAL, "gimbal", "256*02Kg", False),
+        (TWO_AXIS, "two_axis", "64*02Kg", True),
+        (TWO_AXIS, "two_axis", "256*02Kg", False),
     ],
 )
 def test_a_board_whose_size_register_does_not_read_is_judged_by_its_dfu_layout(tmp_path, image, named, layout, written):

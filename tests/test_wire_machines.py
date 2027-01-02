@@ -13,7 +13,7 @@ from host.emu.corebuild import build_of
 from hwc.motor.emu import app, lib
 from hwc.motor import wire
 
-MACHINES = ("stewart", "gimbal")
+MACHINES = ("stewart", "two_axis")
 
 
 @pytest.mark.parametrize("name", MACHINES)

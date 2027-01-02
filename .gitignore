@@ -32,4 +32,13 @@ rtcore/target/
 pyrightconfig.strict.*.tmp.json
 tsconfig.strict.*.tmp.json
 /firmware/g474/core
+/firmware/g474/src
+/firmware/g474/include
+/firmware/g474/platformio.ini
+/firmware/g474/extra.py
+/firmware/g474/fwid.py
+/firmware/g474/target.py
+/firmware/g474/flash.sh
+/firmware/g474/bootdrill.sh
+/firmware/g474/pio.sh
 /rtcore/hwc

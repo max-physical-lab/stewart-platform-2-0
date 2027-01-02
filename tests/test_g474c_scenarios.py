@@ -291,7 +291,7 @@ def test_the_other_patterns(pattern, golden):
     golden(f"pattern_{pattern[0]}_{pattern[1]}", digest)
 
 
-# ---- the pan-tilt gimbal (firmware/g474/machines/gimbal): the same core and scenarios, two drives, two gears ----
+# ---- the two-axis fixture machine (firmware/g474/machines/two_axis): the same core and scenarios, two drives, two gears ----
 GEARS = np.array(
     [6.0, 4.0]
 )  # pan 6:1, tilt 4:1: the machine's, stated apart from its header so the plant cannot follow a wrong one
@@ -300,8 +300,8 @@ BOOT = 3.5  # s: from the supply coming on, every boot waits out the drives' pow
 WANT = {0x82: b"\x04", 0x83: b"\x06\x40", 0x84: b"\x10", 0x9B: b"\x04", 0x8C: b"\x00\x00"}
 
 
-def gimbal_world(abs0, cal, theta0, clocks):
-    fw = c.FwC(build_of("gimbal"), 0.0)
+def two_axis_world(abs0, cal, theta0, clocks):
+    fw = c.FwC(build_of("two_axis"), 0.0)
     theta = theta0 / np.array(fw.machine.ratio) * GEARS
     regs = [{**FACTORY, (0x84, None): b"\x08", (0x9B, None): b"\x02"} for _ in GEARS]
     w = World(
@@ -318,10 +318,10 @@ def gimbal_world(abs0, cal, theta0, clocks):
     return w
 
 
-def gimbal_start(wired=True):
+def two_axis_start(wired=True):
     clocks = cold_clocks(3)
-    abs0, cal, theta0 = cal_and_start(clocks, np.random.default_rng(3), "gimbal")
-    return gimbal_world(abs0, cal if wired else None, theta0, clocks), cal
+    abs0, cal, theta0 = cal_and_start(clocks, np.random.default_rng(3), "two_axis")
+    return two_axis_world(abs0, cal if wired else None, theta0, clocks), cal
 
 
 def go(w, until):
@@ -329,9 +329,9 @@ def go(w, until):
         w.step()
 
 
-def gimbal(events, seconds):
-    """`run` on the gimbal, its events counted from the end of the boot."""
-    return run([(t + BOOT, *e) for t, *e in events], seconds + BOOT, machine="gimbal", c_world=gimbal_world)
+def two_axis(events, seconds):
+    """`run` on the two-axis machine, its events counted from the end of the boot."""
+    return run([(t + BOOT, *e) for t, *e in events], seconds + BOOT, machine="two_axis", c_world=two_axis_world)
 
 
 def f3_offs(w):
@@ -346,9 +346,9 @@ def assert_provisioned(w):
 
 
 @pytest.mark.parametrize("wired_at", [0.97, 1.1, 1.9, 2.7])  # the drives answer 0x3A = 0 to 2.75 s after their supply
-def test_gimbal_waits_out_a_power_up_before_it_writes_a_setting(wired_at):
+def test_two_axis_waits_out_a_power_up_before_it_writes_a_setting(wired_at):
     """Wired while its drives are still starting: nothing written then would be kept."""
-    w, cal = gimbal_start(wired=False)
+    w, cal = two_axis_start(wired=False)
     go(w, wired_at)
     w.fw.set_cal(cal.abs_zero, cal.land)
     go(w, 5.5)
@@ -356,15 +356,15 @@ def test_gimbal_waits_out_a_power_up_before_it_writes_a_setting(wired_at):
     assert w.snap()["state"] == "off", w.snap()["fault"]
 
 
-def test_gimbal_boots_and_provisions_from_the_supply_coming_on():
-    w, _ = gimbal_start()
+def test_two_axis_boots_and_provisions_from_the_supply_coming_on():
+    w, _ = two_axis_start()
     go(w, 5.0)
     assert_provisioned(w)
     assert w.snap()["state"] == "off" and not w.snap()["fault"], w.snap()["fault"]
 
 
-def test_gimbal_a_dead_drive_does_not_stop_the_boot_of_a_later_one():
-    w, _ = gimbal_start()
+def test_two_axis_a_dead_drive_does_not_stop_the_boot_of_a_later_one():
+    w, _ = two_axis_start()
     dead, late = w.p.drives
     dead.mute = late.mute = True
     go(w, 2.9)  # inside the time a drive is waited for after its supply
@@ -373,15 +373,15 @@ def test_gimbal_a_dead_drive_does_not_stop_the_boot_of_a_later_one():
     assert "legs [0]: no reply" in w.snap()["fault"] and w.snap()["booted"] == 2 - 1, w.snap()
 
 
-def test_gimbal_both_axes_arrive_at_their_own_output_angles():
+def test_two_axis_both_axes_arrive_at_their_own_output_angles():
     # the stream ends 1.75 s after the boot (5.25 s), where the path 0.05 (1 - cos 4 pi t) is at its far end and at rest
-    w, answers, seen, _ = gimbal([(0.2, "power", "enable"), (0.45, "stream", 1), (1.75, "stream", 0)], 2.6)
+    w, answers, seen, _ = two_axis([(0.2, "power", "enable"), (0.45, "stream", 1), (1.75, "stream", 0)], 2.6)
     assert answers == [""] and "fault" not in seen and all(w.snap()["locked"])
     assert w.asked is not None and np.allclose(w.p.outputs(), w.asked, atol=np.radians(0.2)), (w.p.outputs(), w.asked)
 
 
-def test_gimbal_silent_host_holds():
-    w, _, seen, _ = gimbal([(0.2, "power", "enable"), (0.45, "stream", 1), (1.0, "silent", 1)], 4.0)
+def test_two_axis_silent_host_holds():
+    w, _, seen, _ = two_axis([(0.2, "power", "enable"), (0.45, "stream", 1), (1.0, "silent", 1)], 4.0)
     assert "fault" not in seen and w.snap()["state"] == "on"
     held = np.array(w.p.outputs())
     assert w.asked is not None and np.allclose(held, w.asked, atol=np.radians(0.5)), (held, w.asked)
@@ -389,8 +389,8 @@ def test_gimbal_silent_host_holds():
     assert np.allclose(w.p.outputs(), held, atol=np.radians(0.1)), (w.p.outputs(), held)
 
 
-def test_gimbal_stop_then_release():
-    _, answers, seen, _ = gimbal(
+def test_two_axis_stop_then_release():
+    _, answers, seen, _ = two_axis(
         [
             (0.2, "power", "enable"),
             (0.45, "stream", 1),
@@ -416,12 +416,12 @@ def test_gimbal_stop_then_release():
         (("disable", 1), "disabled (0x3A = 0)"),
     ],
 )
-def test_gimbal_a_drive_that_fails_faults_the_machine(event, words):
-    _, _, seen, _ = gimbal([(0.2, "power", "enable"), (0.44, "amp", 0.1), (0.45, "stream", 1), (0.9, *event)], 2.0)
+def test_two_axis_a_drive_that_fails_faults_the_machine(event, words):
+    _, _, seen, _ = two_axis([(0.2, "power", "enable"), (0.44, "amp", 0.1), (0.45, "stream", 1), (0.9, *event)], 2.0)
     assert any(words in f for f in seen), seen
 
 
-@pytest.mark.parametrize("machine, after", [("stewart", 0.0), ("gimbal", BOOT)])
+@pytest.mark.parametrize("machine, after", [("stewart", 0.0), ("two_axis", BOOT)])
 def test_a_drive_that_loses_its_supply_while_on_does_not_turn_when_it_returns(machine, after):
     """It comes back enabled with its count at 0: an F5 of the target it held would turn it from there."""
     events = [(0.2, "power", "enable"), (0.45, "stream", 1), (1.75, "stream", 0), (2.5, "cycle", 1)]
@@ -429,7 +429,7 @@ def test_a_drive_that_loses_its_supply_while_on_does_not_turn_when_it_returns(ma
         [(t + after, *e) for t, *e in events],
         6.0 + after,
         machine=machine,
-        c_world=gimbal_world if machine == "gimbal" else None,
+        c_world=two_axis_world if machine == "two_axis" else None,
     )
     assert any("no reply" in f for f in seen), seen
     assert w.asked is not None

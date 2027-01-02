@@ -1,4 +1,4 @@
-/* The two-axis machine without fan, lamp or ESP link (the gimbal): their commands are refused with the reason, what its header
+/* The two-axis machine without fan, lamp or ESP link: their commands are refused with the reason, what its header
  * states differently from the Stewart's holds (current cap, endless turns, rest speed, check direction, acceleration), and its
  * motor supply, switched by the host after the state this board reports, is ruled as the Stewart's switch is. */
 #include <stdlib.h>

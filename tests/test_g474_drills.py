@@ -44,9 +44,13 @@ def env_flags(ini: str) -> dict[str, str]:
     return {m.group(1): m.group(2) for m in re.finditer(r"^\[env:(\w+)\]\n(.*?)(?=^\[|\Z)", ini, re.S | re.M)}
 
 
+def ini_text(g474: Path) -> str:
+    return "\n".join(p.read_text() for p in [g474 / "platformio.ini", *sorted(g474.glob("machines/*/envs.ini"))])
+
+
 def findings(g474: Path) -> list[str]:
     bad = [f"{f}: `{n}` is not inside #ifdef {m}" for f, n, m in DRILLS if not guarded((g474 / f).read_text(), n, m)]
-    envs = env_flags((g474 / "platformio.ini").read_text())
+    envs = env_flags(ini_text(g474))
     for name, body in envs.items():
         for macro, allowed in TEST_ENVS.items():
             if re.search(rf"-D{macro}\b", body) and name not in allowed:
@@ -99,8 +103,8 @@ def test_the_ungated_callback_outside_its_macro_is_caught(copy: Path) -> None:
 
 def test_a_production_env_that_defines_a_drill_macro_is_caught(copy: Path) -> None:
     mutate(
-        copy / "platformio.ini",
-        "[env:drg_st10]\nplatform",
-        "[env:drg_st10]\nbuild_flags = -DHAL_ERRCB_UNGATED=1\nplatform",
+        copy / "machines/stewart/envs.ini",
+        "[env:drg_st10]\nextends",
+        "[env:drg_st10]\nbuild_flags = -DHAL_ERRCB_UNGATED=1\nextends",
     )
     assert any("env drg_st10 defines HAL_ERRCB_UNGATED" in f for f in findings(copy))
