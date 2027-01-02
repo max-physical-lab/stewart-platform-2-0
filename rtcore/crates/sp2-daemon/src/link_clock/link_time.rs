@@ -106,7 +106,7 @@ impl LinkTime {
     }
 }
 
-#[cfg(all(test, machine = "stewart"))]
+#[cfg(test)]
 mod tests {
     use std::fs::File;
     use std::io;

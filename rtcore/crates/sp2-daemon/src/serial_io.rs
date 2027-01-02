@@ -619,7 +619,7 @@ fn unanswered_enable(st: &ConnState, now: f64) -> bool {
         .is_some_and(|(_, deadline)| now >= *deadline)
 }
 
-#[cfg(all(test, machine = "stewart"))]
+#[cfg(test)]
 mod freshness_tests {
     use super::*;
 
@@ -660,7 +660,7 @@ mod freshness_tests {
     }
 }
 
-#[cfg(all(test, machine = "stewart"))]
+#[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::panic)]
 pub(crate) mod offline_tests {
     use super::*;

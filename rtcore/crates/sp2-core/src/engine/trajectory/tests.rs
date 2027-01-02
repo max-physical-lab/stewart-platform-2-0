@@ -6,7 +6,7 @@ use super::*;
 fn load_only_copies_and_refuses_a_plan_without_its_solve() {
     let mut store = TrajectoryStore::with_capacity(MAX_TRAJ_SAMPLES);
     let pts: Vec<[f64; AXES]> = (0..MAX_TRAJ_SAMPLES)
-        .map(|k| [0.001 * k as f64, 0.0, 0.0, 0.0, 0.0, 0.0])
+        .map(|k| core::array::from_fn(|i| if i == 0 { 0.001 * k as f64 } else { 0.0 }))
         .collect();
     let curv = spline_curvature(&pts);
     assert_eq!(curv.len(), pts.len());
@@ -22,7 +22,10 @@ fn load_only_copies_and_refuses_a_plan_without_its_solve() {
 #[test]
 fn trajectory_store_interpolates_and_completes() {
     let mut store = TrajectoryStore::with_capacity(16);
-    let pts = [[0.0; AXES], [10.0, 0.0, 0.0, 0.0, 0.0, 0.0]];
+    let pts = [
+        [0.0; AXES],
+        core::array::from_fn(|i| if i == 0 { 10.0 } else { 0.0 }),
+    ];
     assert!(store.load(1, 0.01, &pts, &spline_curvature(&pts)));
     let (mid, done) = store.eval(0.005);
     assert!(!done);

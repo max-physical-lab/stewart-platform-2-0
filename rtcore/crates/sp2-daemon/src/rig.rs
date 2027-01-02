@@ -101,7 +101,7 @@ pub fn load_rig(path: &Path) -> Result<Kinematics, String> {
     parse_rig_json(&text)
 }
 
-#[cfg(all(test, machine = "stewart"))]
+#[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::*;
@@ -124,11 +124,16 @@ mod tests {
     /// is not a wiring anyone chose.
     #[test]
     fn a_config_file_without_the_wiring_is_refused() {
+        let addr: [u8; AXES] = core::array::from_fn(|i| [9, 8, 7, 6, 5, 4][i]);
+        let sign: [i8; AXES] = core::array::from_fn(|i| [-1, -1, 1, 1, -1, 1][i]);
+        let turns: [i16; AXES] = core::array::from_fn(|i| [3, 2, 1, -1, -2, -3][i]);
+        let current: [u16; AXES] =
+            core::array::from_fn(|i| [1000, 1100, 1200, 1300, 1400, 1500][i]);
         let full = [
-            ("addr", "[9, 8, 7, 6, 5, 4]"),
-            ("sign", "[-1, -1, 1, 1, -1, 1]"),
-            ("turns", "[3, 2, 1, -1, -2, -3]"),
-            ("current", "[1000, 1100, 1200, 1300, 1400, 1500]"),
+            ("addr", format!("{addr:?}")),
+            ("sign", format!("{sign:?}")),
+            ("turns", format!("{turns:?}")),
+            ("current", format!("{current:?}")),
         ];
         let text = |omit: Option<&str>, null: Option<&str>| {
             let fields: Vec<String> = full
@@ -144,7 +149,8 @@ mod tests {
                 .collect();
             format!("{{{}}}", fields.join(", "))
         };
-        for (field, _) in full {
+        for (field, _) in &full {
+            let field = *field;
             let missing = text(Some(field), None);
             assert!(
                 serde_json::from_str::<DaemonConfigFile>(&missing).is_err(),
@@ -158,9 +164,9 @@ mod tests {
         }
         let cfg: DaemonConfigFile = serde_json::from_str(&text(None, None)).unwrap();
         let serial = cfg.into_serial("dev".to_string(), 1.0);
-        assert_eq!(serial.addr, [9, 8, 7, 6, 5, 4]);
-        assert_eq!(serial.sign, [-1, -1, 1, 1, -1, 1]);
-        assert_eq!(serial.turns, [3, 2, 1, -1, -2, -3]);
-        assert_eq!(serial.current, [1000, 1100, 1200, 1300, 1400, 1500]);
+        assert_eq!(serial.addr, addr);
+        assert_eq!(serial.sign, sign);
+        assert_eq!(serial.turns, turns);
+        assert_eq!(serial.current, current);
     }
 }
