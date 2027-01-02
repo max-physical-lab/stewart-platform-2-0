@@ -24,8 +24,8 @@
   "stmts": 0
  },
  "host/calrun/boardcal.py::main": {
-  "cc": 19,
-  "stmts": 65
+  "cc": 18,
+  "stmts": 64
  },
  "host/emu/world.py::World.snap": {
   "cc": 19,
@@ -71,10 +71,6 @@
   "cc": 17,
   "stmts": 0
  },
- "hwc/motor/emu/drive.py::Drive.step": {
-  "cc": 24,
-  "stmts": 0
- },
  "plant/gate.py::Gate.__init__": {
   "cc": 16,
   "stmts": 0
@@ -96,7 +92,7 @@
   "stmts": 0
  },
  "plant/plant.py::Plant.__init__": {
-  "cc": 22,
+  "cc": 21,
   "stmts": 0
  },
  "plant/stepper.py::steps": {
@@ -208,7 +204,7 @@
   "stmts": 0
  },
  "tests/test_g474c_scenarios.py::run": {
-  "cc": 24,
+  "cc": 18,
   "stmts": 0
  },
  "tests/test_g474c_wire.py::test_each_golden_frame_is_what_c_encodes_or_decodes": {
@@ -216,8 +212,8 @@
   "stmts": 0
  },
  "tests/test_real_emu.py::test_balance_hold_then_a_lost_uplink_is_a_safe_stop_and_a_dead_g474_a_fault_not_a_crash": {
-  "cc": 24,
-  "stmts": 59
+  "cc": 23,
+  "stmts": 57
  },
  "tests/test_rezero.py::test_rezero_while_off_and_stopped_moves_nothing_and_saves_the_calibration": {
   "cc": 16,
