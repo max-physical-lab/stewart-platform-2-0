@@ -24,7 +24,7 @@ from host.cal import zerogate
 from host.calrun import zerocheck
 from host.link import wire
 from host.link.calmodel import TURN_DEG, Calib
-from host.rtclient.env import Binary
+from host.rtclient.daemonbin import Binary
 from host.rtclient.machine import RtMachine
 from host.rules import zeros
 from host.safety import continuity as c

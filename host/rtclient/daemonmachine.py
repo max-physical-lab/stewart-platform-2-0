@@ -26,7 +26,7 @@ from host.machine.silence import HostSilence
 
 from .auxlink import DaemonAuxLink
 from .conn import RtClient, RtDaemonProcess, RtError, RtRpcRefused
-from .env import Binary
+from .daemonbin import Binary
 from .eventrows import EventRows, measured
 from .health import HealthFeed
 from .protocol import ENGINE_COUNTS, LINK_COUNTS, PROTOCOL, TapeSample, Telemetry

@@ -14,7 +14,7 @@ import pytest
 
 from host.base.rigdata import PARK_POSE
 from host.base.eventlog import EventLog
-from host.rtclient.env import Binary
+from host.rtclient.daemonbin import Binary
 from host.rtclient.machine import RtMachine
 from host.served import realpark
 

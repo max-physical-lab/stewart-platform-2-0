@@ -9,6 +9,7 @@ from host.link import wire
 from host.base.clock import Clock
 from host.base.eventlog import EventLog
 from host.base.linkvocab import DIAG_ENDS, DIAG_HOLDS
+from host.base.machines import STEWART
 from host.link.linkwatch import BASELINE, LinkWatch, row
 
 
@@ -34,7 +35,7 @@ def health(seq=1, **kw):
 def watch():
     clk = Clk()
     log = EventLog(clock=clk)
-    return clk, log, LinkWatch(log)
+    return clk, log, LinkWatch(log, STEWART.ratio)
 
 
 def feed(clk, w, t, m):

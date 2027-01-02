@@ -9,7 +9,8 @@ import pytest
 import numpy as np
 
 from host.base.clock import Clock
-from host.link.readhist import BACK, ReadHistory, machine_feed
+from host.link.readhist import BACK, ReadHistory
+from host.link.sessionfeed import machine_feed
 
 THETA = 1234.5  # s: the G474's clock ahead of the link's (its boot, not the hub's)
 LEGS = 6
@@ -62,7 +63,7 @@ def test_link_time_at_a_monotonic_instant_is_link_time_then():
 def test_the_reads_of_a_g474_that_restarted_are_kept_and_those_of_its_clock_before_are_dropped():
     """A G474 reset under a running hub (a flash, bench 12-11): its clock starts at 0 again. Every read was then older than the newest kept and
     dropped, so no camera row found a read until the board's uptime passed its last one (`t -3826.489 s from the newest read`, 73 min to wait)."""
-    hist = ReadHistory()
+    hist = ReadHistory(6)
 
     def status(t, q):
         return SimpleNamespace(t=np.full(LEGS, t), q=np.full(LEGS, q))
@@ -81,12 +82,12 @@ def test_the_reads_of_a_g474_that_restarted_are_kept_and_those_of_its_clock_befo
 def test_at_reads_only_around_the_instant_and_says_what_the_whole_history_would():
     """`at` converts only the reads near its instants (the whole history held the tick: 12-12): the same answer as over all of them."""
     rng = np.random.default_rng(0)
-    h = ReadHistory(keep=300)
+    h = ReadHistory(6, keep=300)
     t = np.zeros(6)
     for _ in range(500):  # past `keep`, each drive on its own stamps, with gaps past GAP_MAX
         t = t + rng.choice([0.015, 0.02, 0.09], 6, p=[0.6, 0.35, 0.05])
         h.feed(SimpleNamespace(t=t.copy(), q=rng.normal(size=6)))
-    whole = ReadHistory(keep=300)
+    whole = ReadHistory(6, keep=300)
     whole.t, whole.q = h.t, h.q
     whole.around = lambda i, ts: (np.asarray(whole.t[i]), np.asarray(whole.q[i]))
     first, last = min(x[0] for x in h.t), max(x[-1] for x in h.t)

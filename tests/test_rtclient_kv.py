@@ -14,7 +14,7 @@ import pytest
 
 from host.link import wire
 from host.link.calmodel import IDENTITY
-from host.rtclient.env import Binary
+from host.rtclient.daemonbin import Binary
 from host.rtclient.machine import RtMachine
 
 

@@ -14,8 +14,9 @@ Rows are plain dicts of numbers (a log line is read with grep and jq, not with t
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 
-from host.base.linkvocab import DIAG_ENDS, DIAG_HOLDS, RATIO, DiagRead, FollowDiag
+from host.base.linkvocab import DIAG_ENDS, DIAG_HOLDS, DiagRead, FollowDiag
 from host.link import wire
 
 BASELINE, MIN_GAP = 60.0, 1.0  # s between `health` lines at least / at most
@@ -62,7 +63,7 @@ def row(m: wire.HealthMsg) -> dict:
 # mirrored leg (the calibration's `sign` -1, host/cal/calib.py) their sign is the opposite of the crank's. 0x35 is the board's own `origin`, a crank
 # angle; 0x90's layout is not documented (docs/hardware/servo42d), so only its bytes are kept.
 DIAG_UNITS = {
-    0x39: ("crank deg, drive direction", 360 / 51200 / RATIO, True),  # where it is minus its target: 51200 a motor turn
+    0x39: ("crank deg, drive direction", 360 / 51200, True),  # where it is minus its target: 51200 a motor turn
     0x32: ("motor rpm, drive direction", 1, True),
     0x3E: ("stall status", 1, False),
     0x34: ("io bits", 1, False),
@@ -87,7 +88,7 @@ def _diag_status(m: FollowDiag, r: DiagRead) -> str:
     return "timed_out" if _name(DIAG_ENDS, m.end) == "cap" else "cut_short"
 
 
-def _diag_read(m: FollowDiag, r: DiagRead) -> dict:
+def _diag_read(m: FollowDiag, r: DiagRead, ratio: float) -> dict:
     status = _diag_status(m, r)
     out = {
         "reg": f"0x{r.code:02X}",
@@ -101,11 +102,13 @@ def _diag_read(m: FollowDiag, r: DiagRead) -> dict:
     if r.code not in DIAG_UNITS:
         return out
     unit, one, signed = DIAG_UNITS[r.code]
+    if r.code == 0x39:  # the motor's shaft, told as the output's
+        one /= ratio
     count = int.from_bytes(r.data, "big", signed=signed) if status == "answered" else math.nan
     return {**out, "value": _finite(count * one), "unit": unit}
 
 
-def diag_row(m: FollowDiag) -> dict:
+def diag_row(m: FollowDiag, ratio: Sequence[float]) -> dict:
     """A follow fault's diagnosis as a log row. `fault_s` is the fault on the G474's clock (STATUS `now`), every `_ms` counts from it. `command_deg` and
     `read_deg` are crank deg, a register's value is in its `unit`. `hold` is what the board ordered at `done_ms`, not when the leg's hold F5 was on the bus."""
     return {
@@ -117,7 +120,7 @@ def diag_row(m: FollowDiag) -> dict:
         "done_ms": _finite(m.done - m.t, 1e3),
         "command_deg": _finite(m.command),
         "read_deg": _finite(m.read),
-        "reads": [_diag_read(m, r) for r in m.reads],
+        "reads": [_diag_read(m, r, ratio[m.leg]) for r in m.reads],
     }
 
 
@@ -153,8 +156,8 @@ def _key(m: wire.HealthMsg) -> tuple:
 
 
 class LinkWatch:
-    def __init__(self, log):
-        self.log = log
+    def __init__(self, log, ratio: Sequence[float]):  # each drive's gear ratio
+        self.log, self.ratio = log, ratio
         self.last: wire.HealthMsg | None = None
         self.last_key: tuple | None = None
         self.last_log = -math.inf
@@ -187,7 +190,7 @@ class LinkWatch:
         try:
             m = diag_of(ev)
             if (m.n, m.t) != self.last_diag:
-                self.log.add("follow_diag", **diag_row(m))
+                self.log.add("follow_diag", **diag_row(m, self.ratio))
                 self.last_diag = (m.n, m.t)
         except Exception as e:  # noqa: BLE001 logged in the link log
             self.log.add("linkwatch_error", where="on_diag", error=repr(e))

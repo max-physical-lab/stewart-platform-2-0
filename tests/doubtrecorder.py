@@ -4,7 +4,7 @@ that doubts the zeros ends the state before it writes, so every recorded flag is
 from pathlib import Path
 
 from host.link.calmodel import Calib
-from host.rtclient.env import Binary
+from host.rtclient.daemonbin import Binary
 from host.rtclient.machine import RtMachine
 from tests.manualclock import ManualClock
 

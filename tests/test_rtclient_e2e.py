@@ -29,7 +29,7 @@ from host.link import wire
 from host.link.calmodel import IDENTITY
 from host.machine.silence import HostSilence
 from host.rtclient.conn import RtClient, RtDaemonProcess, RtRpcRefused
-from host.rtclient.env import Binary
+from host.rtclient.daemonbin import Binary
 from host.rtclient.machine import RtMachine
 from host.rtclient.protocol import (
     KIND_BIN_POSE,

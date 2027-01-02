@@ -26,7 +26,7 @@ ZERO = np.radians(0.3)  # the encoders' zero offset per leg (constant: the estim
 
 def encoders(t_end=5.0, hz=67.0, zero=ZERO):
     """Each drive read at its own stamps (jittered, ~hz each), its zero offset applied as the encoders have it -> a history."""
-    hist = ReadHistory()
+    hist = ReadHistory(6)
     for k in range(int(t_end * hz)):
         stamps = k / hz + RNG.uniform(-2e-3, 2e-3, LEGS) + np.arange(LEGS) * 1e-3  # drives read at different instants
         q = truth(stamps)[np.arange(LEGS), np.arange(LEGS)] + zero  # drive i's read at its own stamp
@@ -59,7 +59,7 @@ def test_rows_that_no_delay_explains_are_refused():  # #1056: a 4.2° residual w
 
 
 def test_a_constant_velocity_is_refused_not_guessed():
-    hist = ReadHistory()
+    hist = ReadHistory(6)
     for k in range(400):
         t = k / 67.0
         hist.feed(SimpleNamespace(t=np.full(LEGS, t), q=np.full(LEGS, 0.5 * t)))  # q = 0.5 t: velocity constant
@@ -77,19 +77,19 @@ def test_a_true_offset_past_the_grid_is_refused():
 
 
 def test_too_few_covered_rows_is_refused():
-    hist = ReadHistory()
+    hist = ReadHistory(6)
     lag = VD.estimate(np.arange(5.0), np.zeros((5, LEGS)), hist.at)
     assert not lag.ok and lag.n == 0 and "rows" in (lag.why or "")
 
 
 def test_the_history_interpolates_its_own_stamps_and_refuses_gaps():
-    hist = ReadHistory()
+    hist = ReadHistory(6)
     for k in range(10):  # 10 reads, 10 ms apart, on every leg
         hist.feed(SimpleNamespace(t=np.full(LEGS, 0.01 * k), q=np.full(LEGS, 0.1 * k)))
     q, v = hist.at(np.array([0.0355, -0.001, 0.2]))
     assert np.allclose(q[0], 0.355) and np.allclose(v[0], 10.0)  # linear between the reads at 0.03 and 0.04
     assert np.isnan(q[1]).all() and np.isnan(q[2]).all()  # outside the kept reads
-    gap = ReadHistory()
+    gap = ReadHistory(6)
     gap.feed(SimpleNamespace(t=np.full(LEGS, 0.0), q=np.zeros(LEGS)))
     gap.feed(SimpleNamespace(t=np.full(LEGS, GAP_MAX + 0.01), q=np.ones(LEGS)))
     assert np.isnan(gap.at(np.array([0.02]))[0]).all()  # across a gap longer than GAP_MAX: not trusted
@@ -107,8 +107,8 @@ def test_a_fast_poll_keeps_every_read_a_slow_one_loses_most():
         k = int((_t.monotonic() - t_start) / 0.015)
         return SimpleNamespace(t=np.full(LEGS, t_start + k * 0.015), q=np.full(LEGS, float(k)))
 
-    fast = ReadFeed(status, lambda: np.zeros(LEGS), period=0.004)
-    slow = ReadFeed(status, lambda: np.zeros(LEGS), period=0.05)
+    fast = ReadFeed(status, lambda: np.zeros(LEGS), LEGS, period=0.004)
+    slow = ReadFeed(status, lambda: np.zeros(LEGS), LEGS, period=0.05)
     fast.start()
     slow.start()
     _t.sleep(0.6)
@@ -121,7 +121,7 @@ def test_a_fast_poll_keeps_every_read_a_slow_one_loses_most():
 
 
 def test_a_status_repeats_add_nothing():
-    hist = ReadHistory()
+    hist = ReadHistory(6)
     st = SimpleNamespace(t=np.array([1.0, np.nan, 1.0, 1.0, 1.0, 1.0]), q=np.zeros(LEGS))
     assert hist.feed(st) == 5  # NaN stamp (no read yet) is skipped
     assert hist.feed(st) == 0  # the same stamps again: not new reads
