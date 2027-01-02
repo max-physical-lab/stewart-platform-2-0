@@ -231,7 +231,7 @@ class RtRunner:
             self.host.lost = "the crank angles have no platform pose" if snap.lost_pose else None
             if (
                 snap.engine is not None
-            ):  # the holds the engine re-aimed where it found the machine (sp2-core `follow_truth`), the frame's count (#1540)
+            ):  # the holds the engine re-aimed where it found the machine (rtcore `follow_truth`), the frame's count (#1540)
                 self.host.resynced = snap.engine["resynced"]
             self.host.freeze.value = (
                 snap.trim_frozen

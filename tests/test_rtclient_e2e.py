@@ -399,7 +399,7 @@ def test_recovery_camera_deadline_holds_at_the_fake_boards_measured_pose() -> No
 
 
 def test_an_enable_re_aims_the_hold_where_the_machine_is_and_the_host_counts_it_as_resynced() -> None:
-    """#1540, through the real sp2-daemon: an Enable turns the machine on where it lies, and the engine re-aims its hold there (sp2-core
+    """#1540, through the real sp2-daemon: an Enable turns the machine on where it lies, and the engine re-aims its hold there (rtcore
     tick.rs `follow_truth`, `resynced`); the telemetry carries the count (sp2.rt/6) and RtRunner mirrors it into the host, so the frame's
     `resynced` says it as the Python runner's host does (host/session/host.py `_truth`). Off, nothing was re-aimed."""
     bin_path = sp2_daemon_binary()
@@ -1207,7 +1207,7 @@ def _assert_the_clock_is_named(machine: RtMachine) -> None:
 
 def test_a_trajectory_the_daemon_drops_on_an_unreadable_link_clock_ends_the_move_dropped_with_its_reason() -> None:
     """#1525, through the real sp2-daemon: a Move's trajectory plays, then the link clock goes unreadable (its
-    segment NaN for a few ticks), so the daemon's engine abandons it (sp2-core `invalidate_motion`). The daemon says so (`motion_abandoned`,
+    segment NaN for a few ticks), so the daemon's engine abandons it (rtcore `invalidate_motion`). The daemon says so (`motion_abandoned`,
     with that id), the machine logs the Python runner's row for it, and the watchdog's read (realwatch.daemon_dropped) ends the Go of that id
     `dropped` with the daemon's reason (realmove.ended), where it ran out its time and read `short`. Read late, after a new trajectory took its
     place, the same abandon ends nothing: its id is not the new Go's."""

@@ -46,7 +46,7 @@ def test_one_relabelled_status_under_drive_reaches_the_detector_and_stops_the_dr
         assert s.wait("stopped", 10.0), (s.status().state, s.status().fault)
         wait_until(lambda: 0 in keeper.doubted, 10.0, "leg 0 doubted", clock=s.clock)
         # the board stopped, not faulted (its restart check would have faulted it: the leg loses its angle). The daemon's status names its
-        # engine's trip (sp2-core safety/accel.rs); the Python runner's guard stops the board and its status says the board's, no fault.
+        # engine's trip (rtcore safety/accel.rs); the Python runner's guard stops the board and its status says the board's, no fault.
         fault = s.status().fault
         assert fault is not None and "whole turn under drive (leg 0 " in fault, fault
     finally:
