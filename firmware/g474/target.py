@@ -134,13 +134,19 @@ def check_open(option: bytes | None) -> None:
         raise Refused(f"read protection is on (RDP 0x{option[0]:02X}): the old firmware cannot be kept; do not flash")
 
 
-def check_booted(log: bytes) -> int:
-    """The reset cause in the board's LOG! answer: one that answers and was not reset by its watchdog."""
-    said = re.search(rb"\|reset=(\d)", log)
+LOG_ANSWER = rb"\|reset=(\d)(?s:.*?)usb n=(\d+) max="  # the reset cause, and the USB packets the board got since it booted
+
+
+def check_booted(log: bytes, cold: bool = False) -> int:
+    """The reset cause in the board's LOG! answer: one that answers and was not reset by its watchdog. `cold`: it was just
+    powered up, so this LOG! is the first packet it got (a board that kept its power counts the earlier ones)."""
+    said = re.search(LOG_ANSWER, log)
     if not said:
         raise Refused("the board does not answer LOG!")
     if int(said[1]) == WATCHDOG_RESET:
         raise Refused("the board's last reset was its watchdog's")
+    if cold and int(said[2]):
+        raise Refused("the board did not lose power")
     return int(said[1])
 
 
@@ -151,7 +157,7 @@ def ask_log(port: str) -> bytes:
     with Serial(port, 115200, timeout=0.2) as link:
         link.write(b"LOG!\n")
         end = time.monotonic() + 3.0
-        while time.monotonic() < end and not re.search(rb"\|reset=\d", got):
+        while time.monotonic() < end and not re.search(LOG_ANSWER, got):
             got += link.read(4096)
     return got
 
@@ -193,8 +199,8 @@ VERBS = {
         check_die(name, upload(dfu, 0, IDCODE_ADDR, 4)),
         check_fits(Path(bin).stat().st_size, name, flash_kb(dfu)),
     ),
-    # <machine> -> asks the board on its port for LOG!
-    "booted": lambda name: print("reset cause", check_booted(ask_log(pick_port(name, serial_ports())))),
+    # <machine> [cold] -> asks the board on its port for LOG!
+    "booted": lambda name, cold="": print("reset cause", check_booted(ask_log(pick_port(name, serial_ports())), bool(cold))),
     "read-only": lambda dfu, out: read_only(dfu, Path(out)),
 }
 
