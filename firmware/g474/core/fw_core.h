@@ -180,6 +180,9 @@ typedef struct fw {
     double accel_dt;                   /* dt of the last admitted velocity sample (s, for the acceleration guard: fw_admit.c) */
     uint8_t accel_n;                   /* admitted TARGETs since Enable/reset/host_quiet (0..2; checked from the 3rd, when accel_n == 2) */
     bool host_quiet;                   /* ON with no TARGET for FW_USB_QUIET: held at the measured pose, no fault; it ends only by the host's MOTION naming it, Release or Stop (fw_cfg.h, fw_admit.c fw_motion) */
+#if FW_ENDLESS
+    uint32_t range_quiet;              /* the quiet_n of a hold begun at an axis' range end: the board's own, ended by itself once folded */
+#endif
     uint32_t quiet_n;                  /* host silences begun: the count a MOTION names to end the one under way (HEALTH quiet) */
     uint32_t usb_held;                 /* TARGETs refused while held after a host silence (SC3, #1199): the old stream, until a MOTION */
     uint16_t quiet_max_ms;             /* the longest host silence seen, ended by the host's return (ms, saturated) */
@@ -299,6 +302,7 @@ int fw_fold_rq(const fw_leg *l);                    /* the read the fold asks ne
 void fw_fold_end(fw_leg *l);                        /* a zero by another hand: nothing left to fold */
 void fw_fold_tick(fw_t *f);                         /* every fw_run: an axis at rest and far from its zero starts one */
 bool fw_fold_got(fw_t *f, int leg, int kind, int64_t counts, double t); /* a reply the fold takes */
+void fw_range_folded(fw_t *f);                      /* the range end's hold ends: nothing is left to fold (fw_admit.c) */
 #endif
 int fw_diag_rq(const fw_leg *l); /* the request a leg's diagnosis asks next; RQ_NONE: none */
 void fw_diag_open(fw_t *f, int leg);                 /* a follow fault of `leg`, now: its record starts, its first register is asked next (fw_boot.c) */

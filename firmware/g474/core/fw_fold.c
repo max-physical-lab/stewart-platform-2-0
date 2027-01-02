@@ -5,6 +5,8 @@
  * TARGET ends the attempt; from it to the second pair no F5 goes to the drive (the old c would name another place), and a
  * TARGET of that time is played when the fold is over. A lost read is asked again by the read slot; a drive that stays silent
  * is the no-reply fault, which takes its angle (qok 0) and ends the fold.
+ * The hold at a range end (fw_admit.c at_range_end) ends by itself when the fold is done, so a stream that turns one way goes on
+ * after a pause; no MOTION is needed.
  *
  * Not proven on a real SERVO42D; on the bench, one unloaded axis, before the gimbal is left to turn by itself:
  *   1. turn it a few motor turns by F5, wait for rest; read 0x35 and 0x31: expect their difference the same in ten readings,
@@ -33,21 +35,30 @@ int fw_fold_rq(const fw_leg *l) { return l->fold == FD_RAW || l->fold == FD_RAW_
 
 void fw_fold_end(fw_leg *l) { l->fold = FD_NONE; }
 
-void fw_fold_tick(fw_t *f) {
-    for (int i = 0; i < FW_N; i++) {
-        fw_leg *l = &f->leg[i];
-        if (!(f->qok_mask >> i & 1)) fw_fold_end(l); /* no angle to keep: its next boot zeroes the drive anyway */
-        if (fw_fold_holds(l)) continue;              /* the 0x92 is out: only the second pair ends it */
-        bool stands = f->state == FW_ON && (f->qok_mask >> i & 1) && l->drive == DV_ON && !l->adopted && !l->diag &&
-                      fabs(l->target) > FOLD_AT && fabs(l->target - l->fold_target) <= FOLD_STILL && !fw_moving_legs(f, 1u << i);
-        if (!stands) {
-            fw_fold_end(l);
-            l->fold_target = l->target;
-            l->fold_since = f->now;
-        } else if (l->fold == FD_NONE && f->now - l->fold_since >= FOLD_DWELL) {
-            l->fold = FD_RAW;
-        }
+static void leg_tick(fw_t *f, int i) {
+    fw_leg *l = &f->leg[i];
+    if (!(f->qok_mask >> i & 1)) fw_fold_end(l); /* no angle to keep: its next boot zeroes the drive anyway */
+    if (fw_fold_holds(l)) return;                /* the 0x92 is out: only the second pair ends it */
+    bool stands = f->state == FW_ON && (f->qok_mask >> i & 1) && l->drive == DV_ON && !l->adopted && !l->diag &&
+                  fabs(l->target) > FOLD_AT && fabs(l->target - l->fold_target) <= FOLD_STILL && !fw_moving_legs(f, 1u << i);
+    if (!stands) {
+        fw_fold_end(l);
+        l->fold_target = l->target;
+        l->fold_since = f->now;
+    } else if (l->fold == FD_NONE && f->now - l->fold_since >= FOLD_DWELL) {
+        l->fold = FD_RAW;
     }
+}
+
+static bool range_left(const fw_t *f) { /* an axis still past half its range, or folding */
+    for (int i = 0; i < FW_N; i++)
+        if (f->leg[i].fold != FD_NONE || fabs(f->leg[i].target) > FOLD_AT) return true;
+    return false;
+}
+
+void fw_fold_tick(fw_t *f) {
+    for (int i = 0; i < FW_N; i++) leg_tick(f, i);
+    if (f->state == FW_ON && f->host_quiet && f->quiet_n == f->range_quiet && !range_left(f)) fw_range_folded(f);
 }
 
 bool fw_fold_got(fw_t *f, int i, int kind, int64_t counts, double t) {
