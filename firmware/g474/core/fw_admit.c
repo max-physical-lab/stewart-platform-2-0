@@ -62,7 +62,7 @@ static bool at_range_end(fw_t *f, const double *q) {
         fw_log_error(line, sizeof line, m);
         if (f->port.log) f->port.log(f->port.ctx, line);
         f->host_quiet = true;
-        f->quiet_n++;
+        f->range_quiet = ++f->quiet_n;
         fw_set_target_all(f);
         return true;
     }
@@ -108,6 +108,15 @@ static void host_back(fw_t *f, double now) {
     fw_play_reset(&f->play);
     accel_reset(f);
 }
+
+#if FW_ENDLESS
+/* The range end is no silence of the host's: once folded the board takes its stream again, from where it is held (the host has abandoned
+ * the motion it was in when HEALTH showed the hold; its next one starts from the measured pose) */
+void fw_range_folded(fw_t *f) {
+    host_back(f, f->now);
+    f->usb_t = f->now;
+}
+#endif
 
 /* MOTION (SC3, #1199): the host's explicit request for a new motion, the one way out of a host-silence hold besides Release and Stop. It names the hold it
  * ends (quiet_n, which HEALTH reports): a request made before the host saw this hold names an older one and is refused. The silence clock restarts at it,

@@ -301,6 +301,34 @@ static void a_lost_reply_in_the_middle_of_a_fold_is_asked_again(void) {
     folded(q, shaft);
 }
 
+/* A host streaming the tilt one way at up to 20 rad/s, doing what the daemon does with a hold: nothing is sent while HEALTH would
+ * show it, and the next motion starts from the measured angle at rest. 200 turns of the output: the range ends on the way (128
+ * turns), is folded and the stream goes on by itself, nobody sending a MOTION. */
+static void two_hundred_turns_one_way(void) {
+    far_from_zero(0.0);
+    CHECK(fw_motion(&w.f, w.now, w.f.quiet_n));
+    double start = w.f.leg[1].q, q = start, v = 0.0, end = w.now + 100.0, seen_at = w.now, sent = w.now;
+    uint32_t holds = w.f.quiet_n;
+    while (w.now < end && w.f.state == FW_ON && w.f.leg[1].q - start < 200.0 * FW_TWO_PI) {
+        if (w.f.host_quiet) {
+            seen_at = w.now + 0.1; /* (HEALTH's 10 Hz) */
+        } else if (w.now >= seen_at) {
+            if (seen_at > 0.0) q = w.f.leg[1].q, v = 0.0, seen_at = 0.0;
+            double dt = w.now - sent;
+            v += v < 20.0 ? 50.0 * dt : 0.0;
+            q += v * dt;
+            double wire[FW_N] = {w.f.leg[0].cmd - FW_TWO_PI * ceil((w.f.leg[0].cmd - FW_TWO_PI / 2) / FW_TWO_PI),
+                                 q - FW_TWO_PI * ceil((q - FW_TWO_PI / 2) / FW_TWO_PI)};
+            fw_usb(&w.f, w.now, wire, w.now, true);
+        }
+        sent = w.now;
+        ud_run(&w, &b, w.now + 2e-3);
+        w.n = b.done = 0, w.nlog = 0;
+    }
+    CHECK(w.f.state == FW_ON && !w.f.has_fault && w.f.leg[1].q - start >= 200.0 * FW_TWO_PI);
+    CHECK(w.f.quiet_n > holds && w.f.usb_accel == 0);
+}
+
 static void the_wire_carries_a_wrapped_angle_and_health_is_124_bytes(void) {
     fw_status_t st = {0};
     st.q[0] = 3.5, st.q[1] = -10.0;
@@ -333,6 +361,7 @@ void ut_boards(void) {
     an_axis_that_is_moving_does_not_fold();
     a_target_in_the_middle_of_a_fold_is_played_after_it();
     a_lost_reply_in_the_middle_of_a_fold_is_asked_again();
+    two_hundred_turns_one_way();
     config_current_and_turns();
     rest_speed_is_a_motor_speed();
     the_check_stroke_has_a_fixed_direction();
