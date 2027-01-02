@@ -54,6 +54,4 @@ class LampWant:
 
     def due(self, board_level: float) -> bool:
         """One look: True when the board's level (LIGHTST) is not the level asked last, per mille for per mille."""
-        return self.want is not None and round(self.want * LIGHT_LEVEL_MAX) != round(
-            board_level * LIGHT_LEVEL_MAX
-        )
+        return self.want is not None and round(self.want * LIGHT_LEVEL_MAX) != round(board_level * LIGHT_LEVEL_MAX)

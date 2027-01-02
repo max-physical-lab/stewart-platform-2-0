@@ -503,7 +503,7 @@ def _adopt(connect, kind: str, d: Path) -> None:
 
 def store_level(d: Path, connect) -> int:
     """The record's stills through `imuana.level`; stored when they pass their gate. 0 stored, 1 not (the reasons are printed)."""
-    from . import imuana# lazy: the analysis pulls numba
+    from . import imuana  # lazy: the analysis pulls numba
 
     doc = imuana.level(d)
     (d / "level.json").write_text(json.dumps(doc, indent=1))
@@ -519,7 +519,7 @@ def store_identity(d: Path, connect) -> int:
     its gate passes. 0 stored, 1 not (the reasons are printed)."""
     from host.cal import imuid  # lazy: scipy
 
-    from . import imuana# lazy: the analysis pulls numba
+    from . import imuana  # lazy: the analysis pulls numba
 
     doc = imuana.identity(d)
     (d / "identity.json").write_text(json.dumps(doc, indent=1))

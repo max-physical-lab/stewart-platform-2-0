@@ -19,7 +19,6 @@ started: Binary | None = (
 )
 
 
-
 def _ask(root: str, cache: str, *args: str) -> tuple[str, str]:
     """`sh deploy/build-rtcore.sh ARGS`, the one owner of the key, the cache layout and the stamp (rule 3).
     Returns (stdout, why): why names a failure and is "" when the script answered."""

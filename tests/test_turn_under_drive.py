@@ -31,9 +31,7 @@ def test_a_marked_leg_holds_through_a_restart_and_only_its_own_proof_lifts_it(tm
     p = str(tmp_path / "last_pose.json")
     m = _machine()
     k = Keeper(m, p)
-    c.seed_last_pose(
-        p, [0.0] * 6, k.frame(), 1, 0.0, qok=QOK_ALL, doubt=(2,)
-    )  # the mark a run before this one left
+    c.seed_last_pose(p, [0.0] * 6, k.frame(), 1, 0.0, qok=QOK_ALL, doubt=(2,))  # the mark a run before this one left
     last = c.read_last_pose(p, k.frame())
     assert last is not None and last.doubt == (2,) and last.q == (0.0,) * 6
 

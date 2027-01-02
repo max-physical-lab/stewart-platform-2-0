@@ -97,7 +97,7 @@ def blind(live: Any) -> str | None:
         return None
     from host.cal import imucal  # lazy: the watches import this module
     from host.calrun import calreads  # lazy: the watches import this module
-    from host.machine import espaux# lazy: the watches import this module
+    from host.machine import espaux  # lazy: the watches import this module
 
     tilt, s = live.tilt, live.session
     if tilt is None or not tilt.on:

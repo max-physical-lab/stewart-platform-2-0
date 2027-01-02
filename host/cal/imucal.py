@@ -90,7 +90,7 @@ def put_level(section: dict, doc: dict, source: str, at: str) -> None:
 
 def stale(history) -> bool:
     """Whether the stored section no longer stands (host/cal/imuid.py freshness: a later change of what it was measured through)."""
-    from . import imuid# lazy: scipy
+    from . import imuid  # lazy: scipy
 
     return imuid.freshness(history)["stale"]
 
@@ -98,7 +98,7 @@ def stale(history) -> bool:
 def stale_why(history) -> str | None:
     """Why a stored section no longer stands, in the words every refusal and log line uses (None: it stands, or none is stored): the one place
     that names the revs that changed what the IMU was measured through."""
-    from . import imuid# lazy: scipy
+    from . import imuid  # lazy: scipy
 
     f = imuid.freshness(history)
     if not f["stale"]:

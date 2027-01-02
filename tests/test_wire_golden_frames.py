@@ -108,8 +108,7 @@ def _secs(us: int | None) -> float:
 
 def _followdiag(f: dict):
     reads = tuple(
-        DiagRead(r["code"], _secs(r["asked_us"]), _secs(r["answered_us"]), bytes.fromhex(r["data"]))
-        for r in f["reads"]
+        DiagRead(r["code"], _secs(r["asked_us"]), _secs(r["answered_us"]), bytes.fromhex(r["data"])) for r in f["reads"]
     )
     return wire.FollowDiag(
         n=f["n"],
