@@ -1,5 +1,5 @@
-"""Every WireMsg variant of rtcore/crates/sp2-core/src/wire/msg.rs has a golden frame in tests/fixtures/wire_frames.json
-(driven by tests/test_wire_golden_frames.py and rtcore/crates/sp2-core/tests/wire_golden.rs), and every power action has one:
+"""Every WireMsg variant of rtcore/hwc/core/src/wire/msg.rs has a golden frame in tests/fixtures/wire_frames.json
+(driven by tests/test_wire_golden_frames.py and rtcore/sp2-daemon/tests/wire_golden.rs), and every power action has one:
 a new message type or action added on either side without a golden frame fails here instead of shipping unpinned."""
 
 import json
@@ -8,7 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 GOLD = json.loads((ROOT / "tests/fixtures/wire_frames.json").read_text())
-MSG_RS = (ROOT / "rtcore/crates/sp2-core/src/wire/msg.rs").read_text()
+MSG_RS = (ROOT / "rtcore/hwc/core/src/wire/msg.rs").read_text()
 
 
 def test_every_wiremsg_variant_has_a_golden_frame():

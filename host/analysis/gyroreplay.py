@@ -1,5 +1,5 @@
 """The replay fixture of the moving-gyro alarm (#1617): `rtcore/testdata/gyro_replay.json`, read by
-`rtcore/crates/sp2-daemon/tests/gyro_replay.rs`.
+`rtcore/sp2-daemon/tests/gyro_replay.rs`.
 
 One stretch of a REAL tape (its raw ESP lines and arrival times, each leg's reads as the engine saw them arrive) and the slips the test adds
 to it: a crank slip happens downstream of the encoders, so only the gyro's stream changes. A slip's plate rate is injected here
@@ -51,7 +51,7 @@ def us(x) -> list:
 
 
 def reduced_rig(rig: dict) -> dict:
-    """Only what `rtcore/crates/sp2-daemon/src/rig.rs` reads."""
+    """Only what `rtcore/hwc/daemon/src/rig.rs` reads."""
     return {
         "platform": {"center": rig["platform"]["center"]},
         "legs": [

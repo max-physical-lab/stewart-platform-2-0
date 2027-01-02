@@ -22,7 +22,7 @@ paths = ["twin", "space", "source", "control", "mech", "kin"]
 [[zone]]
 id = "host"
 caption = "2 · HOST  主機"
-paths = ["host", "rtcore"]
+paths = ["host", "rtcore", ".cargo"]
 exclude = ["host/emu"]
 
 [[zone]]

@@ -4,9 +4,9 @@ mod imu_range;
 
 pub use imu_range::{ImuRange, write_ask};
 
+use rtcore::AXES;
+use rtcore::machine::stewart::kin::{CrankIK, LashIK, LegGeom};
 use serde::Deserialize;
-use sp2_core::AXES;
-use sp2_core::machine::stewart::kin::{CrankIK, LashIK, LegGeom};
 
 pub fn check_lash(_set: bool) -> Result<(), String> {
     Ok(())

@@ -32,3 +32,4 @@ rtcore/target/
 pyrightconfig.strict.*.tmp.json
 tsconfig.strict.*.tmp.json
 /firmware/g474/core
+/rtcore/hwc

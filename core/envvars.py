@@ -23,7 +23,7 @@ REGISTRY: dict[str, str] = {
     "SP2_BACKUP_RSYNC_OPTS": "extra options for the rsync in deploy/backup.sh",
     "SP2_BACKUP_VOLUME_SENTINEL": "the sentinel file naming the backup.dest drive (default: the table's backup.volume.sentinel; `-`: none, as in tests)",
     "SP2_BUILD_LOCKED": "set by deploy/build-assets.sh while it runs under its commit's lock, so the run it starts does not lock again",
-    "SP2_BUILD_MACHINE": "the machine sp2-daemon is built for, a directory of firmware/g474/machines/ and of rtcore/machines/ (default stewart; build.rs, deploy/build-rtcore.sh)",
+    "SP2_BUILD_MACHINE": "the machine sp2-daemon is built for, a directory of firmware/g474/machines/ and of rtcore/machines/ (default stewart; deploy/build-rtcore.sh hands it to cargo as RTCORE_MACHINE)",
     "SP2_CALIBRATION": "calibration file path (default <state>/calibration.json); tests override it",
     "SP2_CAL_HUB": "pid of the hub that started a calibration job, which the job's store writes name",
     "SP2_FLASHER": "the flasher tools/fw-flash.sh runs instead of firmware/g474/flash.sh (the tests' fake)",

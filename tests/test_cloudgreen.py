@@ -107,7 +107,7 @@ def test_after_a_rebase_only_what_main_changed_runs_again(repo: Repo):
     assert repo.left() == ["tests/test_b.py", SKIPPED, "tests/test_red.py"]
 
 
-@pytest.mark.parametrize("built", ["rtcore/crates/sp2-core/src/lib.rs", "firmware/g474/core/fw_reads.c"])
+@pytest.mark.parametrize("built", ["rtcore/hwc/core/src/lib.rs", "firmware/g474/core/fw_reads.c"])
 def test_a_change_to_what_the_emulated_machine_runs_leaves_no_test_that_opens_one_green(repo: Repo, built: str):
     """12-22, a changed daemon turned two emulator files red that the graph said it did not reach. source/affected.py BUILDS leads to them now;
     a file that opens no machine keeps its verdict. Mutant: `builds` dropped from `select`."""

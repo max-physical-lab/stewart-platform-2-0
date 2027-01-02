@@ -411,7 +411,7 @@ async def cold_stop_answered(ws, power: SlowEnable, since: int, ask: int, timeou
 
 def enable_at_rest(s, timeout: float = 30.0) -> None:
     """Enable once the platform has come to rest (the G474 refuses while it moves, 'moving': a stop's braking and the plant's settling take
-    a moment). A booted emulator's session needs it: the host brakes a machine it finds on at connect and never resumes it (rtcore/crates/sp2-daemon/src/serial_handshake.rs)."""
+    a moment). A booted emulator's session needs it: the host brakes a machine it finds on at connect and never resumes it (rtcore/hwc/daemon/src/serial_handshake.rs)."""
     end = s.clock.now() + timeout
     while True:
         try:
