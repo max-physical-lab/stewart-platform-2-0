@@ -67,3 +67,4 @@ emufast-live cmd emufast-cost emufast-live sh -c "lscpu | grep Model.name; /usr/
 csc5 cmd core-split-pin coresplit-c5 sh -c "uv sync --frozen -q && sh tools/core-link.sh && make -C firmware/g474 test"
 cse5 cmd core-split-pin coresplit-emu5 sh -c "uv sync --frozen -q && sh tools/core-link.sh && npm ci --silent && npm run -s bootstrap && uv run --frozen pytest -q -p no:cacheprovider -n 2 tests/test_emu_*.py tests/test_g474c_*.py"
 emufast-live2 cmd emufast-cost3 emufast-live2 sh -c "lscpu | grep Model.name; /usr/bin/python3 tmp_loop.py; sh tmp_live.sh; /usr/bin/python3 tmp_loop.py"
+emufast-live3 cmd emufast-cost3 emufast-live3 sh -c "lscpu | grep Model.name; /usr/bin/python3 tmp_loop.py; sh tmp_live.sh; /usr/bin/python3 tmp_loop.py"
