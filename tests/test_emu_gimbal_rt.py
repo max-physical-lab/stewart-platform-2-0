@@ -281,3 +281,15 @@ def test_a_stream_past_the_drives_range_is_folded_and_goes_on_by_itself(bench: B
     # one hold, the fold's, and it ended: a second would be the host's silence, which nothing ends
     assert bench.holds[-1] == (begun + 1, 0), sorted(set(bench.holds))
     bench.faultless()
+
+
+@pytest.mark.parametrize("far", [2000.0, 6000.0, 12000.0])
+def test_diag_catch_up_with_no_fold(bench: Bench, far: float) -> None:
+    """DIAG (not for merge): the daemon's catch-up to a pan target far ahead, nowhere near the drive's range end."""
+    bench.power_up()
+    start = bench.q()
+    log = bench.stream(far / 1000.0 + 5.0, lambda t: start + np.array([far, 0.0]))
+    tm = bench.latest()
+    peak = max((log[i + 10][2][0] - log[i][2][0]) / (log[i + 10][0] - log[i][0]) for i in range(len(log) - 10))
+    print("DIAG far", far, "state", tm.state, "went", bench.q()[0] - start[0], "peak deg/s", peak, "holds", sorted(set(bench.holds)))
+    print("DIAG events", bench.seen[-1].state, [(t.t_s, t.trips) for t in bench.seen if t.trips][:2])
