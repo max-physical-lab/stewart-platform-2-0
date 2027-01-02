@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from core import threadqos
+from host.base.fwcfg import STEWART
 from hwc.ops import durable
 
 from . import protocol as proto
@@ -183,8 +184,9 @@ class RtClient:
         on_tape: Callable[[list[TapeSample]], None] | None = None,
         on_event: Callable[[dict[str, Any]], None] | None = None,
         connect_timeout_s: float = 3.0,
+        axes: int = STEWART.n,  # what the daemon is built for: the binary layouts are that long
     ) -> None:
-        self.sock_path = sock_path
+        self.sock_path, self._axes = sock_path, axes
         self._on_telemetry = on_telemetry
         self._on_tape = on_tape
         self._on_event = on_event
@@ -257,7 +259,7 @@ class RtClient:
 
         def packet() -> bytes | None:
             ttl = ttl_s() if callable(ttl_s) else ttl_s
-            return None if ttl is None else proto.pack_fast_target(proto.KIND_BIN_POSE, values, ttl)
+            return None if ttl is None else proto.pack_fast_target(proto.KIND_BIN_POSE, values, ttl, self._axes)
 
         return self._send_raw(packet)
 
@@ -331,13 +333,13 @@ class RtClient:
 
     def _dispatch(self, kind: int, payload: bytes) -> None:
         if kind == proto.KIND_BIN_TELEMETRY:
-            snap = proto.decode_telemetry(payload)
+            snap = proto.decode_telemetry(payload, self._axes)
             with self._state_lock:
                 self._latest = snap
             if self._on_telemetry is not None:
                 self._on_telemetry(snap)
         elif kind == proto.KIND_BIN_TAPE:
-            if (samples := proto.decode_tape_batch(payload)) and self._on_tape is not None:
+            if (samples := proto.decode_tape_batch(payload, self._axes)) and self._on_tape is not None:
                 self._on_tape(samples)
         elif kind == proto.KIND_JSON_EVENT and isinstance(ev := json.loads(payload.decode("utf-8")), dict):
             if ev.get("event") == "reply":
