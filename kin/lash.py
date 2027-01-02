@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from .crank import pose_rotation
+from . import crankkernel as KK
 
 BAND = 2.0  # load units: a side's change spread over about ±2·BAND (the scan's ±4)
 DOWN = np.array([0.0, 0.0, -1.0, 0.0, 0.0, 0.0])
@@ -52,15 +52,9 @@ def load(ik, pose, q=None) -> np.ndarray:
         q, ok = ik.reach(pose)
         if not ok.all():
             raise ValueError(f"load: a leg does not reach {np.round(pose, 2).tolist()}")
-    R, o = pose_rotation(pose[3], pose[4], pose[5]), ik.center + pose[:3]
-    u = (ik.upper - ik.center) @ R.T + o  # the plate joints
-    arm = ik.c[:, None] * (np.cos(q)[:, None] * ik.e1 + np.sin(q)[:, None] * ik.e2)  # crank tip − pivot
-    n = u - ik.pivot - arm
-    n /= np.sqrt((n * n).sum(1))[:, None]  # each rod's direction, crank to plate
-    s = np.linalg.solve(
-        np.vstack([n.T, np.cross(u - o, n).T]), DOWN
-    )  # the rod forces on the plate that balance the unit force
-    return s * (n * np.cross(ik.w, arm)).sum(1)
+    return KK.load(
+        np.ascontiguousarray(q, float), np.ascontiguousarray(pose), ik.center, DOWN, ik._K, ik.w
+    )  # the rod forces on the plate that balance the unit force, as each crank's torque
 
 
 def crank_ik(ik):

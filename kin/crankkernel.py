@@ -157,6 +157,41 @@ def reach(pose, center, K, sel, keep):
     return q, ok
 
 
+@njit(f"{FV}, {FV}, {FV}, {FV}, {FM}, {FM}")
+def load(q, pose, center, down, K, w):
+    """kin/lash.py `load` at the crank angles q, in numpy's order of operations (the emulator asks thousands of times a
+    plant second). K: as `candidates` takes it, w: each crank's axis (legs, 3). LinAlgError at a singular pose."""
+    R = rpy_matrix(pose[3], pose[4], pose[5])
+    n_legs = K.shape[0]
+    n, arm, A = np.empty((n_legs, 3)), np.empty((n_legs, 3)), np.empty((6, n_legs))
+    u, o = np.empty(3), np.empty(3)
+    for j in range(3):
+        o[j] = center[j] + pose[j]
+    for i in range(n_legs):
+        k = K[i]
+        d0, d1, d2 = k[0] - center[0], k[1] - center[1], k[2] - center[2]
+        s, c = _sincos(q[i])
+        for j in range(3):
+            u[j] = fma(d2, R[3 * j + 2], fma(d1, R[3 * j + 1], d0 * R[3 * j])) + o[j]
+            arm[i, j] = k[12] * (c * k[6 + j] + s * k[9 + j])
+            n[i, j] = u[j] - k[3 + j] - arm[i, j]
+        norm = math.sqrt(n[i, 0] * n[i, 0] + n[i, 1] * n[i, 1] + n[i, 2] * n[i, 2])
+        for j in range(3):
+            n[i, j] /= norm
+        a0, a1, a2 = u[0] - o[0], u[1] - o[1], u[2] - o[2]
+        A[0, i], A[1, i], A[2, i] = n[i, 0], n[i, 1], n[i, 2]
+        A[3, i] = a1 * n[i, 2] - a2 * n[i, 1]
+        A[4, i] = a2 * n[i, 0] - a0 * n[i, 2]
+        A[5, i] = a0 * n[i, 1] - a1 * n[i, 0]
+    out = np.linalg.solve(A, down.copy())
+    for i in range(n_legs):
+        c0 = w[i, 1] * arm[i, 2] - w[i, 2] * arm[i, 1]
+        c1 = w[i, 2] * arm[i, 0] - w[i, 0] * arm[i, 2]
+        c2 = w[i, 0] * arm[i, 1] - w[i, 1] * arm[i, 0]
+        out[i] *= n[i, 0] * c0 + n[i, 1] * c1 + n[i, 2] * c2
+    return out
+
+
 @_njit(cache=True, error_model="numpy", nogil=True)
 def fill_reach_many(poses, center, K, sel, q, ok):
     """`reach` at every row of poses (m, 6) into q (m, legs) and ok (m, legs): the same candidates kernel on each, a leg that cannot close NaN."""
