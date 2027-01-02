@@ -7,9 +7,9 @@ pub mod region;
 pub mod tube;
 
 pub use gyro::{GyroAlarm, GyroTrip, ImuFeed};
-pub use kin::{CrankIK as Kinematics, LegGeom};
+pub use kin::{CrankIK as Kinematics, LashIK as Lash, LegGeom};
 pub use plant::{FAR_S, FK_SEEDS, Plant, solve_fk_seeded};
-pub use region::TiltRegion;
+pub use region::{TiltRegion, TiltRegion as Region};
 pub use tube::Tube;
 
 use crate::AXES;
@@ -25,6 +25,18 @@ const _: () = assert!(
     !ENDLESS,
     "the Stewart's seam is written for cranks with ends"
 );
+
+/// A stream can be certified for a region: the tilt cone.
+pub const HAS_REGION: bool = true;
+/// Why a cone that `Region::new` does not take is refused.
+pub const NO_CONE: &str = "cone: not a tilt cone";
+
+impl ImuFeed {
+    /// What an AUX line says of the plate IMU; `None`: nothing.
+    pub fn read(text: &str, rx_link_s: Option<f64>) -> Option<Self> {
+        crate::imu::parse(text).and_then(|line| Self::of(line, rx_link_s))
+    }
+}
 
 /// The gains of a stream with no region: those near home, not a bound over the motion space.
 pub const FILTER_GAINS: [f64; AXES] = [0.50, 0.50, 0.50, 2.60, 2.60, 2.60]; // deg/mm and deg/deg

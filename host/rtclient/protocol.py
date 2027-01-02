@@ -71,7 +71,7 @@ ENGINE_COUNTS = (
     "tube_exits",
     "stream_expiries",
 )
-# the moving-gyro alarm's state, by the code rtcore's `GyroState::code` sends (sp2-core machine/stewart/gyro.rs): 2 + the `Blind` reason from 2 up
+# the moving-gyro alarm's state, by the code rtcore's `GyroState::code` sends (rtcore machines/stewart/core/gyro.rs): 2 + the `Blind` reason from 2 up
 GYRO_STATES = (
     "idle",
     "watching",

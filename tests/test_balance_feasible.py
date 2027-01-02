@@ -147,7 +147,7 @@ def _delay_margin(k, omega: float, calm: float, lag: float) -> float:
 
 @pytest.mark.parametrize("name", sorted(BALLS))
 def test_every_balls_law_stands_commands_twice_as_old_as_a_live_stream_can_give_it(name: str):
-    """In the certified cone the plate follows the newest command (rtcore sp2-core machine/stewart/tube.rs `in_region`), and one not renewed for POSE_TTL_S
+    """In the certified cone the plate follows the newest command (rtcore machines/stewart/core/tube.rs `in_region`), and one not renewed for POSE_TTL_S
     has run out: with the law bound to the machine's own crank, a command twice that old must still be inside the loop's delay margin, or the
     balance swings on commands a live stream can give off the cone."""
     p = Plant(name)

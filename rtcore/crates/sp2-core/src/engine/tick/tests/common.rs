@@ -2,7 +2,7 @@
 use std::f64::consts::TAU;
 
 use super::super::*;
-use crate::machine::stewart::kin::LegGeom;
+use crate::machine::stewart::kin::{CrankIK, LegGeom};
 use crate::wire::{BoardState, DriveState};
 
 pub(super) const DT: f64 = 1.0 / 800.0;

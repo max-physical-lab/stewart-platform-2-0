@@ -1,13 +1,5 @@
-//! The daemon's side of the machine seam (`sp2_core::machine`): what of the machine it reads from a file.
+//! The daemon's side of the machine seam (`sp2_core::machine`), from rtcore/machines/<machine>/daemon/ (build.rs), the same names on every
+//! machine: its rig file (`parse_rig`), its backlash model (`check_lash`, `build_lash`) and what it keeps on over AUX (`ImuRange`,
+//! `write_ask`).
 
-#[cfg(machine = "stewart")]
-mod stewart;
-#[cfg(machine = "stewart")]
-pub use stewart::parse_rig;
-#[cfg(all(test, machine = "stewart"))]
-pub(crate) use stewart::symmetric_ik;
-
-#[cfg(machine = "gimbal")]
-mod gimbal;
-#[cfg(machine = "gimbal")]
-pub use gimbal::parse_rig;
+include!(concat!(env!("OUT_DIR"), "/machine.rs"));

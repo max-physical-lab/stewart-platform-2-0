@@ -129,7 +129,7 @@ mod tests {
         #[cfg(machine = "stewart")]
         let engine = ControlEngine::new(symmetric_ik(), None, 800.0, 1);
         #[cfg(machine = "gimbal")]
-        let engine = ControlEngine::new(sp2_core::machine::Kinematics, 800.0, 1);
+        let engine = ControlEngine::new(sp2_core::machine::Kinematics, None, 800.0, 1);
         let mut begun = ClockModel::new(f64::NAN, f64::NAN);
         begin_status_clock(&mut begun, 0.0, 10.0);
         let mut restarted = ClockModel::new(f64::NAN, f64::NAN);

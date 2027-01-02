@@ -96,7 +96,7 @@ def listen(link: AuxLink, t0: float, wait: float) -> list[dict]:
 
 def hear(link: AuxLink, wait: float) -> dict:
     """The ESP's lines for the next `wait` s with nothing sent: {lines: [{t, seq, text}], lost}, as `send` answers. How the IMU
-    stream is read: the daemon keeps it on (rtcore/crates/sp2-daemon/src/imu_range.rs), and its readers send nothing."""
+    stream is read: the daemon keeps it on (rtcore/machines/stewart/daemon/imu_range.rs), and its readers send nothing."""
     if not 0 <= wait <= WAIT_MAX:
         raise ValueError(f"esp: wait {wait!r} s: 0 <= wait <= {WAIT_MAX}")
     lost0 = link.stats_snapshot().get("aux_lost", 0)

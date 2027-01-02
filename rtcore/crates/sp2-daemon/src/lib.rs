@@ -12,8 +12,6 @@ pub mod client_out;
 pub mod diag;
 pub mod event_tx;
 pub mod health_ring;
-#[cfg(machine = "stewart")]
-pub mod imu_range;
 pub mod ipc;
 pub mod link_clock;
 pub mod link_stats;
@@ -40,9 +38,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use rtrb::RingBuffer;
 use sp2_core::engine::{ControlEngine, MAX_TRAJ_SAMPLES};
-use sp2_core::machine::Kinematics;
-#[cfg(machine = "stewart")]
-use sp2_core::machine::stewart::kin::LashIK;
+use sp2_core::machine::{Kinematics, Lash};
 
 use crate::diag::warn;
 use crate::event_tx::EventTx;
@@ -61,8 +57,7 @@ pub struct DaemonOptions {
     pub sock_path: PathBuf,
     pub serial: SerialConfig,
     pub ik: Kinematics,
-    #[cfg(machine = "stewart")]
-    pub lash: Option<LashIK>,
+    pub lash: Option<Lash>,
     pub rate_hz: f64,
     /// The host's shared link clock file: the plant time the status freshness is judged on (`link_clock.rs`). None: the
     /// daemon's own wall clock, which is the real machine's link time (no emulator publishes a progress record).
@@ -150,7 +145,6 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
     let ipc_link = open_link_time(origin, opts.clock.as_deref(), &floor)?;
 
     let (ser_to_rt_tx, ser_to_rt_rx) = RingBuffer::new(256);
-    #[cfg(machine = "stewart")]
     let (imu_tx, imu_rx) = RingBuffer::new(256);
     let (rt_to_ser_tx, rt_to_ser_rx) = RingBuffer::new(256);
     let (ipc_to_ser_tx, ipc_to_ser_rx) = RingBuffer::new(64);
@@ -182,10 +176,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
     let health_ser = Arc::clone(&health);
     let (beat, beat_stream) = reader_history::channel(Arc::clone(&events_refused));
     let (target, target_stream) = reader_history::channel(Arc::clone(&events_refused));
-    #[cfg(machine = "stewart")]
     let engine = ControlEngine::new(opts.ik, opts.lash, opts.rate_hz, MAX_TRAJ_SAMPLES);
-    #[cfg(machine = "gimbal")]
-    let engine = ControlEngine::new(opts.ik, opts.rate_hz, MAX_TRAJ_SAMPLES);
 
     // Started before the IPC thread: a daemon that answers a ping has its link watch running, which the host logs as the session's
     // `stall_watch` (host/rtclient/daemonmachine.py open, host/analysis/linkstall.py).
@@ -213,7 +204,6 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
                     rt_rx: rt_to_ser_rx,
                     ipc_rx: ipc_to_ser_rx,
                     rt_tx: EventTx::new(ser_to_rt_tx, Arc::clone(&events_refused_ser)),
-                    #[cfg(machine = "stewart")]
                     imu_tx: EventTx::new(imu_tx, Arc::clone(&events_refused_ser)),
                     event_tx: EventTx::new(ev_ser_tx, events_refused_ser),
                     health_tx: health_ser,
@@ -240,7 +230,6 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
                 psp_rt,
                 RtChannels {
                     serial_rx: ser_to_rt_rx,
-                    #[cfg(machine = "stewart")]
                     imu_rx,
                     serial_tx: EventTx::new(rt_to_ser_tx, Arc::clone(&events_refused_rt)),
                     cmd_rx,
