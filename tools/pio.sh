@@ -5,5 +5,5 @@
 # Bump: change PIO_VERSION, re-run `npm run fw:build`, and update docs/hardware/controller-g474.md (the version line).
 set -eu
 PIO_VERSION=6.1.19
-sh "$(dirname "$0")/core-check.sh"
+sh "$(dirname "$0")/core-link.sh"
 exec uvx --from "platformio==$PIO_VERSION" pio "$@"

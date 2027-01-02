@@ -134,6 +134,8 @@ if [ -e .venv ] && ! uv sync --check --frozen >/dev/null 2>&1; then  # (no .venv
   exit 2
 fi
 
+sh tools/core-link.sh || exit 2  # the C core the Rust and unit-test stages compile
+
 # tsc and the strict JS gate resolve the pages' "hwc/…" imports through .hwc-web (gitignored), a link to hwc's browser modules (`uv run hwc path web`):
 # made only when a JS check will run, as it is theirs.
 if [ -n "$all" ] || [ -n "$js_changed" ]; then
