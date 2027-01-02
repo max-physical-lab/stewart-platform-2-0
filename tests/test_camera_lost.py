@@ -20,7 +20,7 @@ from host.base.rate import HOST_HZ
 from host.safety.trialmeter import Meter, Trial
 from host.served import realmodes, realsensor, rtrun, realwatch
 from host.served.realsensor import RealSensor
-from host.served.reallive import WATCH_HZ
+from hwc.serve.machine.live import WATCH_HZ
 from host.session.host import Hold as HoldMode
 from host.session.host import Host
 from host.session.modes import LOST, Balance

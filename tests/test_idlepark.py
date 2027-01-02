@@ -65,7 +65,7 @@ class Fake:
             end_motion=self.end_motion,
             hold_locked=self.hold_locked,
             hold_after=lambda end, why, session=None: self.held_still.append(why),
-            end=NS(guarded=lambda fn, name: lambda: fn()),  # (takes nothing: host/base/threadguard.py guarded)
+            end=NS(guarded=lambda fn, name: lambda: fn()),  # (takes nothing: hwc.serve.machine.threadguard)
             snapshot=lambda: (self.s, None),
             under=self.under,
             pin_hold=lambda why: self.idle.pin(why),  # (RealLive's own)

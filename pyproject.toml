@@ -134,7 +134,6 @@ strict = [
     "host/base/rigdata.py",
     "host/base/stallctx.py",
     "host/base/stopthread.py",
-    "host/base/threadguard.py",
     "host/cal/__init__.py",
     "host/cal/camnoise.py",
     "host/cal/visionlimits.py",
@@ -298,7 +297,7 @@ ignore_names = ["typingctx", "mtime", "mtime_ns", "exc", "no_figure", "size", "c
 
 [tool.uv.sources]
 # hwc (hw-console, the shared browser toolset; a public repo, so a hosted runner installs it with no credentials): pinned by git rev. Bump: docs/workflow.md 〈升 hwc 的 pin〉.
-hwc = { git = "https://github.com/max-physical-lab/hw-console", rev = "a06833b66e9ca5f57914e7e70426be67e8cc7fd8" }
+hwc = { git = "https://github.com/max-physical-lab/hw-console", rev = "22d4bf7726347aaa4381ddf163e155b5aa290c32" }
 
 [tool.importlinter]
 include_external_packages = true
