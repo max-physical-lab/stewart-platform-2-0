@@ -1,4 +1,4 @@
-/* Clear (fw_power.c power_clear, fw_steps.c cleared): one table over the legs' states before the command.
+/* Clear (fw_power.c power_clear, cleared): one table over the legs' states before the command.
  * Each row: the tripped legs and the fault's kind before, the answer Clear gives (and its refusal words),
  * what goes on the wire to each leg in order (0x3D only to the tripped ones, nothing to a clearing leg inside
  * its quiet time, then 0x92+F5 for a resync to stopped or F3 0 for a return to off), and after: the STATUS

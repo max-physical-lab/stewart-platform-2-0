@@ -4,7 +4,7 @@
 # Python model does (the parity tests compare bits).
 CC ?= cc
 SP2_BUILD_MACHINE ?= stewart
-FLAGS := -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Imachines/$(SP2_BUILD_MACHINE) -Itest -Iinclude $(CFLAGS)
+FLAGS := -std=c99 -D_DEFAULT_SOURCE -Wall -Wextra -Wpedantic -Werror=implicit-function-declaration -Wno-unused-parameter -ffp-contract=off -O2 -g -fPIC -Icore -I../common -Imachines/$(SP2_BUILD_MACHINE) -Itest -Iinclude $(CFLAGS)
 # (one directory per machine: objects of one are never another's)
 B := build/$(SP2_BUILD_MACHINE)
 BP := build-prof/$(SP2_BUILD_MACHINE)

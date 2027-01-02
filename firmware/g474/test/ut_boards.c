@@ -414,8 +414,8 @@ static void the_wire_carries_a_wrapped_angle_and_health_is_124_bytes(void) {
 }
 
 void ut_boards(void) {
-    CHECK(fabs(FW_SLEW(0) - 26.179938779914941) < 1e-12); /* pan, rad/s: 1500 motor rpm through 6 */
-    CHECK(fabs(FW_SLEW(1) - 39.269908169872416) < 1e-12); /* tilt, through 4 */
+    CHECK(fabs(FW_SLEW(0) - 23.561944901923449) < 1e-12); /* pan, rad/s: 1350 motor rpm through 6 */
+    CHECK(fabs(FW_SLEW(1) - 35.342917352885173) < 1e-12); /* tilt, through 4 */
     power_that_comes_long_after_the_config_is_no_fault(0.0);
     power_that_comes_long_after_the_config_is_no_fault(2.0);
     off_and_on_again_boots_again_once_the_dwell_has_passed();

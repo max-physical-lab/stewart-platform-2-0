@@ -168,7 +168,7 @@ class FakeHub(Client):
 
     def wait(self, state, timeout=20.0):
         if self.state in ("enabling", "clearing", "booting"):
-            self.state = "stopped"  # (a clear ends stopped or off: fw_steps.c cleared)
+            self.state = "stopped"  # (a clear ends stopped or off: fw_power.c cleared)
         return self.state in state
 
     def wait_for(self, pred, timeout=20.0):
