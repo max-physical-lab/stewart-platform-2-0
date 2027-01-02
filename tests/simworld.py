@@ -7,7 +7,7 @@ from __future__ import annotations
 import numpy as np
 
 from host.emu.camwire import CamWire
-from host.session.host import Follow
+from hwc.serve.machine.modes import Follow
 from host.session.siminproc import assemble
 from host.emu.worldwire import WorldWire
 from host.tapes.runlog import Recorder

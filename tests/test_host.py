@@ -10,7 +10,8 @@ from core.profile import min_jerk
 from kin.crank import CrankIK
 from plant.plant import Plant
 import host.session.host as host_module
-from host.session.host import Follow, Hold, Host
+from host.session.host import Host
+from hwc.serve.machine.modes import Follow, Hold
 from host.emu.cmachine import CMachine
 from host.session.runner import Runner
 from tests.stories import POSES

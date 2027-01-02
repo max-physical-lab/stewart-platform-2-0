@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 from host.contract.verbtable import VERBS as verbs
-from host.session.host import Hold
+from hwc.serve.machine.modes import Hold
 from tests.helpers import routine_cmd
 from tests.realws import claimed_ws, emu_server, enable_on, home_on, next_msg, run, until
 from tests.waiting import Budget

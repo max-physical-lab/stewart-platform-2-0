@@ -4,11 +4,12 @@ the last mode left."""
 
 from types import SimpleNamespace
 
-from host.session.host import Hold
+from kin.crank import ZERO
+from hwc.serve.machine.modes import Hold
 from host.served.realframe import mode_of
 from host.served.realmove import Go
 from host.session.modes import Balance
-from host.session.streammode import Stream
+from hwc.serve.machine.modes import Stream
 from host.session.scriptrun import ScriptRun
 
 
@@ -21,8 +22,8 @@ def test_the_frame_says_the_mode_that_runs():
     assert mode_of(_s(stream)) == "stream"  # (a Stream after a Move: its own label, not the Move's)
     assert mode_of(_s(go)) == "move" and mode_of(_s(run)) == "script"
     assert mode_of(_s(SimpleNamespace(label="balance"))) == "balance"
-    assert mode_of(_s(Hold(label="stream"))) == "stream" and mode_of(_s(Hold())) == "idle"
-    assert mode_of(_s(Hold(label="balance"))) == "idle"  # (a trial's label on a Hold: not a run mode, so idle)
+    assert mode_of(_s(Hold(ZERO, label="stream"))) == "stream" and mode_of(_s(Hold(ZERO))) == "idle"
+    assert mode_of(_s(Hold(ZERO, label="balance"))) == "idle"  # (a trial's label on a Hold: not a run mode, so idle)
 
 
 def test_the_frame_carries_the_running_modes_own_state_and_none_for_the_others():

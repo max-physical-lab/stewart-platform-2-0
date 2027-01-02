@@ -29,7 +29,7 @@ from host.safety import certify
 from host.served import reallive, realmodes, realmove, realpark, realscripts
 from host.served.realmodes import Request
 from host.session import streamverb
-from host.session.host import Hold
+from hwc.serve.machine.modes import Hold
 from host.session.modegate import Snapshot
 from host.session.scriptrun import AtHome
 from host.session.policy import CERTIFY_S  # noqa: F401 (the wording's bound)

@@ -21,7 +21,7 @@ and a host that resumes starts from the truth). On every transition into "on" th
 motion runs again (a status gap does not resume it: the G474 holds its last frame ~25 ms after its last target, so the machine stops,
 and a resumed trajectory would start from a pose it no longer has; the operator re-issues the motion).
 Modes (`mode`): Hold(pose), Follow(t -> pose) a scripted trajectory streamed
-as it is, Balance (host/session/modes.py), Stream and Go (host/session/streammode.py, realmove.py). Units: mm, deg, s; crank angles rad.
+as it is, Balance (host/session/modes.py), Stream and Go (hwc.serve.machine.modes, host/served/realmove.py). Units: mm, deg, s; crank angles rad.
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ from host.clock.registry import Clocks
 from hwc.motor.fwcfg import const
 from host.rules.level import ramp, settle, tick_s
 from host.session import heard
-from host.session.basicmodes import Follow as Follow, Hold  # (Follow: re-exported, its importers name it here)
+from hwc.serve.machine.modes import Hold
 from host.session.switch import SourceSwitch, tick as switch_tick
 from hwc.motor.linkvocab import Status
 from host.safety.powerrules import STATES
@@ -101,7 +101,7 @@ class FreezeCell:
 
 
 class Mode(Protocol):
-    """What the host asks its mode each tick (host/session/basicmodes.py Hold and Follow, modes.py Balance, the rest). `frame`: the camera
+    """What the host asks its mode each tick (hwc.serve.machine.modes Hold and Follow, modes.py Balance, the rest). `frame`: the camera
     frames it takes (host/session/modes.py Balance), None for a mode that takes none."""
 
     @property
@@ -135,7 +135,7 @@ class Host:
             rate
         )  # the sent angles' continuity across the host's source switches (host/session/switch.py, #384)
         self.unreachable = False
-        self.mode: Mode = Hold()
+        self.mode: Mode = Hold(ZERO)
         self.enc: Reading | None = None
         self.t = 0.0  # host time of the last tick
         self.ticks: deque[heard.Tick] = deque()  # the setpoints and the ticks they came into force on

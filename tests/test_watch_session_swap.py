@@ -82,7 +82,7 @@ def test_a_guard_trip_is_held_once_through_the_one_hold_with_its_why():
     """#417 review r1: the runner's trip (host/served/rtrun.py _trip) puts the host in Hold itself; the watchdog then holds the session the
     one way (RealLive.hold: the trial, the leader and the recording ended, the pages told), once per trip, with the guard's words."""
     from host.served import realwatch
-    from host.session.host import Hold
+    from hwc.serve.machine.modes import Hold
 
     run = runner_stub(lock=_Passed(), trips=1, tripped="the commanded crank accelerates 31,000 deg/s²")
     s = session_stub(host=SimpleNamespace(power="on", mode=Hold([0.0] * 6), t=1.0, lost=None), runner=run)
@@ -108,7 +108,7 @@ def test_no_full_collection_starts_while_the_session_is_powered_and_a_lost_devic
     """One stops every thread of the hub, also the one that sends a balance its targets. With the device gone no `off` is ever heard, and the
     failed opens that follow are freed by that collection only (#398)."""
     from host.served import realwatch
-    from host.session.host import Hold
+    from hwc.serve.machine.modes import Hold
 
     monkeypatch.setattr(heap, "PROCESS", heap.Heap())  # a process of its own for this test
     heap.enable()

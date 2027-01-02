@@ -17,7 +17,7 @@ from hwc.motor.readhist import ReadHistory
 from host.sense.board import VisionBoard
 from host.sense.lens import Lens
 from host.sense.marker import MARKS
-from host.session.host import Follow
+from hwc.serve.machine.modes import Follow
 from host.session.siminproc import assemble
 from host.tapes.runlog import Recorder
 from core.profile import smoothstep

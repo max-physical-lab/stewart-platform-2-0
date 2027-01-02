@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from host.session import streamverb
-from host.session.streammode import Stream
+from hwc.serve.machine.modes import Stream
 from tests.livestub import live_stub, resting_machine, session_stub
 
 LOST = "no camera pose for 3 s"

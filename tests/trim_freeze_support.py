@@ -18,7 +18,7 @@ def run(host, n, mode) -> list:
 
 def drive_host(rig_json, cal0: float):
     """A host with a calibrated zero error to ramp toward, and its trim at zero (taken, not yet moved)."""
-    from host.session.host import Follow
+    from hwc.serve.machine.modes import Follow
 
     h = Host(rig_json)
     h.cal = np.array([cal0, 0, 0, 0, 0, 0], float)

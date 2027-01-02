@@ -19,8 +19,8 @@ from tests.poses import HOME
 from hwc.motor.conn import RtError, RtRpcRefused
 from host.served.realmove import Go
 from host.served.rtrun import RtRunner
-from host.session.basicmodes import cut
-from host.session.host import Follow, Hold
+from hwc.serve.machine.modes import cut
+from hwc.serve.machine.modes import Follow, Hold
 
 from tests.livestub import host_stub, rt_runner_stub, started
 from tests.machinestub import Answer, DaemonStub

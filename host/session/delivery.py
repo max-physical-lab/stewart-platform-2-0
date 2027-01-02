@@ -58,7 +58,8 @@ from source import kept, provenance
 from space.cores import workers
 
 from host.emu.cmachine import CMachine
-from host.session.host import Follow, Host
+from host.session.host import Host
+from hwc.serve.machine.modes import Follow
 from hwc.motor import usb
 from host.machine.machine import machine_clocks
 from host.session.runner import Runner

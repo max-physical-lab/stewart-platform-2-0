@@ -21,7 +21,7 @@ from typing import Any
 
 from host.base.refused import LOOK_STALE
 from hwc.serve.refused import Reason
-from host.session.basicmodes import at_rest
+from hwc.serve.machine.modes import at_rest
 
 CAMERA, IMU = "camera", "imu"
 E_CRANK_DEG = (

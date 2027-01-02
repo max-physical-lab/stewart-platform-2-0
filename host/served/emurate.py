@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from hwc.serve.machine import emurate
-from host.session.basicmodes import at_rest
+from hwc.serve.machine.modes import at_rest
 
 RESTING = (
     "off",

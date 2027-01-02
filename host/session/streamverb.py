@@ -1,6 +1,6 @@
 """The `stream` verb's one handler: a pose target, followed as it comes.
 
-The stream filter is the simulation's (host/session/streammode.py, host/rules/streambudget.py stream_filter): a pose with no budget, the edge of reach
+The stream filter is the simulation's (hwc.serve.machine.modes Stream, host/rules/streambudget.py stream_filter): a pose with no budget, the edge of reach
 or a gravity limit, is refused before anything moves. The key is `target`. `omega` (optional, rad/s, host/rules/streamband.py) sets the filter's
 bandwidth from this target on; left out, the filter keeps its own.
 """
@@ -11,7 +11,7 @@ from host.cal import zerogate
 from host.base.poseio import as_pose
 from host.rules import streamband
 from host.safety import certify
-from host.session.streammode import Stream
+from hwc.serve.machine.modes import Stream
 
 
 def stream(live, page, msg: dict) -> None:

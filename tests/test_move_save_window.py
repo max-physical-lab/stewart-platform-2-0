@@ -24,7 +24,7 @@ from host.served import jobs, realhold, realpark, realwatch
 from hwc.serve.machine import jobs as hwc_jobs
 from host.served.realmove import Go
 
-from host.session.host import Hold
+from hwc.serve.machine.modes import Hold
 from host.session.scriptrun import ScriptRun
 from tests.machinestub import Answer
 from tests.test_move_jobs import flushed, mover, refused_move, status_of

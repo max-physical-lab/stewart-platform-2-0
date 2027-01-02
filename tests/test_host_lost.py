@@ -5,7 +5,8 @@ from dataclasses import replace
 
 import numpy as np
 
-from host.session.host import Hold, Host
+from host.session.host import Host
+from hwc.serve.machine.modes import Hold
 from hwc.motor.linkvocab import Status
 from hwc.motor.rate import HOST_HZ
 from core.rig import rig_of

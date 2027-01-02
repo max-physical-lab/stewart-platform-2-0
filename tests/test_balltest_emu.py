@@ -16,7 +16,7 @@ from control.balltests import REST_MM, program
 from host import client as hc
 from host.client.trials import run_trial
 from host.served import runbundle
-from host.session.host import Hold
+from hwc.serve.machine.modes import Hold
 from host.tapes import tape
 from hw.ball import BALLS
 

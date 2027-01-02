@@ -19,7 +19,7 @@ from host.served import idlepark, jobs, realhold, realmodes, realmove, realpark,
 from host.served.realsensor import RealSensor
 from host.served.realtwin import twin_of
 from host.session.homeplan import home_plan
-from host.session.host import Hold
+from hwc.serve.machine.modes import Hold
 from tests.certify_support import CTX, TWIN_RIG, balance_live
 from tests.test_real_stop_epoch import plan_stub
 

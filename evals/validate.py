@@ -18,7 +18,8 @@ import math
 import mujoco
 import numpy as np
 
-from host.session.host import Hold, Host
+from host.session.host import Host
+from hwc.serve.machine.modes import Hold
 from host.emu.cmachine import CMachine
 from hwc.motor.rate import HOST_HZ
 from host.session.runner import Runner

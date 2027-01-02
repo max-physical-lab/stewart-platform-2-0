@@ -9,7 +9,7 @@ import pytest
 from host.served import sessionopen
 from host.session import machsel
 from host.served import realmodes
-from host.session.host import Hold
+from hwc.serve.machine.modes import Hold
 from tests.waiting import holds_within
 from tests.realws import on_again
 from tests.emufix import SCALE, powered

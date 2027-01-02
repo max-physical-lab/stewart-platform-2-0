@@ -14,6 +14,7 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
+from kin.crank import ZERO
 from host.served import sessionopen
 from host.base.machines import STEWART, const
 from host.emu import world as emu_world
@@ -24,7 +25,7 @@ from host.machine import motorsupply
 from host.served.realpowerup import Powerup
 from host.served.realsession import Session
 from host.served.realtwin import Twin
-from host.session.basicmodes import Hold
+from hwc.serve.machine.modes import Hold
 from host.session.powerverb import restore_supply
 from host.session import machsel, powerverb
 from tests.emufix import SCALE
@@ -478,7 +479,7 @@ def test_frames_no_powered_drive_acknowledges_are_retransmitted_then_cancelled(m
 
 @pytest.mark.parametrize(
     ("driving", "asked"),
-    [(Hold(label="move"), [MPWR_ON]), (object(), [])],
+    [(Hold(ZERO, label="move"), [MPWR_ON]), (object(), [])],
     ids=["a finished move's hold", "driving"],
 )
 def test_the_supply_is_restored_while_the_host_only_holds_whatever_the_mode_is_called(driving, asked):

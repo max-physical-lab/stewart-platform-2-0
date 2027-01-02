@@ -3,7 +3,8 @@
 import numpy as np
 import pytest
 
-from host.session.host import Hold, Host
+from host.session.host import Host
+from hwc.serve.machine.modes import Hold
 from hwc.motor.linkvocab import Status
 
 

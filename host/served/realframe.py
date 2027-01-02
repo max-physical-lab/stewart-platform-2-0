@@ -27,14 +27,14 @@ from host.rules import robotjson
 from host.session import modegate
 from host.session.ready import unread
 from host.machine.absent import AbsentMachine
-from host.session.basicmodes import at_rest
-from host.session.host import Hold
+from hwc.serve.machine.modes import at_rest
+from hwc.serve.machine.modes import Hold
 from host.session.modectx import level_said, tilt_cap
 from host.session.modes import Balance
 from hw.ball import BALLS, BENCH
 from . import realroutines, realsessionrec, realturn
 from .realmove import Go
-from host.session.streammode import Stream
+from hwc.serve.machine.modes import Stream
 from host.session.scriptrun import ScriptRun
 from ..tapes.jsonsafe import json_safe
 from host.base.buildid import BUILD

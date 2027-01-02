@@ -25,7 +25,7 @@ from host.base.refused import SETPOINT_MOVED
 from hwc.serve.refused import Refused
 from host.safety import certify
 from host.session import streamverb
-from host.session.host import Hold
+from hwc.serve.machine.modes import Hold
 from tests.certify_support import balance_live
 from tests.livestub import host_stub, live_stub, resting_machine, runner_stub, session_stub
 from tests.machinestub import Answer, DaemonStub
