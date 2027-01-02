@@ -234,7 +234,7 @@ strict = [
     "tests/test_machine_view.py",
     "tests/test_rawlog_golden.py",
     "tests/test_real_no_sim_imports.py",
-    "tests/test_selection_lane_declaration.py",
+    "tests/test_test_changed.py",
     "tests/test_spawn_main.py",
     "tests/test_units.py",
     "tests/test_waiting_awake.py",
