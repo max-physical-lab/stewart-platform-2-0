@@ -103,13 +103,16 @@ def test_a_reply_delivered_up_to_an_intermission_early_is_timed_as_on_time():
 def test_a_fresh_drives_settings_page_is_the_manuals_defaults():
     """#1760: FACTORY is the SERVO42D manual's defaults, cited at the dict (host/emu/world.py): 0x8C 01 01
     (04-config-commands.md:103), 0x82 02 CR_vFOC (04:19), 0x96 Kp220/Ki100 (07-pid-tuning.md:19-20) and
-    Kd270/Kv320 (07:26-27), 0x95 enable 1/threshold 200 (04:121-122), 0x4A off (11-multi-motor-sync.md:38);
+    Kd270/Kv320 (07:26-27), 0x9B 04 = 50 % holding (04 "Set Holding Current %"), 0x84 16 subdivisions (the
+    vendored manual states no default; 05-motion-commands.md:10 takes the speed word as rpm at 16/32/64), 0x95 enable 1/threshold 200 (04:121-122), 0x4A off (11-multi-motor-sync.md:38);
     0x83 3000 mA (no manual default, 04:26-27; the flash value machine.h FW_CURRENT_MA_DEFAULT states).
     The boot overwrites these (tests/test_g474c_provision.py pins the provisioned values)."""
     assert FACTORY == {
         (0x8C, None): b"\x01\x01",
         (0x82, None): b"\x02",
         (0x83, None): b"\x0b\xb8",
+        (0x84, None): b"\x10",
+        (0x9B, None): b"\x04",
         (0x96, 0): b"\x00\xdc\x00\x64",
         (0x96, 1): b"\x01\x0e\x01\x40",
         (0x95, None): b"\x01\x00\xc8",

@@ -74,9 +74,11 @@ READS: dict[int, Callable[[DriveLink], bytes]] = {
 # A fresh drive's settings page at the manual's defaults (docs/hardware/servo42d): 0x8C 01 01 ack+completion
 # (04-config-commands.md:103); 0x82 02 CR_vFOC (04:19); 0x96 Kp220/Ki100 (07-pid-tuning.md:19-20) and
 # Kd270/Kv320 (07:26-27); 0x95 enable 1, threshold 200 (04:121-122); 0x4A 00 sync off (11-multi-motor-sync.md:38).
-# 0x83 has no manual default (04:26-27 gives only the range, to 3000 mA): 3000 is the flash value
+# 0x9B 04 = 50 % holding (04 "Set Holding Current %"); 0x84 16 subdivisions (no default in the vendored manual; 05:10 takes
+# the speed word as rpm at 16/32/64). 0x83 has no manual default (04:26-27 gives only the range, to 3000 mA): 3000 is the flash value
 # firmware/g474/machines/stewart/machine.h FW_CURRENT_MA_DEFAULT states. The boot (fw_boot.c CFG) overwrites each of these
-# except where a manual default already is the provisioned value: 0x95, 0x4A, and 0x83 at the default current.
+# except where a manual default already is the provisioned value: 0x95, 0x4A, and 0x83 at the default current; the Stewart writes neither
+# 0x84 nor 0x9B (machine.h FW_SUBDIV 0).
 FACTORY = {  # (code, sub) -> the bytes its read answers after the code, as the factory ships the drives
     (0x8C, None): b"\x01\x01",
     (0x82, None): b"\x02",

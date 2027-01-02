@@ -96,6 +96,7 @@
  * off from power-up until the core says ON (docs/hardware/controller-g474.md, the motor supply). BOARD_MPWR_ON_LEVEL 1 = gate high powers the motors: the
  * polarity of an N-channel MOSFET, the only one a pull-down holds off. The bench confirms it (2026-12-11): the drives answer after this switch's ON and are dark
  * before it, in four power-ups x six drives (same file, the SERVO42D power-up timing). */
+#define BOARD_HAS_SUPPLY_GATE 1 /* the pin below: main() wires hal_mpwr.c, which alone names it */
 #define BOARD_MPWR_PORT GPIOE
 #define BOARD_MPWR_PIN GPIO_PIN_4
 #define BOARD_MPWR_ON_LEVEL 1U /* gate high = motor supply on */
