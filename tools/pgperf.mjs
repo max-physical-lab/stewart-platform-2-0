@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i < 0 ? d : process.argv[i + 1]; };
 const endpoints = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'deploy', 'ops.json'), 'utf8'));
 const sim = endpoints.services.sim;
-const url = process.argv.find((a, i) => i > 1 && /^https?:/.test(a)) ?? `http://${endpoints.hosts[sim.host].ip}:${sim.port}${sim.page}`;
+const url = process.argv.find((a, i) => i > 1 && /^https?:/.test(a)) ?? `http://${endpoints.hosts[sim.host].ip}:${sim.port}${sim.page}?embed=1`;
 const [W, H] = arg('size', '1024x768').split('x').map(Number);
 const DPR = +arg('dpr', 2), SECONDS = +arg('seconds', 6), WARM = +arg('warm', 6), MODE = arg('mode', 'script');
 const CHROME = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';

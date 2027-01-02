@@ -74,7 +74,7 @@ for (const scheme of ['light', 'dark']) {
     const page = await ctx.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
-    await page.goto(`${BASE}${path}`);
+    await page.goto(`${BASE}${path}?embed=1`);
     if (path === '/control.html') {
       await page.waitForFunction(() => document.querySelectorAll('section.win').length > 0 && !document.body.innerText.includes('the host went away'), null, { timeout: 120000 });
       await page.waitForTimeout(1500);
