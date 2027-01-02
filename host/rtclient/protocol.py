@@ -10,8 +10,6 @@ import socket
 import struct
 from typing import Any, NamedTuple
 
-from host.base.machines import STEWART
-from kin.tilt import TiltCone
 
 PROTOCOL = "sp2.rt/19"  # what each version added: rtcore/crates/sp2-daemon/src/protocol.rs PROTOCOL
 MAX_IPC_FRAME = 8 * 1024 * 1024
@@ -38,7 +36,14 @@ def _layout(n: int) -> _Layout:
     )
 
 
-TELEMETRY_BYTES, TAPE_SAMPLE_BYTES = _layout(STEWART.n).telemetry.size, _layout(STEWART.n).tape.size
+def telemetry_bytes(n: int) -> int:
+    return _layout(n).telemetry.size
+
+
+def tape_sample_bytes(n: int) -> int:
+    return _layout(n).tape.size
+
+
 MACHINE_STATES = ("disconnected", "handshaking", "waiting_power", "off", "enabling", "on", "stopped", "fault")
 BOARD_STATES: dict[int, str] = {0: "booting", 1: "off", 2: "enabling", 3: "on", 4: "stopped", 5: "fault", 6: "clearing"}
 DRIVE_STATES = ("on", "off", "tripped", "clearing")
@@ -193,20 +198,7 @@ def pack_json_cmd(cmd: dict[str, Any]) -> bytes:
     return pack_frame(KIND_JSON_CMD, json.dumps(cmd, separators=(",", ":"), allow_nan=False).encode("utf-8"))
 
 
-def resume_params(cone: TiltCone | None) -> dict[str, Any] | None:
-    """`resume_motion`'s parameters: the tilt cone the new motion is certified for (the daemon's ConeSpec), or none."""
-    if cone is None:
-        return None
-    return {
-        "cone": {
-            "home": [*map(float, cone.home[:3])],
-            "pivot": [*map(float, cone.pivot)],
-            "cap_deg": float(cone.cap_deg),
-        }
-    }
-
-
-def pack_fast_target(kind: int, values: tuple[float, ...] | list[float], ttl_s: float, n: int = STEWART.n) -> bytes:
+def pack_fast_target(kind: int, values: tuple[float, ...] | list[float], ttl_s: float, n: int) -> bytes:
     if len(values) != n:
         raise ValueError(f"expected {n} values, got {len(values)}")
     return pack_frame(kind, _layout(n).target.pack(*values, float(ttl_s)))
@@ -217,7 +209,7 @@ def _measured(x: float) -> float | None:
     return None if math.isnan(x) else x
 
 
-def decode_telemetry(payload: bytes, n: int = STEWART.n) -> Telemetry:
+def decode_telemetry(payload: bytes, n: int) -> Telemetry:
     layout = _layout(n).telemetry
     if len(payload) != layout.size:
         raise ValueError(
@@ -289,7 +281,7 @@ def decode_telemetry(payload: bytes, n: int = STEWART.n) -> Telemetry:
     )
 
 
-def decode_tape_batch(payload: bytes, n: int = STEWART.n) -> list[TapeSample]:
+def decode_tape_batch(payload: bytes, n: int) -> list[TapeSample]:
     layout = _layout(n).tape
     if len(payload) % layout.size != 0:
         raise ValueError(

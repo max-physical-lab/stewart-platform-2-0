@@ -9,9 +9,10 @@ from typing import Any, cast
 import numpy as np
 
 from host.base.linkvocab import Status
-from host.rtclient.protocol import FLAG_LINK_UP, TELEMETRY_BYTES, decode_telemetry
+from host.rtclient.protocol import FLAG_LINK_UP, telemetry_bytes, decode_telemetry
 from host.session.host import Reading
 from tests.livestub import host_stub, resting_machine, rt_runner_stub
+from host.base.machines import STEWART
 
 
 def _numpy(r: Reading, st) -> np.ndarray:
@@ -59,7 +60,7 @@ def test_the_runners_first_reading_of_the_daemons_telemetry_has_no_rate():
         host_time=lambda link_s: link_s,
         theta=lambda snap: 0.0,
     )
-    snap = decode_telemetry(bytes(TELEMETRY_BYTES))
+    snap = decode_telemetry(bytes(telemetry_bytes(STEWART.n)), STEWART.n)
     for n in (1, 2):
         t[0] += 0.01
         runner.on_telemetry(replace(snap, ticks=n, flags=snap.flags | FLAG_LINK_UP))

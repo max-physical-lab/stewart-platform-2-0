@@ -25,20 +25,21 @@ from host.rtclient.protocol import (
     MACHINE_STATES,
     MODE_KINDS,
     PROTOCOL,
-    TELEMETRY_BYTES,
+    telemetry_bytes,
     decode_tape_batch,
     decode_telemetry,
 )
 from tests.rtstub import rt_machine
 from tests.test_rtclient_jumps import FrameFed
+from host.base.machines import STEWART
 
 GOLDEN = json.loads((Path(__file__).parent / "fixtures" / "ipc_telemetry.json").read_text())
 
 
 def test_the_host_decodes_the_golden_telemetry_with_the_boards_config_crc():
     payload, f = bytes.fromhex(GOLDEN["hex"]), GOLDEN["fields"]
-    assert len(payload) == TELEMETRY_BYTES == 476
-    t = decode_telemetry(payload)
+    assert len(payload) == telemetry_bytes(STEWART.n) == 476
+    t = decode_telemetry(payload, STEWART.n)
     assert (t.t_s, t.state, t.board_state, t.mode_kind) == (
         f["t_s"],
         MACHINE_STATES[f["state"]],
@@ -87,7 +88,7 @@ def test_the_host_decodes_the_golden_telemetry_with_the_boards_config_crc():
 
 
 def test_the_host_decodes_the_gyro_alarms_residual_and_state():
-    t, f = decode_telemetry(bytes.fromhex(GOLDEN["hex"])), GOLDEN["fields"]
+    t, f = decode_telemetry(bytes.fromhex(GOLDEN["hex"]), STEWART.n), GOLDEN["fields"]
     assert (
         (t.gyro_resid_deg, t.gyro_state)
         == (f["gyro_resid_deg"], GYRO_STATES[f["gyro_state"]])
@@ -98,18 +99,18 @@ def test_the_host_decodes_the_gyro_alarms_residual_and_state():
 def test_the_host_decodes_the_age_of_the_command_the_plate_follows_and_that_its_stream_expired():
     """#1876: the flag's bit was sent and nothing on the host read it. No stream followed is no age (None), never an age of 0."""
     payload, f = bytes.fromhex(GOLDEN["hex"]), GOLDEN["fields"]
-    t = decode_telemetry(payload)
+    t = decode_telemetry(payload, STEWART.n)
     assert (t.aim_age_ms, t.stream_expired) == (f["aim_age_ms"], True) == (62.5, True)
-    none = decode_telemetry(payload[:-20] + struct.pack("<d", float("nan")) + payload[-12:])
+    none = decode_telemetry(payload[:-20] + struct.pack("<d", float("nan")) + payload[-12:], STEWART.n)
     assert none.aim_age_ms is None and not replace(none, flags=f["flags"] & ~8).stream_expired
 
 
 def test_the_host_decodes_the_boards_firmware_id():
-    assert decode_telemetry(bytes.fromhex(GOLDEN["hex"])).fw == GOLDEN["fields"]["fw"] == 0x9902286B
+    assert decode_telemetry(bytes.fromhex(GOLDEN["hex"]), STEWART.n).fw == GOLDEN["fields"]["fw"] == 0x9902286B
 
 
 def test_the_host_decodes_the_trim_drops():
-    t, f = decode_telemetry(bytes.fromhex(GOLDEN["hex"])), GOLDEN["fields"]
+    t, f = decode_telemetry(bytes.fromhex(GOLDEN["hex"]), STEWART.n), GOLDEN["fields"]
     assert t.trim_drops == f["trim_drops"] == 2
 
 
@@ -119,15 +120,15 @@ def test_a_telemetry_payload_of_the_old_layout_is_refused_and_never_read_as_the_
     of the new."""
     payload = bytes.fromhex(GOLDEN["hex"])
     with pytest.raises(ValueError, match=rf"length 468 != 476 \({re.escape(PROTOCOL)}\)"):
-        decode_telemetry(payload[:-8])
+        decode_telemetry(payload[:-8], STEWART.n)
     with pytest.raises(ValueError, match=r"length 464 != 476"):
-        decode_telemetry(payload[:-12])
+        decode_telemetry(payload[:-12], STEWART.n)
     with pytest.raises(ValueError, match=r"length 448 != 476"):
-        decode_telemetry(payload[:-28])
+        decode_telemetry(payload[:-28], STEWART.n)
     with pytest.raises(ValueError, match=r"length 312 != 476"):
-        decode_telemetry(payload[:-164])
+        decode_telemetry(payload[:-164], STEWART.n)
     with pytest.raises(ValueError, match=r"length 484 != 476"):
-        decode_telemetry(payload + bytes(8))
+        decode_telemetry(payload + bytes(8), STEWART.n)
 
 
 def test_a_tape_sample_decodes_the_fields_of_its_tail() -> None:
@@ -136,7 +137,7 @@ def test_a_tape_sample_decodes_the_fields_of_its_tail() -> None:
     t_read = (1.0, 1.5, 1.25, 1.75, 1.125, 1.875)
     pose = (1.125, 2.25, 3.5, 4.75, 5.0, 6.0)
     row = struct.pack("<d6f6fHBB13df", 9.0, *(0.0,) * 12, 7, 3, 0x3F, *t_read, 2.25, *pose, 62.5)
-    (s, none) = decode_tape_batch(row + row[:-4] + struct.pack("<f", float("nan")))
+    (s, none) = decode_tape_batch(row + row[:-4] + struct.pack("<f", float("nan")), STEWART.n)
     assert (s.t_s, s.status_seq, s.board_state, s.qok, s.t_read, s.link_s) == (9.0, 7, 3, 0x3F, t_read, 2.25)
     assert s.pose == pose
     assert s.aim_age_ms == 62.5 and math.isnan(none.aim_age_ms)
@@ -171,7 +172,7 @@ def test_the_stats_of_a_machine_with_no_telemetry_are_none_and_never_zero():
 
 def test_the_stats_of_a_machine_with_telemetry_are_the_telemetry_counts():
     f = GOLDEN["fields"]
-    s = FrameFed(decode_telemetry(bytes.fromhex(GOLDEN["hex"]))).stats
+    s = FrameFed(decode_telemetry(bytes.fromhex(GOLDEN["hex"]), STEWART.n)).stats
     assert (s["ticks"], s["overruns"], s["trips"], s["spacing_violations"]) == (
         f["ticks"],
         f["overruns"],
@@ -187,8 +188,8 @@ def test_the_stats_of_a_machine_with_telemetry_are_the_telemetry_counts():
 
 def test_target_gap_is_none_until_the_daemon_measures_its_tick_lateness():
     """jobdesk reads target_gap_ms as the host-load signal: a missing measurement is None (not measured), never 0.0 (not late)."""
-    m = FrameFed(decode_telemetry(bytes.fromhex(GOLDEN["hex"])))
+    m = FrameFed(decode_telemetry(bytes.fromhex(GOLDEN["hex"]), STEWART.n))
     m.reader.frame = None
     assert m.link.target_gap_ms() is None
-    m.reader.frame = decode_telemetry(bytes.fromhex(GOLDEN["hex"]))
+    m.reader.frame = decode_telemetry(bytes.fromhex(GOLDEN["hex"]), STEWART.n)
     assert m.link.target_gap_ms() == GOLDEN["fields"]["jitter"][2]

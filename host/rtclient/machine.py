@@ -22,6 +22,7 @@ from host.link import stopnote, wire
 from host.link.calmodel import Calib
 from host.base.clock import HOLD_MAX, Clock
 from host.base.fwcfg import const
+from host.base.machines import STEWART
 from host.base.eventlog import EventLog
 from host.base.linkvocab import LinkError, MpwrState, Status, Unanswered, board_refusal
 from host.machine import espaux, espota
@@ -34,7 +35,7 @@ from .conn import RtClient, RtDaemonProcess, RtError, RtRpcRefused
 from .env import Binary
 from .eventrows import EventRows, measured
 from .health import HealthFeed
-from .protocol import ENGINE_COUNTS, LINK_COUNTS, PROTOCOL, TapeSample, Telemetry, resume_params
+from .protocol import ENGINE_COUNTS, LINK_COUNTS, PROTOCOL, TapeSample, Telemetry
 from .rises import Rises
 from .turnsproof import TurnsProof
 
@@ -92,6 +93,19 @@ def _calib_to_daemon_config(
     if adoptable:
         cfg["adoptable"] = [int(x) for x in sorted(adoptable)]
     return cfg
+
+
+def resume_params(cone: TiltCone | None) -> dict[str, Any] | None:
+    """`resume_motion`'s parameters: the tilt cone the new motion is certified for (the daemon's ConeSpec), or none."""
+    if cone is None:
+        return None
+    return {
+        "cone": {
+            "home": [*map(float, cone.home[:3])],
+            "pivot": [*map(float, cone.pivot)],
+            "cap_deg": float(cone.cap_deg),
+        }
+    }
 
 
 class Abandon(NamedTuple):
@@ -217,7 +231,9 @@ class RtMachine:
                 raw_base=self.log.raw_base,
                 raised=threadqos.raised(),
             )
-            self._client = RtClient(self._proc.sock_path, self.handle_telemetry, self._handle_tape, self.handle_event)
+            self._client = RtClient(
+                self._proc.sock_path, STEWART.n, self.handle_telemetry, self._handle_tape, self.handle_event
+            )
             if (pong := self._client.rpc("ping", timeout_s=2.0)) != f"pong {PROTOCOL}":
                 theirs = pong.removeprefix("pong").strip() or "sp2.rt/1"  # (a v1 daemon answered a bare "pong")
                 raise LinkError(

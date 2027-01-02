@@ -31,8 +31,8 @@ from host.rtclient.protocol import (
     KIND_BIN_TELEMETRY,
     KIND_JSON_EVENT,
     PROTOCOL,
-    TAPE_SAMPLE_BYTES,
-    TELEMETRY_BYTES,
+    tape_sample_bytes,
+    telemetry_bytes,
     Telemetry,
     pack_frame,
     read_frame,
@@ -40,6 +40,7 @@ from host.rtclient.protocol import (
 from host.served import realturn
 from host.session import hostframe
 from tests.rtstub import rt_machine
+from host.base.machines import STEWART
 
 # the health event sp2-daemon sends with every tail set: the same file its Rust test reads (rtcore/crates/sp2-daemon/src/protocol.rs)
 GOLDEN = Path(__file__).parent / "fixtures" / "ipc_health_event.json"
@@ -514,7 +515,8 @@ def test_a_daemon_that_speaks_another_protocol_is_refused_at_open_naming_both_ve
 
 
 @pytest.mark.parametrize(
-    "kind, size", [(KIND_BIN_TELEMETRY, TELEMETRY_BYTES - 16), (KIND_BIN_TAPE, 32 * (TAPE_SAMPLE_BYTES - 4))]
+    "kind, size",
+    [(KIND_BIN_TELEMETRY, telemetry_bytes(STEWART.n) - 16), (KIND_BIN_TAPE, 32 * (tape_sample_bytes(STEWART.n) - 4))],
 )
 def test_a_frame_of_the_last_versions_size_ahead_of_the_pong_refuses_the_daemon_and_is_never_read(
     monkeypatch: pytest.MonkeyPatch, kind: int, size: int
