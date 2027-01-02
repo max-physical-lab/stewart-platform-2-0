@@ -1427,7 +1427,7 @@ def test_the_act_time_gate_reads_the_health_the_release_left_and_sends_only_what
 
 
 def test_a_lost_links_fault_says_link_lost_and_what_the_g474_last_said() -> None:
-    """#1532: the daemon's lost link reads as the Python runner's (host/rtclient/machine.py status): `link lost: <why> (the G474 last said
+    """#1532: the daemon's lost link reads as the Python runner's (host/rtclient/daemonmachine.py status): `link lost: <why> (the G474 last said
     <state>)`, the daemon's reason and the state of the board's last STATUS while the link was up; before any, the reason alone."""
     from host.rtclient.protocol import decode_telemetry
 

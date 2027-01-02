@@ -188,7 +188,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
     let engine = ControlEngine::new(opts.ik, opts.rate_hz, MAX_TRAJ_SAMPLES);
 
     // Started before the IPC thread: a daemon that answers a ping has its link watch running, which the host logs as the session's
-    // `stall_watch` (host/rtclient/machine.py open, host/analysis/linkstall.py).
+    // `stall_watch` (host/rtclient/daemonmachine.py open, host/analysis/linkstall.py).
     let watch_handle = link_watch::spawn(
         opts.hub,
         origin,

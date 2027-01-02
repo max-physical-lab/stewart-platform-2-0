@@ -205,7 +205,7 @@ class CMachine:
 
     @property
     def jumps(self) -> int:
-        """The relabel count (host/rtclient/machine.py `jumps`): none here, the simulated G474's q is the plant's crank, continuous, and it relabels nothing."""
+        """The relabel count (host/rtclient/daemonmachine.py `jumps`): none here, the simulated G474's q is the plant's crank, continuous, and it relabels nothing."""
         return 0
 
     def calibrate_host(self, host) -> None:

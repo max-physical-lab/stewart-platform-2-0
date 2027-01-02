@@ -18,7 +18,8 @@ from host.base.fwcfg import const
 from host.base.linkvocab import LinkError
 from host.base.rate import HOST_HZ
 from hwc.serve.machine.threadguard import guarded
-from host.rtclient.machine import RtMachine, silence_s
+from host.rtclient.daemonmachine import silence_s
+from host.rtclient.machine import RtMachine
 from host.rtclient.protocol import TapeSample, Telemetry
 from host.rtclient.rises import Rises
 from host.session import heard
@@ -143,7 +144,7 @@ class RtRunner:
             self.machine.power("stop")
         except Exception as err:  # noqa: BLE001 — a death handler must always finish: any failure of its stop is the stop_failed row
             # A stop that cannot reach the daemon (most often it is the daemon that died) is not swallowed: it is the stop row of the
-            # stop-row design (b9553354a, host/rtclient/machine.py `_close_stop`) with this cause, and `failed` says so, so nothing reads
+            # stop-row design (b9553354a, host/rtclient/daemonmachine.py `_close_stop`) with this cause, and `failed` says so, so nothing reads
             # "its drives were told stop" (reallive.py) when they were not. What holds the drives then: the board's host-quiet hold.
             # RtMachine.power's own failures are ValueError (a refusal) and LinkError (no daemon, a send or reply that failed); anything
             # else is a bug on that path, and it still ends here, with its type, rather than escaping with `failed` left "under way".

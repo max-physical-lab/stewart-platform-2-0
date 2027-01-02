@@ -459,8 +459,10 @@ def test_health_of_the_layout_before_the_reset_cause_still_reads_with_no_cause_a
         full + bytes(29),
     ):
         with pytest.raises(wire.WireError):
-            wire._decode(wire.T_HEALTH, bad)
+            wire._decode(wire.T_HEALTH, bad, STEWART)
     with pytest.raises(wire.WireError, match="out of range"):
         wire._decode(
-            wire.T_HEALTH, struct.pack("<H5I30I4BBI", 9, 1, 2, 3, 4, 5, *range(30), 1, 2, 3, 4, len(wire.RESETS), 0)
+            wire.T_HEALTH,
+            struct.pack("<H5I30I4BBI", 9, 1, 2, 3, 4, 5, *range(30), 1, 2, 3, 4, len(wire.RESETS), 0),
+            STEWART,
         )

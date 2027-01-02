@@ -12,7 +12,7 @@ from typing import Any, cast
 
 import pytest
 
-import host.rtclient.machine as machine_mod
+import host.rtclient.daemonmachine as daemon_mod
 from host.base.clock import Clock
 from host.base.linkvocab import LinkError
 from host.link.calmodel import IDENTITY
@@ -82,8 +82,8 @@ def _machine() -> RtMachine:
 
 
 def test_open_refuses_without_telemetry_after_the_three_second_wait(monkeypatch):
-    monkeypatch.setattr(machine_mod, "RtDaemonProcess", _FakeProc)
-    monkeypatch.setattr(machine_mod, "RtClient", _FakeClient)
+    monkeypatch.setattr(daemon_mod, "RtDaemonProcess", _FakeProc)
+    monkeypatch.setattr(daemon_mod, "RtClient", _FakeClient)
     m = _machine()
     with pytest.raises(
         LinkError, match="no telemetry"

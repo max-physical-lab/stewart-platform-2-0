@@ -1,5 +1,5 @@
 //! IPC framing over local Unix domain sockets (`AF_UNIX`). The version is `PROTOCOL`: the daemon answers a ping with
-//! `pong <PROTOCOL>`, and the host refuses a daemon that speaks another (host/rtclient/machine.py open).
+//! `pong <PROTOCOL>`, and the host refuses a daemon that speaks another (host/rtclient/daemonmachine.py open).
 //!
 //! Frame format: `[u32 len_le][u8 kind][payload (len - 1 bytes)]`.
 //! - `0x01`: JSON control command (`IpcCommand`)

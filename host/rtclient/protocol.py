@@ -112,7 +112,7 @@ class Telemetry(NamedTuple):
         float  # the tick's link time, the clock theta_s is fit on (NaN: the daemon's clock file was unreadable; #1327)
     )
     # each leg's whole-turn relabels the daemon's turn judge found since it started, in every board state (#1507): in the frame of q_read,
-    # so a relabelled read never reaches the host before its count (host/rtclient/machine.py `jumps`)
+    # so a relabelled read never reaches the host before its count (host/rtclient/daemonmachine.py `jumps`)
     relabels: tuple[int, ...]
     fw: int  # the firmware id the G474's latest STATUS reports (0 with no STATUS, the link down): what a recording pins (#1860)
     back: tuple[int, ...] | None = None
