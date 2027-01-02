@@ -9,6 +9,7 @@ import pytest
 
 from host.base.linkvocab import Status
 from host.safety import powerrules as R
+from host.safety import powersteps as S
 from host.safety import powerview
 from host.session.host import Reading
 from host.session.ready import missing
@@ -49,7 +50,7 @@ def test_a_lost_link_offers_nothing():
     machine = resting_machine(status=lambda: st, motor_supply=lambda: "off", lost="link lost: silent 250 ms")
     v = powerview.view(cast(Any, SimpleNamespace(enc=None, lost=None)), machine, recal=())
     ctx = R.Ctx("real")
-    assert R.next_steps(v, ctx) == []
+    assert S.next_steps(v, ctx) == []
     for action in ("enable", "clear"):
         r = R.verdict(action, v, ctx)
         assert r.code == "link_down" and "link is down (link lost: silent 250 ms)" in r.message, action
@@ -97,7 +98,7 @@ def test_a_leg_read_once_is_not_known_to_be_at_rest_so_enable_and_release_wait_f
 
     v = seen(Reading.first(first.t, first.q))
     assert [R.verdict(a, v, ctx).code for a in ("enable", "release")] == ["moving"] * 2 and R.verdict("stop", v, ctx).ok
-    assert R.next_steps(v, ctx) == ["power enable (once at rest)"]
+    assert S.next_steps(v, ctx) == ["power enable (once at rest)"]
     one_new = Reading(first.t, first.q, np.array([0.0, 0.0, np.nan, 0.0, 0.0, 0.0]))
     assert R.verdict("enable", seen(one_new), ctx).code == "moving"
     assert R.verdict("enable", seen(one_new.update(Status(first.t + 0.01, first.q))), ctx).ok
@@ -120,7 +121,7 @@ def test_a_leg_that_falls_silent_while_it_turns_does_not_read_as_moving_for_ever
     enc = enc.update(silent)
     v = after(silent)
     assert R.verdict("release", v, ctx).ok and R.verdict("enable", v, ctx).code == "qok_bad"
-    assert R.next_steps(v, ctx) == ["power release"]
+    assert S.next_steps(v, ctx) == ["power release"]
     assert missing(silent, enc, None) == ["legs [2] (no valid encoder read: is the motor power on?)"]
     enc = enc.update(Status(t + 0.06, q))  # it answers again: one read is no speed
     assert R.verdict("release", after(Status(t + 0.06, q, state="stopped", drives=("on",) * 6)), ctx).code == "moving"

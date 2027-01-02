@@ -27,7 +27,7 @@ from host.cal import calib
 from host.machine.absent import AbsentMachine
 from host.machine.silence import HEALTH_STALE_S, HostSilence
 from host.contract.verbtable import VERBS as verbs
-from host.safety import powerrules, powerview
+from host.safety import powerrules, powersteps, powerview
 from hwc.serve.control.lease import LEASE_RENEW_S
 from hw.servo import RPM_MAX
 from host.base.aim import Aim
@@ -221,12 +221,12 @@ def recal_legs(calib, keeper) -> tuple[int, ...] | None:
 
 
 def next_steps(host, machine, kind: str, failed=None, lock=None, recal=None, waiting=None, back=None) -> list[str]:
-    """frame.host.power.next now: the power verbs that take, in the order back to `on` (host/safety/powerrules.py next_steps), for an agent: the one
+    """frame.host.power.next now: the power verbs that take, in the order back to `on` (host/safety/powersteps.py next_steps), for an agent: the one
     builder of the frame's and of Session.report's (`lock`: the caller does not hold the tick's, the view takes it for its reads). No device:
     none, every verb is refused until the hub has opened it, which it does by itself (host/served/relink.py)."""
     if isinstance(machine, AbsentMachine):
         return []
-    return powerrules.next_steps(
+    return powersteps.next_steps(
         powerview.view(host, machine, failed=failed, lock=lock, recal=recal), powerrules.Ctx(kind), waiting, back
     )
 

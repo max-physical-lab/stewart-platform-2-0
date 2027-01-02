@@ -1,4 +1,4 @@
-"""#626: Session.report() names the power verbs that take now (`next`), from the same rules the pages draw (host/safety/powerrules.py next_steps)."""
+"""#626: Session.report() names the power verbs that take now (`next`), from the same rules the pages draw (host/safety/powersteps.py next_steps)."""
 
 from tests.emufix import crude_session, wait_booted
 from tests.livestub import LeaseStub

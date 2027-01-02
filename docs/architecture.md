@@ -212,7 +212,7 @@ agent 頁（`web/agent.html`）**畫面純觀看，沒有任何 UI 互動**，�
 
 狀態只有一個來源：主機的 `host/safety/boardstate.py`（`STATES`、`classify`），每幀送在 `frame.board`。CLI 與頁面都不自己判斷，只是說法不同：
 
-- **CLI（給代理）**：`status` 的 `state` 就是主機的狀態名；機器不能用時另有 `means`（意思）與 `state_why`（連線或馬達沒回應的原因）；`next` 是現在該下的命令，清單只在一處決定（`host/safety/powerrules.py` `next_steps`）。
+- **CLI（給代理）**：`status` 的 `state` 就是主機的狀態名；機器不能用時另有 `means`（意思）與 `state_why`（連線或馬達沒回應的原因）；`next` 是現在該下的命令，清單只在一處決定（`host/safety/powersteps.py` `next_steps`）。
 - **頁面（給人）**：`web/control/gate/boardstate.js` 每個狀態一列：Machine 視窗的一個字、一行警示、一個按鈕。「馬達的字」＝這個狀態不說馬達在做什麼，字照馬達的實際狀態（off、stopped, motors on…），警示另列一行。
 - **機器開著時**，主機的狀態維持 `on`／`running`；拒絕動作的理由在 `host.power.held`（CLI 的 `held`），代號就是下表的狀態名，頁面用同一列的警示與按鈕，字是 holding。模式在跑時的字更細（moving、going home、balancing…，`web/control/status.js`）。
 

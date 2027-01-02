@@ -297,7 +297,7 @@ def digest(frame: dict, hello: dict | None = None, me: int | None = None, mine: 
     out["fault"] = p["fault"]
     out["next"] = list(
         p.get("next", [])
-    )  # the power verbs that take now, in the order back to `on` (host/safety/powerrules.py next_steps)
+    )  # the power verbs that take now, in the order back to `on` (host/safety/powersteps.py next_steps)
     if p.get("waiting"):
         out["waiting"] = p[
             "waiting"
