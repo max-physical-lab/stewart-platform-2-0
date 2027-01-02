@@ -26,7 +26,6 @@ from host.emu import emureset, emutime, emuworld
 from host.session import powerverb, settle, streamverb
 from hwc.serve.machine import idlepark as shared_idlepark
 from host.contract.verbtable import VERBS as verbs
-from hwc.motor import stopnote
 from hwc.serve.machine import emuadmit, jobs
 from host.machine import espaux, fan as fanmod, light as lightmod
 from host.machine.absent import AbsentMachine
@@ -60,10 +59,6 @@ def admit(live, msg, page) -> bool | str:
 def _admit(live, msg, page) -> bool | str:
     _, spec = live.snapshot()
     verdict = admission.admit_common(live, msg, page, spec.kind, device=_device)
-    if (
-        isinstance(msg, dict) and msg.get("type") == "power" and msg.get("action") == "stop"
-    ):  # (a malformed command is admit_common's refusal above) who presses it, for the record of what stopped the machine (#777)
-        msg[stopnote.BY] = stopnote.client(leases.role(live, page), msg.get("who") or leases.who(live, page))
     if verdict is None and (why := live.recal.refusal(msg, live.policy, is_stop(msg))) is not None:
         live._out(refused(msg, why, page))
         return False

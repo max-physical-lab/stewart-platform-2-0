@@ -1,5 +1,5 @@
 """The served machine's Stops (host/served/reallive.py owns one, `RealLive.stops`): hwc.serve.control.stops with what a Stop is on this machine:
-the record of who pressed it (hwc/motor/stopnote.py) and the trim freeze a Stop establishes (the daemon's, told to it by the Stop's run before
+the trim freeze a Stop establishes (the daemon's, told to it by the Stop's run before
 the run returns and read back from its telemetry by the runner, #1678). A caller that holds the engine's or the runner's lock takes the
 admission lock inside it, never the reverse (R->S, CAL->S)."""
 
@@ -9,7 +9,6 @@ from typing import Any, Callable, Protocol
 
 from hwc.serve.control import stops
 
-from hwc.motor import stopnote
 from host.session.host import FreezeCell
 
 
@@ -50,13 +49,7 @@ class StopAdmission(stops.StopAdmission):
         cancel: Callable[[], None] | None = None,
         complete: Callable[[Any, dict], None] | None = None,
     ):
-        def authored(msg: dict) -> str | None:
-            with stopnote.author(
-                msg.get(stopnote.BY)
-            ):  # (the record of what stopped the machine names who pressed it, #777)
-                return run(msg)
-
-        super().__init__(authored, answer, start, cancel=cancel, complete=complete, settle=self._freeze_trim)
+        super().__init__(run, answer, start, cancel=cancel, complete=complete, settle=self._freeze_trim)
         self.freeze = (
             FreezeCell()
         )  # the trim's freeze: one cell for the served machine, bound into each session it opens (bind)
@@ -66,10 +59,8 @@ class StopAdmission(stops.StopAdmission):
     def bind(self, session) -> None:
         """A session this served machine opens (its start, a demote, an adopt) shares the machine's freeze cell: the freeze outlives the session
         (round 12 #145). No session (RealLive starts with none while none is up), or one without a host (host None), has none to bind."""
+        super().bind(session)
         host = None if session is None else session.host
-        runner = None if session is None else session.runner
-        if runner is not None:
-            runner.stop_pending = self.pending  # read without taking the admission lock while the runner lock is held
         if host is not None:
             self.freeze.value = (
                 self.freeze.value or host.trim_frozen

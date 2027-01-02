@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import time
 from collections import deque
-from typing import cast
 
 import numpy as np
 
@@ -21,7 +20,7 @@ from hwc.client.api import Client as HubClient
 from hwc.serve.refused import Refused
 
 from .digest import RestHold, busy, way_out
-from .reasons import move_why, saved_as, short_why, stale_reads, written
+from .reasons import move_why, short_why, stale_reads, written
 
 __all__ = ["EXPECT", "SETTLE", "START", "Client", "Refused"]
 
@@ -30,7 +29,6 @@ START = (
     2 * policy.CERTIFY_S + 15.0
 )  # s a script's start may go without a word from the server (its certifications' progress stirs the wait: the server refuses a start whose worker is silent CERTIFY_S)
 PARK_OFF_S = 10.0  # s for the board to say `off` after a park's release was sent
-JOB_POLL_S = 0.1  # s between asks of a running job's record (the watchdog writes its end within one 50 ms pass)
 # the check stroke of the board (firmware/g474/core/fw_prove.c), made again for each leg it enables again, about 0.2 s of F3 0, F3 1 and zero with each
 POWER_WAIT = (1 + const("PROVE_TRIES")) * (const("PROVE_T") + 0.2) + POWER_S
 
@@ -73,7 +71,6 @@ class Client(HubClient):
         self.previews: list[
             dict
         ] = []  # the server's `preview` messages: a throw's or drop's predicted flight (`sim preview`'s answer)
-        self.planned: list[dict] = []  # the server's `planned` messages: a move's plan (move's answer)
         self.rest_moving = (
             False  # a frame of the last `wait ball_at_rest` saw the ball moving (False: it was at rest already)
         )
@@ -92,14 +89,14 @@ class Client(HubClient):
             self.ticks.append((m["t"], tick["overruns"]))
 
     def _heard(self, kind: str | None, m: dict) -> bool:
-        if kind in ("trial", "planned", "preview"):  # (kept in order: a timed trial's verdict, a plan)
-            {"trial": self.trials, "planned": self.planned, "preview": self.previews}[kind].append(m)
+        if kind in ("trial", "preview"):  # (kept in order: a timed trial's verdict, a throw's flight)
+            {"trial": self.trials, "preview": self.previews}[kind].append(m)
         elif kind == "recorded" or (kind == "error" and "record" in m):  # (a recording written, or why one was not)
             self.recorded.append({"name": m.get("record"), **m})
         elif kind == "readiness":
             self.ready_doc = m
         else:
-            return False
+            return super()._heard(kind, m)
         return True
 
     def _stir(self, kind: str | None, m: dict) -> None:
@@ -111,12 +108,6 @@ class Client(HubClient):
         self._certifying = c
 
     # ---- what the machine says ----
-    @property
-    def job(self) -> str | None:
-        """The id of the Move the hub planned last for this client (`job <id>` looks it up, after a restart of the hub too); None: none planned,
-        or a dry one."""
-        return self.planned[-1].get("job") if self.planned else None
-
     def busy(self, frame: dict) -> bool:
         return busy(frame["host"])
 
@@ -136,9 +127,6 @@ class Client(HubClient):
         return super().wait(state, timeout)
 
     # ---- what it is told ----
-    def needs_lease(self, msg: dict) -> bool:
-        return msg.get("type") != "job"  # (a read of the journal: it takes no lease and moves nothing)
-
     def _reply(self, answer: dict) -> object:
         # (a verb that fails as an answer, not a refusal: routines compile)
         if answer.get("type") == "routines" and answer.get("ok") is False:
@@ -152,19 +140,15 @@ class Client(HubClient):
     def move(self, target, speed: float | None = None, dry: bool = False, timeout: float = START) -> dict:
         """Go: a certified move to `target` (6 numbers, mm and deg from pose 0) at `speed` (None: the server's own default); `dry`: planned and told only. The plan
         ({T, Tmin, binding, dry})."""
-        with self._cv:
-            mark = len(self.planned)
-        self.command(
+        return self.plan(
             {
                 "type": "move",
                 "target": [float(x) for x in target],
                 **({} if speed is None else {"speed": speed}),
                 **({"dry": True} if dry else {}),
             },
-            lambda: len(self.planned) > mark,
             timeout,
         )
-        return self.planned[mark]
 
     def preview(self, msg: dict, timeout: float = START) -> dict:
         """`sim preview`: the predicted flight the emulated world answers with (a throw's keys, or a drop's), as the server describes it."""
@@ -201,17 +185,6 @@ class Client(HubClient):
         if why := move_why(record, mm, deg):
             out["why"] = why
         return out
-
-    def _job_end(self, job: str, limit: float) -> dict:
-        """The job's record once it is not `running`; TimeoutError after `limit` s."""
-        end = time.monotonic() + limit
-        while True:
-            record = cast("dict", self.ask({"type": "job", "job": job}))
-            if record["status"] != "running":
-                return record
-            if time.monotonic() >= end:
-                raise TimeoutError(f"the move did not end within {limit:g} s: job {job}'s record still says running")
-            time.sleep(JOB_POLL_S)
 
     def _measured(self, pose, target, t_cmd: float, planned_s: float | None) -> tuple[dict, float, float, list]:
         """({pose, score, warning?} of a motion that stands at `pose`, its distance from `target` (mm, deg), the frames' ticks)."""
@@ -254,12 +227,9 @@ class Client(HubClient):
         """A certified move to the park pose (host/base/rigdata.py PARK_POSE), then the drives released; returns the plan
         ({T, Tmin, binding, dry}) once they are off. The wait is a move's (`finish_move`): a fault mid-park ends the job, so it is
         answered at once: `Refused` saying why the record does not say `done` and the pose it stopped at. `dry`: planned only."""
-        with self._cv:
-            mark = len(self.planned)
         t_cmd = self.frame()["t"]  # (host time of the command: the score's start, as `move`'s)
         msg = {"type": "park", **({} if speed is None else {"speed": speed}), **({"dry": True} if dry else {})}
-        self.command(msg, lambda: len(self.planned) > mark, timeout)
-        plan = self.planned[mark]
+        plan = self.plan(msg, timeout)
         if dry:
             return plan
         out = self.finish_move(plan, PARK_POSE, START, t_cmd)
@@ -287,21 +257,6 @@ class Client(HubClient):
     def script(self, name: str, timeout: float = START, **params) -> None:
         """Start a saved routine, recorded under a stamped name."""
         self.command({"type": "script", "name": name, **params}, self._script_up, timeout, stir=True)
-
-    def save_routine(self, prefix: str, gen: str, params: dict, timeout: float = 130.0) -> str:
-        """Compile generator `gen` with `params` on the hub (the routines verb) and save it as `<prefix>-<its id's first 10>` (a routine is its id: the same
-        one already saved, under this name or another, is that name). -> the saved routine's name, for `script("routine", routine=…)` and `record`."""
-        got = self.ask({"type": "routines", "action": "compile", "gen": gen, "params": params}, timeout)
-        assert isinstance(got, dict)
-        name = f"{prefix}-{got['id'][:10]}"
-        try:
-            self.ask({"type": "routines", "action": "save", "name": name, "compiled": got["id"]}, timeout)
-        except Refused as e:
-            if (twin := saved_as(str(e))) is not None:
-                return twin
-            if "is taken" not in str(e):  # (a name that carries the id: taken is this routine)
-                raise
-        return name
 
     def stop_script(self) -> None:
         self.command({"type": "stopScript"})

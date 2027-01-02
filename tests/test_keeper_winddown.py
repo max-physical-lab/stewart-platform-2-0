@@ -142,7 +142,7 @@ def test_the_keeper_says_that_it_winds_down_only_once_the_hub_has_taken_it(monke
         assert end.wait(120)
 
     monkeypatch.setitem(realcmd.REAL_HANDLERS, "fw", long)
-    monkeypatch.setattr(keepermod, "ANSWER_S", 2.0)
+    monkeypatch.setattr(keepermod.shared, "ANSWER_S", 2.0)
 
     async def go():
         async with emu_server(booted=True) as (c, hub, _):

@@ -274,9 +274,6 @@ class PlatformCli(shared.Cli):
     def claim_doing(self, label: str, msg: dict) -> str:
         return " ".join(filter(None, (label, msg.get("routine") or msg.get("mode"))))
 
-    def job_hint(self, job: str) -> str:
-        return f"; `job {job}` says what became of the move"
-
 
 CLI = PlatformCli()
 commands = CLI.commands
