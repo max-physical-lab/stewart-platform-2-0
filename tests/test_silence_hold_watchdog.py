@@ -1,5 +1,5 @@
 """SC3 (#1199), the watchdog's side (host/served/realwatch.py `broken`): the G474's host-silence hold abandons the run that was under way when it
-began; a run asked for during the hold is the explicit request that ended it (its start's MOTION: host/served/orders.py `ready`), so the watchdog leaves
+began; a run asked for during the hold is the explicit request that ended it (its start's MOTION: hwc/serve/machine/orders.py `ready`), so the watchdog leaves
 it, whatever the last HEALTH still says. 11-18: the watchdog abandoned that new Move before its MOTION was sent, so the hold never ended (the daemon's
 re-cover is #1561, jobs 32802 and 32773). The daemon's RtMachine.motion_hold path: tests/test_rtclient_e2e.py."""
 

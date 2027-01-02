@@ -1,7 +1,7 @@
 """Have the bench for a while: `python -m host.client.keeper [--why W] [--id NAME] [--scope motion] [--hub real] [-- CMD ...]`, what `jobdesk real` runs.
 
 hwc.client.keeper over the platform's hold (host/session/holding.py). A hold let go is wound down: the keeper asks the hub's idle park to do it now
-(`park --after 0`, host/served/idlepark.py: the park pose, then released), not after its long wait. The hub is the one owner of that: a fault, a Stop with the
+(`park --after 0`, hwc/serve/machine/idlepark.py: the park pose, then released), not after its long wait. The hub is the one owner of that: a fault, a Stop with the
 drives on or a refused park are not wound down, and the keeper prints why (`park.why_not`). A hold that runs out is a fault (#953): the hub holds power where the
 machine stands and says so. `--scope motion`: what runs under the hold may send the motion, observe and routine verbs only (the verb table's `scope`). With a
 command it runs it with SP2_HOLD set; without one it prints the id to export and holds for `--for`, or until it is stopped (cancel its task) or 10 min pass with

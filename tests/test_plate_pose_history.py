@@ -1,4 +1,4 @@
-"""#1936: a camera frame is read against the setpoint of its own time, which the daemon's tape tells tick by tick (host/served/rtrun.py mirror_host,
+"""#1936: a camera frame is read against the setpoint of its own time, which the daemon's tape tells tick by tick (hwc/serve/machine/runner.py mirror_host,
 hwc.serve.machine.heard), not against the telemetry's, one tick in 16. When the tape stalls the telemetry's ticks still say where the plate went; when both do, or
 the link has a time, the pose is worked out from what the daemon was asked for, and how far the nearest tick is is said: an old one is never read as the plate's.
 

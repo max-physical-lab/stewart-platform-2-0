@@ -1,4 +1,4 @@
-"""The scenarios' machine (tests/test_g474c_scenarios.py): the C core (host/emu/world.py World) over six SERVO42D models
+"""The scenarios' machine (tests/test_g474c_scenarios.py): the C core (hwc/motor/emu/world.py World) over six SERVO42D models
 (hwc/motor/emu/drive.py Drive, clocked) on the buses, with a crude shaft under each drive (a unit inertia: the plant's mechanics are not
 what is tested), and its factory calibration.
 

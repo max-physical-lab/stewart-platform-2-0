@@ -1,4 +1,4 @@
-"""host/client/digest.py and host/client/envelope.py: what an agent reads at the end of every command (one document, one digest, an exit code that says how it ended)."""
+"""host/client/digest.py and hwc/client/envelope.py: what an agent reads at the end of every command (one document, one digest, an exit code that says how it ended)."""
 
 import json
 import threading

@@ -22,7 +22,7 @@ class Trim(Protocol):
 class TrimFreeze:
     """The trim's side of a Stop (stopadmission.Trim): the daemon is told to freeze its trim by the Stop's run (`freeze_trim`, through the
     session's runner). The freeze itself is the daemon's (rtcore TrimState): the runner mirrors its telemetry bit into the host's freeze cell
-    (host/served/rtrun.py `mirror_host`, #1678)."""
+    (hwc/serve/machine/runner.py `mirror_host`, #1678)."""
 
     def __init__(self, live):
         self._live = live

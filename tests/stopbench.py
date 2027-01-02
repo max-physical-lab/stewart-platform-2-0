@@ -158,7 +158,7 @@ class _Machine(RtMachine):
 
 class _Runner(RtRunner):
     def turn(self, snap: Telemetry) -> None:
-        """One turn of the runner's loop (host/served/rtrun.py `_loop`) on what the daemon says now."""
+        """One turn of the runner's loop (hwc/serve/machine/runner.py `_loop`) on what the daemon says now."""
         self.on_telemetry(snap)
         self.on_tape(
             [TapeSample(snap.t_s, snap.q_cmd, snap.q_read, 0, 0, snap.qok, snap.t_read, snap.link_s, snap.pose)]

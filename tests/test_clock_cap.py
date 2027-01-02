@@ -50,7 +50,7 @@ def test_a_held_world_never_ages_a_read_past_half_the_firmwares_limit():
     assert c.now() - 0.0 < const("READ_FRESH") / 2
 
 
-TICK = 0.005  # wall s between the hub's reads while its runner runs (host/served/rtrun.py SYNC_HZ 200)
+TICK = 0.005  # wall s between the hub's reads while its runner runs (hwc/serve/machine/runner.py SYNC_HZ 200)
 
 
 def test_a_silent_emulator_read_through_releases_the_cap_without_a_jump():

@@ -14,6 +14,7 @@ from host.tools import deployinfo
 from source import provenance
 from host.session import machsel
 from host.server import make_app
+from hwc.ops import describe
 
 
 @pytest.mark.parametrize(
@@ -27,15 +28,14 @@ from host.server import make_app
     ],
 )
 def test_sha_parsed_from_describe(text, sha, dirty):
-    assert provenance.parse_describe(text) == (sha, dirty)
+    assert describe.parse_describe(text) == (sha, dirty)
 
 
 def test_the_served_sha_and_camds_are_one_parse():
-    """#465: /api/deploy (hwc) and camd's /status (source.provenance) read `git describe` through one function, and both answer the staged sha."""
-    from hwc.ops import describe
+    """#465: /api/deploy (hwc) and camd's /status read `git describe` through one function, and both answer the staged sha."""
     from hwc.serve import deployinfo as hwc_deployinfo
 
-    assert provenance.parse_describe is describe.parse_describe is hwc_deployinfo.parse_describe
+    assert describe.parse_describe is hwc_deployinfo.parse_describe
     got = describe.parse_describe(provenance.commit())[0]
     assert (
         got is None

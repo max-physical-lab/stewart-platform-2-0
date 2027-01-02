@@ -1,7 +1,7 @@
 """How a motion takes the served machine (host/served/reallive.py RealLive.drive): the one way in, for a move, a park, a script, a stream and a ball trial.
 
 1. Under the runner's lock: the start's checks, and what runs gives way (realhold.make_way): the machine holds.
-2. Without the lock: the daemon is made ready for the mode (host/served/orders.py `ready`), for as long as that takes. A Stop comes in as at any hold.
+2. Without the lock: the daemon is made ready for the mode (hwc/serve/machine/orders.py `ready`), for as long as that takes. A Stop comes in as at any hold.
 3. Under the lock: the checks again, what goes in with the mode (its recording, its trial), and the daemon is told to start.
 4. Without it: the daemon's answer.
 A start that is refused or fails from 2 on leaves the machine held, what had gone in out again, and whoever asked is told why. Two starts can be under way at

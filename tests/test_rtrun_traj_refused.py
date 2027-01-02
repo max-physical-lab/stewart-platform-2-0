@@ -1,5 +1,5 @@
 """A start the daemon refuses, or does not answer in time (#1416): whoever asked is told, with the daemon's words, it is said once in the log, and the machine
-holds. Nothing sends it again. Each of the three things a start asks of the daemon (host/served/orders.py): the end of its hold, the path, the start."""
+holds. Nothing sends it again. Each of the three things a start asks of the daemon (hwc/serve/machine/orders.py): the end of its hold, the path, the start."""
 
 from __future__ import annotations
 

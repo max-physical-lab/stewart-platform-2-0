@@ -7,7 +7,7 @@ Not here: the hub process's own run gaps and its threads' silences. `StallWatch`
 deleted along with the watch's only instantiation; the class is retired (#1729, guarded by tests/test_stallwatch.py). The daemon watches
 its own process gaps and the link reader's and TARGET stream's silences (rtcore/hwc/daemon/src/link_watch.rs), which
 host/rtclient/machine.py logs as `process_stall`/`thread_stall`/`thread_hold` and asks host/base/stallctx.py `Snapshot` for the machine's
-picture; the drive gate reads a stall from the daemon's jitter (host/served/rtrun.py `RtRunner.stalls`, host/cal/zerogate.py). The hub
+picture; the drive gate reads a stall from the daemon's jitter (hwc/serve/machine/runner.py `RtRunner.stalls`, host/cal/zerogate.py). The hub
 process's own gaps on the RT path are not observed (hwc/motor/eventrows.py `_on_run_gap` says so); `LoopWatch` covers the event loop."""
 
 from __future__ import annotations

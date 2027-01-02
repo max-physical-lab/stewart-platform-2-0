@@ -28,6 +28,7 @@ import numpy as np
 from core import paths, threadqos
 
 # (hwc, not host: vision sits below host in the layers, pyproject [tool.importlinter])
+from hwc.ops.describe import parse_describe
 from hwc.ops.jsonlog import configure, event
 
 from . import camd_age, camd_recorder, camowner, uvc
@@ -89,11 +90,11 @@ def gray(img: np.ndarray) -> np.ndarray:
 @functools.cache
 def _sha() -> str | None:
     """The commit this checkout runs, 12 hex digits: deploy-felix.sh polls /status for the sha it staged (the table's probe). The host's
-    /api/deploy reads the same parse: hwc.ops.describe.parse_describe, which source/provenance.py re-exports (tests/test_deploy_info.py)."""
+    /api/deploy reads the same parse (tests/test_deploy_info.py)."""
     # lazy: importing source installs its recorder, which the daemon does not need at start
     from source import provenance
 
-    return provenance.parse_describe(provenance.commit())[0]
+    return parse_describe(provenance.commit())[0]
 
 
 class Camd:

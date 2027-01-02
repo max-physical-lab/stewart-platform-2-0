@@ -1,4 +1,4 @@
-"""#1112 (SC8): when a REAL task's bench hold ends, the machine is wound down at once by the hub's idle park (host/served/idlepark.py), not left
+"""#1112 (SC8): when a REAL task's bench hold ends, the machine is wound down at once by the hub's idle park (hwc/serve/machine/idlepark.py), not left
 holding for PARK_AFTER (600 s). A keeper-run command that ends with rc 1 and a keeper that is sent SIGTERM each end with the machine at the park pose and
 its drives released, within a bound. A machine that is faulted is never released: it holds power where it stands, and `park.why_not` says why, in the hub's
 frame and in the keeper's own output. A hold left to run out (the keeper killed with -9, its command with it) is the #953 fault: no wind-down, power held,

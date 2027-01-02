@@ -96,7 +96,7 @@ def test_the_daemon_config_is_written_through_the_one_atomic_writer(
 
 
 def test_a_daemon_that_reads_nothing_ends_the_connection_and_holds_no_sender_up() -> None:
-    """The sender has the lock a Stop needs (host/served/orders.py): what the socket does not take is told there and then, to it, to who waits for an
+    """The sender has the lock a Stop needs (hwc/serve/machine/orders.py): what the socket does not take is told there and then, to it, to who waits for an
     answer and to the host's loop. It used to wait 2 s."""
     longest = 0.0
     with tempfile.TemporaryDirectory(prefix="sp2-", dir="/tmp") as d, socket.socket(socket.AF_UNIX) as daemon:

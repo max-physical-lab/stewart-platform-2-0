@@ -15,7 +15,7 @@ SIM 和 REAL 曾可選不同的執行器。測試可能只驗到 Python 路徑�
 | --- | --- |
 | realrun | `rt_loop.rs` 執行即時迴圈，`host/served/rtrun.py` 同步主機狀態並提交動作。 |
 | realmachine | `host/rtclient/machine.py` 的 RtMachine 是主機與 daemon 的介面。 |
-| linkio | `serial_port.rs` 存取序列埠，模擬器端仍用 `host/emu/ptyio.py`。 |
+| linkio | `serial_port.rs` 存取序列埠，模擬器端仍用 `hwc/motor/emu/ptyio.py`。 |
 | linkcore | `serial_io.rs` 負責連線收發，握手由 `serial_handshake.rs` 處理。 |
 | linkrx | daemon 接收裝置回報，RtMachine 將狀態和事件送入主機。 |
 | linksup | `serial_io.rs` 監督連線與重連，`stop_owed.rs` 追蹤尚未完成的停止。 |

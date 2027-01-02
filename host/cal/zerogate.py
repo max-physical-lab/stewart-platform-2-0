@@ -147,7 +147,7 @@ def drive_gate(
 ) -> str | None:
     """Check calibration trust and machine holds before planning and again before installing motion.
 
-    Nor does a motion start on zeros the daemon has not confirmed (host/served/orders.py `cal_late`).
+    Nor does a motion start on zeros the daemon has not confirmed (hwc/serve/machine/orders.py `cal_late`).
     Recovery Home is authorized by live camera evidence at the runner. Ordinary motion uses the rest consistency check.
     The install check runs under the runner lock and reads only in-memory state. `again`: the second one of a start, once what ran is held for it
     (host/served/realstart.py): from motion or from rest, and on how old a look, was asked at the first.

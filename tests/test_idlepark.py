@@ -1,4 +1,4 @@
-"""The end of work (host/served/idlepark.py): a hold waits, then parks; `park --after` says how long; what stops it from parking by itself. The rules on a
+"""The end of work (hwc/serve/machine/idlepark.py): a hold waits, then parks; `park --after` says how long; what stops it from parking by itself. The rules on a
 fake served machine with a clock of the test's own (the whole way on the emulated machine: tests/test_idlepark_emu.py)."""
 
 from host.session.policy import new_lease

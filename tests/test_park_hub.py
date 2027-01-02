@@ -1,4 +1,4 @@
-"""The idle park (host/served/idlepark.py) through the hub on the emulated machine: its own move is refused at install while somebody holds the bench, and a
+"""The idle park (hwc/serve/machine/idlepark.py) through the hub on the emulated machine: its own move is refused at install while somebody holds the bench, and a
 hub stopped in the middle of a park leaves the drives holding."""
 
 from host.session.holding import HOLDS as holding

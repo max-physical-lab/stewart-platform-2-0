@@ -27,7 +27,7 @@ CMD = 19  # the app's count(): leg i's `cmd`, the crank angle its last TARGET wa
 
 class WorldWire:
     def __init__(self, world, plant, ik, err):
-        """world: the emulator's (host/emu/world.py: its firmware); plant: the inner Plant; ik: the host's IK in the encoders' frame
+        """world: the emulator's (hwc/motor/emu/world.py: its firmware); plant: the inner Plant; ik: the host's IK in the encoders' frame
         (plant/plant.py `host_ik`: CAD's, or the identified machine's with its backlash); err: the encoders' zero error
         (host/emu/board.py Rig.err: the firmware's q is crank + err)."""
         self.world = world

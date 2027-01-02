@@ -1,4 +1,4 @@
-"""The calibrated zeros the host tells the realtime daemon (host/served/orders.py `cal_late`, #1961). A `set_cal_zero` the daemon did not answer in
+"""The calibrated zeros the host tells the realtime daemon (hwc/serve/machine/orders.py `cal_late`, #1961). A `set_cal_zero` the daemon did not answer in
 time is said once and sent again; until it is taken a stream pauses, a new motion and an Enable are refused, and a hold still goes out. The
 second in a row is the host's death, as two lost holds are (tests/test_stop_rests.py). An Enable is refused as well while a calibration is on its way
 (`enable_late`): zeros that arrive on a machine that is on turn its cranks."""

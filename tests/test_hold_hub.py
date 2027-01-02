@@ -55,7 +55,7 @@ def test_only_the_holder_drives_and_an_ended_hold_leaves_the_drives_holding(tmp_
             assert not (tmp_path / holdrecord.FILE).exists()
             assert (
                 live.session.status().state == "on"
-            )  # the end of work holds; the idle park counts (host/served/idlepark.py)
+            )  # the end of work holds; the idle park counts (hwc/serve/machine/idlepark.py)
             assert (said := live.idle.view(live.session) or {}).get("after_s") == shared.PARK_AFTER, said
 
             await say(a, type="hold", why="left behind", ttl_s=8, id="cli-4")

@@ -1,4 +1,4 @@
-"""The emulator's reply path against what the board knows (host/emu/world.py _reply, firmware/g474/src/hal_core.c frame_end): a drive's
+"""The emulator's reply path against what the board knows (hwc/motor/emu/world.py _reply, firmware/g474/src/hal_core.c frame_end): a drive's
 reply marks its bus busy to the core only at its last bit (fw_can_rx), and the receive interrupt may run up to one intermission before a
 frame's end. The sim never delivered early, so only the C unit test (ut_bus.c) covered that path; here the same reply, delivered early,
 must leave the core's tick where an on-time delivery does."""
@@ -102,7 +102,7 @@ def test_a_reply_delivered_up_to_an_intermission_early_is_timed_as_on_time():
 
 
 def test_a_fresh_drives_settings_page_is_the_manuals_defaults():
-    """#1760: FACTORY is the SERVO42D manual's defaults, cited at the dict (host/emu/world.py): 0x8C 01 01
+    """#1760: FACTORY is the SERVO42D manual's defaults, cited at the dict (hwc/motor/emu/world.py): 0x8C 01 01
     (04-config-commands.md:103), 0x82 02 CR_vFOC (04:19), 0x96 Kp220/Ki100 (07-pid-tuning.md:19-20) and
     Kd270/Kv320 (07:26-27), 0x9B 04 = 50 % holding (04 "Set Holding Current %"), 0x84 16 subdivisions (the
     vendored manual states no default; 05-motion-commands.md:10 takes the speed word as rpm at 16/32/64), 0x95 enable 1/threshold 200 (04:121-122), 0x4A off (11-multi-motor-sync.md:38);

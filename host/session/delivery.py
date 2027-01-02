@@ -8,7 +8,7 @@ ripple KV·KP·ω/(2·rate). On the machine the
 frames go through USB (hwc/motor/usb.py), the G474's delivery (the C firmware,
 firmware/g474/core fw_send.c / fw_slots.c, run by host/emu/cmachine.py:
 locked to each drive's tick, the reference holds one tick or, at the
-pattern's gap, two), the CAN buses (host/emu/world.py) and each drive's own
+pattern's gap, two), the CAN buses (hwc/motor/emu/world.py) and each drive's own
 tick (reads take ticks
 too, hwc/motor/emu/drive.py). No closed form holds every term (a hand composition
 both double-counted and missed some), so it is measured: the live machine

@@ -3,7 +3,7 @@ Hold has none: when the runner puts it in Hold at the measured pose (rtcore/hwc/
 from the command to that pose, and a stop then (the watchdog's, host/served/realwatch.py) read the step as a velocity and braked along it: a
 3 mm step braked 72 mm on (27.6 deg of crank), and on EMU the setpoint went to z -31.35 mm on a move from z -0.08 to +5.9 (job 32834,
 the runner's hold first). Two ticks close in time at a move's pace (the other candidate) brake no further than the pace allows. No hold's
-target is sent to the daemon (host/served/orders.py): it is told to hold, and stays where its own command stopped."""
+target is sent to the daemon (hwc/serve/machine/orders.py): it is told to hold, and stays where its own command stopped."""
 
 from __future__ import annotations
 

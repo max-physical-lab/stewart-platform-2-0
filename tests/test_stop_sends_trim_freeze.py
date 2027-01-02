@@ -2,7 +2,7 @@
 a Stop establishes the freeze (docs/pitfalls.md#trim-freeze-rule), and the daemon is its one
 owner, so a Python Stop (a power Stop, a stopScript) asks the daemon to freeze (`FreezeTrim`)
 from its run, after the stop itself went out and under no lock. A freeze that cannot be sent
-never refuses the Stop: the Stop still stops, and the failure is recorded (host/served/orders.py) and
+never refuses the Stop: the Stop still stops, and the failure is recorded (hwc/serve/machine/orders.py) and
 logged (rule 13), never silent."""
 
 import contextlib

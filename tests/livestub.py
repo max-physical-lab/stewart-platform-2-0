@@ -34,7 +34,7 @@ class LeaseStub(Lease):
 def real_live(session: Any, emit: Any, lease: Any = None, kind: str = "real") -> Any:
     """A RealLive built by its own constructor (never object.__new__): a field the constructor adds (`trials`, the Stop counts) is then
     there for every test that uses this, so a fixture cannot lag the class. A test sets the fields it needs after this, as it always did.
-    The machine has no past: a park record another test of this worker left behind would pin it (host/served/idlepark.py)."""
+    The machine has no past: a park record another test of this worker left behind would pin it (hwc/serve/machine/idlepark.py)."""
     from core import paths
     from host.served import idlepark
     from host.served.reallive import RealLive  # lazy: the served session's import is heavy
