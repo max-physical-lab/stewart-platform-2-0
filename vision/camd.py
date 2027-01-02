@@ -603,7 +603,7 @@ def main() -> None:
     a = ap.parse_args()
     configure()  # the log lines are JSON on stderr (camd.command's camd.err.log): a fatal line says why it died
     cv2.setNumThreads(1)  # no bursts across felix's cores next to the host
-    threadqos.install("real")  # before any thread starts: the REAL balance loop waits for these frames (#1928)
+    threadqos.install()  # before any thread starts: the REAL balance loop waits for these frames (#1928)
     rates = {"board": a.cam_fps, "ball": a.ball_fps}
     exposures, gains = profile_uvc(a)
     rates[CALIBRATION_PROFILE] = rates["board"]
