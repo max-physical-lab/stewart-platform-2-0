@@ -256,7 +256,7 @@ def _release(machine) -> None:
 
 def _settled_off(machine, clock, wait: float, hold: float = 0.5) -> bool:
     """Every drive off and the machine off for `hold` link s in a row, within `wait`: the G474 marks the drives off as it sends F3 0 and
-    judges their 0x3A after (fw_steps.c released), so a drive that refused reads off first, then on in a fault (bench 12-04). That
+    judges their 0x3A after (fw_power.c released), so a drive that refused reads off first, then on in a fault (bench 12-04). That
     judgment comes FW_RELEASE_AFTER + FW_SETTLE (0.06 s) after the Release, later while a read is older than FW_READ_FRESH (0.1 s:
     rechecked every 10 ms), so by 0.16 s with fresh reads; `hold` is three times that, nothing at an open."""
     end, since = clock.now() + wait, None

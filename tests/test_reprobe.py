@@ -28,7 +28,7 @@ FAULT = "legs [0]: no reply 3× 150 ms; legs [1]: …"
 class FakeG474:
     """Status as given; a release turns every drive off. `stuck`: a
     drive that refuses F3 0 (still running) on every release; `refuses`: on that many releases, until a Stop brakes it. A refusal reads
-    as the G474 shows it (fw_steps.c released): the drives off as F3 0 goes, then on in a fault FW_SETTLE later."""
+    as the G474 shows it (fw_power.c released): the drives off as F3 0 goes, then on in a fault FW_SETTLE later."""
 
     def __init__(self, st: Status, stuck: bool = False, refuses: int = 0):
         self.st, self.stuck, self.refuses, self.sent, self.t = st, stuck, refuses, [], [0.0]

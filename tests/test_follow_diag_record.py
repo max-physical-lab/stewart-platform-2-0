@@ -1,4 +1,4 @@
-"""What the board reads at a follow fault (firmware/g474/core/fw_boot.c, #1866) as the link log keeps it: one `follow_diag` row a diagnosis, every register with its
+"""What the board reads at a follow fault (firmware/g474/core/fw_follow_diag.c, #1866) as the link log keeps it: one `follow_diag` row a diagnosis, every register with its
 leg, whether it answered, when it was asked and answered, and the bytes the drive sent. The whole path on the emulated machine: the firmware's core, the USB
 frame, sp2-daemon, the host's row. The way the fault itself goes is tests/test_emu_hang.py's."""
 

@@ -8,7 +8,7 @@
 
 #include "fw_canbits.h"
 #include "fw_cfg.h"
-#include "fw_core.h"
+#include "fw_internal.h"
 #include "fw_play.h"
 #include "ut.h"
 

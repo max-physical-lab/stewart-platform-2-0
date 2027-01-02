@@ -4,7 +4,7 @@
 #define UT_WORLD_H
 #include <string.h>
 
-#include "fw_core.h"
+#include "fw_internal.h"
 
 #define UW_MAX 65536 /* frames kept: a held machine sends ~5000 a second; a full log refuses the port's frames, as a full FIFO does */
 #define UW_LOG 4096 /* the console's text kept for the tests that read it (fw_log_*: lines; a full buffer drops the rest) */

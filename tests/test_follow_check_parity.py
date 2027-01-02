@@ -104,7 +104,7 @@ def _scenario() -> tuple[World, _Run]:
 
 def test_a_follow_faults_diagnosis_completes_over_the_crude_world():
     """#1691: past the fault's cause the core reads the frozen drive's 0x39/0x35/0x32/0x3E/0x34/0x90 before its hold
-    F5 (fw_boot.c's diagnosis); the world must answer every one (before, the 0x34 read raised AssertionError and the
+    F5 (fw_follow_diag.c's diagnosis); the world must answer every one (before, the 0x34 read raised AssertionError and the
     step crashed). The diagnosis ends with every answer in: the fault text says held, with no read missing."""
     w, run = _scenario()
     assert run.t_c is not None

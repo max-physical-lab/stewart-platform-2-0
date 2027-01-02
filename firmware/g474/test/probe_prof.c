@@ -5,7 +5,7 @@
 
 #include "hal_skip.h"
 
-#include "fw_core.h"
+#include "fw_internal.h"
 
 int ut_failures, ut_checks;
 static double armed_s, arm_at_s;

@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "fw_app.h"
+#include "fw_internal.h"
 #include "ut.h"
 #include "ut_app_fix.h"
 

@@ -139,7 +139,7 @@ def _log(path: Path, what: str) -> None:
 ERRORS = (Refused, TimeoutError, ConnectionError, RuntimeError, ValueError, OSError, KeyError, aiohttp.ClientError)
 RELEASE_TRIES = 3  # release tries in all, a second apart (one that raised in the client, refused as moving, or off then fault); then FAIL
 # s: off must hold this long to count. The firmware says off at once and sends each drive F3 0 FW_RELEASE_AFTER + FW_SETTLE (0.06 s)
-# later; a drive still running then turns the machine back on, in fault (firmware/g474/core/fw_steps.c released)
+# later; a drive still running then turns the machine back on, in fault (firmware/g474/core/fw_power.c released)
 OFF_HOLD = 0.5
 REST_FRAMES = 3  # fresh frames in a row that allow a release: the Stop's own braking moves the cranks after the frame that says stopped
 SETTLED = (

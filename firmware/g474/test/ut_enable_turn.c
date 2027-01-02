@@ -1,5 +1,5 @@
 /* Enable with a leg's whole turn one too high (k = +1: its crank angle reads 22.5 deg above the true one, the turn label #1567 asks about).
- * Answer the firmware gives, from fw_power.c / fw_steps.c / fw_admit.c:
+ * Answer the firmware gives, from fw_power.c / fw_admit.c:
  *   (a) Enable HOLDS: enabled_step zeroes each drive where its encoder reads (c = q, target 0) and sends F5 0, so every drive is held
  *       at its own position; the wrong label does not move anything and raises no fault.
  *   (b) no fault at Enable: qok is 1 for every leg (the label is not a qok 0), at_rest reads the speed, and nothing checks the angle's value.

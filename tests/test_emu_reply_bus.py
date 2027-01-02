@@ -54,7 +54,7 @@ class _Capturing(World):
 
 
 def test_the_crude_world_answers_a_follow_faults_diagnosis_reads():
-    """#1691: fw_boot.c's diagnosis reads 0x34 (the IO byte: no input wired in the sim, 0) and 0x00 0x90 (the end-limit
+    """#1691: fw_follow_diag.c's diagnosis reads 0x34 (the IO byte: no input wired in the sim, 0) and 0x00 0x90 (the end-limit
     config: an unsupported read answers FF FF); the plain World must model both."""
     rng = np.random.default_rng(3)
     clocks = cold_clocks(3)

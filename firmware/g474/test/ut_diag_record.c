@@ -1,4 +1,4 @@
-/* The record of a follow fault's diagnosis (#1866; fw_core.h fw_diagrec, filled by fw_boot.c): what each register read, when it was asked and answered, how it
+/* The record of a follow fault's diagnosis (#1866; fw_core.h fw_diagrec, filled by fw_follow_diag.c): what each register read, when it was asked and answered, how it
  * ended and what became of the leg; then fw_app.c's sending of it (FDIAG). When the reads go out and what the hold does is ut_follow_diag.c's. */
 #include "fw_cfg.h"
 #include "ut.h"
