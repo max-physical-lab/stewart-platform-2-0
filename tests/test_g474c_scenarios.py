@@ -290,7 +290,7 @@ def test_the_other_patterns(pattern, golden):
 GEARS = np.array(
     [6.0, 4.0]
 )  # pan 6:1, tilt 4:1: the machine's, stated apart from its header so the plant cannot follow a wrong one
-BOOT = 3.5  # s: with no supply switch every boot waits 3 s from a drive's first answer
+BOOT = 3.5  # s: from the supply coming on, every boot waits out the drives' power-up
 # what the boot must have written over a drive that holds none of it: SR_CLOSE, 1600 mA, 16 subdivisions, holding 50 %, no ack frames
 WANT = {0x82: b"\x04", 0x83: b"\x06\x40", 0x84: b"\x10", 0x9B: b"\x04", 0x8C: b"\x00\x00"}
 
@@ -299,9 +299,12 @@ def gimbal_world(abs0, cal, theta0, clocks):
     fw = c.FwC(0.0, machine_name="gimbal")
     theta = theta0 / np.array(fw.machine.ratio) * GEARS
     regs = [{**FACTORY, (0x84, None): b"\x08", (0x9B, None): b"\x02"} for _ in GEARS]
-    return World(
+    w = World(
         abs0, cal, theta, clocks, fw=fw, regs=regs, plant=lambda log: CrudePlant(abs0, clocks, theta, log, ratio=GEARS)
     )
+    fw.supply(0.0, True)  # the host's MPWR on, copied onto its relay: the board is told, the drives get their supply
+    w.motor(True)
+    return w
 
 
 def gimbal_start(wired=True):
@@ -334,7 +337,6 @@ def assert_provisioned(w):
 def test_gimbal_waits_out_a_power_up_before_it_writes_a_setting():
     """Wired while its drives answer 0x3A = 0 and are still starting: nothing written then would be kept."""
     w, cal = gimbal_start(wired=False)
-    w.motor(True)
     go(w, 0.97)
     w.fw.set_cal(cal.abs_zero, cal.land)
     go(w, 5.5)
@@ -342,59 +344,21 @@ def test_gimbal_waits_out_a_power_up_before_it_writes_a_setting():
     assert w.snap()["state"] == "off", w.snap()["fault"]
 
 
-def test_gimbal_drives_powered_with_the_controller_are_provisioned_without_a_fault():
+def test_gimbal_boots_and_provisions_from_the_supply_coming_on():
     w, _ = gimbal_start()
-    w.motor(True)
     go(w, 5.0)
     assert_provisioned(w)
     assert w.snap()["state"] == "off" and not w.snap()["fault"], w.snap()["fault"]
-
-
-def test_gimbal_drives_holding_across_a_controller_reset_are_not_disabled():
-    w, _ = gimbal_start()
-    for dv in w.p.drives:
-        dv.enabled = True
-    go(w, 4.0)
-    assert "enabled at power-up" in w.snap()["fault"] and not f3_offs(w) and all(dv.enabled for dv in w.p.drives)
-
-
-def test_gimbal_a_late_transceiver_and_a_holding_drive_never_disable_it_and_commands_recover():
-    """The board reset and its first polls were lost: a miss says nothing about the drive, and disabling a holding tilt drops it."""
-    w, _ = gimbal_start()
-    for dv in w.p.drives:
-        dv.enabled = dv.mute = True
-    go(w, 1.0)
-    assert w.power("stop") == "" and w.snap()["state"] == "booting"
-    for dv in w.p.drives:
-        dv.mute = False
-    go(w, 4.5)
-    assert "enabled at power-up" in w.snap()["fault"] and not f3_offs(w) and all(dv.enabled for dv in w.p.drives)
-    assert w.power("release") == ""
-    go(w, 5.5)
-    for leg in (0, 1):
-        assert w.fw.reboot(w.p.t, leg), w.fw.err
-        w.emit()
-    go(w, 7.0)
-    assert_provisioned(w)
-    assert w.power("enable") == ""
-    go(w, 9.0)
-    assert w.snap()["state"] == "on", w.snap()["fault"]
 
 
 def test_gimbal_a_dead_drive_does_not_stop_the_boot_of_a_later_one():
     w, _ = gimbal_start()
     dead, late = w.p.drives
     dead.mute = late.mute = True
-    go(w, 4.0)
+    go(w, 2.9)  # inside the time a drive is waited for after its supply
     late.mute = False
     go(w, 12.0)
-    assert "no reply" in w.snap()["fault"] and w.snap()["booted"] == 2 - 1, w.snap()
-
-
-def test_gimbal_a_drive_that_lost_its_supply_is_disabled_again_at_its_reboot():
-    w, answers, seen, _ = run([(3.8, "cycle", 1), (5.5, "reboot", 1)], 10.0, machine="gimbal", c_world=gimbal_world)
-    assert any("no reply" in f for f in seen) and not any("enabled at reboot" in f for f in seen), seen
-    assert answers == [""] and w.snap()["booted"] == 2 and not w.p.drives[1].enabled
+    assert "legs [0]: no reply" in w.snap()["fault"] and w.snap()["booted"] == 2 - 1, w.snap()
 
 
 def test_gimbal_both_axes_arrive_at_their_own_output_angles():
