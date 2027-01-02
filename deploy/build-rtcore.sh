@@ -1,10 +1,10 @@
 #!/bin/sh
-# deploy/build-rtcore.sh [--ship] [--hash] [--bin] [--key-of FILE] [--target aarch64-unknown-linux-gnu]: build and cache the release `sp2-daemon` binary
+# deploy/build-rtcore.sh [--ship] [--hash] [--bin] [--key-of FILE] [--target ARCH-unknown-linux-gnu]: build and cache the release `sp2-daemon` binary
 # keyed by the machine it is built for (`SP2_BUILD_MACHINE`, a directory of firmware/g474/machines/; "stewart" when unset), the git tree hash of
 # `rtcore/`, the hwc pin (the player's library) and the content hash of each file in deploy/rtcore-inputs.txt (the files outside rtcore/ that the build reads). The Stewart builds in
 # rtcore/target, every other machine in rtcore/target/<machine>.
-# With `--target`, cross-compiles for the Raspberry Pi with zig as the linker (cargo-zigbuild and ziglang, pinned below, fetched by uvx), against
-# glibc 2.36 (Bookworm; newer Pi OS runs it). The key then names the target and both tools too.
+# With `--target`, cross-compiles for a Linux host (aarch64 or x86_64; deploy/pack.sh takes it from the host table) with zig as the linker (cargo-zigbuild and ziglang, pinned below, fetched by uvx), against
+# glibc 2.36 (Bookworm; newer releases run it). The key then names the target and both tools too.
 # With `--ship`, copies the cached arm64 binary to felix (`~/.cache/sp2-rtcore/`), so felix
 # does not need a Rust toolchain installed to run the daemon (#1303: the only runner).
 # `--hash` prints that key; `--bin` prints where the cached binary for it lives (no build, no dirty check, no existence check).
@@ -12,12 +12,13 @@
 # the cache write (`sp2-daemon-<key>.stamp`) and the copy `--ship` sends to felix (`sp2-daemon-<key>.stamp` there). `--key-of FILE` prints the key
 # the stamp beside FILE names when it names FILE's own bytes, else nothing: the one check for every source. A cached binary no stamp vouches for
 # is built again (a cache written before the stamp existed has no proof of its bytes).
+# A shipped release has no git and builds nothing: `--hash` and `--bin` answer from the bin/sp2-daemon its pack put there (deploy/pack.sh).
 # This script is the one place the key, the cache layout and the stamp are computed: host/rtclient/env.py and deploy/hooks/env.sh
 # ask it for `--bin`, and host/rtclient/env.py for `--hash` and `--key-of`.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd -P)
 root=$(dirname "$here")
-usage="usage: sh deploy/build-rtcore.sh [--ship] [--hash] [--bin] [--key-of FILE] [--target aarch64-unknown-linux-gnu]"
+usage="usage: sh deploy/build-rtcore.sh [--ship] [--hash] [--bin] [--key-of FILE] [--target aarch64-unknown-linux-gnu|x86_64-unknown-linux-gnu]"
 zigbuild=0.25.1
 zig=0.17.1
 glibc=2.36
@@ -32,7 +33,7 @@ while [ $# -gt 0 ]; do
     --hash) hash_only=1 ;;
     --bin) bin_only=1 ;;
     --target)
-      [ "${2:-}" = aarch64-unknown-linux-gnu ] || { echo "$usage" >&2; exit 64; }
+      case ${2:-} in aarch64-unknown-linux-gnu | x86_64-unknown-linux-gnu) ;; *) echo "$usage" >&2; exit 64 ;; esac
       triple=$2
       shift ;;
     --key-of)
@@ -62,6 +63,11 @@ stamped_key() {
 
 if [ -n "$key_of" ]; then
   stamped_key "$key_of"
+  exit 0
+fi
+
+if [ ! -e "$root/.git" ] && [ -f "$root/bin/sp2-daemon.stamp" ]; then  # a shipped release
+  if [ "$hash_only" = 1 ]; then awk 'NR == 1 { print $1 }' "$root/bin/sp2-daemon.stamp"; else printf '%s\n' "$root/bin/sp2-daemon"; fi
   exit 0
 fi
 
@@ -148,7 +154,7 @@ fi
 echo "build-rtcore: ready $bin" >&2
 
 if [ "$ship" = 1 ]; then
-  [ -z "$triple" ] || { echo "build-rtcore: --ship sends the binary of a Mac; --target builds the Pi's" >&2; exit 64; }
+  [ -z "$triple" ] || { echo "build-rtcore: --ship sends the binary of a Mac; --target builds a Linux host's" >&2; exit 64; }
   if [ "$(uname -s)" != "Darwin" ] || [ "$(uname -m)" != "arm64" ]; then
     echo "build-rtcore: --ship requires Darwin/arm64 host (got $(uname -s)/$(uname -m))" >&2
     exit 2
