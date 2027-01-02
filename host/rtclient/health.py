@@ -1,42 +1,59 @@
-"""The G474's HEALTH frames as sp2-daemon decodes them (`health` events): their log rows (host/link/linkwatch.py), the history and the freshness
-judgement (host/machine/silence.py), and the daemon's own drop counts that ride them."""
+"""The G474's HEALTH frames as sp2-daemon decodes them (`health` events): the history and the freshness judgement (host/machine/silence.py), and
+the daemon's own drop counts that ride them. The machine names the frame's message type, the watch that writes its log rows, and the drop counts
+its daemon tells."""
 
 from __future__ import annotations
 
 import math
 import threading
 from collections import deque
-from typing import Any
+from collections.abc import Callable
+from typing import Any, Protocol
 
 from host.base.clock import Clock
 from host.base.eventlog import EventLog
 from host.base.linkvocab import FanState, MpwrState
-from host.link import wire
-from host.link.linkwatch import LinkWatch
 from host.machine.silence import HostSilence, current as silence_current, of as silence_of
 
 # the HEALTH frames all() keeps: the G474 sends 10 Hz, so about 7 minutes
 HEALTH_KEEP = 4096
+# the drop count every daemon tells: its key in the event and in `stats`, and why it rises
+TELEM_DROPPED = ("telem_dropped", "the daemon's telemetry ring had no room for a snapshot")
+
+
+class Watch(Protocol):
+    """The log rows of what the HEALTH frames and the drive diagnoses say (host/link/linkwatch.py LinkWatch)."""
+
+    def connected(self) -> None: ...
+
+    def on_diag(self, ev: dict[str, Any]) -> None: ...
+
+    def on_health(self, t: float, m: Any) -> None: ...
 
 
 class HealthFeed:
-    def __init__(self, log: EventLog, clock: Clock) -> None:
-        self.log, self.clock = log, clock
+    def __init__(
+        self,
+        log: EventLog,
+        clock: Clock,
+        watch: Watch,
+        message: Callable[..., Any],
+        drops: tuple[tuple[str, str], ...] = (TELEM_DROPPED,),
+    ) -> None:
+        self.log, self.clock, self._watch, self._message = log, clock, watch, message
         # (host s, HealthMsg), oldest first; the host s is None while untimed: no link offset yet
         self._health_rx: deque[tuple[float | None, Any]] = deque(maxlen=HEALTH_KEEP)
-        # the daemon's own drop counts, told with each HEALTH frame (#1675): snapshots its telemetry ring had no room for,
-        # and certified tube targets dropped for want of room; 0 until a frame tells them, shown in `stats` and logged on each rise
-        self.daemon_telem_dropped = 0
-        self.daemon_tube_overflow = 0
+        # the daemon's own drop counts, told with each HEALTH frame (#1675): 0 until a frame tells them, shown in `stats` and logged on each rise
+        self._causes = dict(drops)
+        self.drops = dict.fromkeys(self._causes, 0)
         self._lock = threading.Lock()
-        self._watch = LinkWatch(log)
 
     def clear(self) -> None:
         with self._lock:
             self._health_rx.clear()
 
     def connected(self) -> None:
-        self._watch.connected()  # the first HEALTH of a connection is a boot report (linkwatch.LinkWatch.connected)
+        self._watch.connected()  # the first HEALTH of a connection is a boot report (Watch.connected)
 
     def on_diag(self, ev: dict[str, Any]) -> None:
         self._watch.on_diag(ev)
@@ -72,14 +89,14 @@ class HealthFeed:
         fields: dict[str, Any] = {
             k: tuple(v) if isinstance(v, list) else v
             for k, v in ev.items()
-            if k not in ("event", "rx_s", "rx_link_s", "telem_dropped", "tube_overflow")
+            if k not in ("event", "rx_s", "rx_link_s", *self._causes)
         }
         try:
             if isinstance(fields.get("fan"), dict):
                 fields["fan"] = FanState(**fields["fan"])
             if isinstance(fields.get("mpwr"), dict):
                 fields["mpwr"] = MpwrState(**fields["mpwr"])
-            msg = wire.HealthMsg(**fields)
+            msg = self._message(**fields)
         except TypeError as e:
             self.log.add("linkwatch_error", where="rt_health", error=repr(e))
             return
@@ -91,14 +108,11 @@ class HealthFeed:
     def _daemon_counts(self, ev: dict[str, Any]) -> None:
         """A HEALTH frame's daemon drop counts (#1675): kept beside the HealthMsg they ride, never inside it, shown in `stats`
         (the frame's host.link), and said in the log once for the frame on which a count rose, with its cause: a drop seen, not only counted."""
-        for key, attr, cause in (
-            ("telem_dropped", "daemon_telem_dropped", "the daemon's telemetry ring had no room for a snapshot"),
-            ("tube_overflow", "daemon_tube_overflow", "the daemon's tube chain had no room for a certified target"),
-        ):
+        for key, cause in self._causes.items():
             told = ev.get(key)
             if isinstance(told, int) and not isinstance(told, bool):
-                was = getattr(self, attr)
-                setattr(self, attr, told)
+                was = self.drops[key]
+                self.drops[key] = told
                 if told > was:
                     self.log.add(f"rt_{key}", cause=cause, total=told, new=told - was)
 
