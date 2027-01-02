@@ -77,7 +77,7 @@ def moves(did: str | None) -> bool:
 
 class Daemon:
     """sp2-daemon as the hub sees it: each word it took, in order, and the telemetry a board in that state sends. It takes no motion unless the drives are
-    on (rtcore rt_loop.rs `driving_allowed`); a motion thaws the trim and a Stop freezes it (sp2-core engine/trim.rs). A Stop is seen in the telemetry only
+    on (rtcore rt_loop.rs `driving_allowed`); a motion thaws the trim and a Stop freezes it (rtcore engine/trim.rs). A Stop is seen in the telemetry only
     once the command under test is over: the hub may not lean on that."""
 
     connected, rx_error = True, None

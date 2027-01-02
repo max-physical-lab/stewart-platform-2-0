@@ -1,6 +1,6 @@
 """The crank acceleration a real run is held to (deg/s²): ONE rule (`A_LIM`) and every reading of it — the admission
 checks (sampled paths), the certification of a pose path at the host tick, the evals' measure of a commanded path (`guard_readings`) and the
-stream filter's trim (CrankCap). Above the cap a path is refused; the runtime guard is the daemon's (rtcore sp2-core safety/accel.rs `AccelGuard`).
+stream filter's trim (CrankCap). Above the cap a path is refused; the runtime guard is the daemon's (rtcore safety/accel.rs `AccelGuard`).
 
 The cap protects the transmission: the crank clamp slips stochastically from 6,000 deg/s² (camera-judged; the encoder sits upstream
 of the belt and cannot see a slip), 5,000 ran clean, and the user's cap sits at the clean level. The motor's own bound is far above it.

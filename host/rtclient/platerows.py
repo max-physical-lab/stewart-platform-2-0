@@ -18,7 +18,7 @@ class PlateRows(EventRows):
         super().__init__(log, cpuuse.thermal(), stallctx.Snapshot)
 
     def tube_exit(self, ev: dict[str, Any]) -> None:
-        """The daemon's pose filter left the tube of certified stream targets (sp2-core `Tube::observe`, #1539): the stream the host certified
+        """The daemon's pose filter left the tube of certified stream targets (rtcore `Tube::observe`, #1539): the stream the host certified
         was not followed within the certificate's error ball (space/error.py `ERR`). One row per excursion, with the pose it stood at and its
         distance (mm, the ball metric) from the chain; the frame's `tube_exits` counts every tick outside."""
         self.log.add(
@@ -28,7 +28,7 @@ class PlateRows(EventRows):
         )
 
     def gyro_blind(self, ev: dict[str, Any]) -> None:
-        """The daemon's moving-gyro alarm, driven, has been blind for longer than a gap and its refill (sp2-core `GyroAlarm::last_blind`, #1617):
+        """The daemon's moving-gyro alarm, driven, has been blind for longer than a gap and its refill (rtcore `GyroAlarm::last_blind`, #1617):
         told once per blind, with the cause (`GYRO_STATES`, by the telemetry's code), the daemon's link time it began and how long it had lasted. While
         it lasts the frame's `gyro_state` says the same."""
         state = ev.get("state")
