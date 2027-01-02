@@ -20,6 +20,7 @@ from hwc.ops import jsonlog
 from host.base.rate import HOST_HZ
 from host.link import stopnote, wire
 from host.link.calmodel import Calib
+from host.link.linkwatch import LinkWatch
 from host.base.clock import HOLD_MAX, Clock
 from host.base.fwcfg import const
 from host.base.machines import STEWART
@@ -34,7 +35,7 @@ from .auxlink import DaemonAuxLink
 from .conn import RtClient, RtDaemonProcess, RtError, RtRpcRefused
 from .env import Binary
 from .eventrows import EventRows, measured
-from .health import HealthFeed
+from .health import TELEM_DROPPED, HealthFeed
 from .protocol import ENGINE_COUNTS, LINK_COUNTS, PROTOCOL, TapeSample, Telemetry
 from .rises import Rises
 from .turnsproof import TurnsProof
@@ -201,7 +202,9 @@ class RtMachine:
             lambda: self.stats.get("jitter_max_ms"),
         )
         # the G474's HEALTH frames, decoded by sp2-daemon ("health" events), and the rows of the events that change nothing here
-        self._health, self._rows = HealthFeed(self.log, self.clock), EventRows(self.log)
+        drops = (TELEM_DROPPED, ("tube_overflow", "the daemon's tube chain had no room for a certified target"))
+        self._health = HealthFeed(self.log, self.clock, LinkWatch(self.log), wire.HealthMsg, drops)
+        self._rows = EventRows(self.log)
         # the stop outcomes heard (`stop_outcome`, #1303): close() waits for the one of its own stop before the daemon ends
         self._stops = threading.Condition()
         self._stops_heard = 0
@@ -421,12 +424,7 @@ class RtMachine:
                     "stream_expired",
                 )
             )
-            return {
-                **unmeasured,
-                **unknown,
-                "telem_dropped": self._health.daemon_telem_dropped,
-                "tube_overflow": self._health.daemon_tube_overflow,
-            }
+            return {**unmeasured, **unknown, **self._health.drops}
         # A telemetry without its counter block says None for each count, so the frame shows the gap instead of losing the keys.
         link: dict[str, Any] = s.link if s.link is not None else dict.fromkeys(("max_gap", *LINK_COUNTS))
         engine: dict[str, Any] = s.engine if s.engine is not None else dict.fromkeys(ENGINE_COUNTS)
@@ -445,8 +443,7 @@ class RtMachine:
             "jitter_p50_ms": s.jitter_p50_ms,
             "jitter_p99_ms": s.jitter_p99_ms,
             "jitter_max_ms": s.jitter_max_ms,
-            "telem_dropped": self._health.daemon_telem_dropped,
-            "tube_overflow": self._health.daemon_tube_overflow,
+            **self._health.drops,
         }
 
     def hear(self, meter: Any) -> None:
