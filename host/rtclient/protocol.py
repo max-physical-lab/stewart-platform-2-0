@@ -10,7 +10,7 @@ import socket
 import struct
 from typing import Any, NamedTuple
 
-from host.base.fwcfg import STEWART
+from host.base.machines import STEWART
 from kin.tilt import TiltCone
 
 PROTOCOL = "sp2.rt/19"  # what each version added: rtcore/crates/sp2-daemon/src/protocol.rs PROTOCOL

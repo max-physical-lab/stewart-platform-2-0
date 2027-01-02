@@ -16,7 +16,7 @@ import math
 
 import numpy as np
 
-from host.base.fwcfg import const
+from host.base.machines import const
 
 ALTERNATING = (
     1.6  # an interval this many times its neighbour's: the short/long pattern of the reads' slot rotation (12/24 ms)

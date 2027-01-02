@@ -11,7 +11,8 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from host.base.fwcfg import CORE, QOK_ALL, const, enum, STEWART
+from host.base.fwcfg import CORE, const, enum
+from host.base.machines import MAX_TURNS, N, QOK_ALL, QREF_MAX, RATIO  # noqa: F401 — the Stewart's, for its own callers
 from hwc.serve.refused import Refused
 
 
@@ -31,7 +32,6 @@ class Status:
     # the host acts on this and does not probe: host/served/realreprobe.py). None: this firmware has no heartbeat (the flags did not say), the legacy probe is the only way to know
 
 
-N = STEWART.n  # the Stewart's; a codec that serves another machine is passed its fwcfg.MachineDef
 NONE_US = -(2**63)  # "none": a time that is not known (Status NaN)
 MAX_TEXT = 200
 _WT = dict(enum("fw_wire.h", "WT_NONE", "WT_"))  # the message types (fw_wire.h)
@@ -78,13 +78,6 @@ AUX_NEVER = int(const("AUX_NEVER", CORE / "fw_aux.h"))
 AUX_TEXT = int(
     const("AUX_TEXT", CORE / "fw_wire.h")
 )  # an AUX / AUXLINE line body's bytes at most (fw_wire.h FW_AUX_TEXT)  # HEALTH aux age_ms: no good ESP32-C3 line since boot (fw_aux.h)
-MAX_TURNS = int(
-    const("MAX_TURNS")
-)  # |whole turns| a CONFIG or ORIGIN may name (machine.h FW_MAX_TURNS; host/cal/calib.py re-exports it)
-RATIO = 16  # the gearbox's ratio (rig JSON gearbox.ratio, built by twin/gearbox.py; tests/test_calib.py pins it to the rig). The host reads no build product at import
-QREF_MAX = (
-    (MAX_TURNS + 1) * 2 * math.pi / RATIO
-)  # CONFIG q_ref: within MAX_TURNS + 1 turns of the crank, what fw_config_ref accepts
 STATES = tuple(
     n for n, _ in enum("fw_core.h", "FW_BOOTING", "FW_")
 )  # the firmware's states (fw_state), the code is the index

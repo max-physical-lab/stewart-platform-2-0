@@ -21,7 +21,8 @@ import numpy as np
 import pytest
 
 from host.base import rigdata
-from host.base.fwcfg import QOK_ALL, const
+from host.base.fwcfg import const
+from host.base.machines import QOK_ALL
 from host.base.linkvocab import MOVING
 from host.base.refused import CAL_LATE, HOST_STALLED, LOOK_STALE
 from hwc.serve.refused import Reason, Refused, refused_for

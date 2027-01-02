@@ -18,6 +18,7 @@ from host.link import wire
 from host.base.linkvocab import Status
 from host.emu import applib as A
 from tests.test_wire_golden_frames import GOLD, _msg
+from host.base.machines import STEWART
 
 NAN = math.nan
 
@@ -64,8 +65,8 @@ def test_status_frames_are_the_pythons_for_every_state_drive_nan_text_and_return
             rng.getrandbits(16),
         )
         qok = rng.getrandbits(6)
-        assert A.status_bytes(seq, st, fw, cfg, tgt, ack, qok) == wire.encode(
-            wire.StatusMsg(seq, st, fw, cfg, tgt, ack, qok)
+        assert A.status_bytes(seq, st, fw, cfg, tgt, ack, qok, m=STEWART) == wire.encode(
+            wire.StatusMsg(seq, st, fw, cfg, tgt, ack, qok), STEWART
         ), i
 
 
@@ -77,8 +78,8 @@ def test_a_fault_field_cut_inside_a_character_loses_that_character_whole():
         cut = text.encode()[: wire.MAX_TEXT].decode("utf-8", "ignore")
         assert len(cut.encode()) <= wire.MAX_TEXT < len(text.encode()), n
         st = status(random.Random(3), fault=text)
-        assert A.status_bytes(1, st, 2, 3) == wire.encode(
-            wire.StatusMsg(1, status(random.Random(3), fault=cut), 2, 3)
+        assert A.status_bytes(1, st, 2, 3, m=STEWART) == wire.encode(
+            wire.StatusMsg(1, status(random.Random(3), fault=cut), 2, 3), STEWART
         ), n
 
 
@@ -89,14 +90,14 @@ def test_replies_are_the_pythons():
         (False, "x" * 300),
         (False, "§6" * 120),
     ]:
-        assert A.reply_bytes(7, ok, text) == wire.encode(wire.Reply(7, ok, text))
+        assert A.reply_bytes(7, ok, text) == wire.encode(wire.Reply(7, ok, text), STEWART)
 
 
 def test_esp_lines_up_are_the_pythons_and_lines_down_read_the_same():
     for seq, body in [(0, "pong 123"), (65535, "x" * wire.AUX_TEXT), (7, " ~!#,.")]:
-        assert A.auxline_bytes(seq, body) == wire.encode(wire.AuxLine(seq, body))
+        assert A.auxline_bytes(seq, body) == wire.encode(wire.AuxLine(seq, body), STEWART)
     msgs = [wire.AuxCmd(1, "ping"), wire.AuxCmd(65535, "y" * wire.AUX_TEXT), wire.AuxCmd(2, "rate 50")]
-    got = A.decode(b"".join(wire.encode(m) for m in msgs))
+    got = A.decode(b"".join(wire.encode(m, STEWART) for m in msgs))
     assert got.frames == 3 and got.bad == 0
     assert [(g.type, g.seq, g.aux.decode()) for g in got.msgs] == [(wire.T_AUX, m.seq, m.text) for m in msgs]
     too_long = wire.frame(wire.T_AUX, struct.pack("<HB", 3, wire.AUX_TEXT + 1) + b"z" * (wire.AUX_TEXT + 1))
@@ -104,7 +105,7 @@ def test_esp_lines_up_are_the_pythons_and_lines_down_read_the_same():
     assert A.decode(too_long + short).bad == 2
     for text in ("", "a$b", "a*b", "é", "x" * (wire.AUX_TEXT + 1)):
         with pytest.raises(wire.WireError):
-            wire.encode(wire.AuxCmd(1, text))
+            wire.encode(wire.AuxCmd(1, text), STEWART)
 
 
 def test_what_the_pc_sends_is_read_the_same():
@@ -114,17 +115,17 @@ def test_what_the_pc_sends_is_read_the_same():
         q = np.array([rng.uniform(-1, 1) for _ in range(6)])
         m = wire.Target(rng.choice([i * 1.25e-3, 1234.567891, -3.5e-6]), q)
         msgs.append(m)
-        stream += wire.encode(m)
+        stream += wire.encode(m, STEWART)
     for action in wire.ACTIONS:
         msgs.append(wire.PowerCmd(65535, action, 2 if action in wire.LEG_ACTIONS else None))
-        stream += wire.encode(msgs[-1])
+        stream += wire.encode(msgs[-1], STEWART)
     cfg = wire.ConfigCmd(
         9, (3, 1, 2, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, -3, 5, 0, 1, 40), (3000, 1000, 100, 2500, 1500, 3000)
     )
     msgs.append(cfg)
-    stream += wire.encode(cfg)
+    stream += wire.encode(cfg, STEWART)
     msgs.append(wire.Target(NAN, np.zeros(6)))
-    stream += wire.encode(msgs[-1])
+    stream += wire.encode(msgs[-1], STEWART)
     got = A.decode(stream)
     assert got.frames == len(msgs) and got.bad == 0
     for m, g in zip(msgs, got.msgs, strict=True):
@@ -147,11 +148,11 @@ def test_what_the_pc_sends_is_read_the_same():
 def test_a_stream_corrupted_or_joined_late_gives_the_same_messages_and_never_a_wrong_one():
     rng = random.Random(5)
     good = [wire.Target(i * 1e-3, np.full(6, 0.001 * i)) for i in range(400)]
-    blob = bytearray(b"".join(wire.encode(m) for m in good))
+    blob = bytearray(b"".join(wire.encode(m, STEWART) for m in good))
     for _ in range(60):
         blob[rng.randrange(len(blob))] ^= 1 << rng.randrange(8)
     stream = b"\x13\x37\x00junk" + bytes(blob)
-    py = wire.Decoder()
+    py = wire.Decoder(STEWART)
     want = py.feed(stream)
     got = A.decode(stream)
     assert got.frames == len(want) and got.bad > 0 and py.bad > 0
@@ -178,9 +179,9 @@ def test_other_frames_are_dropped_and_counted_not_half_parsed():
         + stop_extra
         + unknown
         + up
-        + wire.encode(wire.PowerCmd(2, "stop"))
-        + wire.encode(wire.PowerCmd(3, "reboot", 5))
-        + wire.encode(wire.PowerCmd(4, "inject"))
+        + wire.encode(wire.PowerCmd(2, "stop"), STEWART)
+        + wire.encode(wire.PowerCmd(3, "reboot", 5), STEWART)
+        + wire.encode(wire.PowerCmd(4, "inject"), STEWART)
     )
     assert (
         got.bad == 8
@@ -277,7 +278,7 @@ def _health_prefan_c(
 ) -> (
     None
 ):  # the layout of a board before the fan: the C encoder always writes the fan tail, so only Python writes this one
-    assert A.health_bytes(cast(wire.HealthMsg, _msg(f))) != raw
+    assert A.health_bytes(cast(wire.HealthMsg, _msg(f)), STEWART) != raw
 
 
 def _mpwr_c(
@@ -302,7 +303,7 @@ def _health_nomotor_c(
 ) -> (
     None
 ):  # the layout before the motor supply: the C encoder always writes the motor tail, so only Python writes this one
-    assert A.health_bytes(cast(wire.HealthMsg, _msg(f))) != raw
+    assert A.health_bytes(cast(wire.HealthMsg, _msg(f)), STEWART) != raw
 
 
 # the frames only one end of the G474 has (by the golden's name, else its type)
@@ -329,7 +330,14 @@ def test_each_golden_frame_is_what_c_encodes_or_decodes(case):
     if f["type"] == "status":
         assert (
             A.status_bytes(
-                f["seq"], cast(wire.StatusMsg, _msg(f)).status, f["fw"], f["cfg"], f["tgt"], f["ack"], f["qok"]
+                f["seq"],
+                cast(wire.StatusMsg, _msg(f)).status,
+                f["fw"],
+                f["cfg"],
+                f["tgt"],
+                f["ack"],
+                f["qok"],
+                m=STEWART,
             )
             == raw
         )
@@ -338,7 +346,7 @@ def test_each_golden_frame_is_what_c_encodes_or_decodes(case):
     elif one_way := _ONE_WAY.get(case["name"], _ONE_WAY.get(f["type"])):
         one_way(f, raw)
     elif f["type"] == "health":  # the C encoder (fw_wire_health) makes these bytes from the fields
-        assert A.health_bytes(cast(wire.HealthMsg, _msg(f))) == raw
+        assert A.health_bytes(cast(wire.HealthMsg, _msg(f)), STEWART) == raw
     else:
         got = A.decode(raw)
         assert got.frames == 1 and got.bad == 0
@@ -385,7 +393,9 @@ def _health(**kw):
 
 def test_health_carries_each_buss_tec_and_rec_the_reset_cause_and_the_uptime():
     m = _health(reset=3, up_ms=123456)
-    back = wire.decode(wire.encode(m)[:-1])  # (decode takes one frame's body, the bytes before its 0x00)
+    back = wire.decode(
+        wire.encode(m, STEWART)[:-1], STEWART
+    )  # (decode takes one frame's body, the bytes before its 0x00)
     assert isinstance(back, wire.HealthMsg) and back.tec == (37, 200) and back.rec == (5, 127) and back.slips == m.slips
     assert (
         back.giveups == (24, 25, 26, 27, 28, 29)
@@ -395,13 +405,15 @@ def test_health_carries_each_buss_tec_and_rec_the_reset_cause_and_the_uptime():
     )
     assert back.turns is None and back.turns_crc is None  # (the layout before the turns tail)
     t = _health(reset=0, up_ms=7, turns=(0, -1, -1, 0, 40, -40), turns_crc=0xDEADBEEF)
-    assert wire.decode(wire.encode(t)[:-1]) == t  # the turns each origin took and their CRC (fw_turn.c, 2026-11-28)
-    assert wire.decode(wire.encode(t)[:-1]).aux is None  # (the layout before the ESP link's tail)
+    assert (
+        wire.decode(wire.encode(t, STEWART)[:-1], STEWART) == t
+    )  # the turns each origin took and their CRC (fw_turn.c, 2026-11-28)
+    assert wire.decode(wire.encode(t, STEWART)[:-1], STEWART).aux is None  # (the layout before the ESP link's tail)
     a = _health(
         reset=0, up_ms=7, turns=(0, -1, -1, 0, 40, -40), turns_crc=0xDEADBEEF, aux=(1, 2, 3, 4, 5, 6, wire.AUX_NEVER)
     )
-    assert wire.decode(wire.encode(a)[:-1]) == a  # the ESP32-C3 link on USART3 (fw_aux.h, 2026-12-04)
-    assert wire.decode(wire.encode(a)[:-1]).fan is None  # (the layout before the fan's tail)
+    assert wire.decode(wire.encode(a, STEWART)[:-1], STEWART) == a  # the ESP32-C3 link on USART3 (fw_aux.h, 2026-12-04)
+    assert wire.decode(wire.encode(a, STEWART)[:-1], STEWART).fan is None  # (the layout before the fan's tail)
     f = replace(
         a,
         fan=wire.FanState(1000, 180, 160, True),
@@ -412,21 +424,23 @@ def test_health_carries_each_buss_tec_and_rec_the_reset_cause_and_the_uptime():
         tgt=(21, 22, 23),
     )
     # the cooling fan (fw_fan.h, 2026-12-07), the motor supply's tail after it, the ambiguity (wire rev 3) and the downlink drops (#519)
-    assert wire.decode(wire.encode(f)[:-1]) == f
-    assert A.health_bytes(f) == wire.encode(f)  # the C encoder agrees, byte for byte
+    assert wire.decode(wire.encode(f, STEWART)[:-1], STEWART) == f
+    assert A.health_bytes(f, STEWART) == wire.encode(f, STEWART)  # the C encoder agrees, byte for byte
     assert (
-        wire.decode(wire.encode(replace(f, down=None, quiet=None, tgt=None))[:-1]).down is None
+        wire.decode(wire.encode(replace(f, down=None, quiet=None, tgt=None), STEWART)[:-1], STEWART).down is None
     )  # the layout before the downlink tail: no tail, None
     assert (
-        wire.decode(wire.encode(replace(f, quiet=None, tgt=None))[:-1]).quiet is None
+        wire.decode(wire.encode(replace(f, quiet=None, tgt=None), STEWART)[:-1], STEWART).quiet is None
     )  # the layout before the host-silence tail (#945)
     assert (
-        wire.decode(wire.encode(replace(f, tgt=None))[:-1]).tgt is None
+        wire.decode(wire.encode(replace(f, tgt=None), STEWART)[:-1], STEWART).tgt is None
     )  # the layout before the TARGET-drops tail (#1158): late, rejected, slewed since boot
 
 
 def test_health_of_the_layout_before_the_reset_cause_still_reads_with_no_cause_and_other_lengths_are_refused():
-    back = wire.decode(wire.encode(_health())[:-1])  # no reset / up_ms: the layout the board ran before 2026-11-28
+    back = wire.decode(
+        wire.encode(_health(), STEWART)[:-1], STEWART
+    )  # no reset / up_ms: the layout the board ran before 2026-11-28
     assert (
         isinstance(back, wire.HealthMsg)
         and back.reset is None
@@ -437,7 +451,7 @@ def test_health_of_the_layout_before_the_reset_cause_still_reads_with_no_cause_a
     full = struct.pack("<H5I30I4BBI6hI", 9, 1, 2, 3, 4, 5, *range(30), 1, 2, 3, 4, 0, 1, *range(6), 0)
     for bad in (
         older,
-        wire.encode(_health(reset=0, up_ms=1))[1:-1] + b"\x00",
+        wire.encode(_health(reset=0, up_ms=1), STEWART)[1:-1] + b"\x00",
         struct.pack("<H5I30I4BB", 9, 1, 2, 3, 4, 5, *range(30), 1, 2, 3, 4, 0),
         full[:-1],
         full + b"\x00",

@@ -11,7 +11,7 @@ import numpy as np
 
 from core import paths
 from host.base import tracking  # the one score of a motion (host/base/tracking.py)
-from host.base.fwcfg import const
+from host.base.machines import const
 from host.base.rigdata import PARK_POSE  # (a park's target)
 from host.link import reads  # the firmware's age past which a read is not where the leg is
 from host.session import policy

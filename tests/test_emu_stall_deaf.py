@@ -9,6 +9,7 @@ import numpy as np
 
 from host.link import wire
 from host.emu.emulator import USB_ONE_WAY, Emulator
+from host.base.machines import STEWART
 
 
 def emulator(base=10.0, c0=2.0, world_t=math.inf) -> Any:
@@ -21,7 +22,7 @@ def emulator(base=10.0, c0=2.0, world_t=math.inf) -> Any:
 
 
 def target(tag):
-    return wire.encode(wire.Target(tag, np.zeros(6)))[:-1]  # (the COBS body: the bytes before its 0x00)
+    return wire.encode(wire.Target(tag, np.zeros(6)), STEWART)[:-1]  # (the COBS body: the bytes before its 0x00)
 
 
 def test_a_target_read_late_is_stamped_when_it_was_written():
@@ -43,7 +44,7 @@ def test_an_aux_read_by_a_world_behind_the_line_does_not_hold_back_the_targets_a
     the TARGETs due after it waited for the world to reach 11.000, their count stood and the host read a deaf G474 (SIM 3/10 sends, 12-05).
     Stamped at the world's now, the TARGETs keep their own times."""
     e = emulator(world_t=10.991)
-    aux = wire.encode(wire.AuxCmd(1, "imu id"))[:-1]
+    aux = wire.encode(wire.AuxCmd(1, "imu id"), STEWART)[:-1]
     ats = [
         e.stamp(target(2.990), got=11.0),
         e.stamp(aux, got=11.0),

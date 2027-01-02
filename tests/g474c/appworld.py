@@ -13,6 +13,7 @@ from host.link import wire
 from host.link.calmodel import Calib
 
 from host.emu import applib as A
+from host.base.machines import STEWART
 
 
 def q32(x) -> np.ndarray:
@@ -36,10 +37,10 @@ class AppAdapter(A.AppC):
         return self.n_seq
 
     def usb(self, t: float, q, tag: float, tagged: bool = True) -> None:
-        self.rx(t, wire.encode(wire.Target(tag if tagged else math.nan, np.asarray(q, float))))
+        self.rx(t, wire.encode(wire.Target(tag if tagged else math.nan, np.asarray(q, float)), STEWART))
 
     def _send(self, t: float, msg) -> wire.Reply:
-        self.rx(t, wire.encode(msg))
+        self.rx(t, wire.encode(msg, STEWART))
         got = [m for m in self.messages() if isinstance(m, wire.Reply)]  # (a STATUS read here is seen by run's check)
         assert len(got) == 1 and got[0].seq == msg.seq, got
         self.last = got[0]

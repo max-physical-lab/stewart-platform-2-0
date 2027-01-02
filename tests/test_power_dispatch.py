@@ -15,7 +15,7 @@ from host.link.calmodel import IDENTITY
 from host.base.clock import Clock
 from host.base.eventlog import EventLog
 from host.base.linkvocab import Status
-from host.base.fwcfg import QOK_ALL
+from host.base.machines import QOK_ALL
 from tests.livestub import runner_stub
 from tests.machinestub import MachineStub
 

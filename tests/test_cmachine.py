@@ -8,7 +8,7 @@ import pytest
 
 from host.rules.dynamics import Dynamics
 from host.emu.cmachine import CMachine
-from host.base.fwcfg import const
+from host.base.machines import const
 from host.base.linkvocab import RATIO
 from hw.ball import BALLS
 from plant.plant import Plant

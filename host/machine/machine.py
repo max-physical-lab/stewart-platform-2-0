@@ -32,7 +32,7 @@ from hw.drive import DRIVE_TICK
 
 from host.base.clock import Clock
 from host.base.eventlog import EventLog
-from host.base.fwcfg import QOK_ALL, const
+from host.base.machines import QOK_ALL, const
 from host.link import wire
 from host.link.calmodel import Calib
 from host.base.linkvocab import MpwrState, Status

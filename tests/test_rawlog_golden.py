@@ -17,6 +17,7 @@ from host.base.eventlog import DOWN, UP, read_raw, segments
 from tests.rawreplay import replay
 from host.link import wire
 from tests.allowance import allowed
+from host.base.machines import STEWART
 
 FIXTURES = Path(__file__).parent / "fixtures" / "rawlog"
 BASE = FIXTURES / "link-golden.jsonl.raw"
@@ -38,7 +39,7 @@ def test_golden_bytes_are_the_head_layout():
 
 
 def _frame(msg: object) -> bytes:
-    return wire.encode(msg)  # pyright: ignore[reportUnknownMemberType] -- wire.encode is untyped
+    return wire.encode(msg, STEWART)  # pyright: ignore[reportUnknownMemberType] -- wire.encode is untyped
 
 
 def test_replay_decodes_the_golden_wire_frames():

@@ -36,7 +36,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from host.base.fwcfg import QOK_ALL
+from host.base.machines import QOK_ALL
 from host.safety.powerrules import held_code  # (the hold's code: its prefix, one rule)
 
 # state -> {layer, means}

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from host.base.fwcfg import QOK_ALL
+from host.base.machines import QOK_ALL
 from host.base.linkvocab import LinkError, Unanswered
 from host.served import reboots, recalibrate
 from host.served.realreprobe import Waiting

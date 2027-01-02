@@ -27,7 +27,7 @@ import numpy as np
 
 from hwc.ops import jsonlog
 from host.base import tracking
-from host.base.fwcfg import QOK_ALL
+from host.base.machines import QOK_ALL
 from host.base.linkvocab import Unanswered
 from host.base.refused import CAL_LATE, PASSING as PASSING_CODES
 from hwc.serve.refused import Refused

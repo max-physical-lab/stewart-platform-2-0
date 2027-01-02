@@ -12,7 +12,8 @@ from tests import built
 from host.base import currents
 from host.base.rate import FIRMWARE_HZ
 from host.base import linkvocab as wiremsg
-from host.base.fwcfg import CORE, const
+from host.base.fwcfg import CORE
+from host.base.machines import const
 from host.safety import accel
 from hw import can, drive
 from source.provenance import strip_c

@@ -17,6 +17,7 @@ from host.link import wire
 from host.base.linkvocab import LinkClosed
 from host.emu.ptyio import FdTransport
 from host.base.linkvocab import ACTIONS, STATES, Status
+from host.base.machines import STEWART
 
 
 @functools.cache
@@ -88,7 +89,7 @@ class FakeG474:
         does not read). A REPLY is never dropped: it queues behind what the pty has not taken, and a frame the pty takes part of keeps its rest
         queued, so nothing is written past a cut frame (a cut frame desyncs the host's decoder and swallows the frames behind it: a full pty lost
         a REPLY in test_config_reference's keeper case). The queue drains in `_run`, so the fake keeps reading the host meanwhile."""
-        data = bytes(wire.encode(msg))
+        data = bytes(wire.encode(msg, STEWART))
         if isinstance(msg, wire.Reply):
             self._out += data
             self._flush()
@@ -200,7 +201,7 @@ class FakeG474:
         self._put(wire.Reply(m.seq, why is None, why or ""))
 
     def _run(self) -> None:
-        dec, due = wire.Decoder(), time.monotonic()
+        dec, due = wire.Decoder(STEWART), time.monotonic()
         while not self._stop.is_set():
             self._flush()  # (what the pty did not take before: a REPLY, the rest of a frame, goes as soon as it has room)
             try:

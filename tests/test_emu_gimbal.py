@@ -12,13 +12,13 @@ import tty
 import numpy as np
 import pytest
 
-from host.base import fwcfg
+from host.base import fwcfg, machines
 from host.emu import board as B
 from host.emu.process import launch
 from host.link import wire
 
 RATE = 800.0
-GIMBAL = fwcfg.machine("gimbal")
+GIMBAL = fwcfg.machine(machines.header("gimbal"))
 MJCF = """<mujoco><compiler angle="radian"/><option integrator="implicitfast"/>
 <worldbody><body name="pan"><joint name="pan" type="hinge" axis="0 0 1" range="-0.3 0.3" armature="4.608e-4"/>
 <inertial pos="0 0 0.05" mass="1.5" diaginertia="0.015 0.015 0.012"/>

@@ -77,6 +77,7 @@ from core.rig import rig_of
 from host.emu.camwire import CamWire
 from host.emu.camwire import parse_ball
 from hw.ball import BENCH
+from host.base.machines import STEWART
 
 CHUNK = (
     1 / HOST_HZ
@@ -107,7 +108,7 @@ def relabelled(out: bytes, turns: dict[int, int]) -> bytes:
     frames = out.split(b"\0")
     for i, raw in enumerate(frames):
         try:
-            msg = wire.decode(raw) if raw else None
+            msg = wire.decode(raw, STEWART) if raw else None
         except wire.WireError:
             continue
         if isinstance(msg, wire.StatusMsg):
@@ -115,7 +116,7 @@ def relabelled(out: bytes, turns: dict[int, int]) -> bytes:
             for leg, k in turns.items():
                 q[leg] += k * TURN
             # (its 0x00 left off: the join puts it back)
-            frames[i] = wire.encode(replace(msg, status=replace(msg.status, q=q)))[:-1]
+            frames[i] = wire.encode(replace(msg, status=replace(msg.status, q=q)), STEWART)[:-1]
             turns.clear()
             return b"\0".join(frames)
     return out

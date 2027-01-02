@@ -10,7 +10,7 @@ import pytest
 
 from host.served import sessionopen
 from core.paths import ASSETS, ROOT
-from host.base.fwcfg import const
+from host.base.machines import const
 from host.contract.verbtable import VERBS
 from host.safety.boardstate import STATES
 from host.session import machsel

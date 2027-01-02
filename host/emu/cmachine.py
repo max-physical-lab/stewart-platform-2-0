@@ -222,7 +222,7 @@ class CMachine:
         self._supply_on()  # (the bench's order: the host closes the motor supply, then CONFIGs; a no-op where _boot did already: #511)
         self.calib = self.config_calib()
         w = self.world
-        self.app.rx(w.p.t, wire.encode(self.calib.config(self._seq())))
+        self.app.rx(w.p.t, wire.encode(self.calib.config(self._seq()), self.app.mdef))
         w.emit()
         self.board.ghost = B.Ghost(self.board, w.p.cranks() + self.err)
         B._wait(self.board, "off", BOOT_LIMIT, self.board.ghost)
@@ -288,7 +288,7 @@ class CMachine:
         """Crank angles for host time t (the TARGET's tag): a USB frame into the firmware now (`usb`: when the pipe brings it)."""
         self._up()
         self.board.ghost = None  # a real host speaks: the stand-in stops
-        frame = wire.encode(wire.Target(self.plant.t if t is None else t, np.asarray(q, float)))
+        frame = wire.encode(wire.Target(self.plant.t if t is None else t, np.asarray(q, float)), self.app.mdef)
         if self.down is None:
             self.app.rx(self.plant.t, frame)
             self.world.emit()
@@ -314,7 +314,7 @@ class CMachine:
             check_enable(self)
         self.app.up_bytes()  # (what was there is no answer to this)
         seq = self._seq()
-        self.app.rx(self.plant.t, wire.encode(wire.PowerCmd(seq, action, leg)))
+        self.app.rx(self.plant.t, wire.encode(wire.PowerCmd(seq, action, leg), self.app.mdef))
         self.world.emit()
         for m in self._messages():
             if isinstance(m, wire.Reply) and m.seq == seq and not m.ok:
@@ -330,7 +330,7 @@ class CMachine:
     def _mpwr(self, level: int) -> wire.MpwrState:
         seq = self._seq()
         self.app.up_bytes()  # (what was there is no answer to this)
-        self.app.rx(self.plant.t, wire.encode(wire.MpwrCmd(seq, level)))
+        self.app.rx(self.plant.t, wire.encode(wire.MpwrCmd(seq, level), self.app.mdef))
         self.world.emit()  # (the supply follows the pin there)
         answer = [m for m in self._messages() if isinstance(m, (wire.Reply, wire.MpwrState)) and m.seq == seq]
         if not answer:
@@ -360,7 +360,7 @@ class CMachine:
         self.app.up_bytes()
         seq = self._seq()
         ref = tuple(q_ref.get(i) for i in range(len(self.calib.legmap)))
-        self.app.rx(self.plant.t, wire.encode(self.calib.config(seq, ref)))
+        self.app.rx(self.plant.t, wire.encode(self.calib.config(seq, ref), self.app.mdef))
         self.world.emit()
         for m in self._messages():
             if isinstance(m, wire.Reply) and m.seq == seq and not m.ok:

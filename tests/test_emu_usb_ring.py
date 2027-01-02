@@ -7,6 +7,7 @@ from host.link import wire
 from host.emu.applib import AppC
 from host.emu.emulator import whole_frames
 from host.base.linkvocab import PowerCmd
+from host.base.machines import STEWART
 
 UP_LOST = 8  # sim_app.c sa_get: the non-droppable writes refused
 
@@ -22,7 +23,7 @@ def test_a_busy_endpoint_holds_one_status_and_takes_every_reply():
     app.run(0.05)
     app.up_bytes()
     app.set_busy(True)
-    app.rx(0.051, wire.encode(PowerCmd(7, "stop")))
+    app.rx(0.051, wire.encode(PowerCmd(7, "stop"), STEWART))
     app.run(0.1)
     assert sorted(_kinds(app)) == ["Reply", "StatusMsg"] and app.count(UP_LOST) == 0
     app.run(0.15)
@@ -40,14 +41,14 @@ def test_a_reply_the_ring_cannot_hold_is_the_firmwares_counted_loss():
     app.run(0.05)
     app.up_bytes()
     app.set_room(0)
-    app.rx(0.051, wire.encode(PowerCmd(8, "stop")))
+    app.rx(0.051, wire.encode(PowerCmd(8, "stop"), STEWART))
     app.run(0.1)
     assert _kinds(app) == [] and app.count(UP_LOST) == 1
 
 
 def test_before_a_host_has_written_the_pty_gets_whole_frames_or_none():
     """A frame cut at the room's edge stayed half in the host's decoder and swallowed the REPLY to its CONFIG, the next bytes (#716)."""
-    two = wire.encode(PowerCmd(1, "stop")) + wire.encode(PowerCmd(2, "stop"))
+    two = wire.encode(PowerCmd(1, "stop"), STEWART) + wire.encode(PowerCmd(2, "stop"), STEWART)
     first = two.index(0) + 1
     assert whole_frames(two, len(two)) == two
     assert whole_frames(two, len(two) - 1) == two[:first]  # (the second lacks one byte of room)

@@ -21,6 +21,7 @@ from host.base.fwcfg import const, drive_can_buses
 from host.link.calmodel import TURN
 from host.safety.continuity import LastPose, classify, read_last_pose
 from host.base.linkvocab import AUX_NEVER, N
+from host.base.machines import BOARD
 
 STILL_DEG = 0.05  # deg: a still machine's encoders repeat within this over the window
 WINDOW_S = (
@@ -49,7 +50,7 @@ def line(name: str, ok: bool, value, expect: str, wire: str = "", warn: bool = F
 
 def buses() -> list[dict]:
     """The drive buses in the core's order (bus 0 = list position 0): the FDCAN instance and its pins, read from board.h."""
-    rows = drive_can_buses()
+    rows = drive_can_buses(BOARD)
     per = N // len(rows)
     return [
         {"bus": b, "inst": inst, "pins": f"{rx} rx, {tx} tx", "ids": (b * per + 1, b * per + per)}

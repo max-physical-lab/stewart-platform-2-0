@@ -16,7 +16,7 @@ from host.calrun.rezero import TOLERANCE
 from host.calrun.zerojournal import hold_unknown, set_legs
 from host.cal.calstore import CalStore, origin_of
 from host.link.calmodel import Calib
-from host.base.fwcfg import QOK_ALL
+from host.base.machines import QOK_ALL
 from host.rules import zeros
 
 RECONCILE = "host:reconcile"

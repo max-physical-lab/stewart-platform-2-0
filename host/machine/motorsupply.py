@@ -13,7 +13,7 @@ The G474 does not sense the supply: `supply()` is the switch as the board last s
 from __future__ import annotations
 
 from host.link import wire
-from host.base.fwcfg import const
+from host.base.machines import const
 
 STATES = ("on", "off", "ask")  # the verb's values (`power motor on|off|ask`)
 LEVEL = {"on": wire.MPWR_ON, "off": wire.MPWR_OFF, "ask": wire.MPWR_QUERY}

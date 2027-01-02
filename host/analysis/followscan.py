@@ -19,7 +19,7 @@ import numpy as np
 from scipy import stats
 
 from host.base import eventlog
-from host.base.fwcfg import const
+from host.base.machines import const
 
 LEGS = 6
 FOLLOW_TEXT = re.compile(

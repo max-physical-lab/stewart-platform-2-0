@@ -13,6 +13,7 @@ from host.base import fwcfg
 from host.link import wire
 from host.link.calmodel import IDENTITY
 from host.base.linkvocab import Status
+from host.base.machines import STEWART
 
 
 def _status(**kw):
@@ -30,8 +31,8 @@ def _status(**kw):
 
 
 def _roundtrip(msg):
-    dec = wire.Decoder()
-    out = dec.feed(wire.encode(msg))
+    dec = wire.Decoder(STEWART)
+    out = dec.feed(wire.encode(msg, STEWART))
     assert dec.bad == 0 and len(out) == 1
     return out[0]
 
@@ -61,17 +62,20 @@ def test_a_status_round_trips_with_its_nans_text_and_flags():
 def test_the_drive_heartbeat_report_rides_the_status_flags_and_a_status_without_it_is_the_old_bytes():
     """#412: the legs whose drive is back are bits of STATUS.flags (the byte was already there; bit 0 is `clearable`), so a firmware without the
     heartbeat sends the bytes it always did and decodes to back None, while one with it says `pings` and the legs, possibly none."""
-    old = wire.encode(wire.StatusMsg(1, _status(clearable=True)))
+    old = wire.encode(wire.StatusMsg(1, _status(clearable=True)), STEWART)
     assert _roundtrip(wire.StatusMsg(1, _status(clearable=True))).status.back is None
     for back in [(), (0,), (2, 5), tuple(range(6))]:
         msg = wire.StatusMsg(1, _status(clearable=True, back=back))
         got = _roundtrip(msg).status
         assert (
-            got.back == back and got.clearable and len(wire.encode(msg)) == len(old) and wire.encode(msg) != old
+            got.back == back
+            and got.clearable
+            and len(wire.encode(msg, STEWART)) == len(old)
+            and wire.encode(msg, STEWART) != old
         )  # (same length: only the flags byte differs)
     assert wire.ST_PINGS == 0x02 and wire.ST_BACK_SHIFT == 2  # (firmware/g474/core/fw_wire.h)
     with pytest.raises(wire.WireError):
-        wire.encode(wire.StatusMsg(1, _status(back=(6,))))
+        wire.encode(wire.StatusMsg(1, _status(back=(6,))), STEWART)
 
 
 def test_power_config_and_reply_round_trip():
@@ -103,10 +107,10 @@ def test_config_q_ref_is_a_tail_the_legacy_frame_does_not_have():
     assert (
         legacy.q_ref is None and wire.ConfigCmd(9, *base, (None,) * 6) == legacy
     )  # nothing named = the old frame, byte for byte
-    assert wire.encode(wire.ConfigCmd(9, *base, (None,) * 6)) == wire.encode(legacy)
+    assert wire.encode(wire.ConfigCmd(9, *base, (None,) * 6), STEWART) == wire.encode(legacy, STEWART)
     ref = wire.ConfigCmd(9, *base, (0.5, None, -0.25, None, 1.0, None))
     assert _roundtrip(ref) == ref and ref.crc == legacy.crc  # not part of the wiring's identity
-    assert len(wire.encode(ref)) == len(wire.encode(legacy)) + 25 and _roundtrip(legacy).q_ref is None
+    assert len(wire.encode(ref, STEWART)) == len(wire.encode(legacy, STEWART)) + 25 and _roundtrip(legacy).q_ref is None
     for bad in (
         (math.nan,) + (None,) * 5,
         (math.inf,) + (None,) * 5,
@@ -114,22 +118,22 @@ def test_config_q_ref_is_a_tail_the_legacy_frame_does_not_have():
         (0.0,) * 5,
     ):
         with pytest.raises(wire.WireError):
-            wire.encode(wire.ConfigCmd(9, *base, bad))
+            wire.encode(wire.ConfigCmd(9, *base, bad), STEWART)
     head = struct.pack("<H6B6b6h6H", 9, *base[0], *base[1], *base[2], *base[3])
     for tail in (
         struct.pack("<B6f", 0x01, *([0.0] * 6))[:-1],
         struct.pack("<B6f", 0x41, *([0.0] * 6)),
         b"\x00",
     ):  # a tail cut short; a mask naming a seventh leg; a mask without legs
-        dec = wire.Decoder()
+        dec = wire.Decoder(STEWART)
         assert dec.feed(wire.frame(wire.T_CONFIG, head + tail)) == [] and dec.bad == 1
 
 
 def test_a_follow_diagnosis_with_a_leg_a_length_or_a_count_that_cannot_be_is_dropped():
     reads = (wire.DiagRead(0x39, 1.0, 1.5, b"\x01\x02\x03\x04"), wire.DiagRead(0x34, math.nan, math.nan))
-    good = wire.encode(wire.FollowDiag(1, 5, 1, 1, 1.0, 2.0, 0.5, 0.25, 0.125, reads))
+    good = wire.encode(wire.FollowDiag(1, 5, 1, 1, 1.0, 2.0, 0.5, 0.25, 0.125, reads), STEWART)
     payload = wire.cobs_decode(good[:-1])[1:-2]
-    head, dec = 34, wire.Decoder()
+    head, dec = 34, wire.Decoder(STEWART)
     assert len(payload) == head + 2 * 24
     # a seventh leg; a register fewer and one more than its length holds; a register of 7 data bytes
     for at, byte in ((2, 6), (head - 1, 1), (head - 1, 3), (head + 17, 7)):
@@ -138,17 +142,18 @@ def test_a_follow_diagnosis_with_a_leg_a_length_or_a_count_that_cannot_be_is_dro
     assert dec.bad == 4 and dec.feed(good)[0].leg == 5
     with pytest.raises(wire.WireError):
         wire.encode(
-            wire.FollowDiag(1, 0, 1, 1, 1.0, 2.0, 0.5, 0.25, 0.125, (wire.DiagRead(0x39, 1.0, 1.5, b"1234567"),))
+            wire.FollowDiag(1, 0, 1, 1, 1.0, 2.0, 0.5, 0.25, 0.125, (wire.DiagRead(0x39, 1.0, 1.5, b"1234567"),)),
+            STEWART,
         )
 
 
 def test_what_cannot_be_on_the_wire_is_refused_not_truncated():
     with pytest.raises(wire.WireError):
-        wire.encode(wire.PowerCmd(1, "explode"))
+        wire.encode(wire.PowerCmd(1, "explode"), STEWART)
     with pytest.raises(wire.WireError):
-        wire.encode(wire.ConfigCmd(1, (1, 2, 3, 4, 5, 300), (1,) * 6, (0,) * 6))
+        wire.encode(wire.ConfigCmd(1, (1, 2, 3, 4, 5, 300), (1,) * 6, (0,) * 6), STEWART)
     with pytest.raises(wire.WireError):
-        wire.encode(wire.StatusMsg(1, _status(state="levitating")))
+        wire.encode(wire.StatusMsg(1, _status(state="levitating")), STEWART)
 
 
 def test_cobs_round_trips_every_awkward_length_and_zeros():
@@ -239,33 +244,35 @@ def test_a_stream_split_anywhere_gives_the_same_frames():
         wire.StatusMsg(1, _status(), 5, 6),
         wire.PowerCmd(1, "stop"),
     ]
-    blob = b"".join(wire.encode(m) for m in msgs)
-    whole = wire.Decoder().feed(blob)
+    blob = b"".join(wire.encode(m, STEWART) for m in msgs)
+    whole = wire.Decoder(STEWART).feed(blob)
     for cut in (1, 2, 3, 7, 50, len(blob) - 1):
-        dec, got = wire.Decoder(), []
+        dec, got = wire.Decoder(STEWART), []
         got += dec.feed(blob[:cut]) + dec.feed(blob[cut:])
         assert len(got) == len(whole) == len(msgs) and dec.bad == 0
-    one_by_one = wire.Decoder()
+    one_by_one = wire.Decoder(STEWART)
     assert sum(len(one_by_one.feed(bytes([b]))) for b in blob) == len(msgs)
 
 
 def test_a_corrupt_or_foreign_stream_costs_frames_never_a_wrong_message():
     rng = random.Random(2)
     good = [wire.Target(i * 1e-3, np.full(6, 0.001 * i)) for i in range(400)]
-    clean = b"".join(wire.encode(m) for m in good)
-    sent = {(m.tag, tuple(m.q)) for m in wire.Decoder().feed(clean)}
+    clean = b"".join(wire.encode(m, STEWART) for m in good)
+    sent = {(m.tag, tuple(m.q)) for m in wire.Decoder(STEWART).feed(clean)}
     blob = bytearray(clean)
     for _ in range(60):  # flip bits anywhere
         blob[rng.randrange(len(blob))] ^= 1 << rng.randrange(8)
-    dec = wire.Decoder()
+    dec = wire.Decoder(STEWART)
     out = dec.feed(b"\x13\x37\x00junk" + bytes(blob))  # joined mid-way, too
     assert all((m.tag, tuple(m.q)) in sent for m in out)  # what gets through is what was sent, bit for bit
     assert dec.bad > 0 and len(out) > 300
-    assert wire.Decoder().feed(bytes(rng.randrange(256) for _ in range(5000))) == []  # noise: nothing, no exception
+    assert (
+        wire.Decoder(STEWART).feed(bytes(rng.randrange(256) for _ in range(5000))) == []
+    )  # noise: nothing, no exception
 
 
 def test_pure_noise_without_a_delimiter_is_dropped_not_buffered_forever():
-    dec = wire.Decoder()
+    dec = wire.Decoder(STEWART)
     assert dec.feed(b"\x01" * 3000) == [] and len(dec.buf) < 2 * wire.MAX_FRAME and dec.bad == 1
 
 

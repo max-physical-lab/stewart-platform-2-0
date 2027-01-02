@@ -11,6 +11,7 @@ import pytest
 from host.calrun import wiring as W
 from host.emu.cmachine import CMachine
 from host.base.fwcfg import drive_can_buses
+from host.base.machines import BOARD
 
 
 def _run(m, **kw):
@@ -34,7 +35,7 @@ def healthy():
 
 
 def test_the_bus_names_come_from_board_h():
-    assert drive_can_buses() == (
+    assert drive_can_buses(BOARD) == (
         ("FDCAN2", "PB5", "PB6"),
         ("FDCAN1", "PD0", "PD1"),
     )  # firmware/g474/machines/stewart/board.h, bus 0 first

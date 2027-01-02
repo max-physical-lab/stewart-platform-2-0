@@ -1,4 +1,4 @@
-"""The C firmware's numbers and names, read from the one place they are written (firmware/g474/core/fw_cfg.h for the drive, bus and delivery; firmware/g474/machines/stewart/machine.h for this machine's facts; the wire's enums: `enum`), never copied: the host's link and
+"""The C firmware's numbers and names, read from the one place they are written (firmware/g474/core/fw_cfg.h for the drive, bus and delivery; a machine's machine.h and board.h, whose path the caller gives; the wire's enums: `enum`), never copied: the host's link and
 modes (the G474's tick, its rest speed, how long a cleared drive waits …), host/link/reads.py's read thresholds.
 
 `const("TICK")` is `#define FW_TICK <value>`'s number. The value may be a constant arithmetic expression as C reads it: numbers
@@ -18,9 +18,6 @@ from typing import NamedTuple
 
 CORE = Path(__file__).resolve().parents[2] / "firmware" / "g474" / "core"
 CFG = CORE / "fw_cfg.h"
-MACHINE = (
-    CORE.parent / "machines" / "stewart" / "machine.h"
-)  # what `const` reads with no path: the Stewart's; another machine's facts come from `machine`
 OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul}
 
 
@@ -35,17 +32,23 @@ def _defines(path: Path) -> dict[str, str]:
 
 
 @functools.cache
-def _merged() -> dict[str, str]:
-    """The machine header's and fw_cfg.h's defines merged (each name lives in one of them; KeyError: one in both)."""
-    machine, cfg = _defines(MACHINE), _defines(CFG)
+def _merged(header: Path) -> dict[str, str]:
+    """A machine header's and fw_cfg.h's defines merged (each name lives in one of them; KeyError: one in both)."""
+    machine, cfg = _defines(header), _defines(CFG)
     if both := machine.keys() & cfg.keys():
-        raise KeyError(f"defined in both {MACHINE.name} and {CFG.name}: {sorted(both)}")
+        raise KeyError(f"defined in both {header} and {CFG.name}: {sorted(both)}")
     return {**machine, **cfg}
 
 
 def const(name: str, path: Path | None = None) -> float:
-    """`FW_<name>`'s value (in machine.h or fw_cfg.h), evaluated (KeyError: not defined, or not a constant arithmetic expression)."""
-    return float(_eval(name, _defines(path) if path is not None else _merged(), ()))
+    """`FW_<name>`'s value in fw_cfg.h, or in the header `path` alone, evaluated (KeyError: not defined, or not a constant arithmetic
+    expression)."""
+    return float(_eval(name, _defines(path or CFG), ()))
+
+
+def machine_const(name: str, header: Path) -> float:
+    """As `const`, over a machine's machine.h and fw_cfg.h together."""
+    return float(_eval(name, _merged(header), ()))
 
 
 class MachineDef(NamedTuple):
@@ -74,13 +77,13 @@ def _ratio(path: Path, i: int) -> float:
 
 
 @functools.cache
-def machine(name: str = "stewart") -> MachineDef:
-    """The machine of firmware/g474/machines/`name`."""
-    path = CORE.parent / "machines" / name / "machine.h"
+def machine(header: Path) -> MachineDef:
+    """The machine of the machine.h `header`, named after its directory."""
     n, per_bus, buses, turns, fan, esp = (
-        int(const(k, path)) for k in ("N", "PER_BUS", "NB", "MAX_TURNS", "FAN", "ESP")
+        int(const(k, header)) for k in ("N", "PER_BUS", "NB", "MAX_TURNS", "FAN", "ESP")
     )
-    return MachineDef(name, n, per_bus, buses, tuple(_ratio(path, i) for i in range(n)), turns, bool(fan), bool(esp))
+    ratio = tuple(_ratio(header, i) for i in range(n))
+    return MachineDef(header.parent.name, n, per_bus, buses, ratio, turns, bool(fan), bool(esp))
 
 
 @functools.cache
@@ -133,22 +136,15 @@ def _eval(name: str, defs: dict[str, str], seen: tuple[str, ...]) -> int | float
     return ev(tree)
 
 
-STEWART = machine()
-QOK_ALL = (1 << int(const("N"))) - 1  # STATUS.qok when every leg's q is valid (fw_config.c: (1u << FW_N) - 1)
-
-
-BOARD = MACHINE.with_name("board.h")
-
-
 @functools.cache
-def drive_can_buses(path: Path | None = None) -> tuple[tuple[str, str, str], ...]:
+def drive_can_buses(path: Path) -> tuple[tuple[str, str, str], ...]:
     """The drive buses of BOARD_DRIVE_CAN_LIST (board.h) in the core's bus order: (FDCAN instance, rx pin, tx pin), e.g.
     ("FDCAN2", "PB5", "PB6"). The bus index is the list position (bus 0 carries drive IDs 1-3). Read, never copied (a rewired
     board is one edit in board.h). KeyError: no such list."""
-    text = re.sub(r"/\*.*?\*/", " ", (path or BOARD).read_text(), flags=re.S)
+    text = re.sub(r"/\*.*?\*/", " ", path.read_text(), flags=re.S)
     m = re.search(r"#define\s+BOARD_DRIVE_CAN_LIST\b([^\n]*\\\n(?:[^\n]*\\\n)*[^\n]*)", text)
     if m is None:
-        raise KeyError(f"no BOARD_DRIVE_CAN_LIST in {BOARD.name}")
+        raise KeyError(f"no BOARD_DRIVE_CAN_LIST in {path.name}")
     rows = re.findall(r"X\((\w+),\s*GPIO(\w),\s*GPIO_PIN_(\d+),\s*GPIO(\w),\s*GPIO_PIN_(\d+)", m.group(1))
     return tuple(
         (inst, f"P{rx_port}{rx_pin}", f"P{tx_port}{tx_pin}") for inst, rx_port, rx_pin, tx_port, tx_pin in rows
