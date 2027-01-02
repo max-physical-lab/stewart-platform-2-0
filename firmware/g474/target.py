@@ -1,6 +1,7 @@
 """What firmware/g474/flash.sh asks before it writes: both boards have the same USB id and both DFU devices look alike, so
 an image is matched to its target by name (the USB product string, in the image and on the port) and by size. Also the
-first contact with a board through DFU: `--read-only <dir>` (uploads only)."""
+first contact with a board through DFU: `--read-only <dir>` (uploads only), and after it whether the board booted well
+(firmware/g474/first_contact.sh)."""
 
 from __future__ import annotations
 
@@ -10,6 +11,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -19,6 +21,8 @@ IDCODE_ADDR = 0xE0042000  # DBGMCU_IDCODE; the ROM may refuse to read it
 OPTION_ADDR = 0x1FFF7800  # the option area (RM0440); its length is the ROM's DFU layout's
 FLASH_ADDR = 0x08000000
 USB_ID = (0x0483, 0x5740)  # both boards' (board.h BOARD_USB_VID/PID)
+RDP_OPEN = 0xAA  # option byte 0: no read protection (RM0440); any other level hides the flash, and lifting it erases it
+WATCHDOG_RESET = 3  # core/fw_core.h fw_reset
 DEV_ID = {"stewart": 0x469, "gimbal": 0x468}  # IDCODE's low 12 bits: the G47x and the G431 (RM0440)
 
 
@@ -112,7 +116,9 @@ def check_die(name: str, idcode: bytes | None) -> None:
 def check_fits(size: int, name: str, kb: int | None) -> None:
     if kb is None:
         if name != "stewart":
-            raise Refused("the chip's flash size cannot be read, so the board in DFU cannot be told (by hand: dfu-util)")
+            raise Refused(
+                "the chip's flash size cannot be read, so the board in DFU cannot be told (by hand: dfu-util)"
+            )
         print("flash size not readable (register and DFU layout): written unchecked", file=sys.stderr)
         return
     # G474VE 512 KB; G431 128 KB, 64 KB on a CB-marked clone that carries a C8
@@ -123,6 +129,33 @@ def check_fits(size: int, name: str, kb: int | None) -> None:
 
 
 # ---- first contact with a CANable2 (DFU by its BOOT button) ----
+def check_open(option: bytes | None) -> None:
+    if option and option[0] != RDP_OPEN:
+        raise Refused(f"read protection is on (RDP 0x{option[0]:02X}): the old firmware cannot be kept; do not flash")
+
+
+def check_booted(log: bytes) -> int:
+    """The reset cause in the board's LOG! answer: one that answers and was not reset by its watchdog."""
+    said = re.search(rb"\|reset=(\d)", log)
+    if not said:
+        raise Refused("the board does not answer LOG!")
+    if int(said[1]) == WATCHDOG_RESET:
+        raise Refused("the board's last reset was its watchdog's")
+    return int(said[1])
+
+
+def ask_log(port: str) -> bytes:
+    from serial import Serial
+
+    got = b""
+    with Serial(port, 115200, timeout=0.2) as link:
+        link.write(b"LOG!\n")
+        end = time.monotonic() + 3.0
+        while time.monotonic() < end and not re.search(rb"\|reset=\d", got):
+            got += link.read(4096)
+    return got
+
+
 def read_only(dfu: str, out: Path) -> None:
     listing = dfu_list(dfu)
     kb = flash_kb(dfu)
@@ -142,10 +175,13 @@ def read_only(dfu: str, out: Path) -> None:
             report.append(f"{file}: {len(data)} bytes, sha256 {hashlib.sha256(data).hexdigest()}")
         else:
             report.append(f"{file}: NOT READ")
-    (out / "report.txt").write_text("\n".join(report) + "\n")
+    if option:
+        report.append(f"RDP: 0x{option[0]:02X}")
     print("\n".join(report))
+    check_open(option)
     if option is None or image is None:
         raise Refused("the backup is incomplete: there is no way back; do not flash (read protection?)")
+    (out / "report.txt").write_text("\n".join(report) + "\n")  # (its presence says the backup is whole)
 
 
 VERBS = {
@@ -157,6 +193,8 @@ VERBS = {
         check_die(name, upload(dfu, 0, IDCODE_ADDR, 4)),
         check_fits(Path(bin).stat().st_size, name, flash_kb(dfu)),
     ),
+    # <machine> -> asks the board on its port for LOG!
+    "booted": lambda name: print("reset cause", check_booted(ask_log(pick_port(name, serial_ports())))),
     "read-only": lambda dfu, out: read_only(dfu, Path(out)),
 }
 

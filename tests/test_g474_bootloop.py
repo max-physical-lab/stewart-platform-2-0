@@ -70,10 +70,10 @@ def drill_findings(root: Path) -> list[str]:
     elif drill > main.find("hal_usb_init()"):
         bad.append("main.c: the drill is not before hal_usb_init(): it must fault before the USB is up")
     elif not re.search(r"if\s*\(trap\)\s*DRILL_FAULT\(\)", main) or not re.search(
-        r"fw_bootdrill_next\(TAMP->BKP31R,\s*\(hal_reset_csr", main
+        r"fw_bootdrill_next\(DRILL_COUNT,\s*\(hal_reset_csr", main
     ):
         bad.append(
-            "main.c: the drill does not fault only while its own count (BKP31R, fw_bootdrill_next, the raw flags hal_reset_csr) says so: a failed breaker would leave a loop"
+            "main.c: the drill does not fault only while its own count (DRILL_COUNT, fw_bootdrill_next, the raw flags hal_reset_csr) says so: a failed breaker would leave a loop"
         )
     clock = code((src / "hal_clock.c").read_text())
     if not re.search(r"hal_reset_csr = csr;\s*__HAL_RCC_CLEAR_RESET_FLAGS", clock):
@@ -108,10 +108,16 @@ def test_the_port_glue_is_in_place() -> None:
 
 def test_the_drill_is_only_in_its_own_env() -> None:
     ini = (G474 / "platformio.ini").read_text()
-    assert len(re.findall(r"-DHAL_BOOT_DRILL", ini)) == 2  # the fault drill and the hang drill (=2), nowhere else
-    for name, value in (("drg_st10_bootdrill", 1), ("drg_st10_bootdrill_hang", 2)):
+    assert (
+        len(re.findall(r"-DHAL_BOOT_DRILL", ini)) == 3
+    )  # the fault drill and the hang drill (=2), the gimbal's fault drill, nowhere else
+    for name, value, base in (
+        ("drg_st10_bootdrill", 1, "drg_st10"),
+        ("drg_st10_bootdrill_hang", 2, "drg_st10"),
+        ("canable2_bootdrill", 1, "canable2"),
+    ):
         env = ini[ini.index(f"[env:{name}]") :].split("\n[", 1)[0]
-        assert f"-DHAL_BOOT_DRILL={value}" in env and "extends = env:drg_st10\n" in env
+        assert f"-DHAL_BOOT_DRILL={value}" in env and f"extends = env:{base}\n" in env
 
 
 def test_a_dfu_check_that_does_not_count_is_caught(copy: Path) -> None:
