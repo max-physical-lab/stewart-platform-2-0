@@ -1,5 +1,5 @@
 """#1936: a camera frame is read against the setpoint of its own time, which the daemon's tape tells tick by tick (host/served/rtrun.py mirror_host,
-host/session/heard.py), not against the telemetry's, one tick in 16. When the tape stalls the telemetry's ticks still say where the plate went; when both do, or
+hwc.serve.machine.heard), not against the telemetry's, one tick in 16. When the tape stalls the telemetry's ticks still say where the plate went; when both do, or
 the link has a time, the pose is worked out from what the daemon was asked for, and how far the nearest tick is is said: an old one is never read as the plate's.
 
 The daemon is played here: `Daemon` runs a tick of a balance's motion every 1.25 ms and sends what it says the way it does (tape in batches, telemetry on a stream
@@ -20,7 +20,7 @@ import pytest
 from host.link.calmodel import IDENTITY
 from hwc.motor.protocol import FLAG_LINK_UP, TapeSample, Telemetry
 from host.served.rtrun import RtRunner
-from host.session import heard
+from hwc.serve.machine import heard
 from host.safety.accel import A_LIM
 from hwc.serve.machine.brake import Brake, stop_mode
 from host.session.host import LAG, Host

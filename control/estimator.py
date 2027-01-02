@@ -52,13 +52,13 @@ from collections import deque, namedtuple
 from dataclasses import astuple, dataclass, fields
 
 import numpy as np
+from hwc.serve.machine.heard import HISTORY
 
 from control import kfkernel
 from control.ballgate import SAME
 from core.angle import DEG
 from core.units import G_MM
 
-HISTORY = 0.15  # s a frame may be late (> the camera latency)
 FRAME_S = 1 / 120  # s between two frames (vision/camd_modes.py "ball")
 
 

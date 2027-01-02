@@ -105,9 +105,7 @@ def test_thresholds_are_the_firmwares():
     for name, read in got.items():
         (value,) = re.findall(rf"^#define FW_{name} ([0-9.]+) ", text, re.M)
         assert read == float(value)
-    from host.session.host import (
-        AGE_MAX,
-    )  # (host/session/host.py is stamped: its copy of FW_READ_FRESH is checked here, not changed)
+    from hwc.serve.machine.reading import AGE_MAX
 
     assert AGE_MAX == reads.READ_FRESH
 

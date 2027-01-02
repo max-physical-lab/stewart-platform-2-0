@@ -53,7 +53,7 @@ from host.base.policyhooks import Goals, Rests, Targets
 from control.ballgate import BallGate, BallSize, Nudge
 from control.balltests import CENTRE, REST_MM, REST_S
 from control.estimator import BallKF, KFSpec, ball_accel
-from host.session import heard
+from hwc.serve.machine import heard
 from host.session.ballplay import Play
 from host.session.modectx import KF
 from kin.tilt import TiltCone
@@ -70,7 +70,7 @@ PULL_S = 2.0  # s a ball must lie still before its pull is taken: that pull is s
 
 
 def _told(host, t: float) -> np.ndarray:
-    """The setpoint in force at t, as far as the host knows (host/session/heard.py `at`). On the served machine `host.setpoint` is the telemetry's, up to 20 ms
+    """The setpoint in force at t, as far as the host knows (hwc.serve.machine.heard `at`). On the served machine `host.setpoint` is the telemetry's, up to 20 ms
     older than the last tick; it is what is left while no tick has a time."""
     at = heard.at(host.ticks, host.asked, t, 1 / host.rate) if host.ticks else None
     return host.setpoint if at is None else at[0]

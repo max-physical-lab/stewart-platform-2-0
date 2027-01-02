@@ -17,7 +17,8 @@ import pytest
 from hwc.serve.access import ALLOW
 from hwc.serve.control.lease import LEASE
 
-from host.base.refused import CAL_LATE, HOST_STALLED, JOURNAL_LATE, LOOK_STALE, SETPOINT_MOVED, START_UNDER_WAY
+from host.base.refused import HOST_STALLED, JOURNAL_LATE, LOOK_STALE, SETPOINT_MOVED, START_UNDER_WAY
+from hwc.serve.refused import CAL_LATE
 from hwc.serve.refused import Reason, Refused, refused_for
 from host.contract.verbtable import VERBS
 from host.safety import certify

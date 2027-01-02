@@ -12,7 +12,7 @@ from hwc.motor.linkvocab import Status, Unanswered
 from host.served import realturn
 from host.served.realpowerup import FAST_PERIOD
 from host.served.realreprobe import Waiting, power_step
-from host.session.host import Reading
+from hwc.serve.machine.reading import Reading
 from tests.livestub import host_stub, session_stub
 from tests.machinestub import MachineStub
 

@@ -7,7 +7,8 @@ from collections.abc import Callable
 import numpy as np
 import pytest
 
-from control.estimator import HISTORY, BallKF, KFSpec
+from control.estimator import BallKF, KFSpec
+from hwc.serve.machine.heard import HISTORY
 from control.kfkernel import HAND_PULL
 
 DT, FRAME = 1 / 800, 7  # s a host tick, ticks a frame (114 a second)

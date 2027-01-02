@@ -24,7 +24,8 @@ from host.base import rigdata
 from hwc.motor.fwcfg import const
 from host.base.machines import QOK_ALL
 from hwc.motor.linkvocab import MOVING
-from host.base.refused import CAL_LATE, HOST_STALLED, LOOK_STALE
+from host.base.refused import HOST_STALLED, LOOK_STALE
+from hwc.serve.refused import CAL_LATE
 from hwc.serve.refused import Reason, Refused, refused_for
 from host.contract.verbtable import VERBS as verbs
 from hwc.motor.conn import RtRpcRefused
