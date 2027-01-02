@@ -4,6 +4,7 @@ tools read too; the questions over the table are hw-console's, hwc/ops/endpoints
 stdlib only (hwc.ops is too), nothing created at import (callers mkdir what they write): the shell tools, camd and the real-machine path all
 import it. No SP2_STATE_DIR -> ROOT/design/out, so every *_dir() is today's path; felix sets it to ~/sp2-state."""
 
+import contextlib
 import json
 import os
 import re
@@ -20,6 +21,20 @@ FW_G474 = (
     ROOT / "firmware" / "g474"
 )  # the G474 firmware tree: the simulated core is built from it (host/emu/lib.py), the delivery reads its sources
 LOOPBACK = ep.LOOPBACK
+
+
+def link_fw_core() -> None:
+    """firmware/g474/core (not in git) links to the C core in the installed hwc package, made for the environment that runs
+    (a release's environment is outside its tree)."""
+    from hwc.motor.fwcfg import CORE
+
+    link = FW_G474 / "core"
+    if link.resolve() != CORE:
+        link.unlink(missing_ok=True)
+        with contextlib.suppress(FileExistsError):  # another process linked it in between
+            link.symlink_to(CORE, target_is_directory=True)
+
+
 PREFIX = "SP2"  # this project's environment prefix (also the table's env_prefix)
 RECORD_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")  # a record's name: the stem of its file under a folder
 

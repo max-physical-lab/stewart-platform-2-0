@@ -78,7 +78,7 @@ committed=
 for input in $inputs; do
   case $input in
   firmware/g474/core/*) # the installed hwc core, outside git: its content is the key's part
-    [ ! -f "$root/tools/core-check.sh" ] || sh "$root/tools/core-check.sh" || exit 1
+    [ ! -f "$root/tools/core-link.sh" ] || sh "$root/tools/core-link.sh" || exit 1
     blob=$(git -C "$root" hash-object "$root/$input") || { echo "build-rtcore: cannot read $input" >&2; exit 1; } ;;
   *)
     blob=$(git -C "$root" rev-parse --verify -q "HEAD:$input") || { echo "build-rtcore: cannot resolve HEAD:$input" >&2; exit 1; }

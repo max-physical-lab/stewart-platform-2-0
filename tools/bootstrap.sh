@@ -56,6 +56,7 @@ if [ -n "$alone" ]; then
 fi
 echo "bootstrap: uv sync --frozen"
 uv sync --frozen || { echo "bootstrap: uv sync failed" >&2; exit 1; }
+sh tools/core-link.sh || exit 1
 finished "$npm" npm || exit 1
 [ -z "$history" ] || finished "$history" history || { echo "bootstrap: git fetch --unshallow failed" >&2; exit 1; }
 # The push gate is a git setting of the clone: npm ci's `prepare` writes it but swallows a failure, and ignore-scripts skips it (#750).

@@ -31,3 +31,4 @@ rtcore/target/
 # strict gates write a temp config into the root while they run (tools/strict_gate*.py)
 pyrightconfig.strict.*.tmp.json
 tsconfig.strict.*.tmp.json
+/firmware/g474/core

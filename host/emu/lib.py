@@ -31,6 +31,7 @@ class Out(C.Structure):
 def _build(machine: str) -> Path:
     """The core's shared library, built once (pytest workers one at a time). A build flag from the environment (`CFLAGS=-DFW_FLAG_EVERY=5`: the
     firmware's A/B arms, firmware/g474/platformio.ini) builds in a directory of its own, so two arms never share objects."""
+    paths.link_fw_core()
     flags = os.environ.get("CFLAGS", "")
     sub = f"build/{machine}/cf-{hashlib.md5(flags.encode()).hexdigest()[:8]}" if flags else f"build/{machine}"
     (FW / sub).mkdir(parents=True, exist_ok=True)
