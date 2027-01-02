@@ -1,3 +1,4 @@
+linrun1 cmd probe/linux-run linrun1 bash probe/probe.sh
 renew-py cmd renew-tables renew-py uv run pytest tests/test_assets_fresh.py tests/test_deploy_scripts.py tests/test_repo_rules.py tests/test_envvars.py tests/test_delivery_version.py tests/test_publish.py tests/test_provenance.py tests/test_deployinfo.py tests/test_preflight.py tests/test_products_made.py tests/test_real_no_sim_imports.py tests/test_assets_pull.py -q
 renew-lint cmd renew-tables renew-lint sh tools/lint.sh
 allow2-py cmd pin-allow allow2-py uv run pytest tests/test_host_access.py tests/test_camd.py tests/test_envvars.py tests/test_repo_rules.py -q
