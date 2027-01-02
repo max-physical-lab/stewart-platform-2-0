@@ -39,6 +39,6 @@ def test_the_delivery_measurement_is_versioned_with_what_it_reads():  # (~25 s, 
 
 
 def test_the_closure_holds_the_measuring_machine():
-    """The measurement's cache signature covers the measuring machine and the emulator board (by its imports); the drive model is hwc's, and the
+    """The measurement's cache signature covers the measuring machine and this machine's emulated plant (by its imports); the board and drive models are hwc's, and the
     numbers above move when a pin changes it."""
-    assert {"host/emu/cmachine.py", "host/emu/board.py"} <= imports([DELIVERY])
+    assert {"host/emu/cmachine.py", "host/emu/corebuild.py"} <= imports([DELIVERY])
