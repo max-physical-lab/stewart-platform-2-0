@@ -17,7 +17,7 @@ from hwc.motor import wire
 from host.link.calmodel import TURN, Calib
 from tests.conftest import cold_clocks
 from tests.g474c.appworld import AppAdapter
-from host.emu.world import World
+from hwc.motor.emu.world import World
 from tests.test_g474c_scenarios import MUTE_RELEASE, assert_mute_release, run
 
 

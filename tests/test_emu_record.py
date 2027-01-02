@@ -8,6 +8,7 @@ from pathlib import Path
 import numpy as np
 
 from host.emu import board as B
+from hwc.motor.emu.board import run_to
 from hwc.motor.emu.record import KEEP, record
 
 
@@ -23,14 +24,14 @@ def test_a_kept_world_stays_bounded_while_a_whole_one_grows():
     kept = B.build(0, "crude", booted=True, keep=64)
     whole = B.build(0, "crude", booted=True)
     for b in (kept, whole):
-        B.run_to(b, b.world.p.t + 1.0)
+        run_to(b, b.world.p.t + 1.0)
     w = kept.world
     assert all(
         isinstance(r, deque) and len(r) == 64 for r in (w.log, w.wlog, w.sent)
     )  # full and no longer: the newest 64 of each
     assert all(isinstance(r, list) and len(r) > 64 for r in (whole.world.log, whole.world.wlog, whole.world.sent))
     assert np.allclose(
-        kept.world.p.cranks(), whole.world.p.cranks()
+        kept.world.p.outputs(), whole.world.p.outputs()
     )  # the bound changes what is kept, not what the machine does
 
 

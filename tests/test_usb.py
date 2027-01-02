@@ -8,7 +8,7 @@ import pytest
 from plant.plant import Plant
 from host.session.host import Host
 from host.emu.cmachine import CMachine
-from host.machine.machine import machine_clocks
+from hwc.motor.emu.board import machine_clocks
 from host.session.runner import Runner
 from hwc.motor.usb import DROP, LATE, LATENCY, TICK_JITTER, TICK_LATE, Draws, Link, Pipe
 
@@ -50,7 +50,7 @@ def test_the_pcs_tick_jitters_about_its_schedule_and_now_and_then_runs_late():
 def test_the_runner_over_the_link_delays_both_ways_and_without_it_is_as_before():
     out = {}
     for linked in (False, True):
-        clocks, tim = machine_clocks(np.random.default_rng(5))
+        clocks, tim = machine_clocks(np.random.default_rng(5), 6)
         p = Plant(None, clocks=clocks)
         m = CMachine(plant=p, tim=tim, seed=5).boot()
         link = Link(np.random.default_rng(6), (tim[0], p.t + tim[1]), m.status()) if linked else None

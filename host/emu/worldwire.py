@@ -22,7 +22,7 @@ from host.world.readout import Readout, ball_block
 
 FRAME = 1 / 30  # plant s between two EMU_WORLD lines (host/served/realframe.py FRAME_HZ: the real hub's frame rate)
 CMD = 19  # the app's count(): leg i's `cmd`, the crank angle its last TARGET was admitted at, in the firmware's own frame (crank + the
-# encoders' zero error; firmware/g474/test/sim_app.c sa_get). Not the core's get(6), `target`: the drive's F5 motor angle, N (q - c).
+# encoders' zero error; hwc/motor/emu/c/sim_app.c sa_get). Not the core's get(6), `target`: the drive's F5 motor angle, N (q - c).
 
 
 class WorldWire:

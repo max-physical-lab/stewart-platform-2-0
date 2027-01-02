@@ -15,12 +15,11 @@ class _Stop(Exception):
 def test_the_crude_plants_start_cranks_scale_with_the_ratio(monkeypatch):
     got = []
 
-    def capture(abs0, clocks, theta, log):
+    def capture(abs0, clocks, theta, log, *_):
         got.append(np.asarray(theta))
         raise _Stop
 
     monkeypatch.setattr(board, "CrudePlant", capture)
-    monkeypatch.setattr(board, "RATIO", 8)
     try:
         board.build(seed=0, plant="crude")
     except _Stop:

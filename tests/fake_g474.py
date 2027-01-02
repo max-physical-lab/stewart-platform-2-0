@@ -12,10 +12,11 @@ import tty
 
 import numpy as np
 
-from host.emu import lib
+from host.emu.corebuild import BUILD
+from hwc.motor.emu import lib
 from hwc.motor import wire
 from hwc.motor.linkvocab import LinkClosed
-from host.emu.ptyio import FdTransport
+from hwc.motor.emu.ptyio import FdTransport
 from hwc.motor.linkvocab import ACTIONS, STATES, Status
 from host.base.machines import STEWART
 from hwc.motor.linkvocab import MPWR_OFF, MPWR_ON, NO_TURN
@@ -26,7 +27,7 @@ from host.base.machines import QOK_ALL
 def not_from(state: str, action: str) -> str | None:
     """The firmware's refusal (firmware/g474/core/fw_power.c) of `action` in `state` with no drive tripped and none found enabled, or None
     where the state allows it: asked of the C core itself, forced into that state. (Its other refusals are about drives a bare core has not heard.)"""
-    fw = lib.FwC(0.0)
+    fw = lib.FwC(BUILD, 0.0)
     fw.force_state(STATES.index(state))
     if fw.power(0.0, ACTIONS.index(action)) or not (action == "clear" or "not while" in fw.err):
         return None

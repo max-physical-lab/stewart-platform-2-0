@@ -61,7 +61,7 @@ from host.emu.cmachine import CMachine
 from host.session.host import Host
 from hwc.serve.machine.modes import Follow
 from hwc.motor import usb
-from host.machine.machine import machine_clocks
+from hwc.motor.emu.board import machine_clocks
 from host.session.runner import Runner
 from host.machine.machine import FW_TICK
 from host.machine.timing import FILES, OUT, PHASES, RATE_INT, REST_HOLD_S, SECONDS, SEEDS, SKIP, WINDOW, timing
@@ -91,7 +91,7 @@ def ripple(phase: float | None, seed: int = 1) -> np.ndarray:
     (No lumped variant: the firmware places each F5 on its drive's tick, which
     an unclocked drive has none of.)"""
     rng = np.random.default_rng(seed)
-    clocks, tim = machine_clocks(rng)
+    clocks, tim = machine_clocks(rng, 6)
     if phase is not None:
         tim = (tim[0], phase * FW_TICK)
     # the live plant, each step recorded; the plate rigid on its legs: how it sways is no part of when the frames arrive

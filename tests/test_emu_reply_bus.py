@@ -8,8 +8,9 @@ from collections.abc import Callable
 import numpy as np
 
 from hwc.motor.emu import can
-from host.emu.lib import FwC
-from host.emu.world import FACTORY, World
+from host.emu.corebuild import BUILD
+from hwc.motor.emu.lib import FwC
+from hwc.motor.emu.world import FACTORY, World
 from tests.conftest import cold_clocks
 from tests.g474c.world import cal_and_start
 
@@ -21,7 +22,7 @@ def _world(seed: int = 3, cls=World) -> World:
     rng = np.random.default_rng(seed)
     clocks = cold_clocks(seed)
     abs0, cal, theta0 = cal_and_start(clocks, rng)
-    return cls(abs0, cal, theta0, clocks, fw=FwC(0.0))
+    return cls(abs0, cal, theta0, clocks, fw=FwC(BUILD, 0.0))
 
 
 def reply(w: World) -> float:
@@ -58,7 +59,7 @@ def test_the_crude_world_answers_a_follow_faults_diagnosis_reads():
     rng = np.random.default_rng(3)
     clocks = cold_clocks(3)
     abs0, cal, theta0 = cal_and_start(clocks, rng)
-    w = _Capturing(abs0, cal, theta0, clocks, fw=FwC(0.0))
+    w = _Capturing(abs0, cal, theta0, clocks, fw=FwC(BUILD, 0.0))
     w.at_drive(0, b"\x34")(0.0)
     assert w.got == [b"\x34\x00"]
     w.at_drive(0, b"\x00\x90")(0.0)

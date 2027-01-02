@@ -13,8 +13,9 @@ import math
 import numpy as np
 
 from host.base import machines
-from host.emu import lib as c
-from host.emu.world import World
+from host.emu.corebuild import BUILD
+from hwc.motor.emu import lib as c
+from hwc.motor.emu.world import World
 from hwc.motor import reads
 from tests.conftest import cold_clocks
 from tests.g474c.world import cal_and_start
@@ -39,7 +40,7 @@ def _world() -> World:
     rng = np.random.default_rng(3)
     clocks = cold_clocks(3)
     abs0, cal, theta0 = cal_and_start(clocks, rng)
-    return World(abs0, cal, theta0, clocks, fw=c.FwC(0.0))
+    return World(abs0, cal, theta0, clocks, fw=c.FwC(BUILD, 0.0))
 
 
 class _Run:

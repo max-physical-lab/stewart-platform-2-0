@@ -7,7 +7,8 @@ import pytest
 
 from host.safety import powerrules as R
 from host.safety import powersteps as S
-from host.emu import lib as c
+from host.emu.corebuild import BUILD
+from hwc.motor.emu import lib as c
 from host.safety.powerrules import Ctx, View
 from hwc.motor.linkvocab import ACTIONS, STATES
 from host.base.machines import QOK_ALL
@@ -146,7 +147,7 @@ def test_state_sets_match_the_firmware():
     """fw_power.c answers "not while <state>" exactly where STATES refuse: the C core, forced into each state,
     every other condition left as a fresh core has it (those refuse in other words, never "not while")."""
     for state, action in itertools.product(STATES, ("enable", "release", "clear", "inject")):
-        fw = c.FwC(0.0)
+        fw = c.FwC(BUILD, 0.0)
         fw.force_state(STATES.index(state))
         said = None if fw.power(0.0, ACTIONS.index(action)) else fw.err
         fw_not_while = said is not None and "not while" in said

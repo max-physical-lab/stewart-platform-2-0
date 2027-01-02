@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 
 from hwc.motor import wire
-from host.emu.world import World
+from hwc.motor.emu.world import World
 from tests.built import _built
 from tests.test_g474c_app import go, heard, machine, stream
 from tests.test_repo_rules import ROOT

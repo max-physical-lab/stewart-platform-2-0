@@ -10,7 +10,8 @@ from __future__ import annotations
 import numpy as np
 
 from evals.perturb import Perturb, plant_kwargs
-from host.emu import board as B
+from host.base.machines import RATIO
+from hwc.motor.emu.board import homing_turns
 from host.emu.cmachine import CMachine
 from hw.ball import BALLS
 from plant.plant import Plant
@@ -32,13 +33,13 @@ def test_config_turns_are_the_boot_read_with_backlash():
     p = _plant()
     abs0 = np.array([dv.abs0 for dv in p.drives])
     no_offset = int(
-        B.homing_turns(abs0, p.cranks()[0] - p.q0)[LEG]
+        homing_turns(abs0, p.cranks()[0] - p.q0, RATIO)[LEG]
     )  # the read before any offset: what a count taken at build sees
     truth = (
         _plant()
     )  # the boot's read, on a plant of its own (the machine's plant below is not stepped or synced by the test)
     truth.sync_backlash()
-    expected = int(B.homing_turns(abs0, truth.cranks()[0] - truth.q0 - truth.off)[LEG])
+    expected = int(homing_turns(abs0, truth.cranks()[0] - truth.q0 - truth.off, RATIO)[LEG])
     assert no_offset != expected  # the magnet is on the edge: the offset is what picks the turn
     m = CMachine(plant=p, booted=False)
     assert m.calib.turns[LEG] == expected

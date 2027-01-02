@@ -40,7 +40,7 @@ def _standing_deg() -> np.ndarray:
     """How far from its command an output may come to rest, per axis: the emulated drive's loops are proportional, so a torque on the
     axis holds it where theirs no longer beats it, plus one F5 count. The torques: friction, the emulator's estimate (host/emu/gimbal.toml),
     and on tilt the weight of MJCF's tilted body at its worst angle (0.3 kg, its centre of mass 40.2 mm off the axis)."""
-    friction = np.array(tomllib.loads((paths.ROOT / "host" / "emu" / "gimbal.toml").read_text())["friction_nm"])
+    friction = np.array(tomllib.loads((paths.ROOT / "firmware" / "g474" / "machines" / "gimbal" / "sim.toml").read_text())["friction_nm"])
     torque = friction + np.array([0.0, 0.3 * 9.81 * math.hypot(0.004, 0.04)])
     (p, fixed), ratio = load(), np.array([6.0, 4.0])
     return np.degrees(torque / (ratio**2 * fixed["j0"] * p["kv"] * p["kp"])) + 360.0 / 16384 / ratio

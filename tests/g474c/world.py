@@ -11,7 +11,8 @@ from typing import NamedTuple
 
 import numpy as np
 
-from host.emu import lib as c
+from host.emu.corebuild import build_of
+from hwc.motor.emu import lib as c
 
 N = 6
 
@@ -26,7 +27,7 @@ class Calibration(NamedTuple):
 def cal_and_start(clocks, rng, machine: str = "stewart"):
     """(abs0, calibration, theta0): the magnets' angles, what the factory measured (landing within the
     window), the shafts' start (lying at their landing)."""
-    m = c.machine(machine)
+    m = c.machine(build_of(machine))
     abs0 = np.linspace(0.3, 5.9, m.n)
     land_true = rng.uniform(-0.08, -0.02, m.n)
     cal = Calibration(abs0, land_true + rng.uniform(-0.08, 0.08, m.n))
