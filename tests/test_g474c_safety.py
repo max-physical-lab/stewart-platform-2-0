@@ -125,10 +125,10 @@ def test_in_fault_a_valid_target_is_counted_but_never_moves_the_held_drives():
     ad.usb(w.p.t, bad, t0 + 1e-3)
     go(w, 0.02)
     assert ad.state == "fault"
-    held = w.p.cranks()[0].copy()
+    held = w.p.outputs()[0].copy()
     far = want + np.radians(8.0)  # 8 degrees away from where it holds, and a pose in the envelope
     for _ in range(40):
         ad.usb(w.p.t, far, w.p.t + 1e-3)
         go(w, 2e-3)
     assert ad.state == "fault"
-    assert np.abs(w.p.cranks()[0] - held).max() < np.radians(0.5)
+    assert np.abs(w.p.outputs()[0] - held).max() < np.radians(0.5)

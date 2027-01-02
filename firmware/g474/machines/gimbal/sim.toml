@@ -1,4 +1,10 @@
-# What the gimbal's MJCF does not carry, set on its joints by the emulator (host/emu/plants.py MjcfPlant). ESTIMATES, by leg (pan, tilt),
+# What only a simulation of this machine needs (hwc/motor/emu/emulator.py machine_build).
+# vdc: the drives' supply, V (measured 19.4..19.9 on the machine).
+vdc = 19.6
+# A drive's power-up, s from its supply coming on, measured on the machine 2027-01-02: [answers], [says enabled], [then ends after].
+up = [[0.89, 0.91], [1.06, 1.08], [1.68, 1.69]]
+
+# What the gimbal's MJCF does not carry, set on its joints by the emulator (hwc/motor/emu/plants.py MjcfPlant). ESTIMATES, by leg (pan, tilt),
 # to be replaced by an identification from a real release.
 #
 # friction_nm: Coulomb, at the output = gear x motor detent + bearings and gear mesh.

@@ -2,7 +2,7 @@
 
 import pytest
 
-from host.emu import board as emu_board
+from hwc.motor.emu import board as emu_board
 from hwc.motor.fwcfg import const
 from hwc.motor.rate import FIRMWARE_HZ, HOST_HZ
 

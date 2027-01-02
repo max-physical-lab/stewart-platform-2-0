@@ -34,20 +34,23 @@ import numpy as np
 from hwc.motor import usb as usb_m
 from hwc.motor.usb import Link
 from hwc.motor import wire
+from host.base.machines import RATIO
 from host.link.calmodel import IDENTITY, Calib
 
 from hwc.motor.linkvocab import HealthMsg, Status, StatusMsg
 from hwc.motor import silence
 from host.machine import motorsupply
-from host.machine.machine import BootReference, check_enable, machine_clocks
+from host.machine.machine import BootReference, check_enable
 
 from hw.ball import BENCH
 from hwc.motor.emu.drive import REPLY_LATE
 from . import applib as A
-from . import board as B
+from .corebuild import BUILD
 from .plants import MujocoPlant
 from hwc.motor.emu.record import record
-from .world import World
+from hwc.motor.emu import app, board as shared
+from hwc.motor.emu.board import machine_clocks
+from hwc.motor.emu.world import World
 from hwc.motor.linkvocab import MPWR_ON
 
 DRIVE_NAME = {v: k for k, v in A.DRIVE_C.items()}  # the firmware's fw_dv order -> the wire's names
@@ -98,11 +101,11 @@ class CMachine:
         """`plant`: a Plant the caller built (its magnets and clocks are its own; `ball`, `plant_kw` unused), not yet stepped
         if `booted`; else one drawn from `seed` (the magnets, the drives' clocks) with `ball` and Plant's `plant_kw`. `booted`:
         booted on (the fixture's boot) at the first call that needs the firmware; else a cold G474 until `configure`. `tim`: the
-        G474's F5 timer (period s, phase s), default drawn with the drives' clocks (host/machine/machine.py machine_clocks). `usb`: a
+        G474's F5 timer (period s, phase s), default drawn with the drives' clocks (hwc/motor/emu/board.py machine_clocks). `usb`: a
         TARGET reaches the G474 over the PC's USB (hwc/motor/usb.py: its tick's jitter, the frame's latency; drawn from `seed`), else
         on the host's own step. `keep`: the newest entries each of its records keeps (hwc/motor/emu/record.py; None: every one)."""
         rng = np.random.default_rng(seed)
-        (clocks, drawn), abs0, self.log = machine_clocks(rng), rng.uniform(0, 2 * math.pi, 6), record(keep)
+        (clocks, drawn), abs0, self.log = machine_clocks(rng, 6), rng.uniform(0, 2 * math.pi, 6), record(keep)
         tim = drawn if tim is None else tim
         if plant is None:
             mp = MujocoPlant(abs0, clocks, self.log, ball, powered=False, **plant_kw)
@@ -116,14 +119,14 @@ class CMachine:
             mp = MujocoPlant.around(plant, self.log)
             abs0 = np.array([dv.abs0 for dv in plant.drives])
         self.plant, self.abs0 = mp.plant, abs0  # plant/plant.py Plant: what a Runner steps and reads
-        self.err = B.zero_error(abs0)  # the encoders' zero error the host knows: q = crank + err
+        self.err = shared.zero_error(abs0, RATIO)  # the encoders' zero error the host knows: q = crank + err
         self.zero = np.zeros(6)  # the one it does not (set_zero)
         self.calib = self.config_calib()
         self.t_app = (
             mp.t
         )  # the G474's boot: its motor supply is off from here, and the off-dwell counts from it (_supply_on)
-        self.app = A.AppC(
-            mp.t, 0, fw_id=B.FW_ID, tim=tim, fifo=B.FIFO, lib=None, drives_switched=True
+        self.app = app.AppC(
+            BUILD, mp.t, 0, fw_id=shared.FW_ID, tim=tim, fifo=shared.FIFO, lib=None, drives_switched=True
         )  # (dark: _supply_on)
         self.world = World(
             abs0,
@@ -139,7 +142,7 @@ class CMachine:
             seed=seed,
             keep=keep,
         )
-        self.board = B.Board(self.world, self.app, self.calib, self.err, None, {"fifo": B.FIFO, "lib": None})
+        self.board = shared.Board(self.world, self.app, self.calib, self.err, None, {"fifo": shared.FIFO, "lib": None})
         self.seq = 0
         self.down = None if not usb else usb_m.Pipe(usb_m.Draws(np.random.default_rng(rng.integers(2**63))))
         self.jitter = np.random.default_rng(rng.integers(2**63)) if usb else None  # the PC tick's σ (usb.TICK_JITTER)
@@ -160,7 +163,7 @@ class CMachine:
             IDENTITY.legmap,
             IDENTITY.sign,
             tuple(
-                int(k) for k in B.homing_turns(abs0, land, self.err - self.zero)
+                int(k) for k in shared.homing_turns(abs0, land, RATIO, self.err - self.zero)
             ),  # (in the host's frame: its zero less the hidden one the magnets moved by)
             tuple(float(z - e) for z, e in zip(self.plant.encoder0, self.err, strict=True)),
         )
@@ -226,8 +229,8 @@ class CMachine:
         w = self.world
         self.app.rx(w.p.t, wire.encode(self.calib.config(self._seq()), self.app.mdef))
         w.emit()
-        self.board.ghost = B.Ghost(self.board, w.p.cranks() + self.err)
-        B._wait(self.board, "off", BOOT_LIMIT, self.board.ghost)
+        self.board.ghost = shared.Ghost(self.board, w.p.outputs() + self.err)
+        shared.wait_state(self.board, "off", BOOT_LIMIT, self.board.ghost)
         self.app.up_bytes()  # (nobody was reading: the boot's frames are not a host's)
         if self.gate is not None and not os.path.exists(self.gate.path):
             # No reference on disk (a fresh trial): the previous session's stop is where the fixture holds the machine (pose 0, the encoders'
@@ -260,7 +263,7 @@ class CMachine:
             t_on = self.plant.t
             self.app.prove(False)  # (a machine that is on already: board.py bring_up)
             self.power("enable")
-            B._wait(self.board, "on", BOOT_LIMIT, self.board.ghost)
+            shared.wait_state(self.board, "on", BOOT_LIMIT, self.board.ghost)
             self.app.prove(True)
             # `on` comes before each drive's own arming ends (its ZERO, then its F5 stream): held until every leg streams (let go
             # sooner, the weight moved two legs still arming and their stream began 70 ms late, a step: measured 11-30)
@@ -275,7 +278,7 @@ class CMachine:
     def truth(self) -> np.ndarray:
         """The angles the encoders stand at now, in the host's frame (crank rad, 6): the plant's cranks less the backlash, the host's zero error
         on, the hidden one (set_zero) off. Not the firmware's reads: they carry its turn pick."""
-        return self.world.p.cranks() + self.err - self.zero
+        return self.world.p.outputs() + self.err - self.zero
 
     def _seq(self) -> int:
         self.seq = (self.seq + 1) & 0xFFFF
@@ -397,7 +400,7 @@ class CMachine:
     def msg(self) -> StatusMsg:
         """The latest STATUS as the link keeps it (hwc/motor/linkvocab.py StatusMsg): the firmware's hash, the CONFIG crc it holds, qok."""
         self._up()
-        return StatusMsg(0, self.status(), fw=B.FW_ID, cfg=self.app.cfg_crc, tgt=0, ack=self.app.ack, qok=self.qok)
+        return StatusMsg(0, self.status(), fw=shared.FW_ID, cfg=self.app.cfg_crc, tgt=0, ack=self.app.ack, qok=self.qok)
 
     def health(self) -> list:
         """[(host s, HealthMsg)] the firmware's HEALTH frames, oldest first. They are handed over when read: the firmware's TX buffer is
@@ -484,7 +487,7 @@ def wired(
     keep: int | None = None,
     gate: Callable[[CMachine], BootReference] | None = None,
 ) -> tuple[CMachine, Link]:
-    """The live machine around `plant` (its drives on clocks from machine_clocks; not yet stepped if `booted`): the C firmware on its
+    """The live machine around `plant` (its drives on clocks from hwc.motor.emu.board.machine_clocks; not yet stepped if `booted`): the C firmware on its
     F5 timer `tim` and its USB link to the PC (hwc/motor/usb.py: the PC's tick, both pipes), drawn from `rng`. `booted`: booted on at pose
     0 (the fixture's boot); else a cold G474 configured where the legs lie (`off`, the drives off). `level`, `gate`: see machine_around. The host's
     calibration of it: `calibrate_host` (the magnets' zero error). The one wiring of the balance lag's fit (host/session/simtrial.py fit_lag)."""

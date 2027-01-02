@@ -11,7 +11,8 @@ from collections import deque
 import numpy as np
 import pytest
 
-from host.emu.lib import TickC as Tick
+from host.emu.corebuild import BUILD
+from hwc.motor.emu.lib import TickC, load
 from hwc.motor.fwcfg import const
 
 
@@ -88,7 +89,7 @@ def test_the_fit_is_numpys(seed):
     for _ in range(60):
         P0 = 1e-3 * (1 + rng.uniform(-0.01, 0.01))
         P = P0 * (1 + rng.uniform(-0.005, 0.005))
-        ref, tk = Ref(P0), Tick(P0)
+        ref, tk = Ref(P0), TickC(load(BUILD), P0)
         phase, t = rng.uniform(0, 1e-3), rng.uniform(0, 1)
         for _ in range(int(rng.integers(50, 300))):
             r = rng.random()
@@ -116,7 +117,7 @@ def test_a_long_stream_rebases_its_sums_and_keeps_the_line():
     # 20 000 ticks a drive: n - NREF passes REBASE many times, the window slides the whole way
     P0, P = 1e-3, 1e-3 * (1 + 2e-4)
     rng = np.random.default_rng(7)
-    ref, tk = Ref(P0), Tick(P0)
+    ref, tk = Ref(P0), TickC(load(BUILD), P0)
     t = 50.0
     for _ in range(3000):
         t += P * int(rng.integers(5, 12))
@@ -130,7 +131,7 @@ def test_a_long_stream_rebases_its_sums_and_keeps_the_line():
 def test_one_late_reply_keeps_the_lock_and_lost_n_in_a_row_start_again():
     """A reply 0.2-1 ms past its tick (1.5 % of replies, the bench's share: hwc/motor/emu/drive.py REPLY_LATE) is no slip: it is left
     out and the lock holds; LOST_N off the prediction in a row is one (the fit starts again from the last)."""
-    P, t = 1e-3, Tick(1e-3)
+    P, t = 1e-3, TickC(load(BUILD), 1e-3)
     for k in range(40):
         t.sample(k * P)
     assert t.locked

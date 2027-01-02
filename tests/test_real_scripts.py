@@ -16,7 +16,7 @@ from host.served import realscripts
 from host.served import tape_export
 from host.rules import robotjson
 from tests.poses import HOME
-from host.emu.board import FW_ID
+from hwc.motor.emu.board import FW_ID
 from host.tapes.runlog import RunLog
 from hwc.serve.machine.modes import Follow, Hold
 from host.session.scriptrun import ScriptRun

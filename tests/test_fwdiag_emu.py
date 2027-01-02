@@ -4,7 +4,8 @@ board's ring keeps them)."""
 
 import re
 
-from host.emu.applib import AppC
+from host.emu.corebuild import BUILD
+from hwc.motor.emu.app import AppC
 
 
 def log_of(app: AppC, now: float) -> str:
@@ -14,19 +15,19 @@ def log_of(app: AppC, now: float) -> str:
 
 
 def test_log_parses_and_says_what_the_emulator_models():
-    text = log_of(AppC(0.0, reset=0), 0.0)
+    text = log_of(AppC(BUILD, 0.0, reset=0), 0.0)
     assert text.startswith("N |reset=0\nM \nP tick n=0 avg=0 max=0 ")
     assert re.findall(r"^L (\d+) ", text, re.M) == ["0", "1", "2", "3", "4", "5"]
     assert "starved 30 ms or more: 0 times, longest 0 ms, iwdg pr=0 rlr=0\n" in text  # not modelled: 0
 
 
 def test_the_reset_cause_is_the_boots():
-    app = AppC(0.0, reset=3)  # FW_RESET_WATCHDOG
+    app = AppC(BUILD, 0.0, reset=3)  # FW_RESET_WATCHDOG
     assert log_of(app, 0.0).startswith("N |reset=3\n")
 
 
 def test_usb_counts_the_packets_before_the_word_as_the_board_does():
-    app = AppC(0.0, reset=0)
+    app = AppC(BUILD, 0.0, reset=0)
     app.rx(0.0, b"\x00")
     app.rx(0.0, b"\x00")
     assert " usb n=2 max=" in log_of(app, 0.0)
@@ -34,7 +35,7 @@ def test_usb_counts_the_packets_before_the_word_as_the_board_does():
 
 def test_the_history_is_the_cores_console_lines_as_the_ring_keeps_them():
     app = AppC(
-        0.0, reset=3
+        BUILD, 0.0, reset=3
     )  # a watchdog reset: the core says why on its console at boot (fw_app.c: "E watchdog reset")
     console = app.console()
     assert console == "E watchdog reset\n"

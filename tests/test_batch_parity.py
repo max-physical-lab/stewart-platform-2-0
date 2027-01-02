@@ -11,7 +11,7 @@ from host.session.delivery import STEADY, _Stepwise
 from host.emu.cmachine import CMachine
 from host.session.host import Host
 from hwc.serve.machine.modes import Follow
-from host.machine.machine import machine_clocks
+from hwc.motor.emu.board import machine_clocks
 from host.session.runner import Runner
 from plant.plant import Plant
 
@@ -23,7 +23,7 @@ FROM, TO = np.zeros(6), np.array([15, -10, 12, 8, -5, 10.0])
 
 
 def _session(stepwise: bool, rig: dict) -> list:
-    clocks, tim = machine_clocks(np.random.default_rng(SEED))
+    clocks, tim = machine_clocks(np.random.default_rng(SEED), 6)
     plant = (_Stepwise if stepwise else Plant)(None, clocks=clocks)
     m = CMachine(plant=plant, seed=SEED, tim=tim, usb=True, jitter=STEADY).boot()
     host = Host(rig, RATE)

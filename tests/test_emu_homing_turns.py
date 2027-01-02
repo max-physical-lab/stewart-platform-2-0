@@ -6,7 +6,7 @@ import math
 import numpy as np
 import pytest
 
-from host.emu.board import homing_turns, zero_error
+from hwc.motor.emu.board import homing_turns, zero_error
 from hwc.motor.emu.drivelink import Q, DriveLink, abs_qz
 from host.link.calmodel import TURN
 from host.base.machines import RATIO
@@ -30,9 +30,9 @@ def test_the_turn_count_matches_the_firmware_reading_at_a_count_boundary(motor, 
     abs0 = np.zeros(6)
     land = np.zeros(6)
     land[0] = motor / RATIO  # (abs0 0: the motor angle is RATIO * land)
-    k = homing_turns(abs0, land)
+    k = homing_turns(abs0, land, RATIO)
     assert k[0] == turns
-    assert abs(_firmware_crank(abs0[0], land[0], k[0]) - (land[0] + zero_error(abs0)[0])) < HALF_COUNT
+    assert abs(_firmware_crank(abs0[0], land[0], k[0]) - (land[0] + zero_error(abs0, RATIO)[0])) < HALF_COUNT
 
 
 def test_the_reconstruction_holds_within_half_a_count_on_both_sides_of_every_boundary():
@@ -40,9 +40,9 @@ def test_the_reconstruction_holds_within_half_a_count_on_both_sides_of_every_bou
     abs0 = rng.uniform(0, 2 * math.pi, 6)
     for d in np.linspace(-3, 3, 61) / Q:  # motor rad: up to three counts either side of a turn boundary
         land = (2 * math.pi * rng.integers(-2, 3, 6) - abs0 + d) / RATIO
-        k = homing_turns(abs0, land)
+        k = homing_turns(abs0, land, RATIO)
         read = abs_qz((RATIO * land + abs0) % (2 * math.pi)) / RATIO
-        err = np.abs(k * TURN + read - (land + zero_error(abs0)))
+        err = np.abs(k * TURN + read - (land + zero_error(abs0, RATIO)))
         assert np.all(err <= HALF_COUNT * (1 + 1e-9)), (d * Q, err.max() / HALF_COUNT)
 
 

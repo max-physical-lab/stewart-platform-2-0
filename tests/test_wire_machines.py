@@ -9,7 +9,8 @@ import pytest
 from host.base import machines
 from hwc.motor.fwcfg import machine
 from host.emu import applib as A
-from host.emu import lib
+from host.emu.corebuild import build_of
+from hwc.motor.emu import app, lib
 from hwc.motor import wire
 
 MACHINES = ("stewart", "gimbal")
@@ -17,14 +18,14 @@ MACHINES = ("stewart", "gimbal")
 
 @pytest.mark.parametrize("name", MACHINES)
 def test_the_definition_is_the_built_cores(name):
-    m, built = machine(machines.header(name)), lib.machine(name)
+    m, built = machine(machines.header(name)), lib.machine(build_of(name))
     assert (m.n, m.per_bus, m.ratio) == (built.n, built.per_bus, built.ratio)
 
 
 @pytest.mark.parametrize("name", MACHINES)
 def test_what_the_host_sends_the_core_reads(name):
     m = machine(machines.header(name))
-    core, msg = A.codec(m), A.msg_type(m.n)
+    core, msg = app.codec(build_of(name)), app.msg_type(m.n)
     q = [0.125 * (i + 1) for i in range(m.n)]
     wiring = (
         tuple(range(1, m.n + 1)),

@@ -14,6 +14,7 @@ import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from host.base import machines
 from host.link.calmodel import Calib
 from hwc.motor.clock import Clock, shared_clock
 from hw.ball import BENCH
@@ -158,6 +159,19 @@ def _child_args(
     ball, seed, booted, timescale, plant, camera_fd, camera_truth, camera_marks, clock, addr, unpowered, machine, mjcf
 ) -> list[str]:
     """The emulator child's command line (`launch`'s arguments, as its own flags)."""
+    if machine != "stewart":  # another machine is the shared process over its own headers and model
+        folder = machines.header(machine).parent
+        cmd = [sys.executable, "-m", "hwc.motor.emu.emulator", "--machine", str(folder)]
+        cmd += [
+            "--include",
+            str(folder.parents[1].parent / "common"),
+            "--seed",
+            str(seed),
+            "--timescale",
+            str(timescale),
+        ]
+        cmd += ([] if mjcf is None else ["--mjcf", str(mjcf)]) + (["--clock", clock] if clock else [])
+        return cmd + ([] if unpowered else ["--powered"])
     cmd = [
         sys.executable,
         "-m",
@@ -171,7 +185,6 @@ def _child_args(
         "--plant",
         plant,
     ]
-    cmd += ["--machine", machine] + ([] if mjcf is None else ["--mjcf", str(mjcf)])
     cmd += ["--clock", clock] if clock else []
     cmd += ["--booted"] if booted else []
     cmd += [] if unpowered else ["--powered"]  # (the bench starts dark: the emulator's default, #511)

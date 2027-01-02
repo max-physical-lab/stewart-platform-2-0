@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from host.session.host import Host
-from host.machine.machine import machine_clocks
+from hwc.motor.emu.board import machine_clocks
 from hwc.motor.rate import HOST_HZ
 from host.safety.lastpose import Keeper
 from host.session.runner import Runner
@@ -73,12 +73,12 @@ def assemble(
     records no tick at all. The runner's clock starts at the booted machine (its first tick is the run's first)."""
     if plant is None:
         abs0 = rng.uniform(0, 2 * np.pi, 6)  # each drive's magnet at pose 0 (0x35)
-        clocks, tim = machine_clocks(rng)
+        clocks, tim = machine_clocks(rng, 6)
         from plant.plant import Plant  # MuJoCo: loaded by whoever assembles one, not at this module's import
 
         p = Plant(ball, clocks=clocks, abs0=abs0, powered=booted)
     else:
-        _, tim = machine_clocks(rng)  # the G474's F5 timer (its drives' clocks are the plant's own)
+        _, tim = machine_clocks(rng, 6)  # the G474's F5 timer (its drives' clocks are the plant's own)
         p = plant
     if usb:
         machine, link = wired(

@@ -13,6 +13,8 @@ from hwc.motor import wire
 from host.link.calmodel import Calib
 
 from host.emu import applib as A
+from host.emu.corebuild import BUILD
+from hwc.motor.emu import app
 from host.base.machines import STEWART
 
 
@@ -24,10 +26,10 @@ def us(t: float) -> float:
     return round(t * 1e6) * 1e-6
 
 
-class AppAdapter(A.AppC):
+class AppAdapter(app.AppC):
     def __init__(self, *a, check=True, **k):
-        super().__init__(*a, **k)
-        self.prove(False)  # as the bare core it is compared with (firmware/g474/test/sim_lib.c sl_fw_new)
+        super().__init__(BUILD, *a, **k)
+        self.prove(False)  # as the bare core it is compared with (hwc/motor/emu/c/sim_lib.c sl_fw_new)
         self.n_seq, self.check, self.statuses, self.last = 0, check, 0, wire.Reply(0, True, "")
         self.last_status_seq, self.last_msg = None, None
         self.health: list = []  # every HEALTH frame the core sent (hwc/motor/wire.py HealthMsg), in order
