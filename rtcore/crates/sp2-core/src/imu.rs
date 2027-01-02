@@ -14,7 +14,7 @@ pub enum ImuLine {
     Restarted,
 }
 
-/// The line that sets the ranges the alarm reads the counts at (gyro full scale [`crate::machine::stewart::gyro::GYRO_FULL_SCALE_DPS`]): the daemon asks for
+/// The line that sets the ranges the alarm reads the counts at (the gyro's full scale): the daemon asks for
 /// it, and the host judges the ESP's answer against the same ranges (`host/sense/imumount.py` `RANGE`; `tests/gyro_constants.rs` holds them equal).
 pub const RANGE_COMMAND: &str = "imu cfg 1 1 3";
 

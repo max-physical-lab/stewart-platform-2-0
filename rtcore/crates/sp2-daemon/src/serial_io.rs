@@ -23,10 +23,9 @@ use sp2_core::machine::Unwrap;
 use sp2_core::wire::*;
 
 use crate::health_ring::DropOldestRing;
-#[cfg(machine = "stewart")]
-use crate::imu_range::{ImuRange, write_ask};
 use crate::link_clock::LinkTime;
 use crate::link_stats::{LinkStats, acked, missed_between};
+use crate::machine::{ImuRange, write_ask};
 use crate::os_rt::{elapsed_s, promote_serial_io};
 use crate::protocol::{ConfigPatch, HealthEvent, IpcEvent};
 use crate::rawlog::{HealthWatch, QUIET_LIMIT_S, QuietWatch, RawStats, RawTap};
@@ -182,9 +181,8 @@ pub struct SerialChannels {
     pub rt_rx: Consumer<RtToSerial>,
     pub ipc_rx: Consumer<IpcToSerial>,
     pub rt_tx: EventTx<SerialToRt>,
-    /// The plate IMU's lines for the moving-gyro alarm (`sp2_core::machine::stewart::gyro`). A full ring loses samples; the alarm sees that as a gap.
-    #[cfg(machine = "stewart")]
-    pub imu_tx: EventTx<sp2_core::machine::stewart::ImuFeed>,
+    /// The plate IMU's lines for the moving-gyro alarm (`sp2_core::machine`). A full ring loses samples; the alarm sees that as a gap.
+    pub imu_tx: EventTx<sp2_core::machine::ImuFeed>,
     pub event_tx: EventTx<IpcEvent>,
     /// HEALTH frames at 10 Hz: a ring of their own, so they cannot displace the events on `event_tx`. Full, it drops its oldest frame.
     pub health_tx: Arc<DropOldestRing<HealthEvent>>,
@@ -448,7 +446,6 @@ fn pump_connected(
     // (the handshake's, by the caller).
     let (mut status_seq, mut status_at) = (None, link.now());
     let mut counted = (dec.statuses, dec.bad);
-    #[cfg(machine = "stewart")]
     let mut imu_range = ImuRange::new();
     let mut st = ConnState {
         pending: HashMap::new(),
@@ -564,7 +561,6 @@ fn pump_connected(
                             }
                             other => other,
                         };
-                        #[cfg(machine = "stewart")]
                         if let WireMsg::AuxLine(a) = &msg {
                             imu_range.heard(&a.text, elapsed_s(origin));
                         }
@@ -595,7 +591,6 @@ fn pump_connected(
             fail_pending(&mut st.pending, &mut ch.event_tx, &why);
             return Ended::Lost(why);
         }
-        #[cfg(machine = "stewart")]
         if imu_range.due(now)
             && let Err(why) = write_ask(port, seq)
         {
@@ -702,7 +697,6 @@ pub(crate) mod offline_tests {
         let (_rt_tx, rt_rx) = RingBuffer::new(8);
         let (ipc_tx, ipc_rx) = RingBuffer::new(8);
         let (to_rt_tx, _to_rt_rx) = RingBuffer::new(8);
-        #[cfg(machine = "stewart")]
         let (imu_tx, _imu_rx) = RingBuffer::new(8);
         let (event_tx, event_rx) = RingBuffer::new(8);
         let (beat, _stream) = reader_history::channel(Arc::new(AtomicU64::new(0)));
@@ -712,7 +706,6 @@ pub(crate) mod offline_tests {
             rt_rx,
             ipc_rx,
             rt_tx: EventTx::new(to_rt_tx, Arc::new(std::sync::atomic::AtomicU64::new(0))),
-            #[cfg(machine = "stewart")]
             imu_tx: EventTx::new(imu_tx, Arc::new(std::sync::atomic::AtomicU64::new(0))),
             event_tx: EventTx::new(event_tx, Arc::new(std::sync::atomic::AtomicU64::new(0))),
             health_tx: Arc::new(DropOldestRing::new(

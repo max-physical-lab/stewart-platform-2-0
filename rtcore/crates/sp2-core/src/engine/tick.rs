@@ -7,12 +7,7 @@ use crate::clock::ClockModel;
 use crate::fw_cfg::{PLAY_REBASE, RISE};
 #[cfg(all(test, machine = "stewart"))]
 use crate::machine::stewart::solve_fk_seeded;
-#[cfg(machine = "stewart")]
-use crate::machine::stewart::{
-    ImuFeed,
-    kin::{CrankIK, LashIK},
-};
-use crate::machine::{Kinematics, Plant};
+use crate::machine::{ImuFeed, Kinematics, Lash, Plant};
 use crate::safety::turnjump::{Relabel, TurnJudge, v_max_rad_s};
 use crate::safety::{AccelGuard, GuardTrip, SourceLabel, SourceSwitch, check_jump};
 use crate::tag_grid::{A_AXIS, filter_spacing_window};
@@ -96,15 +91,9 @@ pub struct ControlEngine {
 }
 
 impl ControlEngine {
-    #[cfg(machine = "stewart")]
-    pub fn new(ik: CrankIK, lash: Option<LashIK>, rate_hz: f64, traj_capacity: usize) -> Self {
+    pub fn new(ik: Kinematics, lash: Option<Lash>, rate_hz: f64, traj_capacity: usize) -> Self {
         let plant = |clock| Plant::new(lash, clock);
         Self::with(ik, plant, rate_hz, traj_capacity)
-    }
-
-    #[cfg(machine = "gimbal")]
-    pub fn new(ik: Kinematics, rate_hz: f64, traj_capacity: usize) -> Self {
-        Self::with(ik, |_| Plant, rate_hz, traj_capacity)
     }
 
     fn with(
@@ -165,10 +154,9 @@ impl ControlEngine {
         }
     }
 
-    /// An IMU line from the serial thread (`gyro.rs`).
-    #[cfg(machine = "stewart")]
+    /// An IMU line from the serial thread.
     pub fn feed_imu(&mut self, feed: ImuFeed) {
-        self.machine.gyro.feed(feed, self.was_on);
+        self.machine.feed_imu(feed, self.was_on);
     }
 
     /// Invalidate work derived from a link that can no longer establish the board's pose, or from a host stall. A trajectory or a stream in
@@ -258,7 +246,6 @@ impl ControlEngine {
                 };
                 true
             }
-            #[cfg(machine = "stewart")]
             EngineCmd::StreamRegion(region) => {
                 self.machine.set_region(region);
                 true

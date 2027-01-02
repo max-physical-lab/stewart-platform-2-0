@@ -276,7 +276,7 @@ def test_reading_imu_rate_preserves_the_running_stream(quiet):
 
 def test_the_default_gyro_is_the_fit_read_the_way_the_alarm_inverts_it(quiet):
     """The default wire's gyro is REAL's fit (result.json `fit`, read here and not copied): at rest it reads the bias, and a roll reads through the
-    gains. The alarm's own inverse (rtcore machine/stewart/gyro.rs: MOUNT = the sensor's axes over the gains, by column, taking the bias out) gives the plate's
+    gains. The alarm's own inverse (rtcore machines/stewart/core/gyro.rs: MOUNT = the sensor's axes over the gains, by column, taking the bias out) gives the plate's
     rate back, to the count."""
     fit = json.loads((paths.ROOT / "design" / "imu" / "2026-12-21-gyro-residual" / "result.json").read_text())["fit"]
     k, bias = np.asarray(fit["k"], float), np.radians(fit["bias_dps"])

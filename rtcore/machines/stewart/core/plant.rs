@@ -8,7 +8,7 @@ use crate::engine::pose_filter::PoseFilter;
 use crate::engine::{BlindNote, GyroState, TubeExit};
 use crate::safety::GuardTrip;
 
-use super::gyro::GyroAlarm;
+use super::gyro::{GyroAlarm, ImuFeed, THRESHOLD_DEG, WINDOW_S};
 use super::kin::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, LashIK};
 use super::region::TiltRegion;
 use super::tube::Tube;
@@ -92,6 +92,11 @@ impl Plant {
     /// The trim's backlash offset at `setpoint` (`TrimState::update`).
     pub(crate) fn lash_offset(&self, setpoint: &[f64; AXES]) -> Option<Option<[f64; AXES]>> {
         self.lash.as_ref().map(|l| l.offset(setpoint, None).ok())
+    }
+
+    /// An IMU line from the serial thread (`gyro.rs`).
+    pub(crate) fn feed_imu(&mut self, feed: ImuFeed, on: bool) {
+        self.gyro.feed(feed, on);
     }
 
     pub(crate) fn set_region(&mut self, region: Option<TiltRegion>) {
@@ -207,6 +212,8 @@ impl Plant {
             .advance(ik, now, armed)
             .map(|g| GuardTrip::GyroResidual {
                 resid_deg: g.resid_deg,
+                window_s: WINDOW_S,
+                threshold_deg: THRESHOLD_DEG,
             })
     }
 

@@ -6,7 +6,7 @@ mod plant;
 mod wire;
 
 pub use kin::Kinematics;
-pub use plant::Plant;
+pub use plant::{ImuFeed, Lash, Plant, Region};
 pub use wire::{Unwrap, wire_rad};
 
 use crate::AXES;
@@ -18,6 +18,9 @@ use crate::safety::RAMP;
 use crate::safety::accel::A_TRIM;
 use crate::safety::turnjump::v_max_rad_s;
 use crate::tag_grid::{A_AXIS, A_G, MARGIN_DEG_S2, a_cap_at};
+
+pub const HAS_REGION: bool = false;
+pub const NO_CONE: &str = "cone: the gimbal has no plate region";
 
 /// An axis turns one degree per degree of its pose.
 pub const FILTER_GAINS: [f64; AXES] = [1.0; AXES];

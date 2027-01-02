@@ -4,8 +4,7 @@
 use std::collections::{HashMap, HashSet};
 
 use sp2_core::AXES;
-#[cfg(machine = "stewart")]
-use sp2_core::machine::stewart::ImuFeed;
+use sp2_core::machine::ImuFeed;
 use sp2_core::wire::*;
 
 use crate::event_tx::EventTx;
@@ -168,13 +167,8 @@ pub(crate) fn handle_wire_msg(
             }
         }
         WireMsg::AuxLine(a) => {
-            #[cfg(machine = "stewart")]
-            {
-                let imu = sp2_core::imu::parse(&a.text)
-                    .and_then(|line| ImuFeed::of(line, rx_link_s.is_finite().then_some(rx_link_s)));
-                if let Some(feed) = imu {
-                    let _ = ch.imu_tx.push(feed);
-                }
+            if let Some(feed) = ImuFeed::read(&a.text, rx_link_s.is_finite().then_some(rx_link_s)) {
+                let _ = ch.imu_tx.push(feed);
             }
             let _ = ch.event_tx.push(IpcEvent::AuxLine {
                 seq: a.seq,

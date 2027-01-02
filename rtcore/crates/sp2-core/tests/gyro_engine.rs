@@ -164,7 +164,7 @@ fn a_plate_that_turns_on_standing_cranks_trips_the_engine_and_stops_the_board() 
         .expect("the plate turned 2 thresholds a window and no trip came");
     let out = &outs[first];
     assert!(
-        matches!(out.tripped, Some(GuardTrip::GyroResidual { resid_deg }) if resid_deg > THRESHOLD_DEG),
+        matches!(out.tripped, Some(GuardTrip::GyroResidual { resid_deg, .. }) if resid_deg > THRESHOLD_DEG),
         "{:?}",
         out.tripped
     );

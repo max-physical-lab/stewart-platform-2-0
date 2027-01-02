@@ -1,4 +1,4 @@
-"""The moving-gyro alarm (rtcore machine/stewart/gyro.rs, #1617) on the emulated plate IMU (host/emu/espwire.py, #1670): a driven SIM hold, and a driven
+"""The moving-gyro alarm (rtcore machines/stewart/core/gyro.rs, #1617) on the emulated plate IMU (host/emu/espwire.py, #1670): a driven SIM hold, and a driven
 move with a turn, longer than the alarm's window, do not trip it, and its residual stays well under the threshold. The daemon is sp2-daemon on the
 emulated G474 (tests/test_trip_doubt_daemon_emu.py's harness), and it is the one that keeps the ESP's IMU stream on (imu_range.rs)."""
 
@@ -19,7 +19,7 @@ from kin.crank import forward_unique
 from tests.emufix import SCALE, crude_session, powered
 from tests.rtstub import sp2_daemon_binary
 
-# The alarm trips at 1.875 deg over its 0.5 s window (rtcore machine/stewart/gyro.rs). A driven SIM plate may show a quarter of that at most: the count's
+# The alarm trips at 1.875 deg over its 0.5 s window (rtcore machines/stewart/core/gyro.rs). A driven SIM plate may show a quarter of that at most: the count's
 # rounding and the noise are far below it, so anything above is the phantom rotation of a gyro that reads no bias.
 MAX_RESID_DEG = 0.5
 HOLD_S = 2.0  # a hold, longer than one window, before the move

@@ -216,7 +216,7 @@ mod tests {
     /// The REAL rig the streams of `rtcore/testdata/balance_stream.json` ran on, and the cone they were certified in.
     fn real() -> (CrankIK, TiltRegion) {
         let doc: serde_json::Value =
-            serde_json::from_str(include_str!("../../../../../testdata/balance_stream.json"))
+            serde_json::from_str(include_str!("../../../testdata/balance_stream.json"))
                 .unwrap();
         let vec3 = |v: &serde_json::Value| std::array::from_fn(|i| v[i].as_f64().unwrap());
         let legs = std::array::from_fn(|i| {

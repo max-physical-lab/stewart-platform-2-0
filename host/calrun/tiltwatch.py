@@ -9,7 +9,7 @@ watch. CONFIRM_HOLDS looks in a row over THRESHOLD_DEG are a doubt: zerocheck.ow
 The watch cannot write encoder offsets or establish zero trust. Gravity-based tilt is judged only at rest.
 
 The still window is one read at rest, taken only when nothing else owns the plate, and refused, not guessed: `due` names the plate's owner,
-`still_read` the crank's move. The daemon keeps the ESP's IMU stream on, at IM.RANGE (rtcore/crates/sp2-daemon/src/imu_range.rs), so `read_texts`
+`still_read` the crank's move. The daemon keeps the ESP's IMU stream on, at IM.RANGE (rtcore/machines/stewart/daemon/imu_range.rs), so `read_texts`
 listens, and any number may read at once. It sends one line, and only when this hub never heard the ranges (`imu cfg`'s answer lost, or a restart
 taken from a pong): the daemon does not ask again while the stream runs. With no stream, or with one whose ranges are not known to be IM.RANGE (the
 counts would be mis-scaled), the window is refused.
