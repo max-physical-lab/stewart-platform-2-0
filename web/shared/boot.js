@@ -14,19 +14,13 @@ import { unveilOnFirstPose } from './unveil.js';
 import { attachInspect } from './inspect.js';
 import { getJson } from 'hwc/shared/fetch.js';
 
-// The interactive pages (control, replay) draw the display model (display GLB: the render model with each part simplified
-// within the bound of twin/displayterms.py, 0.3 % of its extent, baked once at `npm run assets` (twin/display.py); #488). Before, each page
-// simplified the whole model at load (1.0–1.3 s on the main thread, a CDN fetch of the simplifier). The agent page loads the model as
-// built: its captures stay exact.
-const DISPLAY_MODEL = 'model_display.glb';
-
 // container: where the canvas goes; status: hwc's boot takes it (null: none);
-// coalesce: one render per animation frame (viewer.js; the interactive page); display: draw the display model (above) rather than
-// the model as built.
+// coalesce: one render per animation frame (viewer.js; the interactive page); display: draw the display model, its preview first
+// (hwc's boot; made by twin/display.py) rather than the model as built. The agent page does not: its captures stay exact.
 export async function boot(container, status, { coalesce = false, display = false, progress = undefined } = {}) {
   const robot = await getJson('./api/robot'); // {id, robot_hash}
-  const files = { robot: 'rig.json', ...(display ? { model: DISPLAY_MODEL } : {}) };
-  const ctx = await hwcBoot(container, status, { coalesce, progress, files, ground: 'pedestal', robotId: robot.id,
+  const files = { robot: 'rig.json' };
+  const ctx = await hwcBoot(container, status, { coalesce, progress, files, display, ground: 'pedestal', robotId: robot.id,
     attach: (drawn, { v }) => attachRig(unveilOnFirstPose(drawn, v.renderer.domElement)),
     extend: ({ v, parts, kin }) => ({ collision: attachInspect(v, parts, kin) }) });
   return { ...ctx, rig: ctx.raw, robotHash: robot.robot_hash }; // the replay page warns on a run of another build (hwc/web/replay/run.js)

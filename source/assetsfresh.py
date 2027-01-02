@@ -69,8 +69,9 @@ def display_check(assets: Path) -> None:
     (twin/displayterms.py; source/provenance.py "display GLB"). A file with no record is refused too: the pages would draw
     what it holds, which was never judged (#488)."""
     assets = Path(assets)
-    if not (assets / "model_display.glb").is_file():
-        raise RuntimeError(f"no {assets.name}/model_display.glb: run `npm run display`")
+    for name in ("model_display.glb", "model_preview.glb"):
+        if not (assets / name).is_file():
+            raise RuntimeError(f"no {assets.name}/{name}: run `npm run display`")
     if "model_display.glb" not in provenance.read(assets / "provenance.json"):
         raise RuntimeError(f"{assets.name}/model_display.glb has no provenance record: run `npm run display`")
     provenance.check(
