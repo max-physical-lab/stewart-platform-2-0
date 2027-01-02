@@ -1,30 +1,30 @@
 """camd's HTTP face (vision/camd.py holds the daemon). GET /status /frame /snap /stream; POST /record /stop /profile.
 
 Status codes: 200 ok; 400 the request is wrong (bad name, seconds, mode, profile, fps, w); 403 the caller is not let in (its
-address, Host or Origin: hwc.serve.access, the hubs' rule and their allow-list, SP2_ALLOW); 404 an unknown path; 405 the path exists with the other
+address, Host or Origin: hwc.serve.access, the hubs' rule and their allow-list, deploy/ops.json `allow`); 404 an unknown path; 405 the path exists with the other
 method; 409 busy (a recording, a name taken, the stream limit); 503 the camera is down or has no frame yet.
 """
 
 from __future__ import annotations
 
 import json
-import os
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
 from urllib.parse import parse_qs, urlparse
 
 import cv2
+from hwc.ops import endpoints
+from hwc.ops.config import load_ops
 from hwc.serve.access import LOCAL, Allow
 
 from .camd import BadRequest, Busy, Camd, Unavailable
 from .camd_modes import RECORD_MODES
 
-ALLOW_ENV = (
-    "SP2_ALLOW"  # who besides this machine may ask (deploy/ops.json `allow`, set by the service wrapper; unset: nobody)
-)
+OPS = Path(__file__).resolve().parent.parent / "deploy" / "ops.json"  # its `allow`: who besides this machine may ask
 GET_PATHS = ("/status", "/detections", "/snap", "/stream")
 WAIT_DEFAULT = 0.0  # s: a /detections call without wait= answers at once
 POST_PATHS = ("/record", "/stop", "/profile")
@@ -202,5 +202,7 @@ def make_handler(camd: Camd, streams: threading.Semaphore) -> type[_Base]:
 def serve(camd: Camd, bind: str, port: int) -> None:
     streams = threading.Semaphore(STREAM_MAX)
     handler = make_handler(camd, streams)
-    handler.allow = Allow.parse(os.environ.get(ALLOW_ENV), None if bind in LOCAL else bind, ALLOW_ENV)
+    handler.allow = Allow.parse(
+        endpoints.allow(load_ops(OPS)), None if bind in LOCAL else bind, "deploy/ops.json `allow`"
+    )
     ThreadingHTTPServer((bind, port), handler).serve_forever()

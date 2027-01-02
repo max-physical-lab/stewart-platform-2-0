@@ -62,15 +62,12 @@ def test_a_hub_lets_in_the_other_hubs_page_and_another_server_does_not():
     assert "is not this server's" in _says(real, "127.0.0.1:8731", "127.0.0.1", Origin="http://127.0.0.1:9999")
 
 
-def test_the_server_reads_sp2_allow_and_never_hwc_allow(monkeypatch):
-    """host/server.py make_app passes its own variable: a peer is let in by SP2_ALLOW, and a HWC_ALLOW (hwc's default name) set
-    in the environment lets nobody in."""
-    monkeypatch.delenv("SP2_ALLOW", raising=False)
-    monkeypatch.setenv("HWC_ALLOW", OSCAR)
-    assert "allow-list" in _says(make_app()[ALLOW], "127.0.0.1:8710", OSCAR)  # only HWC_ALLOW names it: refused
-    monkeypatch.setenv("SP2_ALLOW", OSCAR)
-    assert _why(make_app()[ALLOW], "127.0.0.1:8710", OSCAR) is None  # SP2_ALLOW names it: allowed
-    assert "allow-list" in _says(make_app()[ALLOW], "127.0.0.1:8710", "100.100.1.2")  # and only it
+def test_the_server_reads_the_allow_list_of_its_ops_table_and_no_environment(monkeypatch):
+    """host/server.py make_app takes deploy/ops.json `allow`: its addresses are let in, whatever the environment says."""
+    monkeypatch.setenv("SP2_ALLOW", "100.100.1.2")
+    monkeypatch.setenv("HWC_ALLOW", "100.100.1.2")
+    assert _why(make_app()[ALLOW], "127.0.0.1:8710", OSCAR) is None  # the table lists it
+    assert "allow-list" in _says(make_app()[ALLOW], "127.0.0.1:8710", "100.100.1.2")  # only the environment does
 
 
 def test_names_and_origins_of_other_sites_are_refused():

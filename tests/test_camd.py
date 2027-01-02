@@ -393,7 +393,7 @@ def test_http_host_and_origin_rule(out):  # noqa: F811 (out: the fixture)
 
 
 def test_only_the_hubs_allow_list_reaches_camd_from_another_address(monkeypatch):
-    """camd's guard is the hubs' (hwc.serve.access): bound anywhere but loopback it lets in this machine and SP2_ALLOW, any other peer is a 403.
+    """camd's guard is the hubs' (hwc.serve.access): bound anywhere but loopback it lets in this machine and deploy/ops.json `allow`, any other peer is a 403.
     The deployed one binds loopback (#1207: other machines reach the camera through the hub)."""
     made = []
     monkeypatch.setattr(
@@ -401,7 +401,6 @@ def test_only_the_hubs_allow_list_reaches_camd_from_another_address(monkeypatch)
         "ThreadingHTTPServer",
         lambda at, handler: made.append((at, handler)) or SimpleNamespace(serve_forever=lambda: None),
     )
-    monkeypatch.setenv("SP2_ALLOW", "100.79.106.79")
     camd_http.serve(cast(Any, None), "100.118.39.104", 8751)
     ((at, handler),) = made
     assert at == ("100.118.39.104", 8751)

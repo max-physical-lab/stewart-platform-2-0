@@ -3,7 +3,6 @@ session's life are hw-console's (hwc.serve.app: `make_app(Config(...))`); this m
 
     uv run python -m host.server [port] [addr] [--machine emu|real:<dev>] [--scale S] [--log PATH]   # dev's port (deploy/ops.json) on 127.0.0.1; felix: its Tailscale IP
     uv run python -m host.server --check [--machine …]   # would it serve? (host/tools/preflight.py: no port opened, no session built); exit 1 if not
-    SP2_ALLOW=<oscar ip> …                       # (deploy/ops.json `allow`) who else may reach it (hwc.serve.access; loopback always)
 
 - web/ as static files (web/control.html: the operator's page, where / leads; agent.html: the agent's page; replay.html: recorded
   runs; script.html: the routine planner) and hw-console's browser modules at /hwc/ (the pages' importmap entry "hwc/"), with
@@ -18,7 +17,7 @@ session's life are hw-console's (hwc.serve.app: `make_app(Config(...))`); this m
   predicted tracking (host/routines/predict.py: its run on a simulated machine);
 - /runs/: the recorded runs (host/served/tape_export.py write_doc writes <runs_dir>/<name>.json and their list, index JSON; core/paths.py; a run is one bundle with its tape and manifest under the tapes dir: host/served/runbundle.py).
 Every request, these and the pages' files, is let in by hwc.serve.access first: this computer's, a name it is reached by (not a
-DNS-rebound one), an Origin of its own, and a peer on loopback or on the allow-list (SP2_ALLOW).
+DNS-rebound one), an Origin of its own, and a peer on loopback or on this release's deploy/ops.json `allow`.
 """
 
 from __future__ import annotations
@@ -27,7 +26,6 @@ from host.session.policy import new_lease
 import asyncio
 import logging
 import json
-import os
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -35,7 +33,8 @@ from functools import lru_cache
 from pathlib import Path
 
 from hwc.serve.verbs import REAL
-from hwc.ops import jsonlog
+from hwc.ops import endpoints, jsonlog
+from hwc.ops.config import load_ops
 from host.base import heap
 from host.base.buildid import BUILD
 from aiohttp import web
@@ -64,8 +63,7 @@ from core.rig import rig_of
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
-ALLOW_ENV = "SP2_ALLOW"  # who else may reach the server (docs/architecture.md, 主機的存取)
-ALLOW_HINT = f"{ALLOW_ENV}: docs/architecture.md, 主機的存取"
+ALLOW_HINT = "deploy/ops.json `allow`: docs/architecture.md, 主機的存取"
 
 
 def config(spec: machsel.MachineSpec, opening: Opening | None = None) -> Config:
@@ -194,10 +192,10 @@ def make_app(
 ) -> web.Application:
     """prewarm: build the session at startup (the server's; tests build it on their first page);
     bind: the address it is served on, if not this computer's own (pages reaching it by it drive it too);
-    allow: who else may reach it (hwc.serve.access; default SP2_ALLOW; loopback always); on a hub's `port`, the other hubs' pages are as its own (hubs.siblings);
+    allow: who else may reach it (hwc.serve.access; default deploy/ops.json `allow`; loopback always); on a hub's `port`, the other hubs' pages are as its own (hubs.siblings);
     machine: `emu` (default) or `real:<dev>`: the session is that machine's, opened as `opening` says (host/rules/opening.py)."""
     machine = machine or machsel.MachineSpec()
-    allowed = os.environ.get(ALLOW_ENV, "") if allow is None else allow
+    allowed = endpoints.allow(load_ops(hubs.ENDPOINTS)) if allow is None else allow
     sibs = hubs.siblings(port)
     app = hwc_app(
         config(machine, opening), allow=Allow.parse(allowed, bind, ALLOW_HINT, siblings=sibs), prewarm=prewarm
