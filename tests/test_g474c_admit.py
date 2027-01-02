@@ -162,15 +162,18 @@ def test_a_host_stall_of_400_ms_mid_move_is_a_hold_that_the_stream_coming_back_d
     q = ad.health[-1].quiet
     assert q is not None and q[0] == 1 and q[1] == 1  # one episode, still live
     assert ad.motion(w.p.t, q[0]).ok  # the host's explicit request for a new motion ends it
-    stream(w, ad, lambda s: q_of(w.p.t - t0 + 0.8), 0.5)  # the new motion: where the sweep has got to
+    pose = np.array([ad.get(2, i) for i in range(6)])
+    ad.usb(w.p.t, pose + np.where(np.arange(6) == 0, 0.3, 0.0), w.p.t)  # past one step (FW_SLEW x FW_SLEW_DT, 0.16 rad)
+    go(w, 0.01)
+    assert abs(ad.get(2, 0) - held) < 2e-3  # refused: the first TARGET after a hold starts where the axes are held
+    new = _moving(pose, w)
+    stream(w, ad, new, 0.5)  # the new motion, from the held pose
     assert ad.state == "on" and not ad.status(w.p.t)["fault"]
     q = ad.health[-1].quiet
     assert q is not None and q[0] == 1 and q[1] == 0 and abs(q[2] - 1000) <= 2.5, (
         q
     )  # one episode, ended by the MOTION 1.0 s after the last frame taken (ms, within two 1.25 ms frames)
-    assert (
-        np.abs(ad.get(2, 0) - q_of(w.p.t - t0 + 0.8)[0]) < 0.1
-    )  # and it caught up with the host (walked, slew-limited)
+    assert abs(ad.get(2, 0) - new(0.5)[0]) < 0.02  # and it follows
 
 
 def test_a_host_silent_for_ever_keeps_the_drives_enabled_at_the_pose_they_stand_in():
