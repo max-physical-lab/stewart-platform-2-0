@@ -272,7 +272,7 @@ def test_a_stream_past_the_drives_range_is_folded_and_goes_on_by_itself(bench: B
     def ramp(t: float) -> np.ndarray:  # pan one way, up to 1400 deg/s
         return start + np.array([1400.0 * (t - 1.5 * (1 - math.exp(-t / 1.5))), 0.0])
 
-    log = bench.stream(27.0, ramp)
+    log = bench.stream(36.0, ramp)  # the follower runs slower than the ramp: 30200 deg were covered in 27 s
     went = bench.q()[0] - start[0]
     assert went > PAN_RANGE_DEG + 1000.0, (went, bench.holds[-5:])
     assert bench.q()[0] - log[-50][2][0] > 300.0, "the stream did not go on"
