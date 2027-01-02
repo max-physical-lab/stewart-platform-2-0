@@ -14,6 +14,7 @@ from host.base.machines import RATIO
 from host.base.rigdata import HOME_TOL
 from host.link.calmodel import IDENTITY, Calib
 from hwc.motor.emu import board as shared, lib as core
+from hwc.motor.emu.clocks import machine_clocks
 from hwc.motor.emu.drive import REPLY_LATE
 from hwc.motor.emu.plants import CrudePlant
 from hwc.motor.emu.record import record
@@ -63,7 +64,7 @@ def build(
     m = core.machine(BUILD)
     rng = np.random.default_rng(seed)
     clocks, abs0, log = (
-        shared.machine_clocks(rng, m.n)[0],
+        machine_clocks(rng, m.n)[0],
         rng.uniform(0, 2 * math.pi, m.n),
         record(keep),
     )  # keep: hwc/motor/emu/record.py

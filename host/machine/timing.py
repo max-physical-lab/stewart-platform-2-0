@@ -10,7 +10,7 @@ from core import paths
 from hwc.motor import usb
 from host.base.machines import const
 from host.machine.machine import FW_TICK
-from hwc.motor.emu.board import DRIFT, XTAL
+from hwc.motor.emu.clocks import DRIFT, XTAL
 from hwc.motor.rate import HOST_HZ
 from hwc.motor.emu import can, drive
 from hwc.motor.emu.drive import DRIVE_TICK

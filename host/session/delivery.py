@@ -61,7 +61,7 @@ from host.emu.cmachine import CMachine
 from host.session.host import Host
 from hwc.serve.machine.modes import Follow
 from hwc.motor import usb
-from hwc.motor.emu.board import machine_clocks
+from hwc.motor.emu.clocks import machine_clocks
 from host.session.runner import Runner
 from host.machine.machine import FW_TICK
 from host.machine.timing import FILES, OUT, PHASES, RATE_INT, REST_HOLD_S, SECONDS, SEEDS, SKIP, WINDOW, timing
