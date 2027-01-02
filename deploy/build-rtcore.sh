@@ -1,7 +1,7 @@
 #!/bin/sh
 # deploy/build-rtcore.sh [--ship] [--hash] [--bin] [--key-of FILE] [--target aarch64-unknown-linux-gnu]: build and cache the release `sp2-daemon` binary
 # keyed by the machine it is built for (`SP2_BUILD_MACHINE`, a directory of firmware/g474/machines/; "stewart" when unset), the git tree hash of
-# `rtcore/` and the content hash of each file in deploy/rtcore-inputs.txt (the files outside rtcore/ that the build reads). The Stewart builds in
+# `rtcore/`, the hwc pin (the player's library) and the content hash of each file in deploy/rtcore-inputs.txt (the files outside rtcore/ that the build reads). The Stewart builds in
 # rtcore/target, every other machine in rtcore/target/<machine>.
 # With `--target`, cross-compiles for the Raspberry Pi with zig as the linker (cargo-zigbuild and ziglang, pinned below, fetched by uvx), against
 # glibc 2.36 (Bookworm; newer Pi OS runs it). The key then names the target and both tools too.
@@ -70,15 +70,20 @@ rt_tree=$(git -C "$root" rev-parse --verify -q HEAD:rtcore) || { echo "build-rtc
 inputs=$(grep -v -e '^#' -e '^$' "$here/rtcore-inputs.txt") || { echo "build-rtcore: cannot read deploy/rtcore-inputs.txt" >&2; exit 1; }
 SP2_BUILD_MACHINE=${SP2_BUILD_MACHINE:-stewart}
 export SP2_BUILD_MACHINE
+export RTCORE_MACHINE="$SP2_BUILD_MACHINE"  # what the player's library reads (.cargo/config.toml says stewart)
 git -C "$root" rev-parse --verify -q "HEAD:firmware/g474/machines/$SP2_BUILD_MACHINE/machine.h" >/dev/null || { echo "build-rtcore: SP2_BUILD_MACHINE=$SP2_BUILD_MACHINE has no firmware/g474/machines/$SP2_BUILD_MACHINE/machine.h" >&2; exit 64; }
 target=$root/rtcore/target
 [ "$SP2_BUILD_MACHINE" = stewart ] || target=$target/$SP2_BUILD_MACHINE
 key_text=$(printf '%s\n%s' "$SP2_BUILD_MACHINE" "$rt_tree")
+# the player's library comes with the hwc pin, outside git
+if [ -f "$root/tools/core-link.sh" ]; then
+  pin=$(sh "$root/tools/core-link.sh" --pin) || exit 1
+  key_text=$(printf '%s\n%s' "$key_text" "$pin")
+fi
 committed=
 for input in $inputs; do
   case $input in
   firmware/g474/core/*) # the installed hwc core, outside git: its content is the key's part
-    [ ! -f "$root/tools/core-link.sh" ] || sh "$root/tools/core-link.sh" || exit 1
     blob=$(git -C "$root" hash-object "$root/$input") || { echo "build-rtcore: cannot read $input" >&2; exit 1; } ;;
   *)
     blob=$(git -C "$root" rev-parse --verify -q "HEAD:$input") || { echo "build-rtcore: cannot resolve HEAD:$input" >&2; exit 1; }
@@ -116,7 +121,7 @@ if [ ! -x "$bin" ] || [ "$(stamped_key "$bin")" != "$key" ]; then
   # no cargo: fail with the rustup fix (tools/rust_toolchain_check.sh, #1283), the one wording every Rust step fails with
   (cd "$root" && sh tools/rust_toolchain_check.sh "build-rtcore: cargo is not installed on this node, so sp2-daemon cannot be built") || exit 1
   if [ -z "$triple" ]; then
-    CARGO_TARGET_DIR=$target cargo build --release --locked --manifest-path "$root/rtcore/Cargo.toml" -p sp2-daemon
+    (cd "$root" && CARGO_TARGET_DIR=$target cargo build --release --locked --manifest-path rtcore/Cargo.toml -p sp2-daemon) || exit 1  # cargo reads .cargo/config.toml from where it runs
     built=$target/release/sp2-daemon
   else
     (cd "$root/rtcore" && rustup target add "$triple") || exit 1

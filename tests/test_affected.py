@@ -204,8 +204,8 @@ def test_lint_settings_select_the_smoke_set_and_pytests_own_settings_every_test(
 MACHINE = {
     "deploy/rtcore-inputs.txt": "# the build reads\nrust-toolchain.toml\nfirmware/g474/core/fw_cfg.h\n",
     "rust-toolchain.toml": "\n",
-    "rtcore/crates/sp2-core/src/lib.rs": "\n",
-    "rtcore/crates/sp2-core/tests/tube.rs": "\n",
+    "rtcore/hwc/core/src/lib.rs": "\n",
+    "rtcore/sp2-daemon/tests/tube.rs": "\n",
     "firmware/g474/core/fw_cfg.h": "\n",
     "firmware/g474/core/fw_reads.c": "\n",
     "firmware/g474/machines/stewart/machine.h": "\n",
@@ -224,12 +224,12 @@ OPENS = ["test_opens.py", "test_opens_through_a_box.py"]
 @pytest.mark.parametrize(
     "source, picked",
     [
-        ("rtcore/crates/sp2-core/src/lib.rs", OPENS),
+        ("rtcore/hwc/core/src/lib.rs", OPENS),
         ("rust-toolchain.toml", OPENS),  # (outside rtcore/, on the build's own list)
         ("deploy/rtcore-inputs.txt", OPENS),
         ("firmware/g474/core/fw_reads.c", ["test_core.py", *OPENS]),
         ("firmware/g474/core/fw_cfg.h", ["test_core.py", *OPENS]),  # (both builds read it)
-        ("rtcore/crates/sp2-core/tests/tube.rs", []),  # (in no binary)
+        ("rtcore/sp2-daemon/tests/tube.rs", []),  # (in no binary)
         ("firmware/g474/machines/stewart/machine.h", ["test_core.py", *OPENS]),
         ("firmware/g474/test/ut_reads.c", []),
         ("firmware/g474/src/main.c", []),  # (the board's HAL: no emulated machine runs it)

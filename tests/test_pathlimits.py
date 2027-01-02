@@ -11,7 +11,7 @@ from evals.pathlimits import CONE, Bench
 from host.rules.dynamics import Dynamics
 from host.safety.accel import V_BALANCE
 
-CORE = Path(__file__).parents[1] / "rtcore/crates/sp2-core/src"
+CORE = Path(__file__).parents[1] / "rtcore/hwc/core/src"
 
 
 @pytest.fixture(scope="module")

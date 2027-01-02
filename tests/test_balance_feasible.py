@@ -106,7 +106,7 @@ def test_the_engines_sweep_of_the_cone_goes_as_fast_as_the_law():
     core = Path(__file__).parents[1] / "rtcore"
     doc = json.loads((core / "testdata/balance_stream.json").read_text())
     found = re.search(
-        r"LAW_DEG_S: \[f64; 2\] = \[([\d.]+), ([\d.]+)\]", (core / "crates/sp2-core/tests/tube_region.rs").read_text()
+        r"LAW_DEG_S: \[f64; 2\] = \[([\d.]+), ([\d.]+)\]", (core / "sp2-daemon/tests/tube_region.rs").read_text()
     )
     assert found is not None
     legs = []

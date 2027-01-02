@@ -13,7 +13,7 @@ from hwc.motor.fwcfg import const
 from hwc.motor.linkvocab import REPLY_TIMEOUT
 from hwc.motor.rate import FIRMWARE_HZ
 
-RTCORE_SRC = Path(__file__).resolve().parents[1] / "rtcore" / "crates" / "sp2-daemon" / "src"
+RTCORE_SRC = Path(__file__).resolve().parents[1] / "rtcore" / "hwc" / "daemon" / "src"
 
 
 def _daemon_const(file: str, name: str) -> float:

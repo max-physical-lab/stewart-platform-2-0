@@ -1,5 +1,5 @@
 """kin/crank.py and kin/lash.py against the shared golden (tests/fixtures/crank_lash_golden.json), which
-rtcore/crates/sp2-core/tests/crank_lash_golden.rs drives through the Rust CrankIK/LashIK: one fixture,
+rtcore/sp2-daemon/tests/crank_lash_golden.rs drives through the Rust CrankIK/LashIK: one fixture,
 both implementations, the tolerances stated in the fixture itself. The golden's legs are the Python
 CrankIK's derived geometry over the built rig, its cases a pose grid (zero, home, tilt/yaw/z
 extremes, combined, a load-reversal pose, one unreachable) with each side's reach, Jacobian, static
@@ -158,7 +158,7 @@ def _regen() -> dict:
     return {
         "about": (
             "CrankIK/LashIK golden shared by kin/crank.py+kin/lash.py (tests/test_crank_lash_golden.py) and "
-            "rtcore machines/stewart/core/kin/crank.rs+machines/stewart/core/kin/lash.rs (rtcore/crates/sp2-core/tests/crank_lash_golden.rs). "
+            "rtcore machines/stewart/core/kin/crank.rs+machines/stewart/core/kin/lash.rs (rtcore/sp2-daemon/tests/crank_lash_golden.rs). "
             "legs/center/branch: the Python CrankIK's derived geometry over the built rig; beta_rad: "
             "tests/test_crank_lash_golden.py's BETA; cases: poses (mm, deg) -> q/ok (reach), jacobian "
             "(dq/dx, rad per mm/deg), load (static_load), lash_offset/encoder (LashIK), forward/"

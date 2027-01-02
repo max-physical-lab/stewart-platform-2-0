@@ -18,7 +18,7 @@ RAMP_ACC = float(
 # A_TRIM; plans get A_PLAN, the rest), so a trim under any mode's motion stays within the guard (11-30, real machine: a trim that started at full speed
 # in one tick, stepped per tick rather than per second, read 8,015 deg/s² through the ticks' jitter and the host stopped)
 
-# s: the longest span one tick moves the trim by, the daemon's (rtcore/crates/sp2-core/src/tag_grid.rs FILTER_DT_MAX_S)
+# s: the longest span one tick moves the trim by, the daemon's (rtcore/hwc/core/src/tag_grid.rs FILTER_DT_MAX_S)
 TICK_MAX_S = 0.025
 
 
