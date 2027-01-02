@@ -55,6 +55,8 @@ def _event(w, p, kind, arg, answers):
     elif kind == "reboot":
         answers.append("" if w.fw.reboot(p.t, arg[0]) else w.fw.err)
         w.emit()
+    elif kind == "look":  # where the axes stand now
+        answers.append(np.array(p.outputs()))
     elif kind == "trip":
         w.fault(arg[0], "trip")
     elif kind in ("disable", "held_disable"):
@@ -71,7 +73,7 @@ def run(events, seconds, seed=3, every=25, pattern=None, wire=False, c_world=Non
     """events: (t, kind, arg…): power, stream (1/0), amp, silent (1/0: the host stops sending), block (leg, 1/0), mute / unmute (leg),
     trip (leg: its stall guard fires), supply (1/0:
     the drives' supply switched), cycle (leg: that drive's supply off and on), reboot (leg), disable (leg: its enable lost behind the firmware's back), held_disable (the same while the core holds it), restart (leg: its
-    supply cut, its 0x31 at 0 where its shaft stands). `c_world`: another World over the same (tests/test_g474c_app.py: the whole app
+    supply cut, its 0x31 at 0 where its shaft stands), look (the crank angles, into the answers). `c_world`: another World over the same (tests/test_g474c_app.py: the whole app
     over bytes, `wire` quantizing the host's frames as the USB frame does). -> (world, answers to the power commands, states and faults
     seen, digest)."""
     rng = np.random.default_rng(seed)
@@ -343,10 +345,11 @@ def assert_provisioned(w):
         assert (regs[(0x96, 0)], regs[(0x96, 1)]) == (FACTORY[(0x96, 0)], FACTORY[(0x96, 1)])  # no PID write
 
 
-def test_gimbal_waits_out_a_power_up_before_it_writes_a_setting():
-    """Wired while its drives answer 0x3A = 0 and are still starting: nothing written then would be kept."""
+@pytest.mark.parametrize("wired_at", [0.97, 1.1, 1.9, 2.7])  # the drives answer 0x3A = 0 to 2.75 s after their supply
+def test_gimbal_waits_out_a_power_up_before_it_writes_a_setting(wired_at):
+    """Wired while its drives are still starting: nothing written then would be kept."""
     w, cal = gimbal_start(wired=False)
-    go(w, 0.97)
+    go(w, wired_at)
     w.fw.set_cal(cal.abs_zero, cal.land)
     go(w, 5.5)
     assert_provisioned(w)
@@ -380,6 +383,10 @@ def test_gimbal_both_axes_arrive_at_their_own_output_angles():
 def test_gimbal_silent_host_holds():
     w, _, seen, _ = gimbal([(0.2, "power", "enable"), (0.45, "stream", 1), (1.0, "silent", 1)], 4.0)
     assert "fault" not in seen and w.snap()["state"] == "on"
+    held = np.array(w.p.outputs())
+    assert w.asked is not None and np.allclose(held, w.asked, atol=np.radians(0.5)), (held, w.asked)
+    go(w, w.p.t + 1.0)
+    assert np.allclose(w.p.outputs(), held, atol=np.radians(0.1)), (w.p.outputs(), held)
 
 
 def test_gimbal_stop_then_release():
@@ -388,12 +395,16 @@ def test_gimbal_stop_then_release():
             (0.2, "power", "enable"),
             (0.45, "stream", 1),
             (1.0, "power", "stop"),
+            (1.1, "look"),
+            (1.3, "look"),
             (1.3, "stream", 0),
             (1.5, "power", "release"),
         ],
         2.2,
     )
-    assert {"on", "stopped", "off"} <= seen and answers == ["", "", ""]
+    enabled, stopped, early, late, released = answers
+    assert {"on", "stopped", "off"} <= seen and [enabled, stopped, released] == ["", "", ""]
+    assert np.allclose(late, early, atol=np.radians(0.1)), (early, late)  # the stream goes on, the axes do not
 
 
 @pytest.mark.parametrize(

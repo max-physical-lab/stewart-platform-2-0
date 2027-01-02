@@ -47,6 +47,12 @@ def breaker_findings(src: Path) -> list[str]:
         bad.append(
             "main.c: the boot-loop count is not cleared once the main loop has run FW_BOOTLOOP_OK_S (by the SysTick count)"
         )
+    armed = r"fw_usb_deadman\(\(hal_reset_csr & RCC_CSR_BORRSTF\) != 0U,\s*\(hal_reset_csr & RCC_CSR_SFTRSTF\) != 0U,\s*\(SYSCFG->MEMRMP"
+    fired = r"if \(deadman && !usb_seen && HAL_GetTick\(\) - loop_t0 >= BOARD_USB_DEADMAN_S \* 1000U\) dfu_enter\(\);"
+    if not (re.search(armed, main) and re.search(r"usb_seen \|\| hal_usb_up\(\)", main) and re.search(fired, main)):
+        bad.append(
+            "main.c: the USB deadman is not wired: an image that never gets a USB host would stay, with no way to DFU but the button"
+        )
     if re.search(r"hal_now\(|hal_ticks\w*\(", main[main.find("for (;;)") :]):
         bad.append(
             "main.c: the main loop reads the TIM2 time base (hal_now/hal_ticks): not re-entrant against the TIM2 interrupt, a spurious 429 s jump (#894)"
@@ -118,6 +124,14 @@ def test_the_drill_is_only_in_its_own_env() -> None:
     ):
         env = ini[ini.index(f"[env:{name}]") :].split("\n[", 1)[0]
         assert f"-DHAL_BOOT_DRILL={value}" in env and f"extends = env:{base}\n" in env
+
+
+@pytest.mark.parametrize(
+    "old, new", [("RCC_CSR_SFTRSTF) != 0U,", "0U) != 0U,"), ("* 1000U) dfu_enter();", "* 1000U) { }")]
+)
+def test_an_unwired_usb_deadman_is_caught(copy: Path, old: str, new: str) -> None:
+    mutate(copy / "src" / "main.c", old, new)
+    assert any("deadman" in f for f in findings(copy))
 
 
 def test_a_dfu_check_that_does_not_count_is_caught(copy: Path) -> None:
