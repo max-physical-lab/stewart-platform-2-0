@@ -7,8 +7,8 @@
 //! count in its silence included (#1985). When the command over the span is not known, the step is a relabel. With
 //! the drives off it is a relabel only past the crank's fastest times the gap. Across a gap, a stamp that went
 //! back, or the settle after a leg's first read it is a relabel too. An endless axis is on the wire within one output
-//! turn, so where the time between two reads lets it have gone half a turn, the count is unknown whatever the step
-//! reads, and that is a relabel. The engine trips on a relabel with the drives
+//! turn, so where the drives were on at the frame before and the time between two reads lets it have gone half a
+//! turn, the count is unknown whatever the step reads, and that is a relabel. The engine trips on a relabel with the drives
 //! on (`engine/tick.rs`), and the host doubts the pose on that trip (`host/served/rtrun.py`).
 
 use std::f64::consts::PI;
@@ -163,7 +163,8 @@ impl TurnJudge {
         t: &[f64; AXES],
         th: &[f64; AXES],
     ) -> Option<Relabel> {
-        let driven = self.prev_on || on;
+        let was_on = self.prev_on;
+        let driven = was_on || on;
         self.prev_on = on;
 
         let mut legs = 0u8;
@@ -181,7 +182,7 @@ impl TurnJudge {
             };
             if let Some((q_prev, t_prev, th_prev)) = leg.last {
                 let step = q[i] - q_prev;
-                let uncounted = ENDLESS && ti - t_prev > PI / v_max_rad_s(i);
+                let uncounted = ENDLESS && was_on && ti - t_prev > PI / v_max_rad_s(i);
                 let relabel = uncounted
                     || step.abs() >= turn_rad(i) / 2.0
                         && (fresh
