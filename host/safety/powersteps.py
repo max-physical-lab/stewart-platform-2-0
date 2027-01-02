@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from host.base.fwcfg import QOK_ALL
+from host.base.machines import QOK_ALL
 from host.base.linkvocab import N
 from host.safety.powerrules import (
     Ctx,
