@@ -12,6 +12,7 @@
  *                 a fault (targets held at the measured pose, drives never released), counted. */
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "fw_core.h"
 #include "fw_log.h"
@@ -193,6 +194,24 @@ static void accel_commit(fw_t *f, const double *q, double dt, const double *v) {
     for (int i = 0; i < FW_N; i++) f->leg[i].prev_q = q[i];
 }
 
+/* the frame's positions as the pose they name, into `at`; false: refused (counted), not a pose the machine may go to */
+static bool admitted_pose(fw_t *f, const double *q, double *at) {
+#if FW_ENDLESS
+    unwrap(f, q, at);
+    if (at_range_end(f, at)) {
+        rejected(f, &f->usb_rejected, "refused: past the end of the F5 range");
+        return false;
+    }
+#else
+    memcpy(at, q, FW_N * sizeof *at);
+#endif
+    if (!valid(f, at)) {
+        rejected(f, &f->usb_rejected, "refused: not a pose in the envelope");
+        return false;
+    }
+    return true;
+}
+
 /* true: the frame is counted (STATUS tgt): taken into the trajectory, or in a state that ignores the host (the host's deaf check
  * runs in every state). false: not taken (late, replayed, held after a host silence, not a pose, outside the envelope, or over crank acceleration limit: a fault) */
 bool fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged) {
@@ -206,19 +225,9 @@ bool fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged) {
         rejected(f, &f->usb_held, "refused: held after a host silence until a MOTION");
         return false;
     }
-#if FW_ENDLESS
-    double near[FW_N];
-    unwrap(f, q, near);
-    q = near;
-    if (at_range_end(f, q)) {
-        rejected(f, &f->usb_rejected, "refused: past the end of the F5 range");
-        return false;
-    }
-#endif
-    if (!valid(f, q)) {
-        rejected(f, &f->usb_rejected, "refused: not a pose in the envelope");
-        return false;
-    }
+    double at[FW_N];
+    if (!admitted_pose(f, q, at)) return false;
+    q = at;
     double dt = chained ? tag - f->last_tag : !isnan(f->last_arr) ? now - f->last_arr : FW_SLEW_DT;
     double a[FW_N], v[FW_N] = {0};
     if (!accel_check(f, q, dt, v)) return false;
