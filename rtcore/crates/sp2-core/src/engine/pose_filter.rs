@@ -401,7 +401,7 @@ impl PoseFilter {
     /// tracker's demand `omega^2 e` is cut to the allowance of each axis together (`coordinated`), and no part of it goes to the speed across:
     /// it persists to the target (#1539, measured: ray 100, 60 ticks). `tube.rs` prices a turn by it. `dist` and `dir` are the distance to `tgt`
     /// and the unit direction of the segment in the scaled space of the ball metric (`scale`), `v_along` the speed along it.
-    pub(crate) fn traverse_time(
+    pub fn traverse_time(
         &self,
         tgt: &[f64; AXES],
         dt: f64,
