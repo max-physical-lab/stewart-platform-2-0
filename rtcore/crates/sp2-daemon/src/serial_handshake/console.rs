@@ -172,10 +172,13 @@ fn extract_diag_text(raw: &[u8]) -> String {
 mod tests {
     #![allow(clippy::expect_used)]
     use super::*;
+    #[cfg(not(machine = "stewart"))]
+    use sp2_core::wire::{BoardState, DriveState};
     use sp2_core::wire::{FanState, Reply, encode};
 
-    /// LOG! text cut out of a stream of COBS frames. testdata/serial_diag holds the AppC emulator's output (host/emu/applib.py): frames
-    /// interleaved with the console text, and the expected text.
+    /// LOG! text cut out of a stream of COBS frames. testdata/serial_diag holds the console text, and the AppC emulator's output
+    /// (host/emu/applib.py): frames interleaved with that text, and the expected text. Those frames are the Stewart's, so another
+    /// machine's are made by its own encoder.
     fn diag_bytes(name: &str) -> Vec<u8> {
         let path = format!("{}/testdata/serial_diag/{name}", env!("CARGO_MANIFEST_DIR"));
         std::fs::read(path).expect("a serial_diag fixture")
@@ -185,16 +188,56 @@ mod tests {
         String::from_utf8(diag_bytes(name)).expect("ASCII text")
     }
 
+    /// Frames alone, as the board of the machine built for sends them.
+    #[cfg(machine = "stewart")]
+    fn board_frames(recording: &str) -> Vec<u8> {
+        diag_bytes(recording)
+    }
+
+    #[cfg(not(machine = "stewart"))]
+    fn board_frames(_recording: &str) -> Vec<u8> {
+        let status = crate::serial_handshake::tests::board(BoardState::On, DriveState::On, 1);
+        let reply = Reply {
+            seq: 2,
+            ok: true,
+            text: String::new(),
+        };
+        [
+            framed(&WireMsg::Status(status)),
+            framed(&WireMsg::Reply(reply)),
+        ]
+        .concat()
+    }
+
+    /// Text with frames in it, and the text alone.
+    #[cfg(machine = "stewart")]
+    fn mixed() -> (Vec<u8>, String) {
+        (diag_bytes("mixed.bin"), diag_text("mixed.txt"))
+    }
+
+    #[cfg(not(machine = "stewart"))]
+    fn mixed() -> (Vec<u8>, String) {
+        let text = diag_text("text.bin");
+        let mut raw = Vec::new();
+        for line in text.split_inclusive('\n') {
+            if !line.starts_with("LOG end") {
+                raw.extend(board_frames(""));
+            }
+            raw.extend_from_slice(line.as_bytes());
+        }
+        (raw, text)
+    }
+
     #[test]
     fn diag_text_comes_out_of_a_stream_of_frames_exactly() {
-        let raw = diag_bytes("mixed.bin");
+        let (raw, text) = mixed();
         assert!(raw.contains(&0), "the frames are in the stream");
-        assert_eq!(extract_diag_text(&raw), diag_text("mixed.txt"));
+        assert_eq!(extract_diag_text(&raw), text);
     }
 
     #[test]
     fn diag_a_stream_of_frames_alone_has_no_text() {
-        assert_eq!(extract_diag_text(&diag_bytes("frames.bin")), "");
+        assert_eq!(extract_diag_text(&board_frames("frames.bin")), "");
     }
 
     #[test]
@@ -214,7 +257,7 @@ mod tests {
     #[test]
     fn diag_a_frame_between_two_pieces_of_the_text_is_taken_out_and_the_text_joins() {
         let text = diag_bytes("text_reset3.txt");
-        let frames = diag_bytes("frames_after.bin");
+        let frames = board_frames("frames_after.bin");
         let mut raw = text[..128].to_vec();
         raw.extend_from_slice(&frames);
         raw.extend_from_slice(&text[128..]);
@@ -223,7 +266,7 @@ mod tests {
 
     #[test]
     fn diag_bytes_after_the_terminator_are_not_text() {
-        let frames = diag_bytes("frames_after.bin");
+        let frames = board_frames("frames_after.bin");
         assert!(frames.contains(&0), "the frames are in the stream");
         let mut raw = diag_bytes("text_reset3.txt");
         raw.extend_from_slice(&frames[..frames.len() - 7]);
