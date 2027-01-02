@@ -32,7 +32,7 @@ from pathlib import Path
 import numpy as np
 
 from host.analysis.followscan import LEGS, cmd_plan, cmd_scan
-from host.base import eventlog
+from host.base import rawread
 from host.base.eventlog import DOWN, HEAD, UP
 from host.link import reads as rd
 from host.link import wire
@@ -89,7 +89,7 @@ def _first_t(p: Path) -> float:
 
 def _records(base: Path, lo: float = -math.inf, hi: float = math.inf) -> Iterator[tuple[float, int, bytes]]:
     """The records of the segments that can hold link time lo..hi (a segment is skipped when the next one starts before lo or it starts after hi)."""
-    segs = eventlog.segments(base)
+    segs = rawread.segments(base)
     starts = [_first_t(p) for p in segs]
     for i, seg in enumerate(segs):
         if starts[i] > hi or (i + 1 < len(segs) and starts[i + 1] < lo):

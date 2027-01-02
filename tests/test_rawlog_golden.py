@@ -13,7 +13,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from host.base.eventlog import DOWN, UP, read_raw, segments
+from host.base.eventlog import DOWN, UP
+from host.base.rawread import read_raw, segments
 from tests.rawreplay import replay
 from host.link import wire
 from tests.allowance import allowed
