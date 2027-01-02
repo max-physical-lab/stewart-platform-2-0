@@ -24,6 +24,9 @@ def _checkout(tmp_path: Path, installed: str) -> tuple[Path, Path]:
     site = venv / "lib" / "python3.13" / "site-packages"
     (site / "hwc" / "motor" / "core").mkdir(parents=True)
     (site / "hwc" / "motor" / "core" / "fw_cfg.h").write_text("")
+    (repo / "rtcore").mkdir()
+    (site / "hwc" / "motor" / "rtcore" / "core").mkdir(parents=True)
+    (site / "hwc" / "motor" / "rtcore" / "core" / "Cargo.toml").write_text("")
     (site / "hwc-1.dist-info").mkdir()
     (site / "hwc-1.dist-info" / "direct_url.json").write_text(f'{{"vcs_info":{{"commit_id":"{installed}"}}}}')
     return repo, venv
