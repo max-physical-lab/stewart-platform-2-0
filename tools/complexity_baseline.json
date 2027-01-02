@@ -71,10 +71,6 @@
   "cc": 17,
   "stmts": 0
  },
- "hwc/motor/emu/drive.py::Drive.step": {
-  "cc": 24,
-  "stmts": 0
- },
  "plant/gate.py::Gate.__init__": {
   "cc": 16,
   "stmts": 0

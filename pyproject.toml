@@ -102,6 +102,7 @@ reportUnnecessaryTypeIgnoreComment = "error"
 # passes strict must be listed. It only grows; a module is listed once basedpyright strict reports 0 diagnostics for it.
 strict = [
     "bench/__init__.py",
+    "hw/supply.py",
     "conftest.py",
     "bench/heldout/__init__.py",
     "bench/heldout/__main__.py",
