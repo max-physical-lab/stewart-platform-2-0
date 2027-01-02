@@ -6,6 +6,8 @@ The calibration math is in tests/test_rezero.py; here the session and the machin
 from types import SimpleNamespace
 
 import numpy as np
+from host.calrun import zeroreads
+from host.calrun import zerojournal
 import pytest
 
 from host.calrun import rezero
@@ -45,7 +47,7 @@ def test_a_still_machine_reads_back_its_second_angles():
     a = np.zeros(6)
     b = a + STILL / 4  # every leg drifted well under the threshold
     s = _session([a, b])
-    assert np.array_equal(rezero.still(s), b)
+    assert np.array_equal(zeroreads.still(s), b)
     assert s.clock.slept == pytest.approx(0.3)
 
 
@@ -55,14 +57,14 @@ def test_a_leg_that_moved_is_named_and_no_zero_is_taken():
     b[2] += np.radians(1.0)
     b[5] += np.radians(0.5)
     with pytest.raises(ValueError, match=r"legs \[2, 5\] are moving or unknown"):
-        rezero.still(_session([a, b]))
+        zeroreads.still(_session([a, b]))
 
 
 def test_an_unknown_angle_is_not_at_rest():
     a = np.zeros(6)
     a[1] = np.nan
     with pytest.raises(ValueError, match=r"legs \[1\]"):
-        rezero.still(_session([a, a.copy()]))
+        zeroreads.still(_session([a, a.copy()]))
 
 
 def test_legs_outside_the_six_are_refused_before_the_machine_is_read():
@@ -81,7 +83,7 @@ def _write(op: dict | None, zeros: dict | None, new_zero: float) -> dict:
     """What the store's apply makes of a file whose leg 0 is written: `op` its journal entry, `zeros` the marker it holds, `new_zero` leg 0's zero."""
     doc = {"turns": [0] * 6, "zero": [0.25] * 6, "rev": 3, "zeros": zeros, "pending": op}
     new = Calib((1, 2, 3, 4, 5, 6), (1, 1, 1, 1, 1, 1), (2, 0, 0, 0, 0, 0), (new_zero,) + (0.25,) * 5)
-    rezero.set_legs([0], new, None)(doc)
+    zerojournal.set_legs([0], new, None)(doc)
     return doc
 
 

@@ -7,12 +7,13 @@ from types import SimpleNamespace
 from typing import Any
 
 import numpy as np
+from host.calrun import zerojournal
 import pytest
 
 from host.cal import calib as C
 from host.link import calmodel
 from host.base.clock import Clock
-from host.calrun import reconcile, rezero
+from host.calrun import reconcile
 from host.link import wire
 from host.base.linkvocab import Status
 from host.cal.calstore import CalStore
@@ -73,7 +74,7 @@ def _journal(tmp_path, op_id="abc", camera=False):
     seed_cal(BASE, path)
     store = CalStore(path, fullsync=False)
     store.begin(
-        "rezero", "host:rezero", rezero.payload([5], {5: 6}, WANT, NEW, FLOOR0, camera), expect_rev=1, op_id=op_id
+        "rezero", "host:rezero", zerojournal.payload([5], {5: 6}, WANT, NEW, FLOOR0, camera), expect_rev=1, op_id=op_id
     )
     return path, store
 
@@ -210,6 +211,6 @@ def test_reconcile_waits_for_a_valid_status_then_holds(tmp_path):
 def test_a_second_round_updates_the_same_pending(tmp_path):
     path, store = _journal(tmp_path)
     doc = store.begin(
-        "rezero", "host:rezero", rezero.payload([5], {5: 6}, WANT, NEW, FLOOR0), expect_rev=1, op_id="abc"
+        "rezero", "host:rezero", zerojournal.payload([5], {5: 6}, WANT, NEW, FLOOR0), expect_rev=1, op_id="abc"
     )
     assert doc["pending"]["round"] == 2 and doc["pending"]["id"] == "abc"

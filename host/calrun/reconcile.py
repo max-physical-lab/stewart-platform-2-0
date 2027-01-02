@@ -12,7 +12,8 @@ from dataclasses import replace
 import numpy as np
 
 from host.calrun import zerocheck
-from host.calrun.rezero import TOLERANCE, _hold, set_legs
+from host.calrun.rezero import TOLERANCE
+from host.calrun.zerojournal import hold_unknown, set_legs
 from host.cal.calstore import CalStore, origin_of
 from host.link.calmodel import Calib
 from host.base.fwcfg import QOK_ALL
@@ -62,7 +63,7 @@ def reconcile(machine, store: CalStore, calib: Calib, log=None, wait: float = 1.
     while not _valid(machine) and now() < end:
         sleep(0.01)
     if not _valid(machine):
-        _hold(machine, store, oid, "no valid status to tell what the G474 holds", RECONCILE, ro)
+        hold_unknown(machine, store, oid, "no valid status to tell what the G474 holds", RECONCILE, ro)
         _note(log, op=pend.get("op"), id=oid, branch="held")
         return calib
     cfg, new = machine.msg.cfg, _pending_calib(calib, pend)
@@ -98,7 +99,7 @@ def reconcile(machine, store: CalStore, calib: Calib, log=None, wait: float = 1.
             try:  # the legs do not read what the operation wanted: put the G474 back to the whole turns it read before (the journal's floor0)
                 machine.origin({int(i): int(k) for i, k in pend["floor0"].items()}, origin={**ro, "verb": "rollback"})
             except Exception as e:  # noqa: BLE001 a failed undo is held (the outcome is unknown until reconcile)
-                _hold(machine, store, oid, f"reconcile could not undo ORIGIN ({e})", RECONCILE, ro)
+                hold_unknown(machine, store, oid, f"reconcile could not undo ORIGIN ({e})", RECONCILE, ro)
                 _note(log, op=pend.get("op"), id=oid, branch="unknown")
                 return new
             # the zero write-back is outside origin's TurnsProof.writing bracket (host/rtclient/turnsproof.py): the end right before it is
