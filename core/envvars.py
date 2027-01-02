@@ -103,6 +103,7 @@ REGISTRY: dict[str, str] = {
     "SP2_PRODUCTS_JUDGE": "test override: the command tools/products-fetch.sh judges an unpacked archive with (default: uv run python -m source.assetsfresh)",
     "SP2_PUSH_CAP_S": "seconds one git transfer of a node run may take before it is cut and the run refused (default 600)",
     "SP2_PUSH_UNLINTED": "why a push to main goes without a lint pass: the gate lets it through and logs the reason (tools/hooks/pre-push)",
+    "SP2_PYTHON": "a python with pyserial for firmware/g474's board scripts on a computer without this project's uv environment (the gimbal's Pi)",
     "SP2_REMAKE": "1 makes a product again although this machine keeps its signature's result, and keeps the new one",
     "SP2_REMOTE": "the other Mac a job goes to: felix or oscar",
     "SP2_REPO": "the checkout deploy-felix.sh deploys (default: the checkout it runs from)",
