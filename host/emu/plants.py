@@ -54,6 +54,7 @@ class MujocoPlant:
         if self._looked is not None and np.abs(qpos - self._looked).max() < MOVED:
             return
         self._looked = qpos.copy()
+        assert self.apart is not None  # (_look_at is finite only with one)
         near = np.zeros(self.plant.m.ngeom, bool)
         near[np.array(self.apart.pairs(NEAR), int).ravel()] = True
         self.apart.search(near)
