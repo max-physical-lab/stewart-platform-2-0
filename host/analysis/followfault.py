@@ -38,6 +38,7 @@ from host.link import reads as rd
 from host.link import wire
 from host.shadow.events import raw_base
 from host.tapes.runlog import RunLog
+from host.base.machines import STEWART
 
 MOVED = 0.02  # deg: a target that has moved this far from where it was at `on` has started a motion (the reads' own dither is ~0.003)
 BREAK = 0.03  # deg: a read that has moved this far along the target's direction has left rest
@@ -148,7 +149,7 @@ def load(base: Path, windows: list[tuple[float, float]], *, down: bool = True) -
     """Decode the records inside each window of link time (a record outside every window is skipped unread). `down=False`: the up direction only."""
     out = [Frames.empty() for _ in windows]
     acc = [{"tt": [], "tq": [], "st": [], "stamp": [], "sq": [], "tgt": [], "ht": [], "h": []} for _ in windows]
-    decs = [{DOWN: wire.Decoder(), UP: wire.Decoder()} for _ in windows]
+    decs = [{DOWN: wire.Decoder(STEWART), UP: wire.Decoder(STEWART)} for _ in windows]
     lo = min(w[0] for w in windows)
     hi = max(w[1] for w in windows)
     for t, d, data in _records(base, lo, hi):
@@ -327,7 +328,7 @@ def find_enables(base: Path) -> list[Enable]:
     return [e for e in out if e.t_on]
 
 
-_DEC = wire.Decoder()
+_DEC = wire.Decoder(STEWART)
 
 
 def _status_only(data: bytes):

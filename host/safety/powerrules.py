@@ -24,7 +24,7 @@ from typing import Protocol
 
 from host.base.fwcfg import const
 from host.base.linkvocab import ACTIONS, MOVING, N, RATIO
-from host.base.fwcfg import QOK_ALL
+from host.base.machines import QOK_ALL
 from hwc.serve.refused import Refused
 from host.machine.machine import enable_held_by_motion_only  # the one classification of motion-only holds (#1559)
 

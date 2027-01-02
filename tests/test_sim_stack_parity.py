@@ -19,7 +19,7 @@ import pytest
 
 from host.served import sessionopen
 from core.profile import along
-from host.base.fwcfg import const
+from host.base.machines import const
 from host.emu.cmachine import CMachine
 from host.link.calmodel import TURN
 from host.safety import continuity as cont

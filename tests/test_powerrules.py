@@ -10,7 +10,7 @@ from host.safety import powersteps as S
 from host.emu import lib as c
 from host.safety.powerrules import Ctx, View
 from host.base.linkvocab import ACTIONS, STATES
-from host.base.fwcfg import QOK_ALL
+from host.base.machines import QOK_ALL
 
 KINDS = ("emu", "real")
 GOOD = View("on", ("on",) * 6, False, QOK_ALL)

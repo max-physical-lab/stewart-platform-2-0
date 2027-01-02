@@ -8,10 +8,11 @@ from typing import Iterator
 
 from host.base.eventlog import DOWN, UP, read_raw
 from host.link import wire
+from host.base.machines import STEWART
 
 
 def replay(base: str | Path) -> Iterator[tuple[float, int, object]]:
-    decoders = {DOWN: wire.Decoder(), UP: wire.Decoder()}
+    decoders = {DOWN: wire.Decoder(STEWART), UP: wire.Decoder(STEWART)}
     for t, direction, data in read_raw(base):
         for msg in decoders[direction].feed(data):
             yield t, direction, msg

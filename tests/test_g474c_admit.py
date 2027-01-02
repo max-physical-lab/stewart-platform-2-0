@@ -17,6 +17,7 @@ from host.emu.world import World
 from tests.built import _built
 from tests.test_g474c_app import go, heard, machine, stream
 from tests.test_repo_rules import ROOT
+from host.base.machines import STEWART
 
 HEADER = ROOT / "firmware" / "g474" / "machines" / "stewart" / "machine.h"
 
@@ -98,7 +99,7 @@ def test_crank_acceleration_over_limit_is_a_fault_and_keeps_drives_held():
 def test_a_replayed_frame_does_not_keep_a_silent_host_alive():
     w, ad, want = on_machine()
     ad.usb(w.p.t, want, w.p.t)
-    stale = wire.encode(wire.Target(w.p.t, want))
+    stale = wire.encode(wire.Target(w.p.t, want), STEWART)
     for _ in range(400):  # the same tag again and again, 1.25 ms apart
         ad.rx(w.p.t, stale)
         go(w, 1.25e-3)
@@ -195,12 +196,12 @@ def test_a_stop_behind_a_second_of_backlogged_targets_is_taken_in_the_same_recei
     stream(w, ad, lambda s: want, 0.05)
     held = np.array([ad.get(2, i) for i in range(6)])
     t = w.p.t
-    ahead = b"".join(wire.encode(wire.Target(t - 1.0 + k * 1.25e-3, want)) for k in range(800))
+    ahead = b"".join(wire.encode(wire.Target(t - 1.0 + k * 1.25e-3, want), STEWART) for k in range(800))
     ad.n_seq = (ad.n_seq + 1) & 0xFFFF  # (the adapter's command seq: its replies are checked against it)
     stop = wire.PowerCmd(ad.n_seq, "stop")
     away = want + np.where(np.arange(6) == 0, 0.05, 0.0)  # a step the board would walk to if it still took TARGETs
-    behind = b"".join(wire.encode(wire.Target(t + k * 1.25e-3, away)) for k in range(1, 81))
-    ad.rx(t, ahead + wire.encode(stop) + behind)
+    behind = b"".join(wire.encode(wire.Target(t + k * 1.25e-3, away), STEWART) for k in range(1, 81))
+    ad.rx(t, ahead + wire.encode(stop, STEWART) + behind)
     replies = [m for m in ad.messages() if isinstance(m, wire.Reply)]  # (before any tick: what this receive answered)
     assert [(r.seq, r.ok) for r in replies] == [(stop.seq, True)], replies
     assert ad.state == "stopped", ad.status(t)["fault"]

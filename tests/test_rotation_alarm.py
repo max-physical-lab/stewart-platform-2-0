@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from host.served import sessionopen
-from host.base.fwcfg import QOK_ALL
+from host.base.machines import QOK_ALL
 from host.base.linkvocab import LinkError, Status
 from host.cal import zerogate
 from host.safety import boardstate, lastpose, powerrules

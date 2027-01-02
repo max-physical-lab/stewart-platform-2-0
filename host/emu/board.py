@@ -20,7 +20,6 @@ from hw.ball import BENCH
 from hw.drive import REPLY_LATE
 from host.base.rigdata import HOME_TOL
 from host.link import wire
-from host.base import fwcfg
 from host.base.fwcfg import const
 from host.machine.motorsupply import DWELL_S
 from host.base.linkvocab import RATIO
@@ -204,7 +203,7 @@ class Ghost:
 
     def feed(self, t: float) -> None:
         while self.next <= t:
-            self.board.app.rx(t, wire.encode(wire.Target(-1e3 + self.k * STREAM, self.q)))
+            self.board.app.rx(t, wire.encode(wire.Target(-1e3 + self.k * STREAM, self.q), self.board.app.mdef))
             self.k, self.next = self.k + 1, self.next + STREAM
 
     def next_due(self) -> float:
@@ -241,7 +240,7 @@ def switch_on(board: Board, dwelt: bool = False) -> None:
         run_to(
             board, w.p.t + DWELL_S
         )  # the off-dwell first: the core refuses an ON inside it (host/machine/motorsupply.py)
-    app.rx(w.p.t, wire.encode(wire.MpwrCmd(1, wire.MPWR_ON)))
+    app.rx(w.p.t, wire.encode(wire.MpwrCmd(1, wire.MPWR_ON), app.mdef))
     w.emit()
     run_to(board, w.p.t + emu_world.UP_ENABLE[1] + const("UP_READY") + 0.25)
 
@@ -249,7 +248,7 @@ def switch_on(board: Board, dwelt: bool = False) -> None:
 def configure(board: Board) -> None:
     """The board's own CONFIG (by a stand-in host), and the run to its `off`: the boot's reads and waits are over."""
     w, app = board.world, board.app
-    app.rx(w.p.t, wire.encode(board.calib.config(1), fwcfg.machine(app.machine.name)))
+    app.rx(w.p.t, wire.encode(board.calib.config(1), app.mdef))
     w.emit()
     _wait(board, "off", 10)
 
@@ -264,7 +263,7 @@ def bring_up(board: Board) -> Ghost:
         app.up_bytes()  # (no host was there: the switch's and the CONFIG's answers are nobody's, as in bring_up)
     run_to(board, w.p.t + 0.5)  # (the drives answered; the platform at rest: Enable refuses while it moves)
     app.prove(False)  # (the start is a machine left on: its Enable was made, check stroke and all, before)
-    app.rx(w.p.t, wire.encode(wire.PowerCmd(2, "enable", None)))
+    app.rx(w.p.t, wire.encode(wire.PowerCmd(2, "enable", None), app.mdef))
     w.emit()
     start = w.p.cranks() + board.err  # (in the firmware's own coordinates: what its q says)
     ghost = Ghost(board, start)

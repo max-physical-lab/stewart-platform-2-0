@@ -15,6 +15,7 @@ import numpy as np
 from core import paths
 from host.link import wire
 from host.base.eventlog import DOWN, UP, segments
+from host.base.machines import STEWART
 
 
 @dataclass(frozen=True)
@@ -124,7 +125,7 @@ class Events:
     """Records (t, direction, bytes) → events in record order; the decoders keep a frame cut across records."""
 
     def __init__(self):
-        self.dec = {DOWN: wire.Decoder(), UP: wire.Decoder()}
+        self.dec = {DOWN: wire.Decoder(STEWART), UP: wire.Decoder(STEWART)}
 
     def feed(self, records) -> list[Event]:
         return list(self.iter_events(records))

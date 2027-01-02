@@ -15,7 +15,7 @@ import numpy as np
 import pytest
 
 from host.served import sessionopen
-from host.base.fwcfg import const
+from host.base.machines import STEWART, const
 from host.emu import world as emu_world
 from host.emu.cmachine import CMachine
 from host.emu.drivelink import Supply
@@ -444,7 +444,7 @@ def test_a_powered_emulator_is_fed_at_once_and_its_motor_off_darkens_the_drives_
     assert app.status(0.0)["fault"] is None or "motor power off" not in str(
         app.status(0.0)["fault"]
     )  # the core reads its switch as ON
-    app.rx(w.p.t, wire.encode(wire.MpwrCmd(1, wire.MPWR_OFF)))
+    app.rx(w.p.t, wire.encode(wire.MpwrCmd(1, wire.MPWR_OFF), STEWART))
     w.emit()
     emu_board.run_to(b, w.p.t + 0.3)
     assert all(
@@ -452,7 +452,7 @@ def test_a_powered_emulator_is_fed_at_once_and_its_motor_off_darkens_the_drives_
     )  # `power motor off` is no longer a no-op: the drives are dark
     assert "motor power off" in str(app.status(0.0)["fault"])
     emu_board.run_to(b, w.p.t + motorsupply.DWELL_S + 0.05)
-    app.rx(w.p.t, wire.encode(wire.MpwrCmd(2, wire.MPWR_ON)))
+    app.rx(w.p.t, wire.encode(wire.MpwrCmd(2, wire.MPWR_ON), STEWART))
     w.emit()
     emu_board.run_to(b, w.p.t + emu_world.UP_END_RANGE[1] + 0.2)
     assert all(dv.supply is Supply.READY for dv in w.p.drives)

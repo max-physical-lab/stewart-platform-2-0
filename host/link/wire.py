@@ -116,6 +116,7 @@ from host.base.currents import (  # noqa: F401 — kept so wire.CURRENT_* still 
     CURRENT_MIN,
 )
 from host.base.linkvocab import (  # noqa: F401 — kept so wire.<name> still resolves for the vocabulary (host/base/linkvocab.py owns it)
+    QOK_ALL,
     ACTIONS,
     AUX_NEVER,
     AUX_TEXT,
@@ -177,11 +178,7 @@ from host.base.linkvocab import (  # noqa: F401 — kept so wire.<name> still re
     config_crc,
     config_wiring,
 )
-from host.base.fwcfg import (  # noqa: F401 — kept so wire.QOK_ALL still resolves (host/base/fwcfg.py owns it)
-    QOK_ALL,
-    STEWART,
-    MachineDef,
-)
+from host.base.fwcfg import MachineDef
 
 # One Struct per layout: encode and decode take every size and offset from these, so no byte count is written twice.
 _SEQ = struct.Struct("<H")
@@ -228,7 +225,7 @@ def _read_text(b: bytes, at: int) -> tuple[str, int]:
 
 
 # ---- encode ----
-def encode(msg, m: MachineDef = STEWART) -> bytes:
+def encode(msg, m: MachineDef) -> bytes:
     """The frame of `msg` on machine `m`'s wire."""
     try:
         return _encode(msg, m)
@@ -344,7 +341,7 @@ def _encode_reply(msg: Reply) -> bytes:
 
 
 # ---- decode ----
-def decode(raw: bytes, m: MachineDef = STEWART):
+def decode(raw: bytes, m: MachineDef):
     """One frame's COBS body (the bytes before its 0x00) on machine `m`'s wire -> a message. WireError if it is not one."""
     body = cobs_decode(raw)
     if len(body) < 3 or len(body) > MAX_FRAME:
@@ -358,7 +355,7 @@ def decode(raw: bytes, m: MachineDef = STEWART):
         raise WireError(f"type 0x{kind:02x}: body does not parse ({e})") from e
 
 
-def _decode(kind: int, p: bytes, m: MachineDef = STEWART):
+def _decode(kind: int, p: bytes, m: MachineDef):
     decoder = _DECODERS.get(kind)
     if decoder is None:
         raise WireError(f"unknown frame type 0x{kind:02x}")
@@ -482,7 +479,7 @@ class Decoder:
     """A byte stream -> messages. `feed` takes whatever arrived (any split); a frame that does not parse
     is dropped and counted in `bad`; `frames` counts those that did."""
 
-    def __init__(self, m: MachineDef = STEWART):
+    def __init__(self, m: MachineDef):
         self.m = m
         self.buf = bytearray()
         self.frames = self.bad = 0

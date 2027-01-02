@@ -13,7 +13,7 @@ from typing import Any, NamedTuple
 
 from . import wirefan, wirempwr
 from .wireframe import WireError
-from host.base.fwcfg import CORE, STEWART, MachineDef, const
+from host.base.fwcfg import CORE, MachineDef, const
 from host.base.linkvocab import RESETS, HealthMsg
 
 # The G474 sends a HEALTH frame every FW_HEALTH_TICKS STATUS ticks (fw_app.h), each FW_TICK long (fw_cfg.h): 10 Hz on its own clock, which is link
@@ -60,10 +60,9 @@ def _layout(m: MachineDef) -> _Layout:
 # the ambiguity tail: mask u8 (bit i = leg i's last origin was refused as ambiguous and no origin has taken since), then each leg's Δ in tenths of a
 # degree (0 where the bit is clear). It is how the host names the legs (host/served/realturn.py named_legs): the fault text holds 192 bytes and cannot
 # name three legs. It rides on HEALTH, not STATUS: STATUS is read to the exact length, so a longer one would drop every frame of an older host.
-AMB_TAIL = _layout(STEWART).amb
 
 
-def amb_tail(delta: tuple[float | None, ...], m: MachineDef = STEWART) -> bytes:
+def amb_tail(delta: tuple[float | None, ...], m: MachineDef) -> bytes:
     if len(delta) != m.n or any(d is not None and not math.isfinite(d) for d in delta):
         raise WireError(f"ambiguous: {m.n} entries, each None or a finite Δ (rad)")
     mask = sum(1 << i for i, d in enumerate(delta) if d is not None)
@@ -73,7 +72,7 @@ def amb_tail(delta: tuple[float | None, ...], m: MachineDef = STEWART) -> bytes:
     return _layout(m).amb.pack(mask, *tenths)
 
 
-def decode_amb_tail(b: bytes, m: MachineDef = STEWART) -> tuple[float | None, ...]:
+def decode_amb_tail(b: bytes, m: MachineDef) -> tuple[float | None, ...]:
     mask, *tenths = _layout(m).amb.unpack(b)
     return tuple(math.radians(t / 10) if mask >> i & 1 else None for i, t in enumerate(tenths))
 
@@ -127,7 +126,7 @@ def _tails(m: MachineDef) -> tuple[_Tail, ...]:
     )
 
 
-def encode_body(msg: HealthMsg, m: MachineDef = STEWART) -> bytes:
+def encode_body(msg: HealthMsg, m: MachineDef) -> bytes:
     body = _layout(m).head.pack(
         msg.seq,
         msg.f5_deferred,
@@ -150,7 +149,7 @@ def encode_body(msg: HealthMsg, m: MachineDef = STEWART) -> bytes:
     return body
 
 
-def decode_body(p: bytes, m: MachineDef = STEWART) -> HealthMsg:
+def decode_body(p: bytes, m: MachineDef) -> HealthMsg:
     head = _layout(m).head
     cut: list[tuple[_Tail, bytes]] = []
     end = head.size

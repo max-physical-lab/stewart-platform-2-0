@@ -11,8 +11,8 @@ from functools import cache
 import numpy as np
 
 from hw import can
-from host.base import fwcfg
-from host.base.fwcfg import STEWART, MachineDef
+from host.base import fwcfg, machines
+from host.base.fwcfg import MachineDef
 from host.link import wire
 from host.base.linkvocab import N
 from host.base.rate import FIRMWARE_HZ
@@ -166,8 +166,6 @@ bind(L)
 
 def codec(m: MachineDef) -> C.CDLL:
     """The core built for `m`, its entry points typed: what the C side of `m`'s wire is."""
-    if m == STEWART:
-        return L
     core = bind(lib._load(m.name))
     core.sw_decode.argtypes = [u8p, C.c_size_t, C.POINTER(msg_type(m.n)), C.c_int] + [C.POINTER(C.c_uint32)] * 2
     return core
@@ -218,7 +216,8 @@ def status_bytes(
     qok: int = 0x3F,
     drives_c=None,
     state_c=None,
-    m: MachineDef = STEWART,
+    *,
+    m: MachineDef,
 ) -> bytes:
     """What the C encoder makes of host/base/linkvocab.py Status `st` (its drives and state in the firmware's own enums; `st.back` is the heartbeat's)."""
     dr = drives_c if drives_c is not None else [DRIVE_C[d] for d in st.drives] or [DRIVE_C["off"]] * m.n
@@ -248,7 +247,7 @@ def status_bytes(
     return out.raw[:n]
 
 
-def health_bytes(h, m: MachineDef = STEWART) -> bytes:
+def health_bytes(h, m: MachineDef) -> bytes:
     """What the C encoder (fw_wire_health) makes of host/base/linkvocab.py HealthMsg `h`, a layout with its tail."""
     counts = [
         h.f5_deferred,
@@ -387,7 +386,8 @@ class AppC:
         lib: another build of the core (a mutant), bound with `bind`; drives_switched: the drives are fed through the motor supply's switch, the
         board's (#512): the core starts with it off, so a fresh machine says `motor power off` until the host's MPWR ON (default False: fed past it, as the
         in-process tests have it; the emulator's build starts dark, host/emu/board.py build). machine: whose build of the core and facts."""
-        core, self.machine = codec(fwcfg.machine(machine)), machine_facts(machine)
+        self.mdef = fwcfg.machine(machines.header(machine))
+        core, self.machine = codec(self.mdef), machine_facts(machine)
         self.L, self.fifo = lib or core, fifo
         rpm = self.machine.rpm if rpm is None else rpm
         self.cfg = (
@@ -405,7 +405,7 @@ class AppC:
         )
         self.h = self.L.sa_new((C.c_double * 11)(*self.cfg), now, reset)
         self.up = bytearray()
-        self.dec = wire.Decoder()
+        self.dec = wire.Decoder(self.mdef)
         self.esp = False  # an ESP32-C3 on USART3 (set_esp: host/emu/espwire.py); none, AUX is refused
 
     def __getstate__(self) -> dict:

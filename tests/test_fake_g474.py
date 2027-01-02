@@ -9,6 +9,7 @@ import pytest
 from host.link import wire
 from tests.fake_g474 import FakeG474
 from tests.test_config_reference import BASE, NEW
+from host.base.machines import STEWART
 
 
 def test_a_reply_is_not_lost_behind_a_full_pipe():
@@ -16,9 +17,9 @@ def test_a_reply_is_not_lost_behind_a_full_pipe():
     t = g.connect()
     try:
         time.sleep(0.5)  # the host does not read: the pty fills with STATUS frames
-        t.write(wire.encode(NEW.config(1, NEW.home_crank())))
+        t.write(wire.encode(NEW.config(1, NEW.home_crank()), STEWART))
         time.sleep(0.1)  # still not reading when the G474 answers
-        dec, got = wire.Decoder(), []
+        dec, got = wire.Decoder(STEWART), []
         end = time.monotonic() + 0.6
         while time.monotonic() < end:
             got += dec.feed(t.read(0.02))
@@ -52,8 +53,8 @@ def test_a_power_command_is_answered_as_the_firmware_answers_it(made, action, le
     g = FakeG474(**made)
     t = g.connect()
     try:
-        t.write(wire.encode(wire.PowerCmd(7, action, leg)))
-        dec, got, end = wire.Decoder(), [], time.monotonic() + 2.0
+        t.write(wire.encode(wire.PowerCmd(7, action, leg), STEWART))
+        dec, got, end = wire.Decoder(STEWART), [], time.monotonic() + 2.0
         while not got and time.monotonic() < end:
             got = [m for m in dec.feed(t.read(0.02)) if isinstance(m, wire.Reply)]
         assert [(m.seq, m.ok) for m in got] == [(7, not refusal)] and refusal in got[0].text

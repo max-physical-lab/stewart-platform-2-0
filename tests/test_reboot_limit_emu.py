@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from host.base.fwcfg import const
+from host.base.machines import const
 from host.link import wire
 from host.served.realturn import waiting_view
 from tests.realturn_box import (

@@ -48,6 +48,7 @@ from host.tapes.runlog import SentLog
 from kin.crank import CrankIK
 from tests.livestub import host_stub, runner_stub, session_stub, started
 from tests.rtstub import sp2_daemon_binary
+from host.base.machines import STEWART
 
 
 def named(path: Path) -> Binary:
@@ -195,7 +196,7 @@ class FakeG474Pty:
         elif isinstance(
             msg, wire.MpwrCmd
         ):  # the daemon's connect probe (MPWR_QUERY, #1484): the G474 answers MPWR_STATE with its seq
-            self._write_all(wire.encode(wire.MpwrState(on=True, ms=0, dwell_ms=0, seq=msg.seq)), timeout=0.2)
+            self._write_all(wire.encode(wire.MpwrState(on=True, ms=0, dwell_ms=0, seq=msg.seq), STEWART), timeout=0.2)
 
     def _power(self, msg: wire.PowerCmd) -> None:
         """A POWER command: the state it leads to, and its REPLY. A Stop is answered as `stop_reply` says."""
@@ -215,18 +216,20 @@ class FakeG474Pty:
     def answer(self, seq: int, ok: bool, text: str) -> None:
         """Acknowledge command `seq` in the next STATUS and send its REPLY: what the G474 does for every command it handles."""
         self._ack = seq
-        self._write_all(wire.encode(wire.Reply(seq, ok, text)), timeout=0.2)
+        self._write_all(wire.encode(wire.Reply(seq, ok, text), STEWART), timeout=0.2)
 
     def _emit_status(self, now: float) -> None:
         self._seq = (self._seq + 1) & 0xFFFF
         drives = ("on",) * 6 if self.state in ("on", "stopped") else ("off",) * 6
         st = wire.Status(np.full(6, now, dtype=float), self._q.copy(), self.state, drives, self.fault, False, now, 0.0)
-        frame = wire.encode(wire.StatusMsg(self._seq, st, self.fw, self.cfg_crc, self._tgt, self._ack, wire.QOK_ALL))
+        frame = wire.encode(
+            wire.StatusMsg(self._seq, st, self.fw, self.cfg_crc, self._tgt, self._ack, wire.QOK_ALL), STEWART
+        )
         if self._write_all(frame, timeout=0.002):
             self.statuses_sent += 1
 
     def _run(self) -> None:
-        dec = wire.Decoder()
+        dec = wire.Decoder(STEWART)
         origin = time.monotonic()
         next_st = next_health = origin
         self._seq = self._tgt = self._ack = 0
@@ -249,7 +252,9 @@ class FakeG474Pty:
                         self._emit_status(now_mono - origin)
                 if self._health and not self.muted and now_mono >= next_health:
                     next_health = now_mono + HEALTH_S
-                    self._write_all(wire.encode(dataclasses.replace(_health_frame(), quiet=self.quiet)), timeout=0.002)
+                    self._write_all(
+                        wire.encode(dataclasses.replace(_health_frame(), quiet=self.quiet), STEWART), timeout=0.002
+                    )
         except BaseException as exc:
             self.error = exc
 
