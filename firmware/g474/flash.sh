@@ -50,7 +50,8 @@ fi
 [ "$identified" = 1 ] || [ -n "$named" ] || { echo "a board in DFU does not say which it is: SP2_BUILD_MACHINE=$machine sh $0 $bin, if it is the $machine's" >&2; exit 1; }
 target fits "$bin" "$machine" "$dfu"
 # the write is not the caller's to cut (#954: a killed caller or a closed pipe stopped dfu-util half way, the board stayed in DFU): the signals a caller's end brings are ignored (dfu-util inherits that),
-# and its words go to a file, not into a pipe that may close; a flash that is cut anyway (SIGKILL, power) leaves a board in DFU, which this script writes again as it is
+# and its words go to a file, not into a pipe that may close. A flash cut anyway (SIGKILL, power) may leave half an image: if no DFU device appears, hold BOOT while the
+# board is powered (a G431 has no empty check to send it there, AN2606) and run this again
 trap '' HUP INT TERM PIPE
 out=$(mktemp "${TMPDIR:-/tmp}/dfu-write.XXXXXX")
 rc=0
