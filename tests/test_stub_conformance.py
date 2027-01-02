@@ -13,6 +13,7 @@ from pathlib import Path
 
 from hwc.serve.machine import end
 from hwc.serve.machine.live import Live
+from hwc.serve.machine.runner import Runner
 from hwc.motor.daemonmachine import DaemonMachine
 from tests import livestub
 
@@ -30,7 +31,7 @@ STUBS = {  # builder in tests/livestub.py -> the product file and class it stand
     "host_stub": ("host/session/host.py", "Host"),
     "resting_machine": ("host/rtclient/machine.py", "RtMachine"),
 }
-SHARED = {"RealLive": Live, "SessionEnd": end.SessionEnd, "RtMachine": DaemonMachine}
+SHARED = {"RealLive": Live, "SessionEnd": end.SessionEnd, "RtMachine": DaemonMachine, "RtRunner": Runner}
 OTHERS = {
     "admitted",
     "snapshot_of",
