@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from functools import cache
 from typing import IO, cast
 
-from hwc.ops import jsonlog
+from hwc.ops import endpoints, jsonlog
 import numpy as np
 
 from core import paths
@@ -306,9 +306,9 @@ def _role() -> str | None:
     for name, h in paths.endpoints()["hosts"].items():
         try:
             with socket.socket() as s:
-                s.bind((h["ip"], 0))
+                s.bind((endpoints.host_ip(h), 0))
             return name
-        except OSError:
+        except (OSError, ValueError):  # (ValueError: a host with no known address)
             continue
     return None
 
