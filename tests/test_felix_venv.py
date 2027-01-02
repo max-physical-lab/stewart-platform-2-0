@@ -7,6 +7,7 @@ import json
 import os
 import stat
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -107,20 +108,24 @@ def test_a_new_lock_is_a_new_venv_and_the_old_one_is_kept(tmp_path):
     )  # no delete: the old one waits for gc (felix-run runs it)
 
 
-def test_gc_removes_unused_idle_venvs_and_keeps_a_used_one(tmp_path):
-    """#349: a report-only gc let 27 venvs fill felix. An old idle venv goes (with its log), one `ensure` used recently stays,."""
+def test_gc_keeps_the_two_most_recently_used_venvs_and_the_one_a_process_runs_from(tmp_path):
+    """#349: a report-only gc let 27 venvs fill felix; #703: an age in days let a day of locks (1.6 GB each) fill it."""
     cache = tmp_path / "cache"
-    old, used = cache / ("a" * 64), cache / ("b" * 64)
-    for v in (old, used):
+    busy, old, second, newest = (cache / (c * 64) for c in "abcd")
+    for i, v in enumerate((busy, old, second, newest)):
         v.mkdir(parents=True)
-    (cache / f"{'a' * 64}.log").write_text("build log")
-    past = 1_000_000_000  # 2001
-    os.utime(old, (past, past))
-    os.utime(used, (past, past))
-    (used / ".sp2-used").write_text("")  # used now: its directory is old, its last use is not
-    out = _run(["gc", str(cache), "2"], tmp_path, _env(tmp_path))
-    assert out.returncode == 0 and f"removed {old}" in out.stdout
-    assert not old.exists() and not (cache / f"{'a' * 64}.log").exists() and used.exists()
+        (v / ".sp2-used").write_text("")
+        os.utime(v / ".sp2-used", (1_000_000_000 + i, 1_000_000_000 + i))
+    (cache / f"{'b' * 64}.log").write_text("build log")
+    user = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", str(busy / "bin" / "python")])
+    try:
+        out = _run(["gc", str(cache)], tmp_path, _env(tmp_path))
+    finally:
+        user.kill()
+        user.wait()
+    assert out.returncode == 0 and f"removed {old}" in out.stdout, out.stdout + out.stderr
+    assert not old.exists() and not (cache / f"{'b' * 64}.log").exists()
+    assert busy.exists() and second.exists() and newest.exists()
 
 
 # ---- ensure-node (#367): node_modules keyed by package-lock.json, built by `npm ci`, never felix main's ----
@@ -247,11 +252,10 @@ def test_a_failed_npm_ci_removes_the_partial_build_and_leaves_no_stamp(tmp_path)
 def test_gc_over_the_sp2_node_cache_removes_an_idle_node_home_and_keeps_the_used_one(tmp_path):
     cache = tmp_path / "sp2-node"
     old, used = cache / ("c" * 64), cache / ("d" * 64)
-    for v in (old, used):
+    for i, v in enumerate((old, used)):
         (v / "node_modules").mkdir(parents=True)
-        os.utime(v, (1_000_000_000, 1_000_000_000))
-    (used / ".sp2-used").write_text("")
-    out = _run(["gc", str(cache), "2"], tmp_path, _env(tmp_path))
+        os.utime(v, (1_000_000_000 + i, 1_000_000_000 + i))
+    out = _run(["gc", str(cache), "1"], tmp_path, _env(tmp_path))
     assert out.returncode == 0 and f"removed {old}" in out.stdout
     assert not old.exists() and used.exists()
 

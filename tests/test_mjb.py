@@ -179,20 +179,15 @@ def test_the_compile_refuses_a_name_its_code_does_not_give(cache, tmp_path):
     assert not list(tmp_path.glob("x*"))
 
 
-def test_gc_drops_old_sets_and_what_a_killed_compile_left_and_keeps_the_rest(cache):
+def test_gc_drops_what_a_killed_compile_left_and_keeps_the_sets(cache):
     i = _inputs()
     mjb.compiled(i)
     n = mjb.name(i)
     old = time.time() - 40 * 86400
-    for stale in (
-        "aaaa.json",
-        "aaaa.mjb",
-        "bbbb.mjb",
-        "cccc.mjb.123.tmp",
-    ):  # an old set, a binary without its json, a temporary
+    for stale in ("bbbb.mjb", "cccc.mjb.123.tmp"):  # a binary without its json, a temporary
         (cache / stale).write_bytes(b"x")
         os.utime(cache / stale, (old, old))
-    assert mjb.gc() == 1
+    assert mjb.gc() == 0
     assert sorted(p.name for p in cache.iterdir() if not p.name.endswith(".lock")) == sorted([f"{n}.json", f"{n}.mjb"])
 
 

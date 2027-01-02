@@ -11,8 +11,8 @@
 # sh tools/felix-venv.sh link-node <cache dir>              — ensure-node, then this checkout's node_modules is a link to that one: what a run's
 #                                                            worktree and a deploy's staged checkout use (the asset build bakes the display model
 #                                                            with node: twin/display.py). A checkout with its own node_modules directory keeps it.
-# sh tools/felix-venv.sh gc <cache dir> [<days>] — removes the venvs no run has used for <days> (default 2; `ensure` marks each use,
-#                                                            <venv>/.sp2-used) and no process runs from, with their log and build lock.
+# sh tools/felix-venv.sh gc <cache dir> [<keep>] — keeps the <keep> (default 2) most recently used venvs (`ensure` marks each use,
+#                                                            <venv>/.sp2-used) and the ones a process runs from; the rest go, with their log and build lock.
 #
 # The wedge surface: every run used to `uv sync` its own worktree (silent, unbounded). Now a gate whose key is stamped uses the venv as it
 # is; a build happens once per key, one at a time (lockf: a waiter says so), so two runs of the same lock never race a venv.
@@ -93,19 +93,17 @@ linked() {  # linked <venv>: a run worktree links its node_modules (a node job's
   done
   return 1
 }
-gc() {  # gc <cache dir> [<days>]: the venvs unused for <days> and idle go
-  cache=$1 days=${2:-2}
+gc() {  # gc <cache dir> [<keep>]: the venvs past the <keep> most recently used, and idle, go (by count: a new lock an hour is 1.6 GB an hour)
+  cache=$1 keep=${2:-2}
   [ -d "$cache" ] || { echo "venv gc: no $cache"; return 0; }
-  now=$(date +%s)
   for v in "$cache"/*/; do
     [ -d "$v" ] || continue
     v=${v%/}
-    if [ -e "$v/.sp2-used" ]; then mt=$(plat_mtime "$v/.sp2-used"); else mt=$(plat_mtime "$v"); fi
-    age=$(( (now - mt) / 86400 ))
-    [ "$age" -ge "$days" ] || continue
-    if pgrep -f "$v" >/dev/null 2>&1 || linked "$v"; then echo "venv gc: $v is $age days unused but in use: kept"; continue; fi
+    if [ -e "$v/.sp2-used" ]; then echo "$(plat_mtime "$v/.sp2-used") $v"; else echo "$(plat_mtime "$v") $v"; fi
+  done | sort -rn | tail -n "+$((keep + 1))" | while read -r _ v; do
+    if pgrep -f "$v" >/dev/null 2>&1 || linked "$v"; then echo "venv gc: $v is in use: kept"; continue; fi
     if ! $lockf_cmd -k -s -t 0 "$v.build.lock" true 2>/dev/null; then echo "venv gc: $v is being built: kept"; continue; fi
-    rm -rf "$v" "$v.log" "$v.build.lock" && echo "venv gc: removed $v ($age days unused)"
+    rm -rf "$v" "$v.log" "$v.build.lock" && echo "venv gc: removed $v"
   done
   return 0
 }
