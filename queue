@@ -1,3 +1,4 @@
+hs-fix cmd hold-resume-test hs-fix uv run --frozen pytest -q tests/test_g474c_admit.py
 hs-p cmd bisect/hs-p hs-p uv run --frozen pytest -q tests/test_g474c_admit.py::test_a_host_stall_of_400_ms_mid_move_is_a_hold_that_the_stream_coming_back_does_not_end
 bootclean cmd main bootclean export SP2_PRODUCT_CACHE=$(mktemp -d); git clean -qfdx -- web/assets cad/out; npm run bootstrap && git rev-parse HEAD && uv run python -m source.assetsfresh
 bootdisp cmd main bootdisp npm run bootstrap && git rev-parse HEAD && uv run python -m source.assetsfresh && ls -l web/assets/model_preview.glb web/assets/model_display.glb
