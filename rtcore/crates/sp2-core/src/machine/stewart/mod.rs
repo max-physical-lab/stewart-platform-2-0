@@ -16,6 +16,7 @@ use crate::AXES;
 use crate::engine::crank_check::CrankMap;
 use crate::engine::{StatusSnapshot, TrajectoryStore};
 use crate::fw_cfg::{ACCEL_LIM, ENDLESS, Q_HI, Q_LO};
+use crate::machine::OverLimit;
 use crate::safety::accel::JUMP_PER_TICK_RAD;
 use crate::tag_grid::{A_G, a_budget, a_cap_at};
 use kin::{CrankIK, DEFAULT_FK_ITERS, DEFAULT_FK_TOL, wrap};
@@ -106,10 +107,10 @@ impl Unwrap {
 }
 
 /// Nothing beside reach is judged at an upload: the host's plans are certified against the plate.
-pub fn first_over_accel(
+pub fn first_over_limit(
     _traj: &TrajectoryStore,
     _rate_hz: f64,
     _ticks: std::ops::Range<u64>,
-) -> Option<(f64, usize)> {
+) -> Option<(f64, usize, OverLimit)> {
     None
 }
