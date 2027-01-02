@@ -204,6 +204,20 @@ def handler(
     )
 
     beats: list[asyncio.Task] = []
+    held: dict | None = None  # the assets fact as last read, once hwc's once-built answer said a renewal
+    again: asyncio.Future[dict] | None = None
+
+    def renewed(first: dict) -> dict:
+        """`first` (the once-read assets fact), or, while it holds `renewing` (source/renewal.py replaces the table under the running hub), the
+        newest read of it: one at a time off the loop, never waited for (a judge takes about a second)."""
+        nonlocal held, again
+        now = held or first
+        if again is not None and again.done():
+            now = held = again.result()
+            again = None
+        if "renewing" in now and again is None:
+            again = asyncio.get_running_loop().run_in_executor(None, assets)
+        return now
 
     async def read_facts() -> None:
         try:
@@ -230,6 +244,8 @@ def handler(
         resp = await inner(request)
         t1 = time.perf_counter()
         out = json.loads(resp.text or "{}")
+        if "assets" in out:
+            out["assets"] = renewed(out["assets"])
         out["build"] = BUILD  # what the pages this process serves are stamped with (web/shared/fresh.js)
         out["hold"] = (
             HOLDS.shown()
