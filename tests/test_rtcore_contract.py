@@ -538,7 +538,7 @@ def test_an_uncommitted_change_to_an_input_file_is_refused_like_one_in_rtcore(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     repo = fixture_repo(monkeypatch, tmp_path)
-    header = repo / "firmware" / "g474" / "core" / "fw_cfg.h"
+    header = repo / "firmware" / "g474" / "machines" / "stewart" / "machine.h"
     header.write_text(header.read_text() + "#define FW_PLAY_DT 0.5e-3\n")
     env = {**os.environ, "SP2_RTCORE_CACHE": str(tmp_path / "built")}
     ran = subprocess.run(
@@ -566,7 +566,9 @@ def test_every_input_file_is_in_lints_rust_stage_and_in_the_workflow_paths_and_t
     assert "deploy/rtcore-inputs.txt" in (ROOT / "tools" / "lint.sh").read_text()
     workflow = (ROOT / ".github" / "workflows" / "rtcore.yml").read_text()
     for name in inputs:
-        assert workflow.count(f'"{name}"') == 1, f"{name} is not in the paths filter of rtcore.yml"
+        # hwc's core is not in git: uv.lock, whose pin names its content, stands for it in the paths filter
+        watched = "uv.lock" if name.startswith("firmware/g474/core/") else name
+        assert workflow.count(f'"{watched}"') == 1, f"{watched} is not in the paths filter of rtcore.yml"
     build_rs = (ROOT / "rtcore" / "hwc" / "core" / "build.rs").read_text()
     assert (headers := re.search(r"HEADERS: &\[&str\] = &\[(.*?)\];", build_rs, re.S)) and (
         'join("../../core")' in build_rs
