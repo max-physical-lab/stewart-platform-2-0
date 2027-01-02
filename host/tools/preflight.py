@@ -60,6 +60,8 @@ def _machine(spec, camera: str):
             from source import assetsfresh  # lazy: importing source installs its recorder
 
             stale = assetsfresh.refusals()
+            if spec.kind == "emu" and assetsfresh.cheap(stale):
+                stale = []  # a SIM takes them while they are measured again (source/renewal.py)
         except Exception as e:  # noqa: BLE001 a check that crashes is a problem line, not a pass
             stale = [f"the freshness check does not run: {type(e).__name__}: {e}"]
         problems += [f"stale asset: {ln.strip()} (deploy with --build-assets)" for ln in stale]

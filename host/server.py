@@ -61,6 +61,7 @@ from core import paths, stateformat, threadqos
 from .served import reallive
 from host.rules.opening import Opening
 from core.rig import rig_of
+from source import renewal
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
@@ -219,6 +220,7 @@ def main() -> None:
     port, host, spec, opening = machsel.server_cli(
         [a for a in sys.argv[1:] if a != "--check"]
     )  # felix's deploy binds its Tailscale address
+    renewal.allow_stale(spec.kind)  # a SIM runs on the previous tables while they are measured again
     # #1303: the rtcore daemon is the only runner. A hub with no daemon refuses to start and prints the fix (E3); the status reports the same choice
     rtenv.start()  # the one resolution of this hub's daemon: its status and facts read this record (#1383)
     runner, daemon = rtenv.runner(spec.kind)

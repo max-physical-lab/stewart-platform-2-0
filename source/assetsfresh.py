@@ -18,7 +18,7 @@ space's signature (space/signature.py) is imported when its check runs: numba an
 belong to another module are asked through source/provenance.py's TERMS table (resolved where they are read), so the real hub's
 deployinfo.assets() judges with no MuJoCo or coal loaded (tests/test_real_no_sim_imports.py).
 
-    uv run python -m source.assetsfresh [DIR | --repair | --repairable DIR]   # 0 fresh | 1 stale: a line on stderr per refusal, check and fix |
+    uv run python -m source.assetsfresh [DIR | --repair [--defer] | --repairable DIR | --built | --switch MACHINE]   # 0 fresh | 1 stale: a line on stderr per refusal, check and fix |
                                             #   2 the check itself crashed (a traceback on stderr: not a stale product, so no rebuild)
 the pair check (rig JSON with stewart XML, MuJoCo behind it) is host/tools/assetspair.py, a command of its own above this leaf judge.
 The deploy (deploy/deploy-felix.sh) and the harvest (deploy/harvest-assets.sh) both ask only this; neither judges freshness itself.
@@ -36,7 +36,7 @@ from pathlib import Path
 import numpy as np
 
 from core import paths
-from source import provenance
+from source import provenance, renewal
 
 
 STAMP_CHECK = "check: collision stamp, twin/tessellation.py stamp_problem; `uv run python -m twin.restamp` when the meshes are unchanged"
@@ -121,7 +121,7 @@ def delivery_check(path: Path | None = None) -> float:
         raise RuntimeError(f"no {path.parent.name}/{path.name}: run `uv run python -m host.session.delivery`")
     js = json.loads(path.read_text())
     now = provenance.terms_now("delivery.json", path.parent)  # the judged directory's own stewart and rig
-    if js["timing"] != json.loads(json.dumps(now)):
+    if js["timing"] != json.loads(json.dumps(now)) and not renewal.stale_ok():
         raise RuntimeError(
             f"{path.name} is stale (the timing model changed): run `uv run python -m host.session.delivery`"
         )
@@ -137,7 +137,8 @@ def lag_check(path: Path | None = None) -> dict:
     prov = path.parent / "provenance.json"
     if "ball_lag.json" not in provenance.read(prov):
         raise RuntimeError(f"{path.parent.name}/{path.name} has no provenance record: run `npm run lag`")
-    provenance.check("ball_lag.json", terms=provenance.terms_now("ball_lag.json"), path=prov)
+    if not renewal.stale_ok():
+        provenance.check("ball_lag.json", terms=provenance.terms_now("ball_lag.json"), path=prov)
     return json.loads(path.read_text())
 
 
@@ -233,7 +234,7 @@ def repair() -> list[str]:
 CHEAP = (("delivery.json", "4", "host.session.delivery"), ("ball_lag", "1", "host.session.balllag"))
 
 
-def remedy() -> list[str]:
+def remedy(defer: bool = False) -> list[str]:
     """refusals(), after the one cheap remedy that fits: (1) the collision stamp is the only refusal: twin.restamp stamps collision.npz again with
     the current code (its key kept: the motion space's tables stay current); it refuses meshes that changed, which stay a refusal (`npm run build`).
     (2) every refusal is about a product one module measures again (CHEAP: the delivery table after a timing-model or firmware commit, ~3 min on a
@@ -250,7 +251,7 @@ def remedy() -> list[str]:
         except ValueError as e:  # the meshes are not the file's: a rebuild, not a stamp
             return [*lines, str(e)]
         return refusals()
-    if cheap(lines):
+    if cheap(lines) and not defer:
         for name, lanes, module in CHEAP:  # delivery first: the lag fit runs Balance, which reads it
             if any(name in line for line in lines):
                 subprocess.run(["sh", "tools/lane.sh", lanes, sys.executable, "-m", module], cwd=paths.ROOT, check=True)
@@ -269,6 +270,35 @@ def cheap(lines: list[str]) -> bool:
 def beyond_repair(lines: list[str]) -> list[str]:
     """`lines` when repair() has no remedy for them (only a build does), none when it has one or nothing is refused."""
     return [] if _stamp_only(lines) or cheap(lines) else lines
+
+
+def built() -> list[str]:
+    """refusals() a build has to answer: none when only small tables are stale (the host that switches renews them: source/renewal.py)."""
+    lines = refusals()
+    return [] if cheap(lines) else lines
+
+
+def prepare() -> list[str]:
+    """repair() that measures nothing: stale small tables are left to a renewal, started here."""
+    lines = remedy(defer=True)
+    if cheap(lines) or (not lines and lag_code_moved()):
+        renewal.start()
+        print(f"{renewal.SAID}: {'; '.join(lines) or 'ball lag, its code moved'}")
+        return []
+    return lines
+
+
+def switch(machine: str) -> list[str]:
+    """What refuses a switch of a service of `machine` (its SP2_MACHINE): a SIM takes stale small tables with a warning, a REAL one does not."""
+    lines = refusals()
+    if not cheap(lines):
+        return lines
+    renewal.start()
+    said = f"{renewal.SAID}: {'; '.join(lines)}"
+    if renewal.kind_of(machine) == "emu":
+        print(said)
+        return []
+    return [said, "a REAL service waits for it: switch again when it is done (<state>/logs/renew.log)"]
 
 
 def run(check, ok: str) -> int:
@@ -292,6 +322,12 @@ def main(argv: list[str] | None = None) -> int:
     `--repair`: judge this checkout's and remake what is cheap (the deploy's staged checkout: repair()); `--repairable DIR`: 0 when DIR is
     fresh or repair() would have a remedy for it (tools/assets-pull.sh --repairable: a copy worth taking before building)."""
     args = sys.argv[1:] if argv is None else argv
+    if args == ["--repair", "--defer"]:
+        return run(prepare, "fresh")
+    if args == ["--built"]:
+        return run(built, "fresh")
+    if args[:1] == ["--switch"]:
+        return run(lambda: switch("".join(args[1:])), "fresh")
     if args == ["--repair"]:
         return run(repair, "fresh")
     if args[:1] == ["--repairable"]:

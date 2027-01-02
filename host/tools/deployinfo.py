@@ -83,6 +83,7 @@ def assets() -> dict:
     from source import (
         assetsfresh,
     )  # the one freshness judgement (the deploy's and the harvest's)  # lazy: keeps host.server startup unchanged
+    from source import renewal
 
     try:
         robot_hash = robotjson.robot_hash(rig_of())
@@ -98,6 +99,8 @@ def assets() -> dict:
         stale = assetsfresh.refusals()
     except Exception as e:  # noqa: BLE001 the pill shows it; a crashing judge is reported, not hidden as fresh
         stale = [f"the freshness check does not run: {type(e).__name__}: {e}"]
+    if renewal.stale_ok() and assetsfresh.cheap(stale):
+        return {"robot_hash": robot_hash, "stale": [], "renewing": renewal.SAID}
     return {"robot_hash": robot_hash, "stale": stale}
 
 

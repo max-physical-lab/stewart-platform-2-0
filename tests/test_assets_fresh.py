@@ -6,7 +6,7 @@ from typing import Any
 import pytest
 
 from core import paths
-from source import assetsfresh, provenance
+from source import assetsfresh, provenance, renewal
 from space import signature
 
 
@@ -398,7 +398,55 @@ def test_the_delivery_stamp_hashes_the_port_that_sets_the_real_timing():
     """The real board's frame timing is set by the port (firmware/g474/src: hal_core.c frame_end, hal_can.c bit timing), not only the core."""
     from host.machine.timing import timing
 
-    assert {"firmware/g474/src/hal_core.c", "firmware/g474/src/hal_can.c"} <= set(timing()["firmware"])
+    port = {provenance.code_token(paths.FW_G474 / "src" / name) for name in ("hal_core.c", "hal_can.c")}
+    assert port <= set(timing()["firmware"])
+
+
+def test_the_code_token_is_what_the_compiler_reads(tmp_path):
+    """A comment, spacing or the file's name stales no measurement; a constant does."""
+
+    def token(name: str, text: str) -> str:
+        (tmp_path / name).write_text(text)
+        return provenance.code_token(tmp_path / name)
+
+    was = token("a.c", "#define N 5 // steps\nint n = N;\n")
+    assert token("moved.c", "/* another word */\n#define   N 5\n\n    int n = N;\n") == was
+    assert token("b.c", "#define N 6 // steps\nint n = N;\n") != was
+
+
+STALE = ["delivery.json is stale (the timing model changed)"]
+
+
+@pytest.mark.parametrize(
+    ("machine", "lines", "refused", "renews"),
+    [("", STALE, False, True), ("emu", STALE, False, True), ("real:/dev/x", STALE, True, True),
+     ("emu", ["motion space is stale"], True, False), ("emu", [], False, False)],
+)  # fmt: skip
+def test_only_a_simulated_service_switches_on_a_stale_table(monkeypatch, machine, lines, refused, renews):
+    started: list[int] = []
+    monkeypatch.setattr(assetsfresh, "refusals", lambda: list(lines))
+    monkeypatch.setattr(renewal, "start", lambda: started.append(1))
+    assert bool(assetsfresh.switch(machine)) is refused
+    assert bool(started) is renews
+
+
+def test_a_prepare_measures_nothing_and_leaves_stale_tables_to_the_renewal(monkeypatch):
+    started: list[int] = []
+    monkeypatch.setattr(assetsfresh, "refusals", lambda: list(STALE))
+    monkeypatch.setattr(assetsfresh.subprocess, "run", lambda *a, **k: pytest.fail("measured in the prepare"))
+    monkeypatch.setattr(renewal, "start", lambda: started.append(1))
+    assert assetsfresh.prepare() == [] and started == [1]
+
+
+def test_only_an_emulator_hub_reads_a_stale_delivery_table(tmp_path, monkeypatch):
+    (tmp_path / "delivery.json").write_text('{"timing": {}, "spread": 0.002}')
+    monkeypatch.setattr(provenance, "terms_now", lambda *a, **k: {"rate": 1})
+    monkeypatch.setenv(renewal.STALE_OK, "1")  # (restored after the test)
+    renewal.allow_stale("emu")
+    assert assetsfresh.delivery_check(tmp_path / "delivery.json") == 0.002
+    renewal.allow_stale("real")
+    with pytest.raises(RuntimeError, match="stale"):
+        assetsfresh.delivery_check(tmp_path / "delivery.json")
 
 
 def test_the_delivery_terms_are_read_from_the_judged_directory(tmp_path):
