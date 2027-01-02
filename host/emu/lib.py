@@ -59,6 +59,7 @@ def _load(machine: str) -> C.CDLL:
         "sl_fw_usb": (None, [vp, C.c_double, dp, C.c_double, C.c_int]),
         "sl_fw_power": (C.c_int, [vp, C.c_double, C.c_int]),
         "sl_fw_reboot": (C.c_int, [vp, C.c_double, C.c_int]),
+        "sl_fw_supply": (None, [vp, C.c_double, C.c_int]),
         "sl_fw_can_rx": (None, [vp, C.c_double, C.c_int, C.c_char_p, C.c_int, C.c_double]),
         "sl_fw_tx_done": (None, [vp, C.c_int, C.c_double]),
         "sl_fw_next_wake": (C.c_double, [vp]),
@@ -267,6 +268,10 @@ class FwC:
 
     def reboot(self, t: float, leg: int) -> bool:
         return bool(self.L.sl_fw_reboot(self.h, t, leg))
+
+    def supply(self, t: float, on: bool) -> None:
+        """The motor supply as the core is told it (fw_supply): the bare core has no switch of its own."""
+        self.L.sl_fw_supply(self.h, t, int(on))
 
     def can_rx(self, t: float, leg: int, data: bytes, t_end: float) -> None:
         self.L.sl_fw_can_rx(self.h, t, leg, data, len(data), t_end)

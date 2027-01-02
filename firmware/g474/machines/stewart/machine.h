@@ -70,6 +70,7 @@
 #define FW_PID_WRITE 1
 #define FW_SUBDIV 0                              /* 0x84 and 0x9B are not written */
 #define FW_CURRENT_MA_CAP FW_CURRENT_MA_MAX      /* what a CONFIG may name */
+#define FW_ENDLESS 0 /* a crank has an end: the wire carries the angle as it is */
 #define FW_ACCEL_SEED 0                          /* the first two TARGETs after an Enable walk in by the slew limit: not checked for acceleration */
 /* the check stroke goes toward the middle of the crank's range */
 #define FW_PROVE_WAY_OF(i, home, lo, hi) ((home) > ((lo) + (hi)) / 2 ? -1.0 : 1.0)  /* the boot writes 0x96 (FW_KP) */

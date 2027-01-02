@@ -10,6 +10,7 @@
  *   within accel  from the third admitted TARGET after Enable, fw_admit_reset or host_quiet, the second divided difference of
  *                 crank angle (host/safety/accel.py guard_reading) must stay within the machine's FW_ACCEL_LIM_OF: above it is
  *                 a fault (targets held at the measured pose, drives never released), counted. */
+#include <math.h>
 #include <stdio.h>
 
 #include "fw_core.h"
@@ -37,6 +38,36 @@ void fw_admit_reset(fw_t *f) {
     f->last_tag = f->last_arr = NAN;
     accel_reset(f);
 }
+
+#if FW_ENDLESS
+/* a wrapped position taken as the angle nearest the last one taken (the jump a frame may make is a few degrees: no other turn is near);
+ * the first after an Enable or a hold, nearest where the axis is held */
+static void unwrap(const fw_t *f, const double *w, double *q) {
+    for (int i = 0; i < FW_N; i++) {
+        double ref = f->accel_n ? f->leg[i].prev_q : f->leg[i].cmd;
+        q[i] = w[i] + FW_TWO_PI * nearbyint((ref - w[i]) / FW_TWO_PI);
+    }
+}
+
+/* the F5 coordinate ends (FW_Q_*): no fault. The axes are held where they measure, as for a silent host, until a MOTION: HEALTH says
+ * so (quiet_now, quiet_n) and the console why */
+static bool at_range_end(fw_t *f, const double *q) {
+    for (int i = 0; i < FW_N; i++) {
+        double lo, hi;
+        fw_q_range(f, i, &lo, &hi);
+        if (!isfinite(q[i]) || (q[i] >= lo && q[i] <= hi)) continue;
+        char line[96], m[72];
+        snprintf(m, sizeof m, "TARGET: axis %d is at the end of its F5 range: held", i);
+        fw_log_error(line, sizeof line, m);
+        if (f->port.log) f->port.log(f->port.ctx, line);
+        f->host_quiet = true;
+        f->quiet_n++;
+        fw_set_target_all(f);
+        return true;
+    }
+    return false;
+}
+#endif
 
 static bool valid(fw_t *f, const double *q) { /* false: faulted */
     for (int i = 0; i < FW_N; i++) {
@@ -175,6 +206,15 @@ bool fw_usb(fw_t *f, double now, const double *q, double tag, bool tagged) {
         rejected(f, &f->usb_held, "refused: held after a host silence until a MOTION");
         return false;
     }
+#if FW_ENDLESS
+    double near[FW_N];
+    unwrap(f, q, near);
+    q = near;
+    if (at_range_end(f, q)) {
+        rejected(f, &f->usb_rejected, "refused: past the end of the F5 range");
+        return false;
+    }
+#endif
     if (!valid(f, q)) {
         rejected(f, &f->usb_rejected, "refused: not a pose in the envelope");
         return false;

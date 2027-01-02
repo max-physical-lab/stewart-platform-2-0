@@ -3,6 +3,7 @@
  * motor supply, switched by the host after the state this board reports, is ruled as the Stewart's switch is. */
 #include <string.h>
 
+#include "fw_wire.h"
 #include "ut.h"
 #include "ut_app_fix.h"
 #include "ut_drive.h"
@@ -61,18 +62,6 @@ static void addresses_of_different_gears_are_not_swapped(void) {
     uint16_t current[FW_N] = {FW_CURRENT_MA_DEFAULT, FW_CURRENT_MA_DEFAULT};
     uw_init(&w);
     CHECK(!fw_config(&w.f, 0.0, addr, sign, turns, current));
-}
-
-static void a_target_beyond_the_f5_window_is_refused(double past, bool taken) {
-    uw_init(&w);
-    w.f.state = FW_ON;
-    w.f.qok_mask = FW_ALL_LEGS;
-    w.f.host_quiet = false;
-    for (int i = 0; i < FW_N; i++) w.f.leg[i].c = 0.0, w.f.leg[i].q = FW_Q_HI_OF(i, 0.0) - 0.001;
-    fw_admit_reset(&w.f);
-    double q[FW_N] = {w.f.leg[0].q + past, w.f.leg[1].q};
-    CHECK(fw_usb(&w.f, 0.01, q, 0.0, false) == taken);
-    CHECK((w.f.state == FW_ON) == taken);
 }
 
 static void the_first_target_after_an_enable_is_held_to_the_acceleration_limit(int leg, double step, bool taken) {
@@ -170,6 +159,59 @@ static void a_relay_that_does_not_follow_is_a_no_reply_fault_and_reboot_recovers
     CHECK(w.f.qok_mask == FW_ALL_LEGS);
 }
 
+/* the host's wrapped stream at 1.25 ms, `speed` rad/s on the tilt; the angle it stands for */
+static double stream_tilt(double *t, double from, double *speed, double accel, double seconds) {
+    double q = from;
+    for (int k = 0, n = (int)(seconds / 1.25e-3); k < n && w.f.state == FW_ON && !w.f.host_quiet; k++) {
+        *speed += accel * 1.25e-3;
+        q += *speed * 1.25e-3;
+        *t += 1.25e-3;
+        double wire[FW_N] = {0.0, (double)(float)(q - FW_TWO_PI * ceil((q - FW_TWO_PI / 2) / FW_TWO_PI))};
+        fw_usb(&w.f, *t, wire, *t, true);
+    }
+    return q;
+}
+
+static void streaming_from_rest(void) {
+    uw_init(&w);
+    w.f.state = FW_ON;
+    w.f.qok_mask = FW_ALL_LEGS;
+    for (int i = 0; i < FW_N; i++) w.f.leg[i].q = w.f.leg[i].c = 0.0;
+    fw_admit_reset(&w.f);
+}
+
+static void a_wrapped_stream_goes_on_through_the_turns(void) {
+    streaming_from_rest();
+    double t = 0.0, v = 0.0, q = stream_tilt(&t, 0.0, &v, 50.0, 0.4); /* to 20 rad/s within the limit */
+    q = stream_tilt(&t, q, &v, 0.0, 100.0 * FW_TWO_PI / v); /* 100 turns one way: +pi is crossed 100 times */
+    CHECK(w.f.state == FW_ON && !w.f.host_quiet && w.f.usb_accel == 0 && w.f.usb_slewed == 0);
+    CHECK(q > 100.0 * FW_TWO_PI && fabs(w.f.leg[1].cmd - q) < 1e-6);
+}
+
+static void the_end_of_the_f5_range_is_a_hold_and_no_fault(void) {
+    streaming_from_rest();
+    w.f.leg[1].q = FW_Q_HI_OF(1, 0.0) - 0.002;
+    fw_admit_reset(&w.f);
+    double t = 0.0, v = 1.0;
+    stream_tilt(&t, w.f.leg[1].q, &v, 0.0, 0.02);
+    CHECK(w.f.state == FW_ON && !w.f.has_fault && w.f.host_quiet && w.f.quiet_n == 1 && w.f.leg[1].cmd <= FW_Q_HI_OF(1, 0.0));
+    CHECK(strstr(w.log, "axis 1 is at the end of its F5 range") != NULL);
+}
+
+static void the_wire_carries_a_wrapped_angle_and_health_is_124_bytes(void) {
+    fw_status_t st = {0};
+    st.q[0] = 3.5, st.q[1] = -10.0;
+    fw_health_t h = {0};
+    uint8_t out[FW_WIRE_OUT], body[FW_WIRE_OUT];
+    size_t n = fw_wire_status(out, 1, &st, 0, 0, 0, 0);
+    bool ok;
+    CHECK(fw_cobs_decode(out, n - 1, body, &ok) > 0 && ok);
+    float got[FW_N];
+    memcpy(got, body + 1 + 2 + 2 + 8 + 16 + 8 * FW_N, sizeof got);
+    CHECK(got[0] == (float)(3.5 - FW_TWO_PI) && got[1] == (float)(2.0 * FW_TWO_PI - 10.0));
+    CHECK(fw_wire_health(out, 1, &h) == 124 + 5); /* + type, CRC16, the COBS code and the end byte */
+}
+
 void ut_boards(void) {
     CHECK(fabs(FW_SLEW(0) - 26.179938779914941) < 1e-12); /* pan, rad/s: 1500 motor rpm through 6 */
     CHECK(fabs(FW_SLEW(1) - 39.269908169872416) < 1e-12); /* tilt, through 4 */
@@ -179,12 +221,13 @@ void ut_boards(void) {
     a_board_reset_over_live_drives_moves_nothing_and_takes_them_over_at_on();
     a_relay_that_does_not_follow_is_a_no_reply_fault_and_reboot_recovers();
     boards();
+    a_wrapped_stream_goes_on_through_the_turns();
+    the_end_of_the_f5_range_is_a_hold_and_no_fault();
+    the_wire_carries_a_wrapped_angle_and_health_is_124_bytes();
     config_current_and_turns();
     rest_speed_is_a_motor_speed();
     the_check_stroke_has_a_fixed_direction();
     addresses_of_different_gears_are_not_swapped();
-    a_target_beyond_the_f5_window_is_refused(0.0005, true);
-    a_target_beyond_the_f5_window_is_refused(0.002, false);
     the_first_target_after_an_enable_is_held_to_the_acceleration_limit(0, 0.0015, true);  /* pan, 860 deg/s^2 */
     the_first_target_after_an_enable_is_held_to_the_acceleration_limit(0, 0.005, false);  /* pan, 2,865 */
     the_first_target_after_an_enable_is_held_to_the_acceleration_limit(1, 0.005, true);   /* tilt, 2,865 */
