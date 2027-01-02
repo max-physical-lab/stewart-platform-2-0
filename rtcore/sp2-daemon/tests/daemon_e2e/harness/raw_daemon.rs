@@ -103,6 +103,7 @@ pub(crate) fn start_raw_logged_daemon_marked(
                 raw_base: Some(raw_base),
                 raw_segment_bytes,
                 hub: HubClass::Default,
+                limits: None,
             },
             d_sh,
         )
