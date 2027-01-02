@@ -11,7 +11,7 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 GATE = ROOT / "tools" / "rust_gate.sh"
 COMMANDS = [
-    "fmt --manifest-path rtcore/Cargo.toml --all -- --check",
+    "fmt --manifest-path rtcore/Cargo.toml --all -- --check rtcore/machines/*/*/mod.rs",
     "clippy --locked --manifest-path rtcore/Cargo.toml --all-targets -- -D warnings",
     "gimbal clippy --locked --manifest-path rtcore/Cargo.toml --all-targets -- -D warnings",
 ]

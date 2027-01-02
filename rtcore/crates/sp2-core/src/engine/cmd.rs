@@ -2,8 +2,7 @@
 
 use crate::AXES;
 
-#[cfg(machine = "stewart")]
-use crate::machine::stewart::TiltRegion;
+use crate::machine::Region;
 
 /// Commands accepted by the engine from the IPC layer (all `Copy`, zero heap).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -16,10 +15,9 @@ pub enum EngineCmd {
     StartTrajectory { id: u64, start_t: f64 },
     /// Update pose-stream target (from Python 120 Hz Balance or Stream).
     SetPoseTarget { pose: [f64; AXES], expires_at: f64 },
-    /// The host's next stream is a new one, and the tilt cone it is certified for (`None`: its targets' chords alone). Said once, before its targets;
+    /// The host's next stream is a new one, and the region it is certified for (`None`: its targets' chords alone). Said once, before its targets;
     /// it ends whatever the stream before was certified for.
-    #[cfg(machine = "stewart")]
-    StreamRegion(Option<TiltRegion>),
+    StreamRegion(Option<Region>),
     /// Set calibrated zero-error trim target (rad per crank); `None` clears trim.
     SetCalZero(Option<[f64; AXES]>),
     /// Freeze the trim where it is (a Stop's freeze, #1678), without touching the mode: the Stop

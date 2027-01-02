@@ -2,8 +2,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use sp2_core::engine::EngineCmd;
-#[cfg(machine = "stewart")]
-use sp2_core::machine::stewart::TiltRegion;
+use sp2_core::machine::{HAS_REGION, NO_CONE, Region};
 use sp2_core::wire::PowerAction;
 
 use crate::client_out::ClientOut;
@@ -160,26 +159,17 @@ pub(super) fn dispatch_json_cmd(
         IpcCommand::QRef { id, q_ref } => {
             forward_serial(out, id, IpcToSerial::QRef { ipc_id: id, q_ref }, ch)
         }
-        #[cfg(machine = "gimbal")]
-        IpcCommand::ResumeMotion { id, cone: Some(_) } => {
-            refuse(out, id, "cone: the gimbal has no plate region")
-        }
-        #[cfg(machine = "gimbal")]
-        IpcCommand::ResumeMotion { id, cone: None } => {
-            forward_serial(out, id, IpcToSerial::ResumeMotion { ipc_id: id }, ch)
-        }
-        #[cfg(machine = "stewart")]
         IpcCommand::ResumeMotion { id, cone } => {
-            let region = cone.map(|c| TiltRegion::new(c.home, c.pivot, c.cap_deg));
+            let region = cone.map(|c| Region::new(c.home, c.pivot, c.cap_deg));
             if region == Some(None) {
-                return refuse(out, id, "cone: not a tilt cone");
+                return refuse(out, id, NO_CONE);
             }
             // on the ring the stream's targets take, before the answer they wait for: the engine knows the cone at the first of them
             let told = RtCommand {
                 ipc_id: None,
                 action: RtAction::Engine(EngineCmd::StreamRegion(region.flatten())),
             };
-            if ch.cmd_tx.push(told).is_err() {
+            if HAS_REGION && ch.cmd_tx.push(told).is_err() {
                 return refuse(out, id, "cmd queue full");
             }
             forward_serial(out, id, IpcToSerial::ResumeMotion { ipc_id: id }, ch)
@@ -277,6 +267,7 @@ mod tests {
     use std::time::Instant;
 
     use rtrb::RingBuffer;
+    use sp2_core::machine::stewart::TiltRegion;
 
     use super::super::flush::{Drops, flush_to_client};
     use super::super::{AnchorCursor, Held};

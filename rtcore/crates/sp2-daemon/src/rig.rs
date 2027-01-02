@@ -5,9 +5,7 @@ use std::path::Path;
 
 use serde::Deserialize;
 use sp2_core::AXES;
-use sp2_core::machine::Kinematics;
-#[cfg(machine = "stewart")]
-use sp2_core::machine::stewart::kin::{CrankIK, LashIK};
+use sp2_core::machine::{Kinematics, Lash};
 
 use crate::machine;
 
@@ -46,9 +44,7 @@ impl DaemonConfigFile {
         {
             return Err(format!("config link_timeout_s must be finite > 0, got {t}"));
         }
-        if cfg!(machine = "gimbal") && self.lash_deg.is_some() {
-            return Err("config lash_deg: the gimbal has no backlash model".to_string());
-        }
+        crate::machine::check_lash(self.lash_deg.is_some())?;
         if let Some(deg) = self.lash_deg
             && !deg.iter().all(|v| v.is_finite())
         {
@@ -71,12 +67,8 @@ impl DaemonConfigFile {
         }
     }
 
-    #[cfg(machine = "stewart")]
-    pub fn build_lash(&self, ik: &CrankIK) -> Option<LashIK> {
-        self.lash_deg.map(|deg| {
-            let rad = core::array::from_fn(|i| deg[i].to_radians());
-            LashIK::new(*ik, rad)
-        })
+    pub fn build_lash(&self, ik: &Kinematics) -> Option<Lash> {
+        crate::machine::build_lash(self.lash_deg, ik)
     }
 }
 

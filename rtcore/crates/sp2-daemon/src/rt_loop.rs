@@ -14,8 +14,7 @@ use sp2_core::engine::{
     Abandon, ControlEngine, ControlMode, EngineCmd, MachineState, StatusSnapshot, TickInput,
     TickOutput, TrajectoryStore,
 };
-#[cfg(machine = "stewart")]
-use sp2_core::machine::stewart::ImuFeed;
+use sp2_core::machine::ImuFeed;
 
 use crate::link_clock::{LinkTime, monotonic_s};
 use crate::link_stats::LinkStats;
@@ -83,7 +82,6 @@ impl StagedTrajectory {
 
 pub struct RtChannels {
     pub serial_rx: Consumer<SerialToRt>,
-    #[cfg(machine = "stewart")]
     pub imu_rx: Consumer<ImuFeed>,
     pub serial_tx: EventTx<RtToSerial>,
     pub cmd_rx: Consumer<RtCommand>,
@@ -134,7 +132,6 @@ fn intake(
 ) -> Option<StopCause> {
     // 1. Drain serial status. Each STATUS frame is judged by the turn judge as it is drained (`judge_arrival`), so a
     // tick that drains several loses none of them; the freshest one is this tick's status.
-    #[cfg(machine = "stewart")]
     while let Ok(feed) = ch.imu_rx.pop() {
         engine.feed_imu(feed);
     }
