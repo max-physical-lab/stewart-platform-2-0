@@ -409,6 +409,7 @@ source_modules = [
     "host.cal.calib",
     "host.calrun.rezero",
     "host.served.realrecord",
+    "host.served.recwrite",
     "host.served.runfiles",
     "host.calrun.calwrites",
     "host.calrun.calreads",

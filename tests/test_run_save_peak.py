@@ -1,5 +1,5 @@
 """The memory a recorded run costs (#486): the recording's tick (the Recorder's rows, what a run holds from its first tick to its save) and the save's
-peak (the tape written and exported, host/served/realrecord.py make). Before the fix a 120 s run held ~1 KB a tick in the Recorder and its save peaked at
+peak (the tape written and exported, host/served/recwrite.py make). Before the fix a 120 s run held ~1 KB a tick in the Recorder and its save peaked at
 ~2 GB in the hub's heap (17 KB a tick). Each budget is the measured value rounded up, so a return of either shows here."""
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ from typing import Any, cast
 import numpy as np
 
 from core.paths import ROOT
+from host.served import recwrite
 from host.tapes.runlog import Recorder
 from tests.test_tape_export import served_run
 
@@ -39,8 +40,6 @@ def test_a_recorder_holds_a_tick_in_bytes_not_objects():
 
 
 def test_a_save_peaks_at_a_bounded_size_per_tick(tmp_path, monkeypatch):
-    from host.served import realrecord
-
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     run = served_run(N_SAVE)
     run.tick_t = 50.0 + np.arange(N_SAVE) * 0.00125  # 800 Hz, as a host's loop ticks
@@ -57,7 +56,7 @@ def test_a_save_peaks_at_a_bounded_size_per_tick(tmp_path, monkeypatch):
     tracemalloc.start(1)
     base = tracemalloc.get_traced_memory()[0]
     tracemalloc.reset_peak()
-    res = realrecord.make(run, None, "peak486", "peak", meta, str(tmp_path / "runs"))
+    res = recwrite.make(run, None, "peak486", "peak", meta, str(tmp_path / "runs"))
     peak = tracemalloc.get_traced_memory()[1] - base
     tracemalloc.stop()
     per = peak / N_SAVE
@@ -67,10 +66,10 @@ def test_a_save_peaks_at_a_bounded_size_per_tick(tmp_path, monkeypatch):
 
 
 WRITER = """import pickle, sys
-from host.served import realrecord
+from host.served import recwrite
 run = pickle.load(open(sys.argv[1], "rb")).unwire()
 meta = {"script": "excite", "params": {"secs": 5.0}, "machine": "emu", "rate": 200.0, "fw": 1, "cfg": 2, "ended": "done"}
-realrecord.make(run, None, "light", "light", meta, sys.argv[2])
+recwrite.make(run, None, "light", "light", meta, sys.argv[2])
 print(sorted(m for m in ("mujoco", "aiohttp") if m in sys.modules))
 """
 

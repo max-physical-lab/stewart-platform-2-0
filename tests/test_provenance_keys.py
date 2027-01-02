@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from host.served import realrecord
+from host.served import recwrite
 from host.tapes import tape
 from host.served import tape_export
 from host.tapes.runlog import Health, RunLog
@@ -53,10 +53,10 @@ def test_header_carries_every_provenance_key(monkeypatch):
 
 def test_export_meta_echoes_every_provenance_key(tmp_path, monkeypatch):
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
-    out = realrecord.make(_run(), None, "prov1", "synthetic", _meta(), str(tmp_path / "runs"))
+    out = recwrite.make(_run(), None, "prov1", "synthetic", _meta(), str(tmp_path / "runs"))
     m = json.loads(Path(str(out["path"])).read_text())["meta"]
     assert set(tape.PROVENANCE_KEYS) <= m.keys()
-    assert set(realrecord.TAPE_OWNED) >= set(
+    assert set(recwrite.TAPE_OWNED) >= set(
         tape.PROVENANCE_KEYS
     )  # the recorder's run meta never holds a provenance key twice
 
@@ -67,7 +67,7 @@ def test_a_new_provenance_key_shows_in_the_header_and_the_export_meta(tmp_path, 
     base = tape.static_provenance()
     monkeypatch.setattr(tape, "static_provenance", lambda: {**base, "probe": "p1"})
     monkeypatch.setattr(tape, "PROVENANCE_KEYS", (*tape.PROVENANCE_KEYS, "probe"))
-    out = realrecord.make(_run(), None, "prov2", "synthetic", _meta(), str(tmp_path / "runs"))
+    out = recwrite.make(_run(), None, "prov2", "synthetic", _meta(), str(tmp_path / "runs"))
     assert tape.read(tmp_path / "tapes" / "prov2.tape.mcap").header["probe"] == "p1"
     assert json.loads(Path(str(out["path"])).read_text())["meta"]["probe"] == "p1"
 
@@ -77,7 +77,7 @@ def test_the_recording_stamps_the_calibration_it_armed_with(tmp_path, monkeypatc
     monkeypatch.setattr(
         tape, "calibration_identity", lambda: {"calibration_sha": "write-time" * 4}
     )  # the file changed since the arm
-    out = realrecord.make(
+    out = recwrite.make(
         _run(), None, "cal1", "synthetic", {**_meta(), "calibration_sha": "a" * 64}, str(tmp_path / "runs")
     )
     assert tape.read(tmp_path / "tapes" / "cal1.tape.mcap").header["calibration_sha"] == "a" * 64

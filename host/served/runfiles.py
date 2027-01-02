@@ -1,5 +1,5 @@
 """The run-files child and the saves (#486, #621): a recording's files are made in a child process of their own, not on the hub's heap. `save_soon` takes the run's arrays
-from the tap and hands them to an export thread; the child (`RunFiles`) writes the tape and the replay document (host/served/realrecord.py `make`), one export at a
+from the tap and hands them to an export thread; the child (`RunFiles`) writes the tape and the replay document (host/served/recwrite.py `make`), one export at a
 time on this machine; a replay-list remake and a calibration collect run there too. Lazy: no child until a save."""
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from core import paths
 from host.base.worker import Worker
 from hwc.ops.filelock import LockBusy, flock
 from hwc.ops.jsonlog import event
-from host.served.realrecord import make
+from host.served.recwrite import make
 
 if TYPE_CHECKING:
     from host.served.realrecord import ServedRecording

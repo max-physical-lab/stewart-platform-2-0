@@ -2,7 +2,7 @@
 
 `{type: record, script, name, …}` (host/served/realscripts.py) runs a script and taps the host while it does: host/tapes/runlog.py's Recorder, the
 host's own per-tick record, the same on the real, the emulated and the simulated machine. When the script is over (or a Stop, the page
-leaving, … ended it: `meta.ended`) the tap is removed under the tick's lock, and the files are made in a child process of their own (`RunFiles.make`, host/served/runfiles.py: its
+leaving, … ended it: `meta.ended`) the tap is removed under the tick's lock, and the files are made (host/served/recwrite.py) in a child process of their own (`RunFiles.make`, host/served/runfiles.py: its
 export's peak and its writes are no work for the hub's heap or GIL; the hub sends the run's arrays, as buffers, and waits for the answer).
 
 The tape (runbundle.tape_file, host/tapes/tapeout.py write_run) is the record. The document (`<runs>/<name>.json`) is exported
@@ -17,8 +17,7 @@ import math
 import os
 import threading
 import time
-from collections.abc import Collection, Mapping, Sequence
-from typing import Any
+from collections.abc import Collection
 from pathlib import Path
 
 import numpy as np
@@ -30,12 +29,7 @@ from host.served import recvideo, runbundle
 from host.served.autorecord import Motion
 from host.sense.marker import N_IDS, pad
 from host.tapes import tape
-from host.tapes.tapeout import SCRIPT_CHANNELS, write_run
 from host.tapes.runlog import Recorder, RunLog, SentLog
-from host.tapes.jsonsafe import json_safe
-
-# The export loads MuJoCo through host/served/tape_export.py (its IK and its frame solver): it is imported where it runs (make), so the real
-# machine's process imports this module without the simulator.
 
 _LOG = logging.getLogger(__name__)
 
@@ -61,12 +55,6 @@ TEE_SKIP = frozenset(
     {"ticks"}
 )  # the jitter summary a session's close logs, not an event (the tape's tick times are the ticks' own: their spacing is the jitter)
 RESERVED = {"index"}  # the run list's own file (index JSON)
-TAPE_OWNED = (
-    *tape.PROVENANCE_KEYS,
-    "rate",
-    "ended",
-    "loop",
-)  # written at the header's top level or the end line, not in `meta`
 
 
 def camera_of(live):
@@ -372,68 +360,3 @@ class ServedRecording:
                 locks.enter_context(runner._rec_lock)
             locks.enter_context(self._tee_lock)
             return self.kept()
-
-
-def make(
-    run: RunLog,
-    trim: object,
-    name: str,
-    label: str,
-    meta: Mapping[str, Any],
-    out: str,
-    sent: Sequence[object] | None = None,
-    tapes: str | None = None,
-    events: Sequence[dict] | None = None,
-    events_dropped: int = 0,
-) -> dict[str, object]:
-    """The recording's files, made in the run-files child (RunFiles.make; `meta.kind` is the tape's run kind: script, or session): the tape (the record: an exclusive write, a name
-    taken is a FileExistsError), then the hwc.run/1 document exported from it (host/served/tape_export.py export; the run list, index JSON,
-    made again) -> {name, path, samples}. The header's provenance (tape.PROVENANCE_KEYS) comes from the tape's builder; its calibration_sha
-    is the one ServedRecording.attach read when the run began (meta), not the file at write time. `out` and `tapes` (default: this process's paths.tapes_dir()) are the
-    session's folders, passed in: the child's environment is the hub's at its start, not the session's (2026-11-30: a test's
-    SP2_STATE_DIR set later sent its tape elsewhere and the recording never came)."""
-    from host.served.tape_export import export  # lazy: keeps host.server startup unchanged
-
-    out_dir = Path(out)
-    tpath = runbundle.tape_file(name, None if tapes is None else Path(tapes))
-    if tpath.exists():  # (the writer refuses its own file; this refuses one of the same name from before MCAP too)
-        raise FileExistsError(f"{tpath}: a recording of that name is there")
-    tpath.parent.mkdir(parents=True, exist_ok=True)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    # each key once: the provenance keys go to tape.header's top level, `ended` and `loop` to the end line, the rest of the recording's meta
-    # to the header's `meta` (tape.run_meta reads it back; the export composes the document's meta from all three)
-    run_meta = {k: v for k, v in meta.items() if k not in TAPE_OWNED}
-    if (
-        str(meta.get("machine", "")).split(":")[0] == "emu"
-    ):  # a simulated machine: its camera frames are the virtual camera's, made here (host/served/simcam.py)
-        from host.served.simcam import virtual_frames  # lazy: its FK and camera model load in the worker
-
-        run, run_meta["camera"] = virtual_frames(run)
-    run_meta = json_safe(run_meta)
-    hdr = tape.header(
-        str(meta.get("kind", "script")),
-        channels=SCRIPT_CHANNELS,
-        machine=meta["machine"],
-        scale=None,
-        hz=meta.get("rate"),
-        fw=meta.get("fw"),
-        cfg=meta.get("cfg"),
-        calibration_sha=meta.get("calibration_sha"),
-        rig=meta.get("rig"),
-        name=name,
-        label=label,
-        meta=run_meta,
-    )
-    write_run(
-        tpath,
-        hdr,
-        run,
-        trim=trim,
-        loop=json_safe(meta.get("loop")),
-        ended=meta.get("ended"),
-        sent=sent,
-        events=events,
-        events_dropped=events_dropped,
-    )
-    res = export(tpath, out_dir, name)
-    return {"name": name, "path": res["path"], "samples": res["samples"], "tracking": res["tracking"]}

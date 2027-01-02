@@ -11,6 +11,7 @@ from types import SimpleNamespace
 from typing import Any, cast
 
 import numpy as np
+from host.served import recwrite
 import pytest
 
 from host.tapes import lineio, tape
@@ -181,7 +182,6 @@ def test_served_recording_export_equals_its_run_document(tmp_path, monkeypatch):
     document built straight from the in-memory run (no tape), and exporting the file gives the same bytes."""
     from hwc import run as hwcrun
 
-    from host.served import realrecord
     from host.rules import robotjson
     from core.rig import rig_of
 
@@ -199,7 +199,7 @@ def test_served_recording_export_equals_its_run_document(tmp_path, monkeypatch):
         "ended": "done",
         "loop": {"ticks": n},
     }
-    realrecord.make(run, None, "syn1", "synthetic", meta, str(tmp_path / "runs"))
+    recwrite.make(run, None, "syn1", "synthetic", meta, str(tmp_path / "runs"))
     made = json.loads((tmp_path / "runs" / "syn1.json").read_text())
     res = tape_export.export(tmp_path / "tapes" / "syn1.tape.mcap", tmp_path / "exported")
     assert res["kind"] == "script" and res["problems"] == []
@@ -234,7 +234,6 @@ def test_served_meta_survives_the_tape(tmp_path, monkeypatch):
     """The served recording's whole meta reaches the document through the tape: the trial's mode, stage and scale, script_t0, and the
     keys the pre-tape writer put in meta (git, calibration_sha, kind, trim, loop, rate, fw, cfg, ended, script, params, machine) are all
     there. A sender that sent nothing (sent=[]) is still a sent_mismatch of [0, N], as it was before the tape."""
-    from host.served import realrecord
 
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     run = served_run()
@@ -253,7 +252,7 @@ def test_served_meta_survives_the_tape(tmp_path, monkeypatch):
         "script_t0": 52.5,
         "rig": "platform",
     }
-    realrecord.make(run, None, "meta1", "synthetic", meta, str(tmp_path / "runs"), sent=[])
+    recwrite.make(run, None, "meta1", "synthetic", meta, str(tmp_path / "runs"), sent=[])
     assert tape.header_of(str(runbundle.tape_file("meta1")))["rig"] == "platform"  # (#861)
     doc = json.loads((tmp_path / "runs" / "meta1.json").read_text())
     m = doc["meta"]
@@ -356,11 +355,10 @@ def test_a_tape_without_meta_with_an_empty_sender_keeps_the_sent_mismatch(tmp_pa
 def test_a_served_recording_with_no_runner_has_no_rate(tmp_path, monkeypatch):
     """A recording attached without a runner has no rate (ServedRecording.attach sets it from the runner): the tape's hz is null, the
     document's meta has neither `rate` nor `hz`, and the export checks clean."""
-    from host.served import realrecord
 
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     meta = {"script": "excite", "params": {"secs": 5.0}, "machine": "emu", "fw": 1, "cfg": 2, "ended": "done"}
-    realrecord.make(served_run(1000), None, "norun1", "synthetic", meta, str(tmp_path / "runs"))
+    recwrite.make(served_run(1000), None, "norun1", "synthetic", meta, str(tmp_path / "runs"))
     doc = json.loads((tmp_path / "runs" / "norun1.json").read_text())
     assert "rate" not in doc["meta"] and "hz" not in doc["meta"] and doc["meta"]["script"] == "excite"
     assert tape.read(str(tmp_path / "tapes" / "norun1.tape.mcap")).header["hz"] is None
@@ -371,7 +369,6 @@ def test_a_served_recording_with_no_runner_has_no_rate(tmp_path, monkeypatch):
 def test_numpy_and_nan_in_the_meta_reach_the_document_as_json(tmp_path, monkeypatch):
     """Numpy values and NaN in a recording's meta are written as their JSON values (native numbers, null for NaN): the tape is written, and
     nothing is dropped."""
-    from host.served import realrecord
 
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     meta = {
@@ -387,7 +384,7 @@ def test_numpy_and_nan_in_the_meta_reach_the_document_as_json(tmp_path, monkeypa
         "stage": "s2",
         "scale": np.float32(0.5),
     }
-    realrecord.make(served_run(1000), None, "npy1", "synthetic", meta, str(tmp_path / "runs"), sent=[])
+    recwrite.make(served_run(1000), None, "npy1", "synthetic", meta, str(tmp_path / "runs"), sent=[])
     m = json.loads((tmp_path / "runs" / "npy1.json").read_text())["meta"]
     assert (
         m["params"] == {"n": 3, "w": [1.0, None]} and m["loop"] == {"ticks": 1000, "late": None} and m["scale"] == 0.5
@@ -464,14 +461,13 @@ def test_the_score_is_over_the_scripts_own_stretch_not_the_way_home_before_it(tm
 
 
 def test_a_recording_does_not_take_a_name_an_older_gzip_recording_holds(tmp_path, monkeypatch):
-    from host.served import realrecord
 
     monkeypatch.setenv("SP2_STATE_DIR", str(tmp_path))
     (tmp_path / "tapes").mkdir()
     old = tmp_path / "tapes" / "held1.tape.jsonl.gz"
     old.write_bytes(b"x")
     with pytest.raises(FileExistsError):
-        realrecord.make(served_run(10), None, "held1", "synthetic", {"machine": "real:/dev/x"}, str(tmp_path / "runs"))
+        recwrite.make(served_run(10), None, "held1", "synthetic", {"machine": "real:/dev/x"}, str(tmp_path / "runs"))
     assert old.read_bytes() == b"x" and not (tmp_path / "tapes" / "held1.tape.mcap").exists()
 
 
