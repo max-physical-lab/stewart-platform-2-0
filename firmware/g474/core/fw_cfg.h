@@ -163,6 +163,8 @@ static const double fw_ft_t[9] = {FW_FT(0), FW_FT(1), FW_FT(2), FW_FT(3), FW_FT(
  * certified motor ceiling at the crank, not a limit of ours: a faster step is cut to it, counted. */
 #define FW_REWRITES 3
 #define FW_SLEW_DT 0.01          /* the time one TARGET may be credited with (s): after a gap the step is no larger than this */
+#define FW_ACCEL_DT_MAX (2.0 * FW_SLEW_DT) /* the most time the acceleration check allows a velocity change for: a longer gap earns no more (one
+                                            * lost frame of a 100 Hz stream still fits) */
 #define FW_SLEW(i) (FW_RPM_MAX * 2 * 3.14159265358979323846 / 60.0 / FW_RATIO_OF(i)) /* crank rad/s, per drive */
 /* a TARGET sequence whose second divided difference exceeds the machine's FW_ACCEL_LIM_OF is a fault
  * (targets held at the measured pose, drives never released) */

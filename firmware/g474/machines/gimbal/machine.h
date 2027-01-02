@@ -71,6 +71,7 @@
 #define FW_WORKMODE 4 /* 0x82: SR_CLOSE, steadier than SR_vFOC on pan at low speed (pan-tilt-gimbal 4f7028d docs/gimbal-can.md; tilt not compared) */
 #define FW_PID_WRITE 0 /* 0x96 is not written: the factory's values stay */
 #define FW_CURRENT_MA_CAP 1600 /* what a CONFIG may name */
+#define FW_AUTO35_OFF 1        /* 0x01: these drives were set to send 0x35 by themselves (the retired gimbal host did); the boot turns it off */
 #define FW_SUBDIV 16           /* 0x84: the F5 speed field's unit depends on it; read on the real gimbal 2027-01-02: 16 on both */
 #define FW_HOLD_CUR 4          /* 0x9B, the holding current's step (4 = 50 %); read on the real gimbal 2027-01-02: 4 on both */
 #define FW_CURRENT_MA_DEFAULT 1600 /* the gimbal's working current (the migration brief); not measured as a torque need */
