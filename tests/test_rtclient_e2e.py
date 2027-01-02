@@ -33,8 +33,8 @@ from host.rtclient.env import Binary
 from host.rtclient.machine import RtMachine
 from host.rtclient.protocol import (
     KIND_BIN_POSE,
-    TAPE_SAMPLE_BYTES,
-    TELEMETRY_BYTES,
+    tape_sample_bytes,
+    telemetry_bytes,
     Telemetry,
     pack_fast_target,
 )
@@ -281,11 +281,11 @@ def _telemetry(*head: object) -> bytes:
 
 
 def test_protocol_constants_match_rust_layout() -> None:
-    assert TELEMETRY_BYTES == 476  # the layout itself is held by tests/test_rtclient_telemetry_golden.py
+    assert telemetry_bytes(STEWART.n) == 476  # the layout itself is held by tests/test_rtclient_telemetry_golden.py
     assert (
-        TAPE_SAMPLE_BYTES == 168
+        tape_sample_bytes(STEWART.n) == 168
     )  # includes each tick's f64 engine setpoint (#1614) and the age of the command followed
-    pkt = pack_fast_target(KIND_BIN_POSE, [0.0, 0.0, 1.0, 0.0, 0.0, 0.0], 0.05)
+    pkt = pack_fast_target(KIND_BIN_POSE, [0.0, 0.0, 1.0, 0.0, 0.0, 0.0], 0.05, STEWART.n)
     assert len(pkt) == 4 + 1 + 56
 
 
@@ -650,7 +650,7 @@ def test_abrupt_python_disconnect_triggers_daemon_brake() -> None:
     )
     telem: list[Telemetry] = []
     try:
-        client = RtClient(proc.sock_path, on_telemetry=telem.append)
+        client = RtClient(proc.sock_path, STEWART.n, on_telemetry=telem.append)
         client.rpc("ping")
         deadline = time.monotonic() + 3.0
         while time.monotonic() < deadline and not (telem and telem[-1].link_up):
@@ -742,7 +742,7 @@ def test_decode_telemetry_preserves_dark_boot_back_mask() -> None:
             0,
             *(0,) * 6,
         )
-        return proto.decode_telemetry(raw)
+        return proto.decode_telemetry(raw, STEWART.n)
 
     assert pack_with_back(0x00).back is None
     assert pack_with_back(0x80).back == ()
@@ -784,7 +784,9 @@ def test_aux_sensor_timing_does_not_move_command_replies_before_the_send() -> No
     seen = []
     machine.link.on_aux.tap = lambda received, _line, _lost: seen.append(received)
     machine.handle_telemetry(
-        decode_telemetry(_telemetry(1.0, *(0,) * 7, *(0.0,) * 22, *(0,) * 4, *(math.nan,) * 8, 1.0, 0, *(0,) * 6))
+        decode_telemetry(
+            _telemetry(1.0, *(0,) * 7, *(0.0,) * 22, *(0,) * 4, *(math.nan,) * 8, 1.0, 0, *(0,) * 6), STEWART.n
+        )
     )
     received = machine.host_time(0.88)
     sent = machine.clock.now()
@@ -820,7 +822,9 @@ def test_tape_ticks_before_the_first_link_time_are_counted_not_kept_unseen() -> 
     runner.on_tape(batch)
     assert rec.ticks() == 0 and m.stats["untimed_ticks"] == 4
     m.handle_telemetry(
-        decode_telemetry(_telemetry(1.0, *(0,) * 7, *(0.0,) * 22, *(0,) * 4, *(math.nan,) * 8, 1.0, 0, *(0,) * 6))
+        decode_telemetry(
+            _telemetry(1.0, *(0,) * 7, *(0.0,) * 22, *(0,) * 4, *(math.nan,) * 8, 1.0, 0, *(0,) * 6), STEWART.n
+        )
     )
     runner.on_tape(batch)
     assert rec.ticks() == 4 and m.stats["untimed_ticks"] == 4
@@ -843,7 +847,9 @@ def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
 
     # (a telemetry first: its link time sets the offset the tape's ticks are timed by, #1327; a tick with none is not kept)
     m.handle_telemetry(
-        decode_telemetry(_telemetry(1.0, *(0,) * 7, *(0.0,) * 22, *(0,) * 4, *(math.nan,) * 8, 1.0, 0, *(0,) * 6))
+        decode_telemetry(
+            _telemetry(1.0, *(0,) * 7, *(0.0,) * 22, *(0,) * 4, *(math.nan,) * 8, 1.0, 0, *(0,) * 6), STEWART.n
+        )
     )
 
     batch = [
@@ -905,7 +911,8 @@ def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
             *([math.nan] * 9),
             0,
             *(0,) * 6,
-        )
+        ),
+        STEWART.n,
     )
     assert m.to_status(snap).fault is None
     m.board_fault = "leg 1: stall"
@@ -939,7 +946,8 @@ def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
             2.0,
             0,
             *(0,) * 6,
-        )
+        ),
+        STEWART.n,
     )
     runner.start()
     try:
@@ -1442,7 +1450,8 @@ def test_a_lost_links_fault_says_link_lost_and_what_the_g474_last_said() -> None
                 1.0,
                 0,
                 *(0,) * 6,
-            )
+            ),
+            STEWART.n,
         )
 
     m.handle_event({"event": "link_state", "up": False, "reason": ""})
@@ -1462,7 +1471,8 @@ def test_only_the_report_that_ends_a_connection_is_logged_lost_with_what_the_boa
 
     m = RtMachine("/dev/null", IDENTITY, named(Path("/bin/true")))
     up = decode_telemetry(
-        _telemetry(1.0, 5, 3, 0, 0x3F, 1, 0x0555, 0, *(0.0,) * 22, *(1, 0, 0, 0), *(math.nan,) * 8, 1.0, 0, *(0,) * 6)
+        _telemetry(1.0, 5, 3, 0, 0x3F, 1, 0x0555, 0, *(0.0,) * 22, *(1, 0, 0, 0), *(math.nan,) * 8, 1.0, 0, *(0,) * 6),
+        STEWART.n,
     )
     m.handle_event({"event": "link_state", "up": False, "reason": "handshake: no STATUS", "lost": False})
     m.handle_event({"event": "link_state", "up": True, "reason": "connected", "lost": False})

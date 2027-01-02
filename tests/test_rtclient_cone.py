@@ -10,7 +10,7 @@ from host.link import wire
 from host.link.calmodel import IDENTITY
 from host.rtclient.conn import RtRpcRefused
 from host.rtclient.machine import RtMachine
-from host.rtclient.protocol import resume_params
+from host.rtclient.machine import resume_params
 from kin.crank import CrankIK
 from kin.tilt import TiltCone
 from tests.rtstub import sp2_daemon_binary

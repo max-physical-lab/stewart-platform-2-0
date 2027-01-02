@@ -20,7 +20,7 @@ from host.cal import zerogate
 from tests.poses import HOME
 from host.link.calmodel import COUNT, same_zeros
 from host.rtclient.conn import RtError, RtRpcRefused
-from host.rtclient.protocol import FLAG_LINK_UP, TELEMETRY_BYTES, decode_telemetry
+from host.rtclient.protocol import FLAG_LINK_UP, telemetry_bytes, decode_telemetry
 from host.rules.scriptmath import Script
 from host.served.realmove import Go
 from host.served.rtrun import RtRunner
@@ -35,6 +35,7 @@ from tests.realws import claimed_ws, emu_server, enable_on, home_on, next_msg, r
 from tests.rtstub import sp2_daemon_binary
 from tests.test_real_stop_epoch import plan_stub
 from tests.waiting import wait_until
+from host.base.machines import STEWART
 
 LATE = RtError("IPC RPC 'set_cal_zero' (id=7) timed out after 1.00 s")
 FULL = RtRpcRefused("cmd queue full")
@@ -248,7 +249,7 @@ def test_a_trim_the_daemon_dropped_is_logged_once_and_shown():
     before = _told(daemon)
     runner.host.measured, runner.host.read_age_ms = lambda: np.zeros(6), lambda: None
     at_rest = (0.0,) * 6
-    snap = decode_telemetry(bytes(TELEMETRY_BYTES))._replace(
+    snap = decode_telemetry(bytes(telemetry_bytes(STEWART.n)), STEWART.n)._replace(
         flags=FLAG_LINK_UP,
         state="on",
         qok=0x3F,

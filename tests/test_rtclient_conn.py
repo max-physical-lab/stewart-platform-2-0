@@ -28,6 +28,7 @@ from tests.livestub import host_stub
 from tests.manualclock import ManualClock
 from tests.test_rtclient_telemetry_golden import GOLDEN
 from tests.waiting import wait_until
+from host.base.machines import STEWART
 
 
 def _daemon(tmp_path: Path, body: str) -> Path:
@@ -100,7 +101,7 @@ def test_a_daemon_that_reads_nothing_ends_the_connection_and_holds_no_sender_up(
     with tempfile.TemporaryDirectory(prefix="sp2-", dir="/tmp") as d, socket.socket(socket.AF_UNIX) as daemon:
         daemon.bind(f"{d}/s")
         daemon.listen(1)
-        client = RtClient(Path(d) / "s")
+        client = RtClient(Path(d) / "s", STEWART.n)
         asked = client.begin_rpc("hold")
         with pytest.raises(RtError, match="does not read"):
             for _ in range(100_000):
@@ -125,7 +126,7 @@ class _Connected(RtMachine):
         super().__init__("stub", IDENTITY, Binary("env", Path("sp2-daemon"), present=False), clock=ManualClock())
         self.gate, self.frames = threading.Event(), 0
         self.gate.set()
-        self._client = RtClient(sock, self.take)
+        self._client = RtClient(sock, STEWART.n, self.take)
 
     def take(self, snap: Telemetry) -> None:
         self.gate.wait()
@@ -199,7 +200,7 @@ def test_a_stream_target_expires_from_its_computation_on_the_applied_reads(
             runner = RtRunner(host_stub(mode=Follow(pose)), m, m.clock)
             m.telemetry_cb = runner.on_telemetry
             m.handle_event({"event": "link_state", "up": True, "reason": ""})
-            snap = proto.decode_telemetry(bytes.fromhex(GOLDEN["hex"]))
+            snap = proto.decode_telemetry(bytes.fromhex(GOLDEN["hex"]), STEWART.n)
             m.take(snap)
             runner.mirror_host()
             m.clock.sleep(age)
