@@ -525,7 +525,7 @@ def test_the_e2e_daemon_named_by_env_must_be_current_too(monkeypatch: pytest.Mon
 def test_a_change_to_any_one_input_file_outside_rtcore_changes_the_key(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, name: str
 ) -> None:
-    """sp2-core reads fw_cfg.h at build time (rtcore/hwc/core/build.rs): a header-only change must name another daemon, or tests and deploy
+    """rtcore reads fw_cfg.h at build time (rtcore/hwc/core/build.rs): a header-only change must name another daemon, or tests and deploy
     run the cached one with the board's old numbers (max-physical-lab/stewart-platform-2-0#1455, the same class)."""
     repo = fixture_repo(monkeypatch, tmp_path)
     before = head_key(repo)

@@ -1,4 +1,4 @@
-"""The trim freeze has one owner (#1678): the daemon's TrimState (rtcore sp2-core engine tick.rs).
+"""The trim freeze has one owner (#1678): the daemon's TrimState (rtcore engine tick.rs).
 Python only reads it back: the telemetry carries it as flags bit4 (hwc/motor/protocol.py
 `Telemetry.trim_frozen`), which the runner mirrors into the host's freeze cell. After every Stop
 and every motion that follows it, the Python gate (cal writes, Follow admission) and the daemon's
