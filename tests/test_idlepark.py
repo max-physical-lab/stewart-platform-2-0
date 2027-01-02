@@ -10,6 +10,7 @@ from hwc.serve.control import admission
 from host.session.holding import HOLDS
 import json
 import threading
+import time
 from contextlib import contextmanager
 from types import SimpleNamespace as NS
 
@@ -45,7 +46,7 @@ class Fake:
         self.t, self.parked, self.held_still = 100.0, [], []
         self.admitted: list = []  # the Stop count each park was admitted at
         self.answers: list = []  # what its pages were sent
-        monkeypatch.setattr(shared.time, "monotonic", lambda: self.t)
+        monkeypatch.setattr(time, "monotonic", lambda: self.t)
         monkeypatch.setattr(realpark, "start", self.start)
         self.fault: str | None = None
         self.s = NS(

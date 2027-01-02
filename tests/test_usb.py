@@ -8,7 +8,7 @@ import pytest
 from plant.plant import Plant
 from host.session.host import Host
 from host.emu.cmachine import CMachine
-from hwc.motor.emu.board import machine_clocks
+from hwc.motor.emu.clocks import machine_clocks
 from host.session.runner import Runner
 from hwc.motor.usb import DROP, LATE, LATENCY, TICK_JITTER, TICK_LATE, Draws, Link, Pipe
 

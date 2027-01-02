@@ -49,7 +49,7 @@ from .corebuild import BUILD
 from .plants import MujocoPlant
 from hwc.motor.emu.record import record
 from hwc.motor.emu import app, board as shared
-from hwc.motor.emu.board import machine_clocks
+from hwc.motor.emu.clocks import machine_clocks
 from hwc.motor.emu.world import World
 from hwc.motor.linkvocab import MPWR_ON
 
@@ -101,7 +101,7 @@ class CMachine:
         """`plant`: a Plant the caller built (its magnets and clocks are its own; `ball`, `plant_kw` unused), not yet stepped
         if `booted`; else one drawn from `seed` (the magnets, the drives' clocks) with `ball` and Plant's `plant_kw`. `booted`:
         booted on (the fixture's boot) at the first call that needs the firmware; else a cold G474 until `configure`. `tim`: the
-        G474's F5 timer (period s, phase s), default drawn with the drives' clocks (hwc/motor/emu/board.py machine_clocks). `usb`: a
+        G474's F5 timer (period s, phase s), default drawn with the drives' clocks (hwc/motor/emu/clocks.py machine_clocks). `usb`: a
         TARGET reaches the G474 over the PC's USB (hwc/motor/usb.py: its tick's jitter, the frame's latency; drawn from `seed`), else
         on the host's own step. `keep`: the newest entries each of its records keeps (hwc/motor/emu/record.py; None: every one)."""
         rng = np.random.default_rng(seed)
@@ -487,7 +487,7 @@ def wired(
     keep: int | None = None,
     gate: Callable[[CMachine], BootReference] | None = None,
 ) -> tuple[CMachine, Link]:
-    """The live machine around `plant` (its drives on clocks from hwc.motor.emu.board.machine_clocks; not yet stepped if `booted`): the C firmware on its
+    """The live machine around `plant` (its drives on clocks from hwc.motor.emu.clocks.machine_clocks; not yet stepped if `booted`): the C firmware on its
     F5 timer `tim` and its USB link to the PC (hwc/motor/usb.py: the PC's tick, both pipes), drawn from `rng`. `booted`: booted on at pose
     0 (the fixture's boot); else a cold G474 configured where the legs lie (`off`, the drives off). `level`, `gate`: see machine_around. The host's
     calibration of it: `calibrate_host` (the magnets' zero error). The one wiring of the balance lag's fit (host/session/simtrial.py fit_lag)."""

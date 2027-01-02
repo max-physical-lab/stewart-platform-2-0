@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from host.session.host import Host
-from hwc.motor.emu.board import machine_clocks
+from hwc.motor.emu.clocks import machine_clocks
 from hwc.motor.rate import HOST_HZ
 from host.safety.lastpose import Keeper
 from host.session.runner import Runner

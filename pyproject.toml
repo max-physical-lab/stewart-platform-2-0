@@ -146,6 +146,7 @@ strict = [
     "host/contract/calrows.py",
     "host/contract/routinerows.py",
     "host/emu/__init__.py",
+    "host/emu/corebuild.py",
     "host/link/__init__.py",
     "host/rtclient/__init__.py",
     "host/rtclient/env.py",
@@ -294,7 +295,7 @@ ignore_names = ["typingctx", "mtime", "mtime_ns", "exc", "no_figure", "size", "c
 
 [tool.uv.sources]
 # hwc (hw-console, the shared browser toolset; a public repo, so a hosted runner installs it with no credentials): pinned by git rev. Bump: docs/workflow.md 〈升 hwc 的 pin〉.
-hwc = { git = "https://github.com/max-physical-lab/hw-console", rev = "054db483d1a91ecb24886ed8488781f2a2034230" }
+hwc = { git = "https://github.com/max-physical-lab/hw-console", rev = "106bb82c0a450afe50a658dd37b7011db9c51eea" }
 
 [tool.importlinter]
 include_external_packages = true
