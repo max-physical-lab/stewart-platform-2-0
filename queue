@@ -37,3 +37,4 @@ tcut cmd tools-cut tcut uv run --frozen pytest -q tests/test_lane_place.py tests
 mfix cmd motor-fix-main mfix sh firmware/g474/test/run.sh
 mfix2 cmd fold-auto mfix2 make -C firmware/g474 test && uv run --frozen pytest -q -m "not timing" tests/test_g474c_*.py
 gapr cmd gap-land gapr sh tools/rust-test.sh
+mc3 cmd main mc3 uv run --frozen pytest -q -m "not timing" tests/test_move_jobs.py tests/test_move_jobs_emu.py tests/test_move_save_window.py tests/test_emurate.py tests/test_emutime.py tests/test_idlepark.py tests/test_livestate.py tests/test_gate_rows.py tests/test_calstore.py
