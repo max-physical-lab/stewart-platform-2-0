@@ -273,7 +273,7 @@ AXIS_NAMES = ("x", "y", "z", "roll", "pitch", "yaw")
 
 def routine_of(script: str, params: dict) -> tuple[str, dict]:
     """(generator, params) of a motion of this campaign: a chirp is the sweep's linear law with one component per axis that has an amplitude
-    (host/routines/generators/sweep.py); wave and brown are generators of their own names."""
+    (hwc.serve.routines.generators.sweep); wave and brown are generators of their own names."""
     if script != "chirp":
         return script, params
     rows = [

@@ -7,8 +7,8 @@ from collections import deque
 
 import numpy as np
 from hwc.serve.machine.modes import POSE_TTL_S
+from hwc.serve.routines.script import Script
 
-from host.rules.scriptmath import Script
 from host.session.scenarios import SCENARIOS
 
 

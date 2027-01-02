@@ -16,14 +16,14 @@ from typing import Any
 
 import numpy as np
 import pytest
+from hwc.serve.routines.store import Shelf
 
 from core import paths
+from host import routines
 from host.cal import calib
 from host.cal.calstore import CalStore
 from host.contract.verbtable import VERBS as verbs
 from host.link.calmodel import TURN
-from host.routines import compile as routine_compile
-from host.routines import store
 from host.rules import zeros
 from host.served import realmodes
 from host.served.realmodes import Request
@@ -71,8 +71,8 @@ def balance(b: Bench) -> None:
 
 
 def routine(b: Bench) -> None:
-    c = routine_compile.compile_routine("waypoints", {"points": [STILL, STILL]})
-    store.save(paths.routines_dir(), "still", c.routine, c.recipe, stamp())
+    c = routines.compile_routine("waypoints", {"points": [STILL, STILL]})
+    Shelf(paths.routines_dir(), routines.kind()).save("still", c.routine, c.recipe, stamp())
 
 
 def left_alone(b: Bench) -> None:

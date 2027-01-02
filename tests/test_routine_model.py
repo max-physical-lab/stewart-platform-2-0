@@ -2,12 +2,12 @@
 
 import numpy as np
 import pytest
-
-from host.routines import compiled, model
-from host.routines.model import Routine, RoutineError
-from host.safety.accel import peak_accel
+from hwc.serve.routines import model
+from hwc.serve.routines.model import Routine, RoutineError
 
 from core.profile import smoothstep
+from host import routines
+from host.safety.accel import peak_accel
 from tests.helpers import stamp
 
 
@@ -84,7 +84,7 @@ def test_the_spline_hands_the_acceleration_check_the_paths_own_acceleration_wher
 def test_the_document_carries_the_id_the_size_the_peak_and_a_small_preview():
     r = model.from_offsets(SINE, 10_000)
     st = stamp()
-    d = model.meta_of("sine", r, {"gen": "x"}, st, now=1234.9)
+    d = model.meta_of(routines.kind(), "sine", r, {"gen": "x"}, st, now=1234.9)
     assert (
         d["schema"],
         d["name"],
@@ -98,7 +98,7 @@ def test_the_document_carries_the_id_the_size_the_peak_and_a_small_preview():
     ) == (
         "sp2.routine/2",
         "sine",
-        compiled.id_of(r.id, st),
+        model.id_of(r.id, st),
         r.id,
         st,
         101,
@@ -112,12 +112,12 @@ def test_the_document_carries_the_id_the_size_the_peak_and_a_small_preview():
         and d["preview"]["t"][0] == 0.0
         and d["preview"]["t"][-1] == 1.0
     )
-    assert model.check_meta(d) is d
+    assert model.check_meta(routines.kind(), d) is d
 
 
 def test_a_document_is_checked_before_it_is_trusted():
-    good = model.meta_of("a", model.from_offsets(SINE, 10_000), None, stamp())
-    model.check_meta({**good, "future_key": [1, 2]})  # a key added later is ignored
+    good = model.meta_of(routines.kind(), "a", model.from_offsets(SINE, 10_000), None, stamp())
+    model.check_meta(routines.kind(), {**good, "future_key": [1, 2]})  # a key added later is ignored
     for patch, why in (
         ({"schema": "sp2.routine/3"}, "schema"),
         ({"schema": None}, "schema"),
@@ -134,7 +134,7 @@ def test_a_document_is_checked_before_it_is_trusted():
         ({"n": model.MAX_N + 1, "duration_us": model.MAX_N * good["dt_us"]}, "agree"),
     ):
         with pytest.raises(RoutineError, match=why):
-            model.check_meta({**good, **patch})
+            model.check_meta(routines.kind(), {**good, **patch})
     with pytest.raises(RoutineError, match="object"):
-        model.check_meta([good])
+        model.check_meta(routines.kind(), [good])
     assert isinstance(Routine, type)

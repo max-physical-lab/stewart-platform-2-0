@@ -9,12 +9,14 @@ import warnings
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from ..safety.certify import Call
+from core.rig import rig_of
+from host import routines
 from host.session.homeplan import (
     home_plan,
 )  # the certified, planned way home (host/session/homeplan.py), a small picklable plan
+
 from ..safety import admission
-from core.rig import rig_of
+from ..safety.certify import Call
 
 
 class Walks:
@@ -40,7 +42,7 @@ class Walks:
     ) -> dict[str, object]:
         """The routine of `params` (host/served/routinerun.py Loaded.params) about `home`, off the session's GIL: {bad: (s, pose) first outside the FAST
         wall | None, **scriptmath.speed} (the judgement: host/safety/admission.py script). The routine is its `samples` table, given whole with the call."""
-        from host.routines.model import Routine  # lazy: defers scipy
+        from hwc.serve.routines.model import Routine  # lazy: defers scipy
 
         assert isinstance(params["dt_us"], int)
         script = Routine(np.asarray(samples, "<i4"), params["dt_us"]).script(f"routine {params['routine']}")
@@ -49,14 +51,12 @@ class Walks:
     def routine_compile(
         self, call: Call, gen: str, params: dict[str, object], home: ArrayLike, rate: float
     ) -> dict[str, object]:
-        """Generator `gen` with `params` compiled (host/routines/compile.py) and its table judged about `home`, off the session's GIL:
+        """Generator `gen` with `params` compiled (host.routines.compile_routine) and its table judged about `home`, off the session's GIL:
         {samples, dt_us, recipe, roundtrip, check: {bad, peak, cap, k, accel}}. The walk is never cancelled (`cancelled` is never true): a Stop
         or a later start raises the worker's cancel mark above every call that is under way (host/base/worker.py), and a compile must not take that for
         its own cancel (a false "leaves the motion space"). The hub keeps the verdict with the routine it saves (host/routines/compiled.py): a run of it is not walked again (#419)."""
-        from host.routines import compile as routine_compile  # lazy: defers scipy
-
         call.progress("compiling the routine", None)
-        c = routine_compile.compile_routine(gen, params)  # RoutineError (a ValueError): the worker says it as a refusal
+        c = routines.compile_routine(gen, params)  # RoutineError (a ValueError): the worker says it as a refusal
         check = admission.script(self.safety.mover, c.routine.script(), home, rate, {}, lambda: False, call.progress)
         return {
             "samples": c.routine.samples,

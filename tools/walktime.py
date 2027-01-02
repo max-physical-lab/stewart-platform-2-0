@@ -15,13 +15,13 @@ import time
 
 import numpy as np
 import psutil
-
 from hwc.motor.rate import HOST_HZ
-from host.routines import compile as routine_compile
+
+from host import routines
 from host.safety import admission
 from host.safety.guard import Safety
-from space.scene import home_pose
 from space import walkbatch, walkcover
+from space.scene import home_pose
 
 
 def cpu_s() -> float:
@@ -38,7 +38,7 @@ def main() -> None:
     args = ap.parse_args()
     t0 = time.perf_counter()
     safety = Safety(walks=True)
-    table = routine_compile.compile_routine("sweep", json.load(open(args.params)))
+    table = routines.compile_routine("sweep", json.load(open(args.params)))
     home, script = np.asarray(home_pose(), float), table.routine.script()
     t1 = time.perf_counter()
     if args.threads == 0:

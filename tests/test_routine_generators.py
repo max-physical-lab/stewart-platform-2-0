@@ -5,24 +5,25 @@ import json
 
 import numpy as np
 import pytest
+from hwc.serve.routines import compile as compiling
+from hwc.serve.routines.generators import catalogue
+from hwc.serve.routines.model import RoutineError
+from hwc.serve.routines.schema import Param, defaults, describe, validate
+from hwc.serve.routines.shape import waypoints
 
+from host import routines
 from host.client.help import generators_help
-from host.routines import compile as C
-from host.routines import generators
-from host.routines.model import RoutineError
-from host.routines.schema import Param, defaults, describe, validate
-from host.session.posehold import waypoints
 
-NAMES = sorted(generators.GENERATORS)
+NAMES = sorted(routines.generators())
 
 
 @pytest.fixture(params=NAMES)
 def gen(request):
-    return generators.GENERATORS[request.param]
+    return routines.generators()[request.param]
 
 
 def test_a_generator_is_a_module_with_the_whole_interface(gen):
-    assert generators.GENERATORS[gen.NAME] is gen and isinstance(gen.VERSION, int) and gen.DOC and gen.SCHEMA
+    assert routines.generators()[gen.NAME] is gen and isinstance(gen.VERSION, int) and gen.DOC and gen.SCHEMA
     assert len({p.key for p in gen.SCHEMA}) == len(gen.SCHEMA) and all(isinstance(p, Param) for p in gen.SCHEMA)
     assert json.loads(json.dumps(describe(gen.SCHEMA))) == describe(
         gen.SCHEMA
@@ -30,7 +31,7 @@ def test_a_generator_is_a_module_with_the_whole_interface(gen):
 
 
 def test_its_defaults_compile_to_a_routine_that_starts_at_home_and_follows_the_ideal_path(gen):
-    c = C.compile_routine(gen.NAME, {})
+    c = routines.compile_routine(gen.NAME, {})
     r = c.routine
     assert (
         r.samples[0].tolist() == [0] * 6
@@ -38,20 +39,20 @@ def test_its_defaults_compile_to_a_routine_that_starts_at_home_and_follows_the_i
         and c.recipe == {"gen": gen.NAME, "gen_ver": gen.VERSION, "params": defaults(gen.SCHEMA)}
     )
     assert c.roundtrip < 0.05 and np.isfinite(r.offsets).all()
-    assert r.dt_us == C.dt_for(
+    assert r.dt_us == compiling.dt_for(
         gen.f_max(c.recipe["params"])
     )  # the spacing is the generator's frequency's, not a free choice
 
 
 def test_compiling_twice_gives_the_same_id_and_the_recipe_alone_reproduces_it(gen):
-    a = C.compile_routine(gen.NAME, {})
-    b = C.compile_routine(a.recipe["gen"], a.recipe["params"])
+    a = routines.compile_routine(gen.NAME, {})
+    b = routines.compile_routine(a.recipe["gen"], a.recipe["params"])
     assert a.routine.id == b.routine.id and a.recipe == b.recipe
 
 
 def test_a_catalogue_entry_per_generator_is_plain_json():
-    cat = generators.catalogue()
-    assert [g["name"] for g in cat] == list(generators.GENERATORS) and json.loads(json.dumps(cat)) == cat
+    cat = catalogue(routines.generators())
+    assert [g["name"] for g in cat] == list(routines.generators()) and json.loads(json.dumps(cat)) == cat
 
 
 def _numeric(schema, path=()):
@@ -75,16 +76,16 @@ def test_a_value_out_of_its_range_is_refused_by_name_and_never_clamped(gen):
             params = json.loads(json.dumps(defaults(gen.SCHEMA)))
             _set(params, path, [bad] * 6 if p.kind == "vec6" else bad)
             with pytest.raises(RoutineError, match=str(path[-1])):
-                C.compile_routine(gen.NAME, params)
+                routines.compile_routine(gen.NAME, params)
 
 
 def test_an_unknown_parameter_or_generator_is_refused(gen):
     with pytest.raises(RoutineError, match="unknown"):
-        C.compile_routine(gen.NAME, {"nope": 1})
+        routines.compile_routine(gen.NAME, {"nope": 1})
     with pytest.raises(RoutineError, match="generator 'nope'"):
-        C.compile_routine("nope", {})
+        routines.compile_routine("nope", {})
     with pytest.raises(RoutineError, match="object"):
-        C.compile_routine(gen.NAME, [1])  # pyright: ignore[reportArgumentType] the wrong kind is the point
+        routines.compile_routine(gen.NAME, [1])  # pyright: ignore[reportArgumentType] the wrong kind is the point
 
 
 def test_schema_validation_normalizes_and_refuses_by_kind():
@@ -119,7 +120,7 @@ def test_schema_validation_normalizes_and_refuses_by_kind():
 
 
 def sweep(rows, secs=4.0, ramp=0.5):
-    return C.compile_routine("sweep", {"components": rows, "secs": secs, "ramp": ramp})
+    return routines.compile_routine("sweep", {"components": rows, "secs": secs, "ramp": ramp})
 
 
 def row(axis="z", amp=5.0, f0=1.0, f1=1.0, law="linear", phase=0.0):
@@ -130,14 +131,14 @@ def test_a_sweep_with_the_same_frequency_at_both_ends_is_the_plain_sine():
     for law in ("linear", "log"):
         r = sweep([row(f0=2.0, f1=2.0, law=law, phase=30.0)]).routine
         t = np.arange(r.n) * r.dt_us / 1e6
-        from host.routines.generators.shape import fade
+        from hwc.serve.routines.shape import fade
 
         want = 5.0 * np.sin(2 * np.pi * 2.0 * t + np.radians(30.0)) * np.array([fade(x, 4.0, 0.5) for x in t])
         assert np.abs(r.offsets[:, 2] - want).max() < 1e-5 and not r.offsets[:, [0, 1, 3, 4, 5]].any()
 
 
 def test_the_phase_is_the_integral_of_the_frequency_in_closed_form_and_log_meets_linear_as_f1_nears_f0():
-    from host.routines.generators.sweep import phase_fn
+    from hwc.serve.routines.generators.sweep import phase_fn
 
     T, t = 8.0, np.linspace(0, 8.0, 9)
     lin = phase_fn([row(f0=0.5, f1=3.0)], T)(t)[:, 0]
@@ -165,11 +166,18 @@ def test_a_sweep_moves_through_its_frequencies_and_its_rows_follow_the_fastest()
     z = r.offsets[:, 2]
     crossings = np.flatnonzero(np.diff(np.sign(z)) != 0) * r.dt_us / 1e6  # the zero crossings: ever closer together
     gaps = np.diff(crossings)
-    assert gaps[-3:].mean() < 0.25 * gaps[:3].mean() and r.dt_us == C.dt_for(8.0) == 6250
+    assert gaps[-3:].mean() < 0.25 * gaps[:3].mean() and r.dt_us == compiling.dt_for(8.0) == 6250
 
 
 def test_the_spacing_follows_the_fastest_frequency_between_the_floor_and_ten_ms():
-    assert [C.dt_for(f) for f in (None, 0.5, 5.0, 10.0, 20.0, 80.0)] == [10_000, 10_000, 10_000, 5_000, 2_500, 2_500]
+    assert [compiling.dt_for(f) for f in (None, 0.5, 5.0, 10.0, 20.0, 80.0)] == [
+        10_000,
+        10_000,
+        10_000,
+        5_000,
+        2_500,
+        2_500,
+    ]
 
 
 def test_an_empty_table_a_bad_ramp_and_a_path_the_table_cannot_follow_are_refused_with_the_reason():
@@ -196,7 +204,7 @@ POINTS = [
 
 
 def test_waypoints_start_at_home_move_to_each_pose_and_end_held_on_the_last():
-    r = C.compile_routine("waypoints", {"points": POINTS}).routine
+    r = routines.compile_routine("waypoints", {"points": POINTS}).routine
     assert r.duration == pytest.approx(1.0 + 0.5 + 0.8 + 1.0)
     assert r.at(0.0).tolist() == [0.0] * 6
     assert np.allclose(r.at(1.2), [3, 0, 5, 2, 0, 0], atol=1e-3) and np.allclose(
@@ -213,37 +221,37 @@ def test_waypoints_refuse_a_move_that_is_a_step_and_mismatched_lists():
     with pytest.raises(ValueError, match="each of the 2 poses"):
         waypoints([[0] * 6] * 2, [1.0], [0.0])
     with pytest.raises(RoutineError, match="move"):
-        C.compile_routine("waypoints", {"points": [{"move": 0.1}]})
+        routines.compile_routine("waypoints", {"points": [{"move": 0.1}]})
 
 
 # ---- brown
 
 
 def test_brown_is_the_hubs_own_brown_sampled_and_the_same_seed_is_the_same_routine():
-    from host.routines.generators.brown import brown
+    from hwc.serve.routines.generators.brown import brown
 
-    c = C.compile_routine("brown", {"amp": 2.0, "fc": 0.5, "secs": 10.0, "seed": 3, "ramp": 1.0})
-    ideal = brown(2.0, 0.5, 10.0, 3, 1.0)
+    c = routines.compile_routine("brown", {"amp": 2.0, "fc": 0.5, "secs": 10.0, "seed": 3, "ramp": 1.0})
+    ideal = brown(2.0, 0.5, 10.0, 3, 1.0, n_axes=6)
     t = np.arange(0, 10.0, 0.37)
     assert np.abs(c.routine.at(t) - np.array([ideal.trajectory(float(x)) for x in t])).max() < 2e-3
     assert (
-        C.compile_routine("brown", {"amp": 2.0, "fc": 0.5, "secs": 10.0, "seed": 3, "ramp": 1.0}).routine.id
+        routines.compile_routine("brown", {"amp": 2.0, "fc": 0.5, "secs": 10.0, "seed": 3, "ramp": 1.0}).routine.id
         == c.routine.id
     )
     assert (
-        C.compile_routine("brown", {"amp": 2.0, "fc": 0.5, "secs": 10.0, "seed": 4, "ramp": 1.0}).routine.id
+        routines.compile_routine("brown", {"amp": 2.0, "fc": 0.5, "secs": 10.0, "seed": 4, "ramp": 1.0}).routine.id
         != c.routine.id
     )
 
 
 def test_a_huge_integer_is_a_refusal_not_an_overflow():
     with pytest.raises(RoutineError, match="finite number"):
-        C.compile_routine("sweep", {"secs": 10**400})
+        routines.compile_routine("sweep", {"secs": 10**400})
 
 
 def test_the_last_row_is_held_past_the_end_not_stretched():
     """A path whose length is not a whole number of rows: the last row is the held end value, the check reads the spline where it is, not clamped."""
-    c = C.compile_routine("waypoints", {"points": [{"z": 2.0, "move": 1.0, "dwell": 0.505}]})
+    c = routines.compile_routine("waypoints", {"points": [{"z": 2.0, "move": 1.0, "dwell": 0.505}]})
     assert c.routine.duration >= 1.505 and abs(c.routine.offsets[-1, 2] - 2.0) < 1e-6
 
 
@@ -252,7 +260,7 @@ def test_the_compile_verb_names_every_generator_to_a_cold_agent():
     from host.contract.verbtable import VERBS as verbs
 
     row = next(v for v in verbs.rows() if (v.type, v.action) == ("routines", "compile"))
-    assert all(name in row.summary for name in generators.GENERATORS), (sorted(generators.GENERATORS), row.summary)
+    assert all(name in row.summary for name in routines.generators()), (sorted(routines.generators()), row.summary)
 
 
 def test_the_compile_help_says_the_frame_of_a_pose_and_how_one_run_sizes_every_move():
@@ -269,7 +277,7 @@ def test_the_help_says_each_default_and_range_once_and_its_table_defaults_compil
     said = generators_help()
     assert "x,y,z=0 [-1000..1000 mm], roll,pitch,yaw=0 [-180..180 deg]" in said
     tables = 0
-    for g in generators.catalogue():
+    for g in catalogue(routines.generators()):
         for p in g["params"]:
             if p["kind"] != "table":
                 continue

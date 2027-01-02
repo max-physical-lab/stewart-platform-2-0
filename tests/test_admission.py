@@ -5,17 +5,17 @@ The served side is pinned by what it answers (its refusal's time, its k), not by
 
 import numpy as np
 import pytest
-
-from host.rules.excite import home as stream_home
 from hwc.motor.rate import HOST_HZ
 from hwc.serve.refused import Refused
+from hwc.serve.routines.model import Routine
+
+from core.rig import rig_of
+from host.rules.excite import home as stream_home
+from host.rules.scriptmath import speed
 from host.safety import accel, admission
 from host.safety.admission import in_process
 from host.safety.guard import Safety
-from host.routines.model import Routine
 from host.served import certjobs
-from host.rules.scriptmath import speed
-from core.rig import rig_of
 
 
 @pytest.fixture(scope="module")

@@ -21,30 +21,29 @@ The construction is host/served/realbuild.py's (`build`, re-exported here)."""
 
 from __future__ import annotations
 
-from hwc.serve.control.work import Work
-from hwc.serve.control import bench as benchctl
 import logging
 import threading
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
-from hwc.serve.inbox import Waiting
-from hwc.serve.machine.live import Live
-
-from hwc.ops import jsonlog
 from hwc.motor.fwcfg import const
 from hwc.motor.linkvocab import LinkError
-from host.base.refused import SETPOINT_MOVED
+from hwc.ops import jsonlog
+from hwc.serve.control import bench as benchctl
+from hwc.serve.control.work import Work
+from hwc.serve.inbox import Waiting
+from hwc.serve.machine.live import Live
+from hwc.serve.machine.modes import Hold, cut
 from hwc.serve.refused import Refused
+
+from host.base.refused import SETPOINT_MOVED
 from host.calrun.consistency import Consistency
 from host.contract.verbtable import VERBS as verbs
 from host.machine.absent import AbsentMachine
 from host.rules.opening import Opening
 from host.served.stopadmission import StopAdmission, TrimFreeze
 from host.session import machsel
-from hwc.serve.machine.modes import cut
-from hwc.serve.machine.modes import Hold
 from host.session.scriptrun import ScriptRun
 
 from ..safety import certify
@@ -56,11 +55,11 @@ from . import (
     realcmd,
     realframe,
     realhold,
-    realwatch,
     realrecord,
     realroutines,
     realsessionrec,
     realstart,
+    realwatch,
     recalibrate,
 )
 from .livestate import RELEASE_WAIT, PortClaimState, RecordingState, TrialState
@@ -144,7 +143,7 @@ class RealLive(Live):
         self.ready = readypush.ReadyPush(
             None if session is None else session.log
         )  # this live's readiness on the pages' wire (host/served/readypush.py): its revisions, the push before each frame
-        self.routines = realroutines.Registry(self)  # the compiles of the routines page (host/served/realroutines.py)
+        self.routines = realroutines.desk(self)  # the compiles of the routines page (host/served/realroutines.py)
         self.recal = recalibrate.Recalibrate(self)  # the zeros' whole recovery, one job (host/served/recalibrate.py)
         self.idle = idlepark.IdlePark(self)  # the end of work: hold, then park (host/served/idlepark.py)
         self.jobs = jobs.Journal()  # the Move jobs' journal (host/served/jobs.py): their ids, rows and lookups

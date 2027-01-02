@@ -60,7 +60,7 @@ def runs_dir() -> Path:
 
 
 def routines_dir() -> Path:
-    """SP2_ROUTINES_DIR, else <state>/routines: the saved routines (host/routines/store.py). Absolute like SP2_STATE_DIR. Every service of a deployment
+    """SP2_ROUTINES_DIR, else <state>/routines: the saved routines (hwc.serve.routines.store). Absolute like SP2_STATE_DIR. Every service of a deployment
     gets the same one (deploy/hooks/env.sh sets it to <state>/routines for each, the SIM hub's state being its own): one catalogue, whichever hub saved a
     routine (store.py keeps two hubs' writes apart)."""
     raw = os.environ.get("SP2_ROUTINES_DIR")

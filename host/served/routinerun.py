@@ -2,7 +2,7 @@
 
 A saved routine is a compiled executable, immutable like machine code (host/routines/compiled.py): its table, the conditions it was compiled under and the
 verdict of the walk that judged it, all in its id. A different amplitude is a different routine (planned, compiled and saved on /script.html). A run is
-`f(saved routine)` and nothing else: the routine is read once (host/routines/store.py `load`: its size and its id are checked) and that one object is
+`f(saved routine)` and nothing else: the routine is read once (hwc.serve.routines.store `load`: its size and its id are checked) and that one object is
 what the record's label and the host's run are given, so what was judged is what runs. The run's `params` carry only `{routine, id, n, dt_us}` (they go
 into the event log, a refusal's words and the tape's meta; the table does not). The run is never slowed: a routine whose crank would have to turn faster
 than the cap, or past the acceleration limit, was judged so at compile and is refused (`refuse`), so what a routine plays is what it was designed to play.
@@ -16,12 +16,13 @@ import time
 from collections.abc import Collection
 from dataclasses import dataclass
 
-from core import paths
 from hwc.motor.rate import HOST_HZ
-from host.routines import store
-from host.routines.model import Routine
-from host.safety import admission
+from hwc.serve.routines import store
+from hwc.serve.routines.model import Routine
+
+from host import routines
 from host.rules.scriptmath import Script
+from host.safety import admission
 
 from . import realrecord, runbundle
 
@@ -63,7 +64,7 @@ def resolve(msg: dict) -> Loaded:
     """The routine a script command names, loaded once. ValueError (the command's refusal): no name, none such, damaged."""
     name = store.check_name(msg.get("routine"))
     try:
-        doc, r = store.load(paths.routines_dir(), name)
+        doc, r = routines.shelf().load(name)
     except FileNotFoundError as e:
         raise ValueError(str(e)) from e
     return Loaded(name, doc["id"], r, doc["compiled"], doc.get("recipe"))

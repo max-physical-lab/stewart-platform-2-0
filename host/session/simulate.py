@@ -15,7 +15,7 @@ import numpy as np
 from aiohttp import web
 
 if TYPE_CHECKING:
-    from host.rules.scriptmath import Script
+    from hwc.serve.routines.script import Script
 
 FPS = 60
 TAIL = 0.2  # s past the script's end: the platform settling
@@ -30,12 +30,13 @@ class OnMachine:
     signature."""
 
     def __init__(self, name: str, script: Script, spaces: dict | None = None):
-        from host.session.siminproc import assemble
         from hwc.motor.rate import HOST_HZ
+
         from host.safety import admission
         from host.safety.guard import Safety
-        from host.session.scriptrun import ScriptRun
         from host.session.homeplan import home_plan
+        from host.session.scriptrun import ScriptRun
+        from host.session.siminproc import assemble
         from host.world import world
 
         rng = np.random.default_rng(zlib.crc32(name.encode()))

@@ -1,37 +1,17 @@
-"""A script's arithmetic, free of the session: the Script a script is (its label, trajectory, duration and push window),
-the continuous peaks of its crank path (crank_motion, FINE), the speed check that slows a script to the caps (speed) and the
-stretch that does it (stretched). The admission certifies with these (host/safety/admission.py); the generators (host/routines/generators)
-make routines' scripts, host/session/scenarios.py the simulated scenarios."""
+"""A script's crank arithmetic, free of the session: the continuous peaks of its crank path (crank_motion, FINE) and the speed check that says how much
+to slow it to the caps (speed). The admission certifies with these (host/safety/admission.py); the Script itself, and the stretch, are
+hwc.serve.routines.script's."""
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
-from typing import Callable
 
 import numpy as np
-from numpy.typing import ArrayLike, NDArray
+from hwc.serve.routines.script import Script, offsets
+from numpy.typing import ArrayLike
 
-from host.safety.accel import A_PLAN, peak_accel
 from core.rig import rig_of
-
-
-@dataclass(frozen=True)
-class Script:
-    label: str
-    trajectory: Callable[[float], np.ndarray]
-    duration: float
-    push: tuple[tuple, float, float] | None = None
-    many: Callable[[NDArray[np.float64]], NDArray[np.float64]] | None = (
-        None  # trajectory at an array of times (m,) -> (m, 6): the same values, one call
-    )
-
-
-def offsets(script: Script, times: NDArray[np.float64]) -> NDArray[np.float64]:
-    """`script`'s offsets at `times` (m,) -> (m, 6): its `many` where it has one, else its trajectory sample by sample (the same values)."""
-    if script.many is not None:
-        return np.asarray(script.many(times), float).reshape(len(times), 6)
-    return np.array([np.asarray(script.trajectory(float(t)), float) for t in times]).reshape(len(times), 6)
+from host.safety.accel import A_PLAN, peak_accel
 
 
 def crank_motion(script: Script, home, rate: float, crank_q, many=None) -> tuple[float, float]:
@@ -87,18 +67,3 @@ def speed(script: Script, home: ArrayLike, rate: float, vmax: float | None) -> d
     # 2026-11-30: the speed rule alone certified scripts: the acceleration cap is the script's too. Slowing by k divides the
     # continuous peaks by k and k² exactly (the same path in k times the time)
     return {"peak": peak, "cap": cap, "k": max(1.0, peak / cap, float(np.sqrt(acc / A_PLAN))), "accel": acc}
-
-
-def stretched(script: Script, k: float) -> Script:
-    """`script` k times slower (k ≥ 1): the same path. A push keeps its wrench, its window (t0, t1 s into the script) scaled by k."""
-    if k <= 1.0:
-        return script
-    push = None if script.push is None else (script.push[0], script.push[1] * k, script.push[2] * k)
-    many = None if script.many is None else (lambda ts, m=script.many: m(ts / k))
-    return Script(
-        f"{script.label} (×{k:.2f} slower: the speed cap)",
-        lambda t: script.trajectory(t / k),
-        script.duration * k,
-        push,
-        many,
-    )

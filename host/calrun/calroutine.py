@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from host.routines.model import AXES
+from host.routines import AXES
 
 
 def holds(poses, dwell: float, move: float) -> dict:

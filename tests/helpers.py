@@ -6,8 +6,11 @@ import subprocess
 from pathlib import Path
 
 import numpy as np
+from hwc.serve.routines import model
+from hwc.serve.routines.store import NameTaken, Shelf
 
 from core import paths
+from host import routines
 
 
 def bits(a, b) -> bool:
@@ -48,12 +51,13 @@ def _judge_here():
 def compile_here(gen: str, params: dict):
     """The compile a hub makes (host/served/realroutines.py build), made in this process on this checkout's assets: (the Routine, its recipe, its stamp)."""
     from hwc.motor.rate import HOST_HZ
-    from host.routines import compile as routine_compile
+
+    from host import routines
     from host.routines import compiled
     from host.safety import admission
 
     safety, signature, home = _judge_here()
-    c = routine_compile.compile_routine(gen, params)
+    c = routines.compile_routine(gen, params)
     check = admission.script(safety.mover, c.routine.script(), home, HOST_HZ, {})
     return c.routine, c.recipe, compiled.stamp_of(compiled.conditions(signature, HOST_HZ, home), dict(check))
 
@@ -61,16 +65,15 @@ def compile_here(gen: str, params: dict):
 def routine_cmd(gen: str = "excite", params: dict | None = None, label: str = "t", **extra) -> dict:
     """The `script` command that runs a saved routine: the compiled routine of generator `gen` (default: the excite multisine, 6 s, at its dry-run scale 0.25) is
     compiled here as a hub compiles it and saved into the test's routines folder (conftest sets the state folder per test: core.paths.routines_dir), then named."""
-    from host.routines import compiled, store
 
     p = {"secs": 6.0, "taper": 1.0} if params is None and gen == "excite" else dict(params or {})
     if gen == "excite":
         p.setdefault("scale", 0.25)
     r, recipe, stamp = compile_here(gen, p)
-    name = f"{label}-{compiled.id_of(r.id, stamp)[:10]}"
+    name = f"{label}-{model.id_of(r.id, stamp)[:10]}"
     try:
-        store.save(paths.routines_dir(), name, r, recipe, stamp)
-    except store.NameTaken as e:
+        Shelf(paths.routines_dir(), routines.kind()).save(name, r, recipe, stamp)
+    except NameTaken as e:
         name = e.existing
     return {"type": "script", "name": "routine", "routine": name, **extra}
 

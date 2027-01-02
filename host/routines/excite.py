@@ -8,10 +8,10 @@ not a multiplier on a run.
 from __future__ import annotations
 
 import numpy as np
+from hwc.serve.routines.schema import Param
+from hwc.serve.routines.script import Script
 
-from host.routines.schema import Param
 from host.rules import excite as stream
-from host.rules.scriptmath import Script
 
 # VERSION 2: the full stream is now the admissible size (#1293), so the same parameters make another path
 NAME, VERSION = "excite", 2

@@ -8,22 +8,19 @@ import time
 import numpy as np
 import pytest
 from hwc import run as hwcrun
+from hwc.motor.emu.board import FW_ID
+from hwc.serve.machine.modes import Follow, Hold
 
 from host import client as hc
-from host.routines.generators import excite
-from host.served import realrecord
-from host.served import realscripts
-from host.served import tape_export
+from host.routines import excite
 from host.rules import robotjson
-from tests.poses import HOME
-from hwc.motor.emu.board import FW_ID
-from host.tapes.runlog import RunLog
-from hwc.serve.machine.modes import Follow, Hold
+from host.served import realrecord, realscripts, tape_export
 from host.session.scriptrun import ScriptRun
-
+from host.tapes.runlog import RunLog
 from tests.helpers import routine_cmd
-from tests.simworld import stream
+from tests.poses import HOME
 from tests.realws import away, claimed_ws, emu_server, enable_on, frame_where, home_on, next_msg, run, until
+from tests.simworld import stream
 from tests.test_real_client import client_url, enable_when_allowed, move_home, off_loop
 
 

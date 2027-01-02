@@ -11,6 +11,7 @@ from typing import Any
 
 from hwc.client.usage import listed
 from hwc.serve.verbs import Verb
+
 from host.base import ballscore, tracking
 from host.contract.verbtable import VERBS as verbs
 from host.tools.routetable import ROUTES
@@ -128,14 +129,16 @@ def _takes(p: dict) -> str:
 
 
 def generators_help() -> str:
-    """Every generator and its parameters with their limits and defaults, from the one catalogue (host/routines/generators)."""
-    from host.routines.generators import NOTES, catalogue  # lazy: scipy, ~2 s, only when this help is asked
+    """Every generator and its parameters with their limits and defaults, from the one catalogue (host.routines.generators())."""
+    from hwc.serve.routines.generators import catalogue  # lazy: scipy, ~2 s, only when this help is asked
+
+    from host import routines
 
     lines = [
         "generators (GEN), each parameter as key=default [what it takes]; poses and amplitudes are offsets from home:"
     ]
-    for g in catalogue():
-        note = NOTES.get(g["name"])
+    for g in catalogue(routines.generators()):
+        note = routines.NOTES.get(g["name"])
         lines += [
             f"  {g['name']}: {g['doc']}",
             *([f"    {note}"] if note else []),

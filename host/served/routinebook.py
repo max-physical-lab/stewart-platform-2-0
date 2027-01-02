@@ -5,8 +5,8 @@ The join key is the routine's id (its table's hash), not its name: a name can be
 
 from __future__ import annotations
 
-from core import paths
-from host.routines import compiled, store
+from host import routines
+from host.routines import compiled
 
 from . import runbundle
 
@@ -29,10 +29,10 @@ def described(doc: dict) -> dict:
 
 def catalogue(runs: list[dict] | None = None) -> list[dict]:
     """Every routine of this hub's folder, newest first, each with `state`, `runs` (a count) and `last` ({name, at, ended} of its newest run, else null).
-    A document that could not be read is listed with its `error` (store.listing)."""
+    A document that could not be read is listed with its `error` (Shelf.listing)."""
     by_id = runs_of(runbundle.listing() if runs is None else runs)
     out = []
-    for d in store.listing(paths.routines_dir()):
+    for d in routines.shelf().listing():
         rid = d.get("id")
         mine = by_id.get(rid, []) if "error" not in d and isinstance(rid, str) else []
         last = {"name": mine[0]["name"], "at": mine[0].get("at"), "ended": mine[0].get("ended")} if mine else None

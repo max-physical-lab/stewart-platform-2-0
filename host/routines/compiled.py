@@ -2,7 +2,7 @@
 machine code: made once, never edited, run as it is. A different amplitude, or the same table for another
 setup, is a different compiled routine (a different id): compiling never overwrites or updates one that is saved.
 
-The stamp (`stamp_of`) is part of the artifact, and so of its id (`id_of`: sha256 of the table's hash and the stamp's canonical JSON):
+The stamp (`stamp_of`) is part of the artifact, and so of its id (hwc.serve.routines.model.id_of: sha256 of the table's hash and the stamp's canonical JSON):
 
   conditions  what the verdict is a function of, one named entry each, compared with the machine's at every Run (`stands`):
     space      the motion space's signature (the plant's: rig, catalog and joint limits JSON, CLEAR, ERR, SEARCH, the collision meshes' key): the walk asks
@@ -25,17 +25,20 @@ from __future__ import annotations
 import hashlib
 import json
 from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
+from hwc.motor.emu.servo import SERVO_JSON
+from hwc.serve.refused import is_number
+from hwc.serve.routines import model, script
 from numpy.typing import ArrayLike
 
 from core import paths
-from hwc.motor.emu.servo import SERVO_JSON
-from hwc.serve.refused import is_number
 from host.safety.accel import A_PLAN
 from source import closure
 
-JUDGE = ("host/safety/admission.py", "host/routines/model.py")  # what judges a table, and what makes the table's motion
+JUDGE = ("host/safety/admission.py",)  # what judges a table
+SHARED = (model.__file__, script.__file__)  # what makes the table's motion (hwc: not in the repo, so hashed here)
 WORDS = {
     "space": "space signature",
     "rig": "rig or drive fit",
@@ -55,7 +58,8 @@ def judge_files() -> list[str]:
 
 @lru_cache(maxsize=1)
 def _judge() -> str:
-    return closure.code_fingerprint(judge_files())
+    own = closure.code_fingerprint(judge_files()).encode()
+    return hashlib.sha256(own + b"".join(Path(f).read_bytes() for f in SHARED)).hexdigest()[:16]
 
 
 def rig_hash() -> str:
@@ -122,13 +126,6 @@ def _problem_check(check: object) -> str | None:
     ):
         return "check: bad is null or [s, pose]"
     return None
-
-
-def id_of(table_id: str, stamp: Stamp) -> str:
-    """The compiled routine's id: its table's id and its stamp, so the same table compiled under two setups is two routines."""
-    return hashlib.sha256(
-        table_id.encode() + b"\0" + json.dumps(stamp, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
-    ).hexdigest()
 
 
 def _word(name: str, v: Any) -> str:

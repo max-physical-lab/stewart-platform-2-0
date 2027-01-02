@@ -5,9 +5,12 @@ import json
 
 import numpy as np
 import pytest
+from hwc.serve.routines import model
+from hwc.serve.routines.model import RoutineError
+from hwc.serve.routines.store import NameTaken, Shelf
 
-from host.routines import compiled, model, store
-from host.routines.model import RoutineError
+from host import routines
+from host.routines import compiled
 from space.scene import home_pose
 from tests.helpers import stamp
 
@@ -27,10 +30,10 @@ def now_of(st):
 
 def test_the_same_table_compiled_under_two_setups_is_two_routines_and_one_setup_is_one():
     r = routine()
-    a = compiled.id_of(r.id, stamp())
-    assert a == compiled.id_of(r.id, stamp()) and a != r.id
-    assert a != compiled.id_of(r.id, stamp(space="b" * 16))
-    assert a != compiled.id_of(routine(6.0).id, stamp())  # (another table, the same setup)
+    a = model.id_of(r.id, stamp())
+    assert a == model.id_of(r.id, stamp()) and a != r.id
+    assert a != model.id_of(r.id, stamp(space="b" * 16))
+    assert a != model.id_of(routine(6.0).id, stamp())  # (another table, the same setup)
 
 
 @pytest.mark.parametrize(
@@ -63,8 +66,8 @@ def test_every_condition_is_in_the_id_so_another_setup_is_another_routine():
     ):
         st = stamp()
         st["conditions"][k] = v
-        ids.add(compiled.id_of(r.id, st))
-    assert len(ids) == 6 and compiled.id_of(r.id, stamp()) not in ids
+        ids.add(model.id_of(r.id, st))
+    assert len(ids) == 6 and model.id_of(r.id, stamp()) not in ids
 
 
 def test_the_machines_own_conditions_are_the_stamps_when_it_compiles_and_runs_on_the_same_assets():
@@ -107,31 +110,34 @@ def test_a_stamp_is_checked_before_it_is_trusted():
 
 def test_a_stored_routine_is_never_written_over_and_a_recompile_is_saved_beside_it(tmp_path):
     r = routine()
-    first = store.save(tmp_path, "a", r, {"gen": "x"}, stamp(space="a" * 16))
+    first = Shelf(tmp_path, routines.kind()).save("a", r, {"gen": "x"}, stamp(space="a" * 16))
     files = {f.name: f.read_bytes() for f in tmp_path.iterdir() if f.name != ".lock"}
-    with pytest.raises(store.NameTaken):
-        store.save(tmp_path, "a", r, {"gen": "x"}, stamp(space="b" * 16))  # (no edit path: the same name is refused)
-    with pytest.raises(store.NameTaken, match="already saved as 'a'"):
-        store.save(
-            tmp_path, "b", r, {"gen": "x"}, stamp(space="a" * 16)
+    with pytest.raises(NameTaken):
+        Shelf(tmp_path, routines.kind()).save(
+            "a", r, {"gen": "x"}, stamp(space="b" * 16)
+        )  # (no edit path: the same name is refused)
+    with pytest.raises(NameTaken, match="already saved as 'a'"):
+        Shelf(tmp_path, routines.kind()).save(
+            "b", r, {"gen": "x"}, stamp(space="a" * 16)
         )  # (the same compiled routine is not stored twice)
     assert {f.name: f.read_bytes() for f in tmp_path.iterdir() if f.name != ".lock"} == files
-    second = store.save(
-        tmp_path, "b", r, {"gen": "x"}, stamp(space="b" * 16)
+    second = Shelf(tmp_path, routines.kind()).save(
+        "b", r, {"gen": "x"}, stamp(space="b" * 16)
     )  # (another setup: another routine, saved beside the first)
     assert first["table"] == second["table"] and first["id"] != second["id"]
-    assert {d["name"]: d["compiled"]["conditions"]["space"] for d in store.listing(tmp_path)} == {
+    assert {d["name"]: d["compiled"]["conditions"]["space"] for d in Shelf(tmp_path, routines.kind()).listing()} == {
         "a": "a" * 16,
         "b": "b" * 16,
     }
     assert (
-        store.load(tmp_path, "a")[0] == first and (tmp_path / "a.samples.bin").read_bytes() == files["a.samples.bin"]
+        Shelf(tmp_path, routines.kind()).load("a")[0] == first
+        and (tmp_path / "a.samples.bin").read_bytes() == files["a.samples.bin"]
     )  # (the old one is as it was)
 
 
 def test_an_edited_table_or_verdict_or_condition_does_not_load_and_so_never_reuses_a_verdict(tmp_path):
     r = routine()
-    store.save(tmp_path, "a", r, None, stamp())
+    Shelf(tmp_path, routines.kind()).save("a", r, None, stamp())
     doc_file, bin_file = tmp_path / "a.routine.json", tmp_path / "a.samples.bin"
     doc, table = doc_file.read_text(), bin_file.read_bytes()
 
@@ -139,36 +145,36 @@ def test_an_edited_table_or_verdict_or_condition_does_not_load_and_so_never_reus
     edited[40] ^= 1
     bin_file.write_bytes(bytes(edited))  # a sample edited: its table hash is not the document's
     with pytest.raises(RoutineError, match="table id"):
-        store.load(tmp_path, "a")
+        Shelf(tmp_path, routines.kind()).load("a")
     bin_file.write_bytes(table)
-    assert store.load(tmp_path, "a")[1].id == r.id
+    assert Shelf(tmp_path, routines.kind()).load("a")[1].id == r.id
 
     d = json.loads(doc)
     d["compiled"]["check"]["peak"] = 1.0  # a better verdict than the walk gave
     doc_file.write_text(json.dumps(d))
     with pytest.raises(RoutineError, match="do not hash to its id"):
-        store.load(tmp_path, "a")
+        Shelf(tmp_path, routines.kind()).load("a")
 
     d = json.loads(doc)
     d["compiled"]["conditions"]["space"] = "f" * 16  # claimed to be for another space
     doc_file.write_text(json.dumps(d))
     with pytest.raises(RoutineError, match="do not hash to its id"):
-        store.load(tmp_path, "a")
+        Shelf(tmp_path, routines.kind()).load("a")
 
     d = json.loads(doc)
     d["table"] = routine(9.0).id  # the table swapped under the document
     doc_file.write_text(json.dumps(d))
     with pytest.raises(RoutineError, match="table id"):
-        store.load(tmp_path, "a")
+        Shelf(tmp_path, routines.kind()).load("a")
 
 
 def test_a_routine_saved_before_conditions_are_stamped_lists_without_a_verdict(tmp_path):
     r = routine()
-    d = model.meta_of("old", r, None, stamp())
-    old = {k: v for k, v in d.items() if k not in ("table", "compiled")} | {"schema": model.SCHEMA_V1, "id": r.id}
+    d = model.meta_of(routines.kind(), "old", r, None, stamp())
+    old = {k: v for k, v in d.items() if k not in ("table", "compiled")} | {"schema": routines.SCHEMA_V1, "id": r.id}
     (tmp_path / "old.routine.json").write_text(json.dumps(old))
     (tmp_path / "old.samples.bin").write_bytes(r.samples.tobytes())
-    doc, got = store.load(tmp_path, "old")
+    doc, got = Shelf(tmp_path, routines.kind()).load("old")
     assert doc["compiled"] is None and got.id == r.id and not compiled.stands(doc["compiled"], now_of(stamp()))
 
 

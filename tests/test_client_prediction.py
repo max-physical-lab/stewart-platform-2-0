@@ -3,10 +3,10 @@
 from types import SimpleNamespace
 
 import pytest
+from hwc.serve.routines import model
 
+from host import routines
 from host.client import asks, prediction
-from host.routines import model
-from host.routines.generators import waypoints
 
 GOT = {"track_mm": {"max": 0.9}, "segments": [{"n": 1, "track_mm_max": 0.4}, {"n": 2, "track_mm_max": 0.9}]}
 
@@ -66,7 +66,7 @@ def test_a_routine_too_long_to_predict_is_answered_at_once_with_how_long_it_woul
 
 def test_the_help_gives_no_error_formula_and_the_margin_says_where_it_was_measured():
     assert (
-        "1.875" not in waypoints.NOTE and "`predicted`" in waypoints.NOTE
+        "1.875" not in routines.NOTES["waypoints"] and "`predicted`" in routines.NOTES["waypoints"]
     )  # (the peak speed was read as the error in mm, #1140)
     assert all(x in prediction.JUDGED for x in (f"{prediction.MARGIN:g}", "1.146", "0.946"))
 

@@ -6,8 +6,8 @@ from __future__ import annotations
 from typing import Any
 
 import numpy as np
-
 from hwc.serve.control import lease as leases
+
 from host.base.refused import PASSING as PASSING_CODES
 from host.served.recalwait import PASSING_S, End, Wait
 
@@ -122,12 +122,13 @@ class Level:
         """The motion as a routine to play (its table sampled here, judged at its start like any routine) and its
         recording: its own, unless a session recording that does not give way already taps the run."""
         import numpy as np
+        from hwc.serve.routines.model import from_offsets
+        from hwc.serve.routines.script import offsets as script_offsets
+        from hwc.serve.routines.shape import waypoints
+
         from host.cal import prepfit
         from host.calrun import calroutine
-        from host.routines.model import from_offsets
-        from host.rules.scriptmath import offsets as script_offsets
         from host.served import realmodes, realrecord, realscripts, realsessionrec, routinerun
-        from host.session.posehold import waypoints
 
         live = self.live
         script = waypoints(prepfit.POSES, [prepfit.MOVE_S] * len(prepfit.POSES), [prepfit.DWELL_S] * len(prepfit.POSES))

@@ -13,29 +13,28 @@ from types import SimpleNamespace
 import numpy as np
 import psutil
 import pytest
-
-from hwc.serve.refused import CAL_LATE
-from hwc.serve.refused import Refused, refused_for
-from host.cal import zerogate
-from tests.poses import HOME
-from host.link.calmodel import COUNT, same_zeros
 from hwc.motor.conn import RtError, RtRpcRefused
-from hwc.motor.protocol import FLAG_LINK_UP, telemetry_bytes, decode_telemetry
-from host.rules.scriptmath import Script
+from hwc.motor.protocol import FLAG_LINK_UP, decode_telemetry, telemetry_bytes
+from hwc.serve.machine.modes import Follow, Hold
+from hwc.serve.refused import CAL_LATE, Refused, refused_for
+from hwc.serve.routines.script import Script
+
+from host.base.machines import STEWART
+from host.cal import zerogate
+from host.link.calmodel import COUNT, same_zeros
 from host.served.realmove import Go
 from host.served.rtrun import RtRunner
-from hwc.serve.machine.modes import Follow, Hold
 from host.session.scriptrun import AtHome, ScriptRun
 from kin.lash import LashIK
 from space.error import ERR
 from tests.livestub import host_stub, live_stub, resting_machine, rt_runner_stub, session_stub, started
 from tests.machinestub import Answer, DaemonStub
 from tests.manualclock import ManualClock
+from tests.poses import HOME
 from tests.realws import claimed_ws, emu_server, enable_on, home_on, next_msg, run, until
 from tests.rtstub import sp2_daemon_binary
 from tests.test_real_stop_epoch import plan_stub
 from tests.waiting import wait_until
-from host.base.machines import STEWART
 
 LATE = RtError("IPC RPC 'set_cal_zero' (id=7) timed out after 1.00 s")
 FULL = RtRpcRefused("cmd queue full")

@@ -9,11 +9,11 @@ Every hub serves it, the real machine's too: the child assembles its own simulat
 from __future__ import annotations
 
 import numpy as np
-
-from host.base import tracking
 from hwc.serve.refused import Refused
+
+from host import routines
+from host.base import tracking
 from host.base.worker import UTILITY
-from host.routines import generators
 from host.session import simulate
 
 SIM_RUNS = "host.routines.predict:Runs"  # the simulator's child (host/base/worker.py)
@@ -59,13 +59,12 @@ def post(simulator: simulate.Simulator, body: dict) -> dict:
 
 def predict(gen: str, params: dict, spaces: dict | None = None) -> dict:
     """{track_mm: {max, rms, at_s}, track_deg: {max, rms}, segments: [{n, s: [start, end], track_mm_max, track_deg_max}], duration_s, k}: s from
-    the script's start, `k` the slow-down of the speed cap. `segments`: the generator's (generators.segments), else the whole path."""
-    from host.routines.compile import compile_routine  # lazy: scipy
+    the script's start, `k` the slow-down of the speed cap. `segments`: the generator's (its `segments`), else the whole path."""
     from host.session.host import Host  # lazy: numba
     from host.session.hostframe import NO_SILENCE, block  # lazy: numba
 
     try:
-        made = compile_routine(gen, params)
+        made = routines.compile_routine(gen, params)
     except ValueError as e:
         raise Refused(str(e)) from None
     # (one name: the same parameters give the same prediction)
@@ -84,7 +83,7 @@ def predict(gen: str, params: dict, spaces: dict | None = None) -> dict:
         return tracking.score(t, pose, setpoint, start=start, end=end)
 
     whole = score(0.0, on.T)
-    own = generators.GENERATORS[gen]
+    own = routines.generators()[gen]
     spans = own.segments(made.recipe["params"]) if hasattr(own, "segments") else [(0.0, on.T / on.k)]
     segments = []
     for n, (a, b) in enumerate(spans, 1):
