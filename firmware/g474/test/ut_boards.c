@@ -329,6 +329,76 @@ static void two_hundred_turns_one_way(void) {
     CHECK(w.f.quiet_n > holds && w.f.usb_accel == 0);
 }
 
+static bool aim(const double *q) { /* a TARGET of these output angles, as the host sends it */
+    double wire[FW_N];
+    for (int i = 0; i < FW_N; i++) wire[i] = q[i] - FW_TWO_PI * ceil((q[i] - FW_TWO_PI / 2) / FW_TWO_PI);
+    unsigned long taken = w.f.usb_rejected;
+    fw_usb(&w.f, w.now, wire, 0.0, false);
+    return w.f.usb_rejected == taken;
+}
+
+/* a TARGET a step past the pose held is refused, one within a step is taken; the slew limiter starts from the held pose */
+static void the_first_target_after_a_hold_starts_where_the_axes_are_held(void) {
+    for (int i = 0; i < FW_N; i++) CHECK(w.f.leg[i].cmd == w.f.leg[i].q);
+    double held[FW_N] = {w.f.leg[0].q, w.f.leg[1].q};
+    double far[FW_N] = {held[0], held[1] - 1.5 * FW_SLEW(1) * FW_SLEW_DT};
+    CHECK(!aim(far) && w.f.leg[1].cmd == held[1]);
+    double near[FW_N] = {held[0], held[1] - 0.001};
+    CHECK(aim(near) && fabs(w.f.leg[1].cmd - near[1]) < 1e-9);
+    CHECK(aim(near));
+}
+
+/* the axes of `at_end` stand at the end of their F5 range, the others at their drive's zero; one TARGET past the end: a hold
+ * that ends once every one of them has folded, the slowest one included */
+static void the_hold_at_the_range_end_lifts_when_every_axis_has_folded(unsigned at_end) {
+    far_from_zero(0.0);
+    double past[FW_N];
+    for (int i = 0; i < FW_N; i++) {
+        fw_leg *l = &w.f.leg[i];
+        double lo, hi;
+        fw_q_range(&w.f, i, &lo, &hi);
+        past[i] = l->q;
+        if (!(at_end >> i & 1)) continue;
+        double on = hi - 0.001 - l->q, x = w.f.cfg.sign[i] * on * w.f.cfg.ratio[i]; /* to just short of the end; motor rad */
+        int64_t counts = (int64_t)llround(x / FW_TWO_PI * FW_ABS_AXIS);
+        l->target += x, l->q += on, l->cmd = l->q;
+        b.d[i].pos += counts, b.d[i].tgt += counts, b.d[i].abs += counts;
+        past[i] = hi + 0.002;
+    }
+    int last = at_end & 2U ? 1 : 0;
+    CHECK(fw_motion(&w.f, w.now, w.f.quiet_n));
+    fw_admit_reset(&w.f);
+    CHECK(!aim(past) && w.f.host_quiet && w.f.quiet_n == w.f.range_quiet);
+    run_into_the_fold(false);
+    b.d[last].deaf[0x35] = true;
+    ud_run(&w, &b, w.now + 0.2);
+    CHECK(w.f.host_quiet && w.f.leg[last].fold != 0);
+    b.d[last].deaf[0x35] = false;
+    for (double end = w.now + 1.0; w.now < end && w.f.host_quiet;) ud_run(&w, &b, w.now + 1e-3); /* (no stream: silent again 0.25 s on) */
+    CHECK(w.f.state == FW_ON && !w.f.has_fault && !w.f.host_quiet);
+    for (int i = 0; i < FW_N; i++) CHECK(fabs(w.f.leg[i].target) < FW_F5_TURNS / 2.0 * FW_TWO_PI);
+    the_first_target_after_a_hold_starts_where_the_axes_are_held();
+}
+
+/* a silent host's hold stays through a fold: only a MOTION ends it, and its first TARGET starts where the axes are held */
+static void a_silent_hosts_hold_outlasts_the_fold(void) {
+    far_from_zero(300.0);
+    ud_run(&w, &b, w.now + 3.0);
+    CHECK(sent(0, 0x92) > 0 && w.f.leg[0].fold == 0 && w.f.host_quiet);
+    CHECK(fw_motion(&w.f, w.now, w.f.quiet_n));
+    the_first_target_after_a_hold_starts_where_the_axes_are_held();
+}
+
+/* the 0x31 write's answer arriving again is not the 0x35 write's: that one is sent until it is answered */
+static void another_reports_answer_does_not_end_the_0x35_step(void) {
+    board_reset(false);
+    fw_supply(&w.f, w.now, true);
+    b.d[0].stale = true;
+    drives_get_power(w.now);
+    CHECK_BOOTED();
+    CHECK(auto35_offs() == FW_N + 1);
+}
+
 static void the_wire_carries_a_wrapped_angle_and_health_is_124_bytes(void) {
     fw_status_t st = {0};
     st.q[0] = 3.5, st.q[1] = -10.0;
@@ -362,6 +432,11 @@ void ut_boards(void) {
     a_target_in_the_middle_of_a_fold_is_played_after_it();
     a_lost_reply_in_the_middle_of_a_fold_is_asked_again();
     two_hundred_turns_one_way();
+    the_hold_at_the_range_end_lifts_when_every_axis_has_folded(1U);
+    the_hold_at_the_range_end_lifts_when_every_axis_has_folded(2U);
+    the_hold_at_the_range_end_lifts_when_every_axis_has_folded(3U);
+    a_silent_hosts_hold_outlasts_the_fold();
+    another_reports_answer_does_not_end_the_0x35_step();
     config_current_and_turns();
     rest_speed_is_a_motor_speed();
     the_check_stroke_has_a_fixed_direction();
