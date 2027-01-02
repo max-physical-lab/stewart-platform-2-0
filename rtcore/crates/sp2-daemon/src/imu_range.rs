@@ -82,7 +82,7 @@ pub fn write_ask(port: &PortFd, seq: &mut u16) -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(all(test, machine = "stewart"))]
+#[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;

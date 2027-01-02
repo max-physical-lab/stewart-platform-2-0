@@ -243,7 +243,7 @@ fn outcome_event(seq: u16, to: ReplyTo, answer: Option<bool>, text: String) -> I
     }
 }
 
-#[cfg(all(test, machine = "stewart"))]
+#[cfg(test)]
 mod tests {
     #![allow(clippy::expect_used)]
     use super::*;

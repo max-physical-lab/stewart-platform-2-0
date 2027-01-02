@@ -258,7 +258,7 @@ fn main() -> ExitCode {
     run(&args)
 }
 
-#[cfg(all(test, machine = "stewart"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 

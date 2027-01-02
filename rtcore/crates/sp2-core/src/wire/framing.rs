@@ -134,7 +134,7 @@ pub fn frame(kind: u8, payload: &[u8]) -> Result<Vec<u8>, WireError> {
     Ok(out)
 }
 
-#[cfg(all(test, machine = "stewart"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 

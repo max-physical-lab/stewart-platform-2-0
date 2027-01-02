@@ -99,7 +99,7 @@ impl ClockModel {
     }
 }
 
-#[cfg(all(test, machine = "stewart"))]
+#[cfg(test)]
 mod tests {
     use super::*;
 

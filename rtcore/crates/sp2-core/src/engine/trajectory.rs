@@ -198,5 +198,5 @@ pub fn spline_curvature(p: &[[f64; AXES]]) -> Vec<[f64; AXES]> {
     m
 }
 
-#[cfg(all(test, machine = "stewart"))]
+#[cfg(test)]
 mod tests;

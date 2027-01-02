@@ -444,7 +444,7 @@ fn quiet_channels() -> IpcChannels {
     }
 }
 
-#[cfg(all(test, machine = "stewart"))]
+#[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::*;

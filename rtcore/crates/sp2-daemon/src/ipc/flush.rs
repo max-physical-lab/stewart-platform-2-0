@@ -257,7 +257,7 @@ pub(super) fn send_event(out: &mut ClientOut, ev: &IpcEvent) -> bool {
     }
 }
 
-#[cfg(all(test, machine = "stewart"))]
+#[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::super::{AnchorCursor, Held, StopWaiters};

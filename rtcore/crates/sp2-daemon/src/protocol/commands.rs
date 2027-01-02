@@ -237,7 +237,7 @@ pub enum IpcCommand {
     },
 }
 
-#[cfg(all(test, machine = "stewart"))]
+#[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::*;
@@ -313,7 +313,7 @@ mod tests {
     /// The host matches `tube_exit` (host/rtclient/eventrows.py `tube_exit`): the word and the fields are the wire (#1539).
     #[test]
     fn a_tube_exit_goes_out_with_its_pose_and_distance() {
-        let pose = [1.0, 2.0, 3.0, 0.5, -0.5, 0.25];
+        let pose: [f64; AXES] = core::array::from_fn(|i| [1.0, 2.0, 3.0, 0.5, -0.5, 0.25][i]);
         let v = serde_json::to_value(RtEvent::TubeExit(TubeExit { pose, dist: 2.75 }).into_ipc())
             .expect("serializes");
         assert_eq!(v["event"], "tube_exit");
