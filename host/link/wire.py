@@ -397,7 +397,8 @@ def _decode_config(p: bytes, m: MachineDef) -> ConfigCmd:
         if mask >> n:
             raise WireError(f"config q_ref mask 0x{mask:02x}")
         ref = tuple(q if mask >> i & 1 else None for i, q in enumerate(qs))
-    return ConfigCmd(seq, *(tuple(rest[k * n : (k + 1) * n]) for k in range(4)), ref)
+    addr, sign, turns, current = (tuple(rest[k * n : (k + 1) * n]) for k in range(4))
+    return ConfigCmd(seq, addr, sign, turns, current, ref)
 
 
 def _decode_origin(p: bytes, m: MachineDef) -> OriginCmd:

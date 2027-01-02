@@ -166,10 +166,22 @@ def decode_body(p: bytes, m: MachineDef = STEWART) -> HealthMsg:
     fields: dict[str, Any] = {}
     for tail, part in cut:
         fields |= tail.unpack(part)
+    seq, f5_deferred, f5_clipped, stray, bad_crc, tx_refused = v[:6]
+    asks, misses, skips, slips, giveups = (v[6 + k * n : 6 + (k + 1) * n] for k in range(5))
+    tec, rec = v[b : b + m.buses], v[b + m.buses : b + 2 * m.buses]
     return HealthMsg(
-        *v[:6],
-        v[b : b + m.buses],
-        v[b + m.buses : b + 2 * m.buses],
-        *(v[6 + k * n : 6 + (k + 1) * n] for k in range(5)),
+        seq,
+        f5_deferred,
+        f5_clipped,
+        stray,
+        bad_crc,
+        tx_refused,
+        tec,
+        rec,
+        asks,
+        misses,
+        skips,
+        slips,
+        giveups,
         **fields,
     )
