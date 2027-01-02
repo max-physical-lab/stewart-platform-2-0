@@ -58,3 +58,8 @@ mpa-t cmd mpa-tests mpa-t uv run --frozen pytest -q -p no:cacheprovider -n 4 tes
 mpa-m1 cmd mpa-tests mpa-m1 sed -i '/def _judge(/,/return None/ s/m\.qok != QOK_ALL/m.qok == QOK_ALL/' host/safety/lastpose.py; grep -q 'm.qok == QOK_ALL' host/safety/lastpose.py || exit 9; uv run --frozen pytest -q -p no:cacheprovider -n 4 tests/test_lastpose*.py tests/test_continuity*.py tests/test_rotation_alarm.py tests/test_turn*.py tests/test_1559_enable_motion.py tests/test_config_reference.py; rc=$?; [ $rc = 1 ] && echo CAUGHT || { echo SURVIVED rc=$rc; exit 1; }
 mpa-m2 cmd mpa-tests mpa-m2 sed -i '/self.hist = ReadHistory(N)/d' host/link/sessionfeed.py; git diff --quiet && exit 9; uv run --frozen pytest -q -p no:cacheprovider -n 4 tests/test_readhist_clock.py; rc=$?; [ $rc = 1 ] && echo CAUGHT || { echo SURVIVED rc=$rc; exit 1; }
 mpa-m3 cmd mpa-tests mpa-m3 f=$(uv run --frozen python -c 'import hwc.motor.linkwatch as m; print(m.__file__)'); sed -i 's|one /= ratio|pass|' $f; grep -q 'one /= ratio' $f && exit 9; uv run --no-sync pytest -q -p no:cacheprovider tests/test_linkwatch.py tests/test_follow_diag_record.py; rc=$?; [ $rc = 1 ] && echo CAUGHT || { echo SURVIVED rc=$rc; exit 1; }
+mn1 shard main 1 5
+mn2 shard main 2 5
+mn3 shard main 3 5
+mn4 shard main 4 5
+mn5 shard main 5 5
