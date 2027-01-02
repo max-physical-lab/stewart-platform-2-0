@@ -9,13 +9,13 @@ import json
 import os
 import queue
 import subprocess
-import sys
 import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from host.link.calmodel import Calib
 from hwc.motor.clock import Clock, shared_clock
+from hwc.motor.emu.launch import launch as launch_board
 from hw.ball import BENCH
 
 READY_TIMEOUT = (
@@ -155,13 +155,10 @@ def _close_pipes(proc: subprocess.Popen, stdout: bool = True) -> None:
 
 
 def _child_args(
-    ball, seed, booted, timescale, plant, camera_fd, camera_truth, camera_marks, clock, addr, unpowered
+    ball, seed, booted, timescale, plant, camera_fd, camera_truth, camera_marks, addr, unpowered
 ) -> list[str]:
-    """The emulator child's command line (`launch`'s arguments, as its own flags)."""
+    """host.emu.emulator's own flags (`launch`'s arguments)."""
     cmd = [
-        sys.executable,
-        "-m",
-        "host.emu.emulator",
         "--ball",
         ball,
         "--seed",
@@ -171,7 +168,6 @@ def _child_args(
         "--plant",
         plant,
     ]
-    cmd += ["--clock", clock] if clock else []
     cmd += ["--booted"] if booted else []
     cmd += [] if unpowered else ["--powered"]  # (the bench starts dark: the emulator's default, #511)
     cmd += [] if addr is None else ["--addr", ",".join(str(x) for x in addr)]
@@ -204,7 +200,7 @@ def launch(
         None if clock is not None else Clock(timescale, path=shared_clock())
     )  # no host clock: this process makes the child's, so the caller's time is the emulator's
     clock = clock if owned is None else owned.path
-    cmd = _child_args(
+    options = _child_args(
         ball,
         seed,
         booted,
@@ -213,40 +209,24 @@ def launch(
         camera_fd,
         camera_truth,
         camera_marks,
-        clock,
         addr,
         unpowered,
     )
-    proc = subprocess.Popen(
-        cmd,
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        text=True,
-        cwd=Path(__file__).resolve().parents[2],
-        pass_fds=() if camera_fd is None else (camera_fd,),
-    )
-    _CHILDREN.add(proc)
-    box: list = []
-
-    def read() -> None:
-        assert proc.stdout is not None
-        box.extend([proc.stdout.readline().strip(), proc.stdout.readline().strip()])
-
-    reader = threading.Thread(target=read, daemon=True)
-    reader.start()
-    reader.join(READY_TIMEOUT)
-    if len(box) < 2 or not box[0].startswith("EMU_DEVICE=") or not box[1].startswith("EMU_CALIB="):
-        proc.kill()
-        proc.wait()
-        _CHILDREN.discard(proc)
-        reader.join(2.0)
-        _close_pipes(proc, stdout=not reader.is_alive())
+    try:
+        board = launch_board(
+            clock,
+            options,
+            module="host.emu.emulator",
+            ready_s=READY_TIMEOUT,
+            cwd=Path(__file__).resolve().parents[2],
+            pass_fds=() if camera_fd is None else (camera_fd,),
+        )
+    except RuntimeError:
         if owned is not None:
             _drop(owned)
-        raise RuntimeError(
-            f"the emulator did not come up within {READY_TIMEOUT:.0f} s (it said {box!r}, exit {proc.poll()})"
-        )
-    d = json.loads(box[1].split("=", 1)[1])
+        raise
+    _CHILDREN.add(board.proc)
+    d = board.calib
     calib = Calib(
         tuple(d["legmap"]),
         tuple(d["sign"]),
@@ -255,4 +235,4 @@ def launch(
         {"note": "the emulator's wiring and landing"},
         current_ma=tuple(d["current_ma"]),
     )
-    return EmuProcess(proc, box[0].split("=", 1)[1], calib, ball, clock=owned)
+    return EmuProcess(board.proc, board.device, calib, ball, clock=owned)
