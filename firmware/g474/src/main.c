@@ -9,6 +9,7 @@
 #else
 #define DRILL_FAULT() __builtin_trap()
 #endif
+#define DRILL_COUNT ((&TAMP->BKP0R)[BOARD_BKP_REGS - 1]) /* the drill's own count: the chip's last backup register */
 #endif
 #include "hal_port.h"
 
@@ -80,9 +81,9 @@ int main(void) {
     hal_can_init();
 #ifdef HAL_BOOT_DRILL
     { /* the boot-loop drill (bench: env drg_st10_bootdrill only, `sh firmware/g474/bootdrill.sh`): a fault before the USB is up on every boot, until the drill's own count
-       * (BKP31R, from the raw reset flags: firmware/g474/core/fw_bootdrill.h) passes FW_BOOTDRILL_MAX; then the image boots normally, so a breaker that failed leaves a board the host can reach */
+       * (DRILL_COUNT, from the raw reset flags: firmware/g474/core/fw_bootdrill.h) passes FW_BOOTDRILL_MAX; then the image boots normally, so a breaker that failed leaves a board the host can reach */
         bool trap;
-        TAMP->BKP31R = fw_bootdrill_next(TAMP->BKP31R, (hal_reset_csr & (RCC_CSR_IWDGRSTF | RCC_CSR_WWDGRSTF)) != 0U, &trap);
+        DRILL_COUNT = fw_bootdrill_next(DRILL_COUNT, (hal_reset_csr & (RCC_CSR_IWDGRSTF | RCC_CSR_WWDGRSTF)) != 0U, &trap);
         if (trap) DRILL_FAULT();
     }
 #endif
