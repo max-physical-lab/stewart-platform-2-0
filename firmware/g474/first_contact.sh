@@ -15,7 +15,7 @@ sh "$here/../../tools/pio.sh" run -d "$here" -e canable2 -e canable2_bootdrill
 # the backup is taken once: a copy that is already here goes back to the Pi, so our own firmware is never kept as the old one
 COPYFILE_DISABLE=1 tar -cf - flash.sh bootdrill.sh target.py link.ld first_contact_pi.sh machines/*/board.h machines/gimbal/link.ld \
     .pio/build/canable2/firmware.bin .pio/build/canable2_bootdrill/firmware.bin | ssh "$pi" "mkdir -p $theirs && tar -C $theirs -xf -"
-if [ -f "$mine/report.txt" ]; then
+if [ -f "$mine/report.txt" ] && ! ssh "$pi" "[ -f $theirs/original/report.txt ]"; then # (a kept one there is root's)
     ssh "$pi" "mkdir -p $theirs/original" && scp -q "$mine"/* "$pi:$theirs/original/"
 fi
 

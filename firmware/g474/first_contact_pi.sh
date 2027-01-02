@@ -36,7 +36,9 @@ power_cycle() {
     ports 0
 }
 
-pinctrl get 17 | grep -q '| lo' || die "the motor supply (GPIO17) is on"
+# GPIO17 is only ever read here; nothing else of the Pi (its fan, its services) is touched
+motor_off() { pinctrl get 17 | grep -q '| lo' || die "the motor supply (GPIO17) is on"; }
+motor_off
 # the power cut takes every USB device with it: only the board may be there
 for device in "$usb"/*; do
     [ -f "$device/idVendor" ] || continue
@@ -44,15 +46,10 @@ for device in "$usb"/*; do
     case $id in 1d6b:* | 2109:3431 | 16d0:117e | 0483:5740 | 0483:df11) ;; *) die "another USB device would lose power: $id" ;; esac
 done
 command -v dfu-util >/dev/null || apt-get install -y dfu-util
-service=pan-tilt-gimbal-api
-was=$(systemctl is-active $service || true)
-restore() {
-    ports 0
-    [ "$was" != active ] || systemctl start $service
-}
-trap restore EXIT
+trap 'ports 0' EXIT
 trap 'exit 1' HUP INT TERM
-[ "$was" != active ] || systemctl stop $service
+ports 0 # (a run that was killed in a power cut left them off)
+sleep 2
 
 # BOOT is read at power-up, so the Pi cycles the power until the held button shows
 enter_dfu() {
@@ -110,3 +107,4 @@ write)
     ;;
 *) die "usage: first_contact_pi.sh backup|write" ;;
 esac
+motor_off
