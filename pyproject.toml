@@ -185,6 +185,7 @@ strict = [
     "plant/__init__.py",
     "plant/mjlib.py",
     "source/kept.py",
+    "source/renewal.py",
     "source/terms.py",
     "space/__init__.py",
     "space/cores.py",
