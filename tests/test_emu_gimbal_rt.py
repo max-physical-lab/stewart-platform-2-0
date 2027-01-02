@@ -31,7 +31,9 @@ FIRST_TARGET_DEG = np.array(
     [0.0084, 0.038]
 )  # per axis: what the guard's acceleration allows between the held angle and the first TARGET
 DRIVE_DEG_S = 1500.0  # pan's, the slower axis
-PAN_RANGE_DEG = 511 * 360.0 / 6  # the drive's F5 coordinate (FW_F5_TURNS motor turns) at pan's output: where the board folds it
+PAN_RANGE_DEG = (
+    511 * 360.0 / 6
+)  # the drive's F5 coordinate (FW_F5_TURNS motor turns) at pan's output: where the board folds it
 
 
 def _standing_deg() -> np.ndarray:
