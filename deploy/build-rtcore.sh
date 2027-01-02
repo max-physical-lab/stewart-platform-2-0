@@ -80,7 +80,10 @@ export SP2_BUILD_MACHINE
 export RTCORE_MACHINE="$SP2_BUILD_MACHINE"  # what the player's library reads (.cargo/config.toml says stewart)
 git -C "$root" rev-parse --verify -q "HEAD:firmware/g474/machines/$SP2_BUILD_MACHINE/machine.h" >/dev/null || { echo "build-rtcore: SP2_BUILD_MACHINE=$SP2_BUILD_MACHINE has no firmware/g474/machines/$SP2_BUILD_MACHINE/machine.h" >&2; exit 64; }
 target=${SP2_CARGO_TARGET:-$root/rtcore/target}  # a deploy's is shared between releases, so it stays warm
-[ "$SP2_BUILD_MACHINE" = stewart ] || target=$target/$SP2_BUILD_MACHINE
+if [ "$SP2_BUILD_MACHINE" != stewart ]; then
+  target=$target/$SP2_BUILD_MACHINE
+  inputs="$inputs firmware/g474/machines/$SP2_BUILD_MACHINE/machine.h"  # the list names the Stewart's
+fi
 key_text=$(printf '%s\n%s' "$SP2_BUILD_MACHINE" "$rt_tree")
 # the player's library comes with the installed hwc, outside git: its files' contents are the key's part, so a pin that leaves them alone
 # rebuilds nothing

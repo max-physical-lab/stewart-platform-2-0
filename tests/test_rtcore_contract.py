@@ -594,7 +594,8 @@ def test_every_header_the_compiler_follows_for_the_build_script_is_a_listed_inpu
         )
         read = {Path(word).resolve() for word in ran.stdout.split()[1:] if word.endswith(".h")}
         assert read, ran.stdout
-        unlisted = read - {(ROOT / name).resolve() for name in build_inputs()}
+        own = (machine / "machine.h").resolve()  # build-rtcore.sh keys the built machine's own header
+        unlisted = read - {(ROOT / name).resolve() for name in build_inputs()} - {own}
         assert not unlisted, (
             f"{machine.name}: the build reads {sorted(unlisted)}, which deploy/rtcore-inputs.txt does not list"
         )
