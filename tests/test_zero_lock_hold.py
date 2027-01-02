@@ -17,7 +17,7 @@ import numpy as np
 import pytest
 
 from host.served import sessionopen
-from host.calrun import calwrites, rezero
+from host.calrun import calwrites, rezero, zeroreads
 from host.calrun.slipguard import SlipGuard
 from host.cal.calstore import CalStore
 from host.camera import visionzero
@@ -282,8 +282,8 @@ def _cal_path() -> Path:
 
 
 def _hook(monkeypatch, name: str, action) -> None:
-    """Run `action()` on the first call of rezero's `name` (after the original), on the caller's thread, with no lock held: the phase."""
-    orig = getattr(rezero, name)
+    """Run `action()` on the first call of zeroreads' `name` (after the original), on the caller's thread, with no lock held: the phase."""
+    orig = getattr(zeroreads, name)
     fired = []
 
     def wrapped(*a, **k):
@@ -293,7 +293,7 @@ def _hook(monkeypatch, name: str, action) -> None:
             action()
         return out
 
-    monkeypatch.setattr(rezero, name, wrapped)
+    monkeypatch.setattr(zeroreads, name, wrapped)
 
 
 def test_stop_in_the_staged_phase_discards_before_any_write(emu, monkeypatch):
