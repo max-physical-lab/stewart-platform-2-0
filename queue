@@ -1,3 +1,6 @@
+hs-a cmd bisect/hs-a hs-a uv run --frozen pytest -q tests/test_g474c_admit.py::test_a_host_stall_of_400_ms_mid_move_is_a_hold_that_the_stream_coming_back_does_not_end
+hs-b cmd bisect/hs-b hs-b uv run --frozen pytest -q tests/test_g474c_admit.py::test_a_host_stall_of_400_ms_mid_move_is_a_hold_that_the_stream_coming_back_does_not_end
+hs-c cmd bisect/hs-c hs-c uv run --frozen pytest -q tests/test_g474c_admit.py::test_a_host_stall_of_400_ms_mid_move_is_a_hold_that_the_stream_coming_back_does_not_end
 foldx1 cmd main foldx1 git clone -q --depth 1 -b fold-e2e https://github.com/max-physical-lab/pan-tilt-gimbal /tmp/ptg && cd /tmp/ptg && unset VIRTUAL_ENV UV_PROJECT_ENVIRONMENT && uv sync -q && sh tools/core-link.sh && uv run python -m pytest -q -s -p no:cacheprovider tests/motor/test_emu_gimbal_rt.py -k folded > $OUT/pytest.txt 2>&1; rc=$?; grep -E 'FOLD|passed|failed|^E ' $OUT/pytest.txt; exit $rc
 linrun4 cmd probe/linux-run4 linrun4 bash probe/probe4.sh
 # ID shard BRANCH I K | ID cmd BRANCH NAME CMD...      most urgent first; the runner (branch cloud/runner) takes the first unclaimed one
