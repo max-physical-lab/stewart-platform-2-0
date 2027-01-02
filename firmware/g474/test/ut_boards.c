@@ -105,6 +105,13 @@ static int sent(int from, int code) {
     return n;
 }
 
+/* each drive was told once more to stop sending 0x35 by itself */
+static int auto35_offs(void) {
+    int n = 0;
+    for (int k = 0; k < w.n; k++) n += w.fr[k].d[0] == 0x01 && w.fr[k].d[1] == 0x35 && w.fr[k].d[2] == 0 && w.fr[k].d[3] == 0;
+    return n;
+}
+
 #define CHECK_BOOTED() CHECK(w.f.state == FW_OFF && !w.f.has_fault && w.f.qok_mask == FW_ALL_LEGS)
 
 static void power_that_comes_long_after_the_config_is_no_fault(double relay_lag) {
@@ -114,6 +121,7 @@ static void power_that_comes_long_after_the_config_is_no_fault(double relay_lag)
     fw_supply(&w.f, w.now, true);
     drives_get_power(w.now + relay_lag);
     CHECK_BOOTED();
+    CHECK(auto35_offs() == FW_N);
 }
 
 static void off_and_on_again_boots_again_once_the_dwell_has_passed(void) {

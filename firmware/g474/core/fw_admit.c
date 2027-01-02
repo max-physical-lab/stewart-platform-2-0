@@ -167,6 +167,7 @@ static bool accel_check(fw_t *f, const double *q, double dt, double *v) {
     for (int i = 0; i < FW_N; i++) v[i] = (q[i] - f->leg[i].prev_q) / dt;
     if (f->accel_n < 2) return true;
     double dt_avg = 0.5 * (dt + f->accel_dt);
+    if (dt_avg > FW_ACCEL_DT_MAX) dt_avg = FW_ACCEL_DT_MAX;
     int worst = 0;
     double max_dv = 0.0, over = -INFINITY; /* the leg furthest above its own limit */
     for (int i = 0; i < FW_N; i++) {
