@@ -292,17 +292,20 @@ fn a_stop_from_a_planned_path_at_speed_reads_within_the_budget_at_uneven_ticks()
     run.assert_inside_limits();
 }
 
-/// One frame may move each axis by two late periods of its own drive speed, and no more.
+/// Each axis' guard is its drive speed over the time passed: a late tick at that speed is no jump, a faster step is.
 #[test]
-fn the_jump_guard_is_each_axis_own() {
+fn the_jump_guard_is_each_axis_speed_over_the_time_passed() {
     let reads = [0.0; AXES];
     for i in 0..AXES {
-        let late = v_max_rad_s(i) * 2.0 / HZ;
-        for (gap, ok) in [(late, true), (late * 1.01, false)] {
-            let mut q = reads;
-            q[i] = gap;
-            let jump = check_jump(&q, Some((&reads, 0.0)), &reads, DT, HZ);
-            assert_eq!(jump.is_ok(), ok, "axis {i}: {jump:?}");
+        for periods in [1.0, 2.6] {
+            let dt = periods / HZ;
+            let top = v_max_rad_s(i) * dt;
+            for (gap, ok) in [(top, true), (top * 1.01, false)] {
+                let mut q = reads;
+                q[i] = gap;
+                let jump = check_jump(&q, Some((&reads, 0.0)), &reads, dt, HZ);
+                assert_eq!(jump.is_ok(), ok, "axis {i}, {periods} periods: {jump:?}");
+            }
         }
     }
 }

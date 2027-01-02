@@ -70,7 +70,7 @@ class Bench:
             "crank acceleration": float(np.abs(np.diff(q, 2, axis=0)).max()) / dt**2 / A_PLAN,
             "tilt rate": max(float(w) / law.limits.rate_at(a, 0.0) for w, a in zip(rate, tilt, strict=True)),
             "change of the tilt rate": float(change.max()) / law.dw,
-            "board's jump guard": turn / V_BALANCE,
+            "balance crank speed": turn / V_BALANCE,
         }
 
     def _grip(self, a: float) -> float:
