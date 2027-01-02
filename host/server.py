@@ -79,7 +79,7 @@ def config(spec: machsel.MachineSpec, opening: Opening | None = None) -> Config:
     lease = new_lease(verbs.policy_for(spec.kind), kind=spec.kind)
 
     def build(emit):
-        faulthandler.dump_traceback_later(BUILD_STACKS_S, file=sys.stderr)
+        faulthandler.dump_traceback_later(BUILD_STACKS_S, file=2)  # (fd 2: a captured sys.stderr has no file)
         try:
             return reallive.build(spec, opening or Opening(), emit, lease)
         finally:
