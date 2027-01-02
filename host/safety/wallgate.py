@@ -2,7 +2,7 @@
 walks and the pages' slider ranges on the fast mesh wall (space/project.py)
 cost 1–20 ms a stream target and up to seconds a ranges request, so in the
 live server (`background`) a thread of this process does them, on a Space of its own (a lane
-of the one collider: space/runtime.py) and below the session's QoS class (host/base/lowthread.py); the
+of the one collider: space/runtime.py) at the session's QoS class; the
 session sends and polls, never waits. The kernels hold no GIL, so the walks run beside the plant's tick; no
 process, no second collider, no pipe. Inline (tests, recordings) the same
 work runs where it is asked and its replies are there at the next poll:
@@ -39,7 +39,6 @@ from typing import TYPE_CHECKING
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
-from host.base import lowthread
 from space.project import ranges, slide
 from space.space import FAST
 
@@ -208,7 +207,9 @@ class WallGate:
 
     def _spawn(self) -> None:
         self.box = box = Mailbox()
-        self.thread = lowthread.start(lambda: self._run(box), "wall")
+        # the hub's own class, not a lower one: a dragged target waits for its walk (at the default class, beside other work, 1 target in 9 reached the filter)
+        self.thread = threading.Thread(target=lambda: self._run(box), name="wall", daemon=True)
+        self.thread.start()
 
     def _run(self, box: Mailbox) -> None:
         _serve(box, self.replies.append, self.signature)

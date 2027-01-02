@@ -1,4 +1,4 @@
-"""Every thread a REAL hub or the camera daemon starts is user-initiated unless it asks for less; a SIM hub's stay at the default class (core/threadqos.py; #1111: a GIL holder at the default class stalls the link reader).
+"""Every thread a hub or the camera daemon starts is user-initiated unless it asks for less (core/threadqos.py; #1111: a GIL holder at the default class stalls the link reader).
 Of sp2-daemon's threads, those that carry motion or a Stop are real-time or go with the hub that starts it (rtcore's os_rt.rs, #1990).
 The class a thread asked for is not yet the priority it gets: in a process an application started, macOS takes the class back (#1971)."""
 
@@ -69,10 +69,8 @@ def test_after_install_threads_and_pool_workers_are_raised_a_low_one_keeps_its_c
     run("before", _go)  # (the premise: a Python thread does not inherit its creator's class)
     main = _mine()
     try:
-        assert threadqos.install("emu") == [] and _mine() == main  # a SIM hub: nothing changes (the hook is not set)
-        run("sim", _go)
         with caplog.at_level("WARNING"):
-            assert "before-the-hook" in threadqos.install("real") and "before-the-hook" in caplog.text
+            assert "before-the-hook" in threadqos.install() and "before-the-hook" in caplog.text
         got["main"] = _mine()
         run("thread", _go)
         run("low", lambda f: lowthread.start(f, "low"))
@@ -83,7 +81,7 @@ def test_after_install_threads_and_pool_workers_are_raised_a_low_one_keeps_its_c
         threading.setprofile(None)
         stop.set()
         early.join()
-    assert got == {"before": 0x15, "sim": 0x15, "main": 0x19, "thread": 0x19, "low": 0x15, "pool": 0x19}
+    assert got == {"before": 0x15, "main": 0x19, "thread": 0x19, "low": 0x15, "pool": 0x19}
 
 
 # Prints the priority of the main thread and of a new one, before and after the hook of argv[1]; `refused`: with a role asked for that no process gets.
@@ -92,7 +90,7 @@ import sys, threading
 from core import threadqos
 
 got = []
-if sys.argv[2] == "refused":
+if sys.argv[1] == "refused":
     threadqos.TASK_DEFAULT_APPLICATION = 0  # (TASK_UNSPECIFIED)
 
 def both():
@@ -102,24 +100,20 @@ def both():
     t.join()
 
 both()
-threadqos.install(sys.argv[1])
+threadqos.install()
 both()
 print(*got)
 """
 
 
 @pytest.mark.parametrize(
-    "kind, role, after, said",
-    [
-        ("real", "given", "37", None),
-        ("real", "refused", "31", "run at priority 31, not 37"),
-        ("emu", "given", "31", None),
-    ],
+    "role, after, said",
+    [("given", "37", None), ("refused", "31", "run at priority 31, not 37")],
 )
-def test_the_class_holds_in_a_process_an_application_started_or_the_log_says_it_does_not(kind, role, after, said):
+def test_the_class_holds_in_a_process_an_application_started_or_the_log_says_it_does_not(role, after, said):
     """#1971, REAL 12-25: camd is started from Terminal (the camera's permission), and its threads ran at the default priority, 31, with the hook
     in: a hub's, which launchd starts, at 37. `taskpolicy -a` runs a program as an application; what that one starts is what Terminal starts."""
-    child = [sys.executable, "-c", PRIORITIES, kind, role]
+    child = [sys.executable, "-c", PRIORITIES, role]
     parent = [sys.executable, "-c", "import subprocess, sys; sys.exit(subprocess.run(sys.argv[1:]).returncode)", *child]
     # (it waits for the line: a job queued behind the bench runs in macOS's background band, 4 whatever is asked, and only a parent can take it out)
     go = ["sh", "-c", 'read -r _ && exec taskpolicy -a "$@"', "sh", *parent]
@@ -236,12 +230,11 @@ def _let_up(pid: int) -> None:
             raise
 
 
-@pytest.mark.parametrize("kind, hub", [("real", threadqos.PRIORITY), ("emu", 31)])
-def test_the_daemons_threads_that_carry_motion_or_a_stop_go_with_the_hub_that_starts_it(tmp_path, as_hub, kind, hub):
+def test_the_daemons_threads_that_carry_motion_or_a_stop_go_with_the_hub_that_starts_it(tmp_path, as_hub):
     """#1990: the IPC thread (`main`: the pose targets, a Stop) stayed at the default class below a REAL hub's and waited for a core behind felix's
     jobs: REAL's plate followed targets up to 124 ms old (12-25), a dry run beside busy loops up to 481 ms, and at 37 none over 15 ms beside the
-    same loops. `sig-watch` writes the stop of a shutdown; `link-watch` tells how long the others stood still. The raw log gives way to them. A SIM
-    hub's daemon stays below a REAL hub, as that hub does."""
+    same loops. `sig-watch` writes the stop of a shutdown; `link-watch` tells how long the others stood still. The raw log gives way to them."""
+    hub = threadqos.PRIORITY
     want = {
         "main": hub,
         "sig-watch": hub,
@@ -251,7 +244,7 @@ def test_the_daemons_threads_that_carry_motion_or_a_stop_go_with_the_hub_that_st
         "raw-log": 31,
         "raw-seal": 31,
     }
-    as_hub(kind)
+    as_hub()
     with _daemon(sp2_daemon_binary(), tmp_path) as pid:
         until = time.monotonic() + 5.0  # (each thread asks for its class when it starts)
         while (got := _priorities(pid)) != want and time.monotonic() < until:
@@ -272,7 +265,7 @@ def test_a_thread_of_the_daemon_that_does_not_get_its_class_says_so(tmp_path, as
         said.append(capfd.readouterr().err)
         return "".join(said).count(" runs at priority ") >= len(want)
 
-    as_hub("real")
+    as_hub()
     with _daemon(held_back, tmp_path):
         assert holds_within(all_told), said
     lines = re.findall(r"sp2-daemon (\S+): .* runs at priority (\d+), not (\d+) \(continuing without", "".join(said))
