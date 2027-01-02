@@ -1,8 +1,10 @@
 #!/bin/sh
-# deploy/build-rtcore.sh [--ship] [--hash] [--bin] [--key-of FILE]: build and cache the release `sp2-daemon` binary
+# deploy/build-rtcore.sh [--ship] [--hash] [--bin] [--key-of FILE] [--target aarch64-unknown-linux-gnu]: build and cache the release `sp2-daemon` binary
 # keyed by the machine it is built for (`SP2_BUILD_MACHINE`, a directory of firmware/g474/machines/; "stewart" when unset), the git tree hash of
 # `rtcore/` and the blob of each file in deploy/rtcore-inputs.txt (the files outside rtcore/ that the build reads). The Stewart builds in
 # rtcore/target, every other machine in rtcore/target/<machine>.
+# With `--target`, cross-compiles for the Raspberry Pi with zig as the linker (cargo-zigbuild and ziglang, pinned below, fetched by uvx), against
+# glibc 2.36 (Bookworm; newer Pi OS runs it). The key then names the target and both tools too.
 # With `--ship`, copies the cached arm64 binary to felix (`~/.cache/sp2-rtcore/`), so felix
 # does not need a Rust toolchain installed to run the daemon (#1303: the only runner).
 # `--hash` prints that key; `--bin` prints where the cached binary for it lives (no build, no dirty check, no existence check).
@@ -15,7 +17,11 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd -P)
 root=$(dirname "$here")
-usage="usage: sh deploy/build-rtcore.sh [--ship] [--hash] [--bin] [--key-of FILE]"
+usage="usage: sh deploy/build-rtcore.sh [--ship] [--hash] [--bin] [--key-of FILE] [--target aarch64-unknown-linux-gnu]"
+zigbuild=0.25.1
+zig=0.17.1
+glibc=2.36
+triple=
 ship=0
 hash_only=0
 bin_only=0
@@ -25,6 +31,10 @@ while [ $# -gt 0 ]; do
     --ship) ship=1 ;;
     --hash) hash_only=1 ;;
     --bin) bin_only=1 ;;
+    --target)
+      [ "${2:-}" = aarch64-unknown-linux-gnu ] || { echo "$usage" >&2; exit 64; }
+      triple=$2
+      shift ;;
     --key-of)
       [ $# -ge 2 ] && [ -n "$2" ] || { echo "$usage" >&2; exit 64; }
       key_of=$2
@@ -68,6 +78,7 @@ for input in $inputs; do
   blob=$(git -C "$root" rev-parse --verify -q "HEAD:$input") || { echo "build-rtcore: cannot resolve HEAD:$input" >&2; exit 1; }
   key_text=$(printf '%s\n%s' "$key_text" "$blob")
 done
+[ -z "$triple" ] || key_text=$(printf '%s\n%s' "$key_text" "$triple glibc $glibc cargo-zigbuild $zigbuild ziglang $zig")
 if command -v shasum >/dev/null 2>&1; then
   key=$(printf '%s\n' "$key_text" | shasum -a 256 | cut -c1-12)
 else
@@ -96,8 +107,15 @@ if [ ! -x "$bin" ] || [ "$(stamped_key "$bin")" != "$key" ]; then
   PATH="$HOME/.cargo/bin:$PATH"
   # no cargo: fail with the rustup fix (tools/rust_toolchain_check.sh, #1283), the one wording every Rust step fails with
   (cd "$root" && sh tools/rust_toolchain_check.sh "build-rtcore: cargo is not installed on this node, so sp2-daemon cannot be built") || exit 1
-  CARGO_TARGET_DIR=$target cargo build --release --locked --manifest-path "$root/rtcore/Cargo.toml" -p sp2-daemon
-  built=$target/release/sp2-daemon
+  if [ -z "$triple" ]; then
+    CARGO_TARGET_DIR=$target cargo build --release --locked --manifest-path "$root/rtcore/Cargo.toml" -p sp2-daemon
+    built=$target/release/sp2-daemon
+  else
+    (cd "$root/rtcore" && rustup target add "$triple") || exit 1
+    (cd "$root/rtcore" && CARGO_TARGET_DIR=$target uvx --from "cargo-zigbuild==$zigbuild" --with "ziglang==$zig" \
+      cargo-zigbuild zigbuild --release --locked -p sp2-daemon --target "$triple.$glibc") || exit 1
+    built=$target/$triple/release/sp2-daemon
+  fi
   tmp=$bin.tmp.$$
   trap 'rm -f "$tmp"' EXIT INT TERM
   cp "$built" "$tmp"
@@ -113,6 +131,7 @@ fi
 echo "build-rtcore: ready $bin" >&2
 
 if [ "$ship" = 1 ]; then
+  [ -z "$triple" ] || { echo "build-rtcore: --ship sends the binary of a Mac; --target builds the Pi's" >&2; exit 64; }
   if [ "$(uname -s)" != "Darwin" ] || [ "$(uname -m)" != "arm64" ]; then
     echo "build-rtcore: --ship requires Darwin/arm64 host (got $(uname -s)/$(uname -m))" >&2
     exit 2
