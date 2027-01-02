@@ -15,7 +15,6 @@ from host import client as hc
 from host.base import rigdata
 from host.rules import robotjson
 from host.served import autorecord, realrecord, realsessionrec, runbundle, runfiles
-from host.served.rtrun import RtRunner
 from tests.livestub import live_stub
 from host.tapes import tape
 
@@ -332,15 +331,14 @@ async def _auto_yields(cl, live) -> tuple[str, str]:
 
 def _tap_switches(monkeypatch) -> dict[str, int]:
     """The daemon's ticks counted as each recording took the tap, by its name."""
-    real, at = RtRunner.set_recording, {}
+    real, at = realrecord.ServedRecording.attach, {}
 
-    def switch(self, sent_log, tape_rec=None, over=None):
-        mark = real(self, sent_log, tape_rec, over)
-        if over is not None:
-            at[over.__self__.name] = mark[0]
-        return mark
+    def attach(self, host, machine, runner=None, **kw):
+        real(self, host, machine, runner, **kw)
+        if runner is not None:
+            at[self.name] = self._loop._mark[0]
 
-    monkeypatch.setattr(RtRunner, "set_recording", switch)
+    monkeypatch.setattr(realrecord.ServedRecording, "attach", attach)
     return at
 
 
