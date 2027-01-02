@@ -1,0 +1,396 @@
+//! Regression tests for `PoseFilter` braking on `EngineCmd::Hold` and
+//! workspace-boundary anti-windup.
+#![cfg(machine = "stewart")]
+#![allow(clippy::unwrap_used)]
+
+use std::f64::consts::TAU;
+
+use rtcore::AXES;
+use rtcore::ZERO_POSE;
+use rtcore::engine::{ControlEngine, EngineCmd, ModeKind, StatusSnapshot, TickInput};
+use rtcore::machine::stewart::kin::{CrankIK, LegGeom};
+use rtcore::wire::{BoardState, DriveState, QOK_ALL};
+
+/// The error ball E of the certified space (`space/error.py` `ERR`, 1.5 mm of tip): a certified pose is feasible with every pose within E of it,
+/// so a filter held short of the edge of the reach by no more than E never holds a certified pose out of reach.
+const CERTIFIED_MARGIN: f64 = 1.5;
+
+fn symmetric_ik() -> CrankIK {
+    let center = [0.0, 0.0, 180.0];
+    let r_base = 135.0;
+    let r_plate = 110.0;
+    let crank = 80.0;
+    let mut legs = [LegGeom {
+        upper: [0.0; 3],
+        pivot: [0.0; 3],
+        e1: [1.0, 0.0, 0.0],
+        e2: [0.0, 0.0, 1.0],
+        w: [0.0, 1.0, 0.0],
+        c: crank,
+        rod: 180.0,
+    }; AXES];
+    for (i, slot) in legs.iter_mut().enumerate() {
+        let pair = (i / 2) as f64;
+        let sign = if i % 2 == 0 { 1.0 } else { -1.0 };
+        let base_ang = pair * (TAU / 3.0) + sign * 0.25;
+        let plate_ang = pair * (TAU / 3.0) + sign * 0.18;
+        let pivot = [r_base * base_ang.cos(), r_base * base_ang.sin(), 0.0];
+        let upper = [r_plate * plate_ang.cos(), r_plate * plate_ang.sin(), 180.0];
+        let radial = [base_ang.cos(), base_ang.sin(), 0.0];
+        let tang = [-base_ang.sin() * sign, base_ang.cos() * sign, 0.0];
+        let lower = [
+            pivot[0] + crank * tang[0],
+            pivot[1] + crank * tang[1],
+            pivot[2],
+        ];
+        let rod = ((upper[0] - lower[0]).powi(2)
+            + (upper[1] - lower[1]).powi(2)
+            + (upper[2] - lower[2]).powi(2))
+        .sqrt();
+        *slot = LegGeom {
+            upper,
+            pivot,
+            e1: tang,
+            e2: [0.0, 0.0, 1.0],
+            w: [radial[0], radial[1], 0.0],
+            c: crank,
+            rod,
+        };
+    }
+    CrankIK::new(center, legs)
+}
+
+fn make_status(seq: u16, state: BoardState, t: f64, q: [f64; AXES]) -> StatusSnapshot {
+    let d = match state {
+        BoardState::On => DriveState::On,
+        _ => DriveState::Off,
+    };
+    StatusSnapshot {
+        seq,
+        board_state: state,
+        drives: [d; AXES],
+        clearable: true,
+        now_s: t,
+        off_s: 0.0,
+        t_s: [t; AXES],
+        q_rad: q,
+        qok: QOK_ALL,
+        tgt: seq,
+        ack: seq,
+        cfg: 1,
+        fw: 1,
+        back_mask: None,
+    }
+}
+
+fn bring_on(eng: &mut ControlEngine, q0: [f64; AXES], t: &mut f64, dt: f64) -> [f64; AXES] {
+    for k in 0..5u16 {
+        *t += dt;
+        eng.step(TickInput {
+            t: *t,
+            link_t: *t,
+            link_up: true,
+            status: Some(make_status(k, BoardState::Off, *t, q0)),
+            emergency_stop: false,
+        });
+    }
+    let mut q_sim = q0;
+    for k in 5..12u16 {
+        *t += dt;
+        let out = eng.step(TickInput {
+            t: *t,
+            link_t: *t,
+            link_up: true,
+            status: Some(make_status(k, BoardState::On, *t, q_sim)),
+            emergency_stop: false,
+        });
+        assert!(out.tripped.is_none());
+        q_sim = out.send_q.unwrap();
+    }
+    q_sim
+}
+
+#[test]
+fn hold_during_pose_stream_brakes_smoothly_without_tripping() {
+    let ik = symmetric_ik();
+    let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+    let mut eng = ControlEngine::new(ik, None, 800.0, 16);
+    let dt = 1.0 / 800.0;
+    let mut t = 0.0;
+    let mut q_sim = bring_on(&mut eng, q0, &mut t, dt);
+
+    // Accelerate upward via PoseStream so PoseFilter builds nonzero velocity.
+    for k in 0..40u16 {
+        t += dt;
+        assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+            pose: [0.0, 0.0, 15.0, 0.0, 0.0, 0.0],
+            expires_at: t + 0.1,
+        }));
+        let out = eng.step(TickInput {
+            t,
+            link_t: t,
+            link_up: true,
+            status: Some(make_status(100 + k, BoardState::On, t, q_sim)),
+            emergency_stop: false,
+        });
+        assert!(
+            out.tripped.is_none(),
+            "drive tripped at {k}: {:?}",
+            out.tripped
+        );
+        q_sim = out.send_q.unwrap();
+    }
+    assert_eq!(eng.mode.kind(), ModeKind::PoseStream);
+
+    // Explicit Hold mid-motion must brake smoothly via PoseBrake without tripping AccelGuard.
+    assert!(eng.apply_cmd(EngineCmd::Hold));
+    for k in 0..160u16 {
+        t += dt;
+        let out = eng.step(TickInput {
+            t,
+            link_t: t,
+            link_up: true,
+            status: Some(make_status(200 + k, BoardState::On, t, q_sim)),
+            emergency_stop: false,
+        });
+        assert!(
+            out.tripped.is_none(),
+            "Hold brake tripped at {k}: {:?}",
+            out.tripped
+        );
+        q_sim = out.send_q.unwrap();
+    }
+    assert_eq!(eng.mode.kind(), ModeKind::Hold);
+}
+
+/// Rests the stream filter `short` mm short of the edge of the reach, then streams it a target across the edge: it goes no further than the edge,
+/// holds still inside the margin the certified space keeps from it, with no trip and nothing sent that is out of reach, and leaves inward the moment
+/// the target comes back: nothing is wound up. (On main a rest farther from the edge than one step had the first step land in the edge's steep band
+/// and the guard trip, #1504; the crank check reads that step first and the plan after it, and takes none that trips or leaves the reach.)
+fn target_across_the_edge(short: f64) {
+    let ik = symmetric_ik();
+    let (mut lo, mut hi) = (0.0f64, 300.0f64);
+    for _ in 0..40 {
+        let mid = 0.5 * (lo + hi);
+        if ik
+            .solve(&[mid, 0.0, 0.0, 0.0, 0.0, 0.0], None, None)
+            .is_ok()
+        {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
+    }
+    let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+    let mut eng = ControlEngine::new(ik, None, 800.0, 16);
+    let dt = 1.0 / 800.0;
+    let mut t = 0.0;
+    let mut q_sim = bring_on(&mut eng, q0, &mut t, dt);
+
+    // Move smoothly from ZERO_POSE to the edge of the reach and settle to rest before crossing boundary.
+    let x_near = lo - short;
+    for k in 0..2200u16 {
+        t += dt;
+        let u = ((k as f64) / 1800.0).min(1.0);
+        let x_cmd = (u * u * (3.0 - 2.0 * u)) * x_near;
+        assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+            pose: [x_cmd, 0.0, 0.0, 0.0, 0.0, 0.0],
+            expires_at: t + 0.1,
+        }));
+        let out = eng.step(TickInput {
+            t,
+            link_t: t,
+            link_up: true,
+            status: Some(make_status(100 + k, BoardState::On, t, q_sim)),
+            emergency_stop: false,
+        });
+        assert!(
+            out.tripped.is_none(),
+            "approach tripped at {k}: {:?}",
+            out.tripped
+        );
+        q_sim = out.send_q.unwrap();
+    }
+
+    let rest_gap = lo - eng.setpoint[0];
+    assert!(
+        (0.0..short + 0.006).contains(&rest_gap),
+        "the approach rests {rest_gap:.6} mm inside the edge"
+    );
+
+    for k in 0..200u16 {
+        t += dt;
+        assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+            pose: [hi + 50.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            expires_at: t + 0.1,
+        }));
+        let out = eng.step(TickInput {
+            t,
+            link_t: t,
+            link_up: true,
+            status: Some(make_status(2500 + k, BoardState::On, t, q_sim)),
+            emergency_stop: false,
+        });
+        assert!(
+            out.tripped.is_none(),
+            "tripped at the edge at {k}: {:?}",
+            out.tripped
+        );
+        assert!(!out.unreachable, "the filter crossed the edge at {k}");
+        q_sim = out.send_q.unwrap();
+    }
+    let x_at_boundary = eng.setpoint[0];
+    let held_short = lo - x_at_boundary;
+    assert!(
+        (0.0..=CERTIFIED_MARGIN).contains(&held_short),
+        "the filter holds {held_short:.6} mm from the edge, further than the {CERTIFIED_MARGIN} mm the certified space keeps from it"
+    );
+
+    // Return target cleanly inside workspace: filter must track back immediately (no windup).
+    let mut moved_back = false;
+    let recovery = 80u16;
+    for k in 0..recovery {
+        t += dt;
+        let u = f64::from(k + 1) / f64::from(recovery);
+        let x_back = x_at_boundary - 2.0 * u * u * u;
+        assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+            pose: [x_back, 0.0, 0.0, 0.0, 0.0, 0.0],
+            expires_at: t + 0.1,
+        }));
+        let out = eng.step(TickInput {
+            t,
+            link_t: t,
+            link_up: true,
+            status: Some(make_status(3500 + k, BoardState::On, t, q_sim)),
+            emergency_stop: false,
+        });
+        assert!(
+            out.tripped.is_none(),
+            "recovery tripped at {k}: {:?}",
+            out.tripped
+        );
+        assert!(
+            eng.setpoint[0] <= x_at_boundary + 1e-6,
+            "filter wound up past boundary: {} > {}",
+            eng.setpoint[0],
+            x_at_boundary
+        );
+        if k == 19 && eng.setpoint[0] < x_at_boundary - 1e-3 {
+            moved_back = true;
+        }
+        q_sim = out.send_q.unwrap();
+    }
+    // (inward from the edge's steep band the board's reading limits the acceleration: 0.4 mm of the 2 mm in 80 ticks, where main took 0.5 mm in
+    // fewer; what the test is about is that nothing is wound up: the filter leaves the edge at once and keeps going inward)
+    assert!(
+        moved_back && eng.setpoint[0] < x_at_boundary - 0.25,
+        "filter did not immediately track inward recovery: {} of {}",
+        eng.setpoint[0],
+        x_at_boundary
+    );
+}
+
+#[test]
+fn fast_step_and_wave_converge_with_zero_overshoot_and_zero_trips() {
+    let ik = symmetric_ik();
+    let q0 = ik.solve(&ZERO_POSE, None, None).unwrap();
+    let mut eng = ControlEngine::new(ik, None, 800.0, 16);
+    let dt = 1.0 / 800.0;
+    let mut t = 0.0;
+    let mut q_sim = bring_on(&mut eng, q0, &mut t, dt);
+
+    // Fast 15 mm heave step (mirrors speed=0.8 move): must settle to 15.0 with < 0.05 mm overshoot.
+    let mut z_max = 0.0f64;
+    for k in 0..240u16 {
+        t += dt;
+        let z_cmd = (15.0 * (f64::from(k) / 80.0)).min(15.0);
+        assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+            pose: [0.0, 0.0, z_cmd, 0.0, 0.0, 0.0],
+            expires_at: t + 0.1,
+        }));
+        let out = eng.step(TickInput {
+            t,
+            link_t: t,
+            link_up: true,
+            status: Some(make_status(100 + k, BoardState::On, t, q_sim)),
+            emergency_stop: false,
+        });
+        assert!(
+            out.tripped.is_none(),
+            "fast heave tripped at {k}: {:?}",
+            out.tripped
+        );
+        z_max = z_max.max(eng.setpoint[2]);
+        q_sim = out.send_q.unwrap();
+    }
+    assert!(
+        z_max <= 15.05,
+        "fast heave overshot target 15.0 mm: z_max={z_max:.3}"
+    );
+    assert!(
+        (eng.setpoint[2] - 15.0).abs() < 0.05,
+        "fast heave did not settle: z={:.3}",
+        eng.setpoint[2]
+    );
+}
+
+#[test]
+fn six_dof_combo_200hz_staircase_never_trips_accel_guard() {
+    let ik = symmetric_ik();
+    let start = [0.0, 0.0, 0.0, 0.0, -6.0, 0.0];
+    let target = [8.0, -8.0, 10.0, 4.0, -4.0, 6.0];
+    let q0 = ik.solve(&start, None, None).unwrap();
+    let mut eng = ControlEngine::new(ik, None, 800.0, 16);
+    let dt = 1.0 / 800.0;
+    let mut t = 0.0;
+    let mut q_sim = bring_on(&mut eng, q0, &mut t, dt);
+
+    // 200 Hz staircase (updated every 4 ticks at 800 Hz) across all 6 DOFs simultaneously.
+    for k in 0..800u16 {
+        t += dt;
+        if k % 4 == 0 {
+            let s = (f64::from(k) / 400.0).min(1.0);
+            let u = s * s * s * (10.0 - 15.0 * s + 6.0 * s * s);
+            let mut pose = [0.0; 6];
+            for i in 0..6 {
+                pose[i] = start[i] + (target[i] - start[i]) * u;
+            }
+            assert!(eng.apply_cmd(EngineCmd::SetPoseTarget {
+                pose,
+                expires_at: t + 0.1,
+            }));
+        }
+        let out = eng.step(TickInput {
+            t,
+            link_t: t,
+            link_up: true,
+            status: Some(make_status(200 + k, BoardState::On, t, q_sim)),
+            emergency_stop: false,
+        });
+        assert!(
+            out.tripped.is_none(),
+            "6-DOF combo tripped at {k}: {:?}",
+            out.tripped
+        );
+        q_sim = out.send_q.unwrap();
+    }
+    for i in 0..6 {
+        assert!(
+            (eng.setpoint[i] - target[i]).abs() < 0.05,
+            "axis {i} did not settle: {:.3} vs {:.3}",
+            eng.setpoint[i],
+            target[i]
+        );
+    }
+}
+
+#[test]
+fn an_unreachable_target_winds_nothing_up() {
+    target_across_the_edge(0.002);
+}
+
+/// The old premise's neighbour: a rest farther from the edge than one step (on main the guard tripped there, #1504), the next target across it.
+#[test]
+fn a_rest_farther_from_the_edge_than_a_step_does_not_trip_the_guard_toward_a_target_across_it() {
+    target_across_the_edge(0.010);
+}

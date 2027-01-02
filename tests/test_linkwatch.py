@@ -116,7 +116,7 @@ def test_the_downlink_drops_by_cause_are_in_the_row_and_a_drop_is_logged_once_a_
     assert len(log.events("health")) == n + 1 and log.events("health")[-1]["down"] == [0, 1, 0, 0]
 
 
-# sp2-daemon's event, the same file rtcore/crates/sp2-daemon/src/protocol/events.rs is held to: leg 4, ended at the cap
+# sp2-daemon's event, the same file rtcore/hwc/daemon/src/protocol/events.rs is held to: leg 4, ended at the cap
 DIAG = json.loads((Path(__file__).parent / "fixtures" / "ipc_follow_diag_event.json").read_text())
 
 

@@ -7,6 +7,7 @@
 # The daemon_e2e watchdog (TURN_BUDGET) names the stuck test first. No timeout here: fail with the fix, never run unbounded (CLAUDE.md rule 13).
 set -eu
 sh tools/rust_toolchain_check.sh
+sh tools/core-link.sh
 PATH="$(dirname "$(command -v cargo || echo "$HOME/.cargo/bin/cargo")"):$PATH"
 export PATH
 command -v timeout >/dev/null || {
@@ -16,5 +17,5 @@ command -v timeout >/dev/null || {
 # --verbose: a stopped run says so ("timeout: sending signal KILL to command 'cargo'"), rc 137.
 timeout --verbose -s KILL 1500 cargo test --locked --manifest-path rtcore/Cargo.toml "$@"
 # the gimbal's build of the same sources
-export SP2_BUILD_MACHINE=gimbal CARGO_TARGET_DIR=rtcore/target/gimbal
+export RTCORE_MACHINE=gimbal CARGO_TARGET_DIR=rtcore/target/gimbal
 exec timeout --verbose -s KILL 1500 cargo test --locked --manifest-path rtcore/Cargo.toml "$@"

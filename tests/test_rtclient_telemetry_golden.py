@@ -1,5 +1,5 @@
 """The telemetry payload both codecs are held to (#1331): hwc/motor/protocol.py decodes tests/fixtures/ipc_telemetry.json into the
-fields it names, the same bytes rtcore's TelemetrySnapshot writes for them (rtcore/crates/sp2-daemon/tests/telemetry_golden.rs). The board's
+fields it names, the same bytes rtcore's TelemetrySnapshot writes for them (rtcore/sp2-daemon/tests/telemetry_golden.rs). The board's
 clock (each drive's read time, its now and off, #1327) comes before each leg's relabel count (#1507), then the link's counters and the
 engine's counts (#1325), the moving-gyro alarm (#1617), the age of the command the plate is following and the board's firmware id (#1860), the
 last field: a layout change on either side fails one of the two."""

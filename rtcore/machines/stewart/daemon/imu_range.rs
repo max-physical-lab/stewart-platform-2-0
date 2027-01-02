@@ -4,9 +4,9 @@
 //! [`RETRY_S`] while the answer is missing or names another full scale, or no sample has come for [`RETRY_S`]. A stream that runs is never
 //! asked for: the ESP stands still for 30 ms on every `imu cfg`.
 
-use sp2_core::imu::{ImuLine, RANGE_COMMAND, RATE_COMMAND, parse};
-use sp2_core::machine::stewart::gyro::GYRO_FULL_SCALE_DPS;
-use sp2_core::wire::{AuxCmd, WireMsg, encode};
+use rtcore::imu::{ImuLine, RANGE_COMMAND, RATE_COMMAND, parse};
+use rtcore::machine::stewart::gyro::GYRO_FULL_SCALE_DPS;
+use rtcore::wire::{AuxCmd, WireMsg, encode};
 
 use crate::serial_port::PortFd;
 
@@ -86,7 +86,7 @@ pub fn write_ask(port: &PortFd, seq: &mut u16) -> Result<(), String> {
 mod tests {
     #![allow(clippy::unwrap_used)]
     use super::*;
-    use sp2_core::wire::Decoder;
+    use rtcore::wire::Decoder;
 
     const ANSWER: &str = "ok imu accel=4g gyro=500dps dlpf=3";
     const SAMPLE: &str = "imu 1 2 3 4 5 6 7 0123456";

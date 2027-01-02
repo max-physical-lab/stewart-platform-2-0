@@ -46,7 +46,7 @@ def test_a_board_found_on_at_connect_is_stopped_and_the_stop_is_logged_with_caus
     the first client is told it (ipc.rs `Held`). The port holds STATUS frames the board sent before the daemon opened it, all from when it
     was off: the handshake must judge the board as it is now, on, and stop it (max-physical-lab/stewart-platform-2-0#1484: the port is
     flushed at open and the board is judged by a STATUS after the answer to the daemon's connect probe; the frames that cross the flush
-    are rtcore/crates/sp2-daemon/src/serial_handshake.rs's unit test)."""
+    are rtcore/hwc/daemon/src/serial_handshake.rs's unit test)."""
     board = _board()
     # Unread "off" STATUS frames pile up in the pty before the daemon opens it, as a port holds what nobody read. A macOS pty holds
     # 1022 bytes, 8 STATUS frames of 117 bytes: wait for 4, a backlog on any host.

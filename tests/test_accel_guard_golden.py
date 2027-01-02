@@ -1,5 +1,5 @@
 """host/safety/accel.py guard_readings against the shared golden vectors (tests/fixtures/accel_guard_vectors.json), which
-rtcore/crates/sp2-core/tests/accel_golden.rs drives through the daemon's guard: both must read every sequence the same way
+rtcore/sp2-daemon/tests/accel_golden.rs drives through the daemon's guard: both must read every sequence the same way
 (within the cap, or the same leg over it at the same acceleration)."""
 
 import json

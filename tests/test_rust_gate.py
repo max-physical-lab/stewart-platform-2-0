@@ -23,6 +23,7 @@ def repo(tmp_path):
     (tmp_path / "tools").mkdir()
     for name in ("rust_gate.sh", "rust_toolchain_check.sh"):
         shutil.copy(ROOT / "tools" / name, tmp_path / "tools" / name)
+    (tmp_path / "tools" / "core-link.sh").write_text("")  # (the fake cargo compiles nothing: there is no source to link)
     (tmp_path / "rust-toolchain.toml").write_text(
         '[toolchain]\nchannel = "1.100.1"\ncomponents = ["rustfmt", "clippy"]\n'
     )
@@ -46,7 +47,7 @@ def _fake_cargo(bin_dir: Path, log: Path, fail_on: str = "") -> None:
     bin_dir.mkdir(parents=True, exist_ok=True)
     cargo = bin_dir / "cargo"
     cargo.write_text(
-        f'#!/bin/sh\necho "${{SP2_BUILD_MACHINE:+$SP2_BUILD_MACHINE }}$@" >> "{log}"\n[ "$1" = "{fail_on}" ] && exit 3\nexit 0\n'
+        f'#!/bin/sh\necho "${{RTCORE_MACHINE:+$RTCORE_MACHINE }}$@" >> "{log}"\n[ "$1" = "{fail_on}" ] && exit 3\nexit 0\n'
     )
     cargo.chmod(0o755)
 

@@ -1,0 +1,4 @@
+# The player's library (rtcore/hwc, from the installed hwc package) is built for the machine this repo holds.
+[env]
+RTCORE_REPO = { value = ".", relative = true }
+RTCORE_MACHINE = "stewart"
