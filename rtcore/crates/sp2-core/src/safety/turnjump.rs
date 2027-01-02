@@ -6,13 +6,15 @@
 //! (lost STATUS, the leg's own missing answers), and one it does not is a relabel, a drive that restarted or lost
 //! count in its silence included (#1985). When the command over the span is not known, the step is a relabel. With
 //! the drives off it is a relabel only past the crank's fastest times the gap. Across a gap, a stamp that went
-//! back, or the settle after a leg's first read it is a relabel too. The engine trips on a relabel with the drives
+//! back, or the settle after a leg's first read it is a relabel too. An endless axis is on the wire within one output
+//! turn, so where the time between two reads lets it have gone half a turn, the count is unknown whatever the step
+//! reads, and that is a relabel. The engine trips on a relabel with the drives
 //! on (`engine/tick.rs`), and the host doubts the pose on that trip (`host/served/rtrun.py`).
 
 use std::f64::consts::PI;
 
 use crate::AXES;
-use crate::fw_cfg::{F5_RPM, RATIO};
+use crate::fw_cfg::{ENDLESS, F5_RPM, RATIO};
 
 /// One motor turn of axis `i` in crank rad (`host/link/calmodel.py` TURN).
 pub const fn turn_rad(i: usize) -> f64 {
@@ -179,18 +181,20 @@ impl TurnJudge {
             };
             if let Some((q_prev, t_prev, th_prev)) = leg.last {
                 let step = q[i] - q_prev;
-                let relabel = step.abs() >= turn_rad(i) / 2.0
-                    && (fresh
-                        || ti < leg.until
-                        || if driven {
-                            // The command over the span is known only where sent entries cover both ends.
-                            match self.sent.cmd_delta(i, th_prev, th[i]) {
-                                Some(cmd) => (step - cmd).abs() >= turn_rad(i) / 2.0,
-                                None => true,
-                            }
-                        } else {
-                            step.abs() > v_max_rad_s(i) * (ti - t_prev)
-                        });
+                let uncounted = ENDLESS && ti - t_prev > PI / v_max_rad_s(i);
+                let relabel = uncounted
+                    || step.abs() >= turn_rad(i) / 2.0
+                        && (fresh
+                            || ti < leg.until
+                            || if driven {
+                                // The command over the span is known only where sent entries cover both ends.
+                                match self.sent.cmd_delta(i, th_prev, th[i]) {
+                                    Some(cmd) => (step - cmd).abs() >= turn_rad(i) / 2.0,
+                                    None => true,
+                                }
+                            } else {
+                                step.abs() > v_max_rad_s(i) * (ti - t_prev)
+                            });
                 if relabel {
                     legs |= 1 << i;
                     was_rad[i] = q_prev;
