@@ -67,7 +67,10 @@ class _Base(BaseHTTPRequestHandler):
         if not super().parse_request():
             return False
         asked = SimpleNamespace(
-            host=self.headers.get("Host", ""), headers=self.headers, remote=self.client_address[0]
+            host=self.headers.get("Host", ""),
+            headers=self.headers,
+            remote=self.client_address[0],
+            path=self.path.partition("?")[0],
         )  # what Allow.why reads of a request
         if why := self.allow.why(cast(Any, asked)):
             self.close_connection = (

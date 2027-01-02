@@ -6,7 +6,6 @@ a name used outside tests/ but not listed fails it, and so does an entry no non-
 """
 
 REGISTRY: dict[str, str] = {
-    "SP2_ALLOW": "comma-separated tailnet addresses allowed to reach a hub (from ops.json `allow`)",
     "SP2_ALLOW_DUP": "1 runs a job again although the same job is already running at the same commit",
     "SP2_ARRAY_CACHE": "cache directory of read-only build products mapped by every process (default ~/.cache/sp2-arrays)",
     "SP2_ASSETS": "0: the command reads no built asset, so tools/run.sh copies none to the Mac it runs on (set by jobdesk from .jobdesk.toml `assets = false`)",
