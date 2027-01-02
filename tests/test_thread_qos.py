@@ -205,7 +205,9 @@ def _priorities(pid: int) -> dict[str, int]:
 def _daemon(program: Path, tmp_path: Path):
     """The pid of `program`, started as the hub starts sp2-daemon. Nobody answers at the board's end: the daemon's threads run without one."""
     board, device = os.openpty()
-    proc = RtDaemonProcess(program, os.ttyname(device), built.rig_path(), raw_base=tmp_path / "log.raw")
+    proc = RtDaemonProcess(
+        program, os.ttyname(device), built.rig_path(), raw_base=tmp_path / "log.raw", raised=threadqos.raised()
+    )
     try:
         yield proc.proc.pid
     finally:
