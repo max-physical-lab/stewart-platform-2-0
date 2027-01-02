@@ -21,10 +21,12 @@
 /* gear: pan 6:1 (physically confirmed), tilt a 15:60 pair (measured); pan-tilt-gimbal 4f7028d motion/axis_calibration.py */
 #define FW_RATIO_OF(i) ((i) ? 4.0 : 6.0)
 
-/* SR_CLOSE's documented ceiling (docs/hardware/servo42d/02-specs-and-modes.md), the gimbal's command cap too (pan-tilt-gimbal
- * 4f7028d tools/control_runtime config); the load has not been measured at it. The F5 field is motor rpm at 16/32/64
- * subdivisions and rpm x 16 / subdivision otherwise (same document); the boot provisions FW_SUBDIV */
-#define FW_RPM_MAX 1500.0
+/* FW_F5_RPM is the drive's speed field at SR_CLOSE's documented ceiling (docs/hardware/servo42d/02-specs-and-modes.md); the field is motor
+ * rpm at 16/32/64 subdivisions and rpm x 16 / subdivision otherwise (same document); the boot provisions FW_SUBDIV. FW_RPM_MAX is what
+ * anything may command, 10 % under it: the drive runs under its field by what the load takes, so a command at the field leaves a lag that
+ * only grows until the stall guard trips (#2222). The emulated drive on pan's estimated load runs 71 rpm under, 146 at the top of the
+ * estimate, at 19.6 V as at 24 V; no real drive is measured */
+#define FW_RPM_MAX 1350.0
 #define FW_F5_RPM 1500
 /* Both axes turn endlessly: on the wire a position is wrapped to (-pi, pi] of the output, both ways; the board unwraps a TARGET to the
  * value nearest the one before (fw_admit.c) and keeps the whole angle itself */
