@@ -17,7 +17,7 @@ good=${2:?usage: bootdrill.sh <drill.bin> <good.bin>}
 here=$(dirname "$0")
 dfu=$(command -v dfu-util || echo "$HOME/.platformio/packages/tool-dfuutil/bin/dfu-util")
 in_dfu() { "$dfu" -l 2>/dev/null | grep -q '0483:df11'; }
-have_port() { [ -n "$(uv run --frozen --no-sync --project "$here/../.." python "$here/target.py" port "$machine" 2>/dev/null)" ]; }
+have_port() { [ -n "$(${SP2_PYTHON:-uv run --frozen --no-sync --project "$here/../.." python} "$here/target.py" port "$machine" 2>/dev/null)" ]; }
 DFU_S=${DFU_S:-90} # the first drill took 35.5 s (twice: 35.63, 35.50), not the modelled ~3.5 s: the ROM's DFU leaves the IWDG at /256 (a 32.8 s dog) and the first fault waited for it, 32.8 + 4 x 0.5 s (#892).
 # firmware/g474/src/hal_halt.c now writes the 512 ms period itself, so ~3.5 s is the expectation again; 90 s still covers an image without that (2.5x the measured 35.5 s). The path is told by what appears first, not by the time.
 for image in "$drill" "$good"; do [ -f "$image" ] || { echo "no such file: $image (nothing written)" >&2; exit 1; }; done

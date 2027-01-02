@@ -6,7 +6,8 @@
 #   sh firmware/g474/flash.sh --read-only <dir>  (a board in DFU: id, option bytes, the whole old firmware; writes nothing)
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
-target() { uv run --frozen --no-sync --project "$here/../.." python "$here/target.py" "$@"; }
+# SP2_PYTHON: on a computer without the project's uv environment (the gimbal's Pi), a python that has pyserial
+target() { ${SP2_PYTHON:-uv run --frozen --no-sync --project "$here/../.." python} "$here/target.py" "$@"; }
 # --no-port-wait: do not wait for the serial port after the image is written (an image that does not bring one up: firmware/g474/bootdrill.sh)
 wait_port=1
 if [ "${1:-}" = --no-port-wait ]; then wait_port=0; shift; fi
@@ -36,7 +37,8 @@ if ! in_dfu; then
             sleep 0.5
         done
     else
-        stty -f "$port" 115200 2>/dev/null || true
+        # raw: Linux's tty would send the word's newline as CR LF (-F is Linux's stty, -f macOS's)
+        stty -F "$port" raw -echo 2>/dev/null || stty -f "$port" 115200 2>/dev/null || true
         printf 'DFU!\n' > "$port" 2>/dev/null || true # the firmware's word (accepted off, in a fault or booting)
         identified=1
     fi
