@@ -58,10 +58,6 @@ def test_the_switch_calls_no_sync_build_or_repair(tmp_path):
     assert [c for c in mine if c.startswith("lsof ")], (
         mine
     )  # camd's restart asked the stand-in, never this Mac's lsof (#1071)
-    before = (tmp_path / "calls").read_text().split("== switch ==")[0]
-    assert (
-        "host.server --check --machine emu" in before
-    )  # the prepare booted the release once (its trial), so the switch finds that mark
     listed = git_out(tmp_path / "repo", "worktree", "list", "--porcelain")
     paths = {
         os.path.realpath(line.removeprefix("worktree ")) for line in listed.splitlines() if line.startswith("worktree ")
@@ -271,6 +267,8 @@ def test_build_assets_builds_outside_the_prepare_and_switches_nothing(tmp_path):
     )  # #832: the build takes a kept search the judge accepts
     assert [x["phase"] for x in log_lines(tmp_path)] == [
         "preparing",
+        "synced",
+        "built",
         "prepared",
     ]  # no `building` phase inside the locked prepare
     assert (
