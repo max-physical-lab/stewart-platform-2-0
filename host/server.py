@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from host.session.policy import new_lease
 import asyncio
+import faulthandler
 import logging
 import json
 import sys
@@ -65,6 +66,8 @@ from source import renewal
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
 ALLOW_HINT = "deploy/ops.json `allow`: docs/architecture.md, 主機的存取"
+# a cold build takes about 55 s on felix and a switch is rolled back at 90 s: one still building by then prints its own stacks first (#2280)
+BUILD_STACKS_S = 75.0
 
 
 def config(spec: machsel.MachineSpec, opening: Opening | None = None) -> Config:
@@ -73,8 +76,16 @@ def config(spec: machsel.MachineSpec, opening: Opening | None = None) -> Config:
     No agent gate: an agent drives the real machine under the lease like a page (user 11-30: the user is told aloud, not asked by a button)."""
     # max_msg: a legs.start trajectory (60 s at DT 0.005, ~650 kB) is past hwc's 64 KiB default
     lease = new_lease(verbs.policy_for(spec.kind), kind=spec.kind)
+
+    def build(emit):
+        faulthandler.dump_traceback_later(BUILD_STACKS_S, file=sys.stderr)
+        try:
+            return reallive.build(spec, opening or Opening(), emit, lease)
+        finally:
+            faulthandler.cancel_dump_traceback_later()
+
     return session_config(
-        lambda emit: reallive.build(spec, opening or Opening(), emit, lease),
+        build,
         lease=lease,
         allow_hint=ALLOW_HINT,
         max_msg=4 * 2**20,
