@@ -88,7 +88,6 @@ class Sandbox:
         lockf_shim(self.bin)  # the fake felix's lockf(1) (felix-lib.sh takes the job's lock with it)
         self.env = lane_env(
             tmp,
-            SP2_FELIX_HEARTBEAT_S="100000",
             SP2_ATTACH_GIVEUP_S="20",
             TMPDIR=str(tmp / "tmp"),
             SP2_RUN_MARKER=str(

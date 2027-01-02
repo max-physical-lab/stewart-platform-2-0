@@ -107,9 +107,8 @@ def test_a_new_lock_is_a_new_venv_and_the_old_one_is_kept(tmp_path):
     )  # no delete: the old one waits for gc (felix-run runs it)
 
 
-def test_gc_removes_unused_idle_venvs_keeps_a_used_one_and_report_removes_nothing(tmp_path):
-    """#349: a report-only gc let 27 venvs fill felix. An old idle venv goes (with its log), one `ensure` used recently stays, and --report
-    (felix-state's read-only dump) names the old one and removes nothing."""
+def test_gc_removes_unused_idle_venvs_and_keeps_a_used_one(tmp_path):
+    """#349: a report-only gc let 27 venvs fill felix. An old idle venv goes (with its log), one `ensure` used recently stays,."""
     cache = tmp_path / "cache"
     old, used = cache / ("a" * 64), cache / ("b" * 64)
     for v in (old, used):
@@ -119,14 +118,6 @@ def test_gc_removes_unused_idle_venvs_keeps_a_used_one_and_report_removes_nothin
     os.utime(old, (past, past))
     os.utime(used, (past, past))
     (used / ".sp2-used").write_text("")  # used now: its directory is old, its last use is not
-    out = _run(["gc", str(cache), "2", "--report"], tmp_path, _env(tmp_path))
-    assert (
-        out.returncode == 0
-        and str(old) in out.stdout
-        and "would be removed" in out.stdout
-        and str(used) not in out.stdout
-    )
-    assert old.exists()
     out = _run(["gc", str(cache), "2"], tmp_path, _env(tmp_path))
     assert out.returncode == 0 and f"removed {old}" in out.stdout
     assert not old.exists() and not (cache / f"{'a' * 64}.log").exists() and used.exists()

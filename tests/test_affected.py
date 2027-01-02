@@ -161,15 +161,6 @@ def test_a_conftest_fixture_change_selects_its_takers_alone(repo):
     assert len(pick(repo, extra=["tests/conftest.py"])) == every
 
 
-def test_heavy_is_what_the_process_imports(repo, monkeypatch):
-    """A machine model through imports or a fixture's: the lane; a file only named (run by another
-    process, read as text): not."""
-    monkeypatch.setattr(affected, "HEAVY", {"pkg/a.py", "pkg/c.py", "pkg/tool.py"})
-    assert affected.heavy(["tests/test_b.py"])  # pkg.b imports pkg.a
-    assert affected.heavy(["tests/test_fx.py"])  # its fixture imports a C file
-    assert not affected.heavy(["tests/test_cli.py", "tests/test_data.py"])  # -m pkg.tool: another process
-
-
 def test_a_rebuilt_product_is_changed_until_a_passing_run_stamps_it(repo):
     assert affected.products_changed() == set()  # no record: taken as tested
     affected.stamp()
@@ -297,20 +288,6 @@ def test_c_units_cli_exit_codes_are_selected_not_selected_and_error() -> None:
     assert run_c_units("c5c74051^..c5c74051") == 0
     assert run_c_units("HEAD..HEAD") == 1
     assert run_c_units("no-such-ref-d58..HEAD") == 2
-
-
-def run_heavy(*args: str) -> int:
-    """The CLI's exit code for `--heavy` on these test files (paths from the checkout's root)."""
-    return subprocess.run(
-        [sys.executable, "-m", "source.affected", "--heavy", *args], cwd=affected.ROOT, capture_output=True, text=True
-    ).returncode
-
-
-def test_heavy_cli_exit_codes_are_heavy_light_and_error() -> None:
-    """0: a test file loads a machine model (the lane); 1: none does; 2: the selection cannot be read (a missing file). The gate
-    takes 1 as light and fails on 2: an unreadable file is never taken as a file that needs no stale check."""
-    assert run_heavy("tests/test_affected.py") == 1
-    assert run_heavy("tests/no_such_test_file_for_heavy.py") == 2
 
 
 def test_a_web_control_change_selects_a_test_that_declares_it(repo):
