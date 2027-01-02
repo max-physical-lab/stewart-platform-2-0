@@ -12,6 +12,7 @@ import math
 
 import numpy as np
 
+from host.base import machines
 from host.base.linkvocab import RATIO
 from host.emu import lib as c
 from host.emu.world import World
@@ -120,7 +121,9 @@ def test_follow_stalls_fires_where_the_c_follow_check_fired():
     assert run.t_c is not None, (
         f"the C follow check never fired: state={w.snap()['state']!r} fault={w.snap()['fault']!r}"
     )
-    hits = reads.follow_stalls(np.array(run.t_read), np.array(run.q), np.array(run.t_read), np.array(run.tgt))
+    hits = reads.follow_stalls(
+        np.array(run.t_read), np.array(run.q), np.array(run.t_read), np.array(run.tgt), *machines.FOLLOW_TRAVEL_DEG
+    )
     assert len(hits) == 1, f"follow_stalls fired {hits} on the core's own reads; the C check fired at {run.t_c}"
     assert abs(hits[0] - run.t_c) <= 0.06, (
         f"follow_stalls fired at {hits[0]} (its read), the C check at {run.t_c} (detection step): "

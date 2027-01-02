@@ -38,7 +38,7 @@ from host.link import reads as rd
 from host.link import wire
 from host.shadow.events import raw_base
 from host.tapes.runlog import RunLog
-from host.base.machines import STEWART
+from host.base.machines import FOLLOW_TRAVEL_DEG, STEWART
 
 MOVED = 0.02  # deg: a target that has moved this far from where it was at `on` has started a motion (the reads' own dither is ~0.003)
 BREAK = 0.03  # deg: a read that has moved this far along the target's direction has left rest
@@ -189,7 +189,7 @@ def firmware_check(fr: Frames, leg: int, t_from: float, t_to: float) -> list[flo
     t, q = fresh_reads(fr, leg)
     k = (t >= t_from) & (t <= t_to)
     g = (fr.tt >= t_from) & (fr.tt <= t_to)
-    return rd.follow_stalls(t[k], np.radians(q[k]), fr.tt[g], np.radians(fr.tq[g, leg]))
+    return rd.follow_stalls(t[k], np.radians(q[k]), fr.tt[g], np.radians(fr.tq[g, leg]), *FOLLOW_TRAVEL_DEG)
 
 
 def _leg_rows(fr: Frames, t1: float, ref: float) -> list[str]:

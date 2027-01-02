@@ -91,17 +91,19 @@ def test_follow_stalls_spares_a_lagged_drive_that_follows_a_swing():
     for i in range(1, len(t)):
         lagged[i] = lagged[i - 1] + (sent[i - 1] - lagged[i - 1]) * (1 - np.exp(-(t[i] - t[i - 1]) / 0.1))
     tr = t[::8]  # (reads every 10 ms)
-    assert reads.follow_stalls(tr, lagged[::8], t, sent) == []
-    assert reads.follow_stalls(tr, np.zeros_like(tr), t, sent)
+    assert reads.follow_stalls(tr, lagged[::8], t, sent, *machines.FOLLOW_TRAVEL_DEG) == []
+    assert reads.follow_stalls(tr, np.zeros_like(tr), t, sent, *machines.FOLLOW_TRAVEL_DEG)
 
 
 def test_thresholds_are_the_firmwares():
     """The header's numbers, read independently of host/base/fwcfg.py (its own parse of each #define line), match host.link.reads."""
     # the follow thresholds are the machine's (machine.h); the window and freshness are the delivery's (fw_cfg.h)
     text = machines.HEADER.read_text() + fwcfg.CFG.read_text()
-    for name in ("FOLLOW_WIN", "FOLLOW_MOVE", "FOLLOW_SPAN", "READ_FRESH"):
+    got = {"FOLLOW_WIN": reads.FOLLOW_WIN, "READ_FRESH": reads.READ_FRESH}
+    got.update((name, machines.const(name)) for name in ("FOLLOW_MOVE", "FOLLOW_SPAN"))
+    for name, read in got.items():
         (value,) = re.findall(rf"^#define FW_{name} ([0-9.]+) ", text, re.M)
-        assert getattr(reads, name) == float(value)
+        assert read == float(value)
     from host.session.host import (
         AGE_MAX,
     )  # (host/session/host.py is stamped: its copy of FW_READ_FRESH is checked here, not changed)
