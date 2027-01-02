@@ -3,11 +3,17 @@ drives as the numba bank, the real mechanics, for the emulator the host drives (
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 from hw.ball import BENCH
 from hwc.motor.emu.drivelink import DriveLink
 from hwc.motor.emu.record import Record
+
+LOOK_S = 0.01  # plant s between two looks for the machine's parts meeting each other
+NEAR = 0.002  # m: their contacts are simulated from this close on (before they touch, up to 0.2 m/s between them)
+MOVED = 1e-5  # rad, m: a state no further than this from the last look's needs no new one
 
 
 class MujocoPlant:
@@ -19,6 +25,11 @@ class MujocoPlant:
         self._wrap(
             Plant(ball, clocks=clocks, powered=powered, abs0=abs0, **plant_kw), log
         )  # (plant_kw: Plant's own, e.g. vdc)
+        from plant.apart import Apart  # lazy: as Plant above
+
+        # the search for the parts' contacts with each other is over half of a MuJoCo step, and they are apart in all normal motion
+        self.apart = Apart(self.plant)
+        self._watch()
 
     @classmethod
     def around(cls, plant, log: Record) -> "MujocoPlant":
@@ -26,7 +37,7 @@ class MujocoPlant:
         off: the firmware boots them)."""
         for dv in plant.drives:
             dv.enabled = False
-        mp = cls.__new__(cls)
+        mp = cls.__new__(cls)  # (its contacts as the caller set them: evals/scenarios.py has its own Apart)
         mp._wrap(plant, log)
         return mp
 
@@ -34,6 +45,16 @@ class MujocoPlant:
         self.plant = plant
         self.dt, self.n, self.ratio = plant.m.opt.timestep, plant.n, plant.ratio
         self.drives = [DriveLink(i, log, dv) for i, dv in enumerate(plant.drives)]
+        self.apart, self._looked, self._look_at = None, None, math.inf
+
+    def _watch(self) -> None:
+        """Their contacts simulated while two parts are near each other, not searched for otherwise."""
+        self._look_at = self.plant.s + round(LOOK_S / self.dt)
+        qpos = self.plant.d.qpos
+        if self._looked is not None and np.abs(qpos - self._looked).max() < MOVED:
+            return
+        self._looked = qpos.copy()
+        self.apart.search(self.apart.meeting(NEAR) is not None)
 
     @property
     def s(self) -> int:
@@ -45,9 +66,17 @@ class MujocoPlant:
 
     def step(self) -> None:
         self.plant.step()
+        if self.plant.s >= self._look_at:
+            self._watch()
 
     def run_to(self, s: int) -> None:
-        self.plant.run(s)  # (it returns early at a drive's Python callback: a frame on a bus the caller must look at)
+        while self.plant.s < s:
+            stop = min(s, self._look_at)
+            self.plant.run(stop)
+            if self.plant.s >= self._look_at:
+                self._watch()
+            if self.plant.s < stop:  # (a drive's Python callback: a frame on a bus the caller must look at)
+                return
 
     def outputs(self) -> np.ndarray:
         """The encoders' angles from pose 0 (rad): the cranks less the drives' backlash (plant/plant.py `off`; zero for CAD's)."""
