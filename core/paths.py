@@ -24,11 +24,16 @@ LOOPBACK = ep.LOOPBACK
 
 
 def link_hwc_sources() -> None:
-    """firmware/g474/core and rtcore/hwc (not in git) link to the C core and the player's library in the installed hwc package,
-    made for the environment that runs (a release's environment is outside its tree)."""
+    """firmware/g474/{core,src} and rtcore/hwc (not in git) link to the C core, the board's HAL and the player's library in the installed
+    hwc package, made for the environment that runs (a release's environment is outside its tree)."""
     from hwc.motor.fwcfg import CORE
 
-    for link, target in ((FW_G474 / "core", CORE), (ROOT / "rtcore" / "hwc", CORE.parent / "rtcore")):
+    hwc = CORE.parent
+    for link, target in (
+        (FW_G474 / "core", CORE),
+        (FW_G474 / "src", hwc / "hal"),
+        (ROOT / "rtcore" / "hwc", hwc / "rtcore"),
+    ):
         if link.is_dir() and not link.is_symlink():
             raise RuntimeError(f"{link} is a folder, not the link to hwc's sources: remove it")
         if link.resolve() != target:

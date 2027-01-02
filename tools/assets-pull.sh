@@ -78,7 +78,7 @@ lockf_cmd=$(plat_lockf_cmd "$here")  # the lockf command word for this platform 
 # provenance and delivery terms (stewart, rig) and the motion space's signature inputs (rig, catalog, joint limits, the collision key), the
 # collision stamp (collision.npz and the model glb it is the stamp of, #467), and the ball lag the delivery judge reads (#293)); a missing one is
 # left out: the judge then refuses the copy. whole: web/assets, and cad/out when the source has one
-LEAF='$(for f in stewart.xml motion_space.json provenance.json delivery.json ball_lag.json rig.json catalog.json joint_limits.json collision.npz model.glb model_display.glb; do [ -e "web/assets/$f" ] && echo "web/assets/$f"; done)'
+LEAF='$(for f in stewart.xml motion_space.json provenance.json delivery.json ball_lag.json rig.json catalog.json joint_limits.json collision.npz model.glb model_display.glb model_preview.glb; do [ -e "web/assets/$f" ] && echo "web/assets/$f"; done)'
 WHOLE='web/assets $( [ -d cad/out ] && echo cad/out )'
 # download <src> <leaf|whole> <dir>: that part of the peer's copy unpacked into <dir>. Status 0; 3 when <src> has no built assets or none of the
 # part is there (checked on its side, so a transfer that dies midway is not mistaken for that), or <src> is gone (a run's temporary worktree, removed
@@ -242,7 +242,7 @@ take() {
   key=
   if [ "$peer" != local ]; then  # the name of its contents: every file's checksum (under 1 s for 138 MB)
     ssh_ "$target" "cd $1 && [ -d web/assets ] && find -L web/assets cad/out -type f -exec cksum {} + 2>/dev/null | LC_ALL=C sort -k3" </dev/null >"$stage/listing" 2>/dev/null
-    [ ! -s "$stage/listing" ] || key=$(git hash-object "$stage/listing")
+    [ ! -s "$stage/listing" ] || key=$({ cat "$stage/listing"; echo "$LEAF"; } | git hash-object --stdin)  # (and of the leaf list: a kept part has the files it named)
   fi
   # step 1: the leaf files; step 2: the whole copy, then the pair check
   fetch "$1" leaf || { why="$peer has no built assets to copy"; return 1; }

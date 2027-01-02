@@ -395,10 +395,11 @@ def test_a_copy_without_its_collision_meshes_or_their_key_is_refused_not_a_crash
 
 
 def test_the_delivery_stamp_hashes_the_port_that_sets_the_real_timing():
-    """The real board's frame timing is set by the port (firmware/g474/src: hal_core.c frame_end, hal_can.c bit timing), not only the core."""
+    """The real board's frame timing is set by the port (hwc/motor/hal: hal_core.c frame_end, hal_can.c bit timing), not only the core."""
     from host.machine.timing import timing
+    from hwc.motor.fwcfg import CORE
 
-    port = {provenance.code_token(paths.FW_G474 / "src" / name) for name in ("hal_core.c", "hal_can.c")}
+    port = {provenance.code_token(CORE.parent / "hal" / name) for name in ("hal_core.c", "hal_can.c")}
     assert port <= set(timing()["firmware"])
 
 

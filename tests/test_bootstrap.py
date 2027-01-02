@@ -70,7 +70,7 @@ def test_a_judge_that_crashes_stops_the_bootstrap_before_anything_is_fetched_or_
     """#827: exit 2 from source.assetsfresh is a crash, not a stale product: its traceback is shown, nothing is pulled or built."""
     r = bootstrap(tmp_path, "echo Traceback: boom >&2; exit 2")
     assert r.returncode == 1 and "gave no verdict" in r.stderr and "Traceback: boom" in r.stderr, (r.stdout, r.stderr)
-    assert not list(tmp_path.glob("ran-*"))
+    assert [p.name for p in tmp_path.glob("ran-*")] == ["ran-core-link.sh"]
 
 
 def test_with_no_fresh_set_anywhere_bootstrap_stops_and_builds_nothing(tmp_path: Path):
@@ -84,7 +84,11 @@ def test_with_no_fresh_set_anywhere_bootstrap_stops_and_builds_nothing(tmp_path:
     assert r.returncode == 1 and "bootstrap: ready" not in r.stdout, (r.stdout, r.stderr)
     assert "motion_space.json is stale" in r.stderr and "jobdesk deploy-build" in r.stderr, r.stderr
     assert "14390" in r.stderr and "14014" not in r.stderr, r.stderr
-    assert sorted(p.name for p in tmp_path.glob("ran-*")) == ["ran-assets-pull.sh", "ran-products-fetch.sh"]
+    assert sorted(p.name for p in tmp_path.glob("ran-*")) == [
+        "ran-assets-pull.sh",
+        "ran-core-link.sh",
+        "ran-products-fetch.sh",
+    ]
 
 
 def test_a_linux_machine_without_a_queue_repairs_a_published_set_and_builds_the_daemon(tmp_path: Path):
