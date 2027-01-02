@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from host.link import wire
+from hwc.motor import wire
 from host.emu.emulator import USB_ONE_WAY, Emulator
 from host.base.machines import STEWART
 

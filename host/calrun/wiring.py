@@ -17,11 +17,12 @@ import math
 
 import numpy as np
 
-from host.base.fwcfg import const, drive_can_buses
+from hwc.motor.fwcfg import const, drive_can_buses
 from host.link.calmodel import TURN
 from host.safety.continuity import LastPose, classify, read_last_pose
-from host.base.linkvocab import AUX_NEVER, N
+from hwc.motor.linkvocab import AUX_NEVER
 from host.base.machines import BOARD
+from host.base.machines import N
 
 STILL_DEG = 0.05  # deg: a still machine's encoders repeat within this over the window
 WINDOW_S = (

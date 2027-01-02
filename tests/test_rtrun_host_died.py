@@ -13,8 +13,8 @@ import psutil
 import pytest
 
 from host.served import sessionopen
-from host.base.linkvocab import LinkError
-from host.rtclient.conn import RtError
+from hwc.motor.linkvocab import LinkError
+from hwc.motor.conn import RtError
 from host.rtclient.machine import RtMachine
 from host.served.realsession import Session
 from host.served.rtrun import RtRunner

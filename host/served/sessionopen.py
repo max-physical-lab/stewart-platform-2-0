@@ -10,9 +10,9 @@ from dataclasses import replace
 
 from core import paths
 from core.rig import rig_of  # (core/rig.py: the same read the deploy check gates with, host/tools/preflight.py)
-from host.base.clock import Clock, shared_clock
-from host.base.eventlog import EventLog
-from host.base.rate import HOST_HZ
+from hwc.motor.clock import Clock, shared_clock
+from hwc.motor.eventlog import EventLog
+from hwc.motor.rate import HOST_HZ
 from host.calrun import reconcile, zerocheck
 from host.emu import geomsim
 from host.link import calgeom

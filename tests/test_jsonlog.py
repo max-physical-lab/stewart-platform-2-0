@@ -10,7 +10,7 @@ from datetime import datetime
 import pytest
 
 from hwc.ops import jsonlog
-from host.base.eventlog import EventLog, io_error
+from hwc.motor.eventlog import EventLog, io_error
 from host.served import readypush
 
 
@@ -35,7 +35,7 @@ def test_every_server_log_line_is_json_with_ts_level_and_event(stream):
     logging.getLogger("host.test.plain").error("plain stdlib call, no event name")
     io_error(
         "the event log", "cannot write", OSError(28, "No space left on device")
-    )  # a converted call site (host/base/eventlog.py)
+    )  # a converted call site (hwc/motor/eventlog.py)
     readypush.say("readiness: RuntimeError: x")  # a converted call site (host/served/readypush.py)
     rows = _lines(stream)
     assert [r["event"] for r in rows] == ["thing_failed", "host.test.plain", "log_write_failed", "readiness_failed"]

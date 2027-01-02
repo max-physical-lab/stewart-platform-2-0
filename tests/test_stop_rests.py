@@ -16,7 +16,7 @@ import numpy as np
 import pytest
 
 from tests.poses import HOME
-from host.rtclient.conn import RtError, RtRpcRefused
+from hwc.motor.conn import RtError, RtRpcRefused
 from host.served.realmove import Go
 from host.served.rtrun import RtRunner
 from host.session.basicmodes import cut
@@ -155,7 +155,7 @@ def test_a_stop_while_the_machine_answers_nothing_for_a_second_is_sent_again_and
     times: list[float] = []
 
     def stands_still(clock) -> bool:
-        """The link's time the same over 5 polls: it runs on past a stopped emulator by up to AHEAD (host/base/clock.py) first, and the daemon
+        """The link's time the same over 5 polls: it runs on past a stopped emulator by up to AHEAD (hwc/motor/clock.py) first, and the daemon
         still answers meanwhile."""
         times.append(clock.now())
         return len(times) > 5 and times[-1] == times[-6]

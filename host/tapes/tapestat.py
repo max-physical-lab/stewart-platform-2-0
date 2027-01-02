@@ -37,7 +37,7 @@ MIN_PEAK_LEG = (
 
 def _require_finite(t: np.ndarray, cmd: np.ndarray) -> None:
     """stat's tick times and commands come from the host's own clock and code: one that is not finite is a fault, and raises ValueError
-    naming it (#1382, #1386). A read is not refused: a drive that gives no read is NaN by design (host/rtclient/daemonmachine.py to_status), and
+    naming it (#1382, #1386). A read is not refused: a drive that gives no read is NaN by design (hwc/motor/daemonmachine.py to_status), and
     stat masks it per leg (`unread_leg`)."""
     bad = ~np.isfinite(t)
     if bad.any():

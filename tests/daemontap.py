@@ -3,7 +3,7 @@ tests (tests/test_move_job_emu.py), kept outside the host, so a host that loses 
 
 Launched in the daemon's place (SP2_DAEMON_BIN names a launcher that runs this file, tests/jobhub.py) with the daemon's own arguments, it
 runs SP2_ACC_DAEMON with `--sock <the host's socket>.inner`, listens on the host's socket once the daemon's is up, and relays bytes both ways.
-The host's frames are read whole (u32 length, kind, body: host/rtclient/protocol.py read_frame); after a JSON command whose `cmd` is in
+The host's frames are read whole (u32 length, kind, body: hwc/motor/protocol.py read_frame); after a JSON command whose `cmd` is in
 TRACKED has gone on to the daemon, one JSON line is appended to SP2_ACC_TAP: {cmd, traj_id, wall, tap (this process's pid)} and, for a load
 (one piece of a trajectory), where the piece begins (`first`), its samples (`n`), the whole trajectory's (`of`) and its last pose. The
 daemon's frames go back unread. The daemon's exit is this process's, with its code; TERM, INT and HUP are passed on to it. Standard library
@@ -22,7 +22,7 @@ import threading
 import time
 
 TRACKED = ("load_trajectory", "start_trajectory", "start_recovery")
-KIND_JSON_CMD = 0x01  # host/rtclient/protocol.py KIND_JSON_CMD
+KIND_JSON_CMD = 0x01  # hwc/motor/protocol.py KIND_JSON_CMD
 CHUNK = 1 << 16
 
 

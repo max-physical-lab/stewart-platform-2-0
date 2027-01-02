@@ -1,4 +1,4 @@
-"""The cooling fan on the G474's PC7 (firmware/g474/core/fw_fan.c, firmware/g474/src/hal_pwm.c; the wire's FAN and FANST: host/link/wire.py): the page's
+"""The cooling fan on the G474's PC7 (firmware/g474/core/fw_fan.c, firmware/g474/src/hal_pwm.c; the wire's FAN and FANST: hwc/motor/wire.py): the page's
 level, the board's answer, on any machine that has a fan (the rtcore daemon's `fan` verb: host/rtclient/machine.py).
 The fan is a MOSFET (LR7843, low side) on a 25 kHz PWM gate; it is no safety device (nothing here looks at power, the lease is the page's own like any other non-motion verb).
 
@@ -9,19 +9,20 @@ runs), never what was asked."""
 
 from __future__ import annotations
 
-from host.link import wire
+from hwc.motor import wire
 from host.machine.machine import per_mille as _per_mille
+from hwc.motor.linkvocab import FAN_LEVEL_MAX, FAN_QUERY
 
 
 def per_mille(level: float) -> int:
     """The wire's level for a page level 0-1 (per mille of the window: 0 off, 1000 the top)."""
-    return _per_mille(level, wire.FAN_LEVEL_MAX, "fan")
+    return _per_mille(level, FAN_LEVEL_MAX, "fan")
 
 
 def state(s: wire.FanState) -> dict:
     """The board's state as the page reads it: {level, pm, duty, applied, kick}: level 0-1 of the window, duty (the target) and applied (the pin now) shares 0-1."""
     return {
-        "level": s.level / wire.FAN_LEVEL_MAX,
+        "level": s.level / FAN_LEVEL_MAX,
         "pm": s.pm,
         "duty": s.pm / 1000,
         "applied": s.duty / 1000,
@@ -31,7 +32,7 @@ def state(s: wire.FanState) -> dict:
 
 def get(machine) -> dict:
     """The fan's state, as the board says it."""
-    return state(machine.fan(wire.FAN_QUERY))
+    return state(machine.fan(FAN_QUERY))
 
 
 def set_level(machine, level: float) -> dict:

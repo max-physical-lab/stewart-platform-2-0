@@ -9,7 +9,7 @@ from typing import Any
 import numpy as np
 
 from host.base.machines import N
-from host.link.readhist import ReadFeed, ReadHistory
+from hwc.motor.readhist import ReadFeed, ReadHistory
 
 
 def running_zero(s) -> np.ndarray:

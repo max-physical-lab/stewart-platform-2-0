@@ -6,7 +6,6 @@ from __future__ import annotations
 from dataclasses import replace
 
 from host.base.machines import QOK_ALL
-from host.base.linkvocab import N
 from host.safety.powerrules import (
     Ctx,
     View,
@@ -18,6 +17,7 @@ from host.safety.powerrules import (
     verdict,
     wait_refusal,
 )
+from host.base.machines import N
 
 
 def next_steps(v: View, c: Ctx, waiting: WaitingLike | None = None, back: tuple[int, ...] | None = None) -> list[str]:

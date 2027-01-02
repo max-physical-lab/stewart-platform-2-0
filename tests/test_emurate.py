@@ -6,7 +6,7 @@ from tests.livestub import live_stub
 
 import pytest
 
-from host.base.clock import Clock
+from hwc.motor.clock import Clock
 from hwc.serve.machine import emurate as rates
 from host.session.basicmodes import Hold
 from host.served.emurate import RateGovernor

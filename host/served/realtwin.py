@@ -41,7 +41,7 @@ def shared() -> None:
     import plant.plant  # noqa: F401  # lazy: defers coal/mujoco/numba/scipy
     from space.runtime import server  # lazy: defers coal/numba
 
-    from ..safety import guard  # noqa: F401  # lazy: defers coal/numba/scipy
+    from ..safety import guard# noqa: F401  # lazy: defers coal/numba/scipy
 
     server()
 

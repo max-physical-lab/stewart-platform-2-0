@@ -31,13 +31,14 @@ from collections.abc import Callable
 
 import numpy as np
 
-from host.link import usb as usb_m
-from host.link.usb import Link
-from host.link import wire
+from hwc.motor import usb as usb_m
+from hwc.motor.usb import Link
+from hwc.motor import wire
 from host.link.calmodel import IDENTITY, Calib
 
-from host.base.linkvocab import HealthMsg, Status, StatusMsg
-from host.machine import motorsupply, silence
+from hwc.motor.linkvocab import HealthMsg, Status, StatusMsg
+from hwc.motor import silence
+from host.machine import motorsupply
 from host.machine.machine import BootReference, check_enable, machine_clocks
 
 from hw.ball import BENCH
@@ -47,6 +48,7 @@ from . import board as B
 from .plants import MujocoPlant
 from .record import record
 from .world import World
+from hwc.motor.linkvocab import MPWR_ON
 
 DRIVE_NAME = {v: k for k, v in A.DRIVE_C.items()}  # the firmware's fw_dv order -> the wire's names
 BOOT_LIMIT = 5.0  # plant s the fixture holds for the firmware to reach `on` (0.1 s measured)
@@ -97,7 +99,7 @@ class CMachine:
         if `booted`; else one drawn from `seed` (the magnets, the drives' clocks) with `ball` and Plant's `plant_kw`. `booted`:
         booted on (the fixture's boot) at the first call that needs the firmware; else a cold G474 until `configure`. `tim`: the
         G474's F5 timer (period s, phase s), default drawn with the drives' clocks (host/machine/machine.py machine_clocks). `usb`: a
-        TARGET reaches the G474 over the PC's USB (host/link/usb.py: its tick's jitter, the frame's latency; drawn from `seed`), else
+        TARGET reaches the G474 over the PC's USB (hwc/motor/usb.py: its tick's jitter, the frame's latency; drawn from `seed`), else
         on the host's own step. `keep`: the newest entries each of its records keeps (host/emu/record.py; None: every one)."""
         rng = np.random.default_rng(seed)
         (clocks, drawn), abs0, self.log = machine_clocks(rng), rng.uniform(0, 2 * math.pi, 6), record(keep)
@@ -205,7 +207,7 @@ class CMachine:
 
     @property
     def jumps(self) -> int:
-        """The relabel count (host/rtclient/daemonmachine.py `jumps`): none here, the simulated G474's q is the plant's crank, continuous, and it relabels nothing."""
+        """The relabel count (hwc/motor/daemonmachine.py `jumps`): none here, the simulated G474's q is the plant's crank, continuous, and it relabels nothing."""
         return 0
 
     def calibrate_host(self, host) -> None:
@@ -246,7 +248,7 @@ class CMachine:
         while self.plant.t < self.t_app + motorsupply.DWELL_S:
             self._tick()  # (not step(): its _up would boot again, from inside the boot)
             self.plant.step()
-        self._mpwr(wire.MPWR_ON)
+        self._mpwr(MPWR_ON)
 
     def _boot(self) -> None:
         """CONFIG and Enable with the platform held at pose 0 (gravity off), then let go: the drives hold it."""
@@ -393,7 +395,7 @@ class CMachine:
 
     @property
     def msg(self) -> StatusMsg:
-        """The latest STATUS as the link keeps it (host/base/linkvocab.py StatusMsg): the firmware's hash, the CONFIG crc it holds, qok."""
+        """The latest STATUS as the link keeps it (hwc/motor/linkvocab.py StatusMsg): the firmware's hash, the CONFIG crc it holds, qok."""
         self._up()
         return StatusMsg(0, self.status(), fw=B.FW_ID, cfg=self.app.cfg_crc, ack=self.app.ack, qok=self.qok)
 
@@ -483,7 +485,7 @@ def wired(
     gate: Callable[[CMachine], BootReference] | None = None,
 ) -> tuple[CMachine, Link]:
     """The live machine around `plant` (its drives on clocks from machine_clocks; not yet stepped if `booted`): the C firmware on its
-    F5 timer `tim` and its USB link to the PC (host/link/usb.py: the PC's tick, both pipes), drawn from `rng`. `booted`: booted on at pose
+    F5 timer `tim` and its USB link to the PC (hwc/motor/usb.py: the PC's tick, both pipes), drawn from `rng`. `booted`: booted on at pose
     0 (the fixture's boot); else a cold G474 configured where the legs lie (`off`, the drives off). `level`, `gate`: see machine_around. The host's
     calibration of it: `calibrate_host` (the magnets' zero error). The one wiring of the balance lag's fit (host/session/simtrial.py fit_lag)."""
     m = machine_around(plant, tim, int(rng.integers(2**31)), booted, level, keep, gate)

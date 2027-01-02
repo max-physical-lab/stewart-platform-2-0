@@ -8,9 +8,9 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from host.link import wire
+from hwc.motor import wire
 from host.machine.machine import AuxLink
-from host.base.linkvocab import aux_lost
+from hwc.motor.linkvocab import aux_lost
 from host.clock.latency import LatencyMeter
 from host.clock.registry import Clocks
 from host.machine import espaux
@@ -128,7 +128,7 @@ class _Rows:
 
 
 def test_rtmachine_esp_carries_the_line_through_the_daemon_and_logs_each_send():
-    """The `esp` verb on RtMachine (host/rtclient/auxlink.py `DaemonAuxLink`): the line goes to sp2-daemon's `aux` RPC, the ESP's answer comes
+    """The `esp` verb on RtMachine (hwc/motor/auxlink.py `DaemonAuxLink`): the line goes to sp2-daemon's `aux` RPC, the ESP's answer comes
     back on the AUX facade, and the hub log records every send as `esp`, a refused one with the daemon's words (log:esp,
     rtcore migration, in git history). The daemon is stood in for at its RPC (tests/rtstub.py AuxRtMachine): the RPC itself is
     tests/test_rtclient_e2e.py's."""

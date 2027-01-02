@@ -13,15 +13,16 @@ import numpy as np
 import pytest
 
 from core.rig import rig_of
-from host.base.linkvocab import LinkError, Unanswered
+from hwc.motor.linkvocab import LinkError, Unanswered
 from host.cal.calstore import origin_of
-from host.rtclient.conn import RtRpcRefused
-from host.link import wire
+from hwc.motor.conn import RtRpcRefused
 from host.link.calmodel import IDENTITY
 from host.rtclient.machine import RtMachine
 from kin.crank import CrankIK
 from tests.rtstub import sp2_daemon_binary
 from tests.test_rtclient_e2e import FakeG474Pty, named, wait_until
+from hwc.motor.linkvocab import FAN_QUERY, MPWR_ON, NO_TURN, config_crc
+from host.base.machines import QOK_ALL
 
 ASKED = origin_of("manual", verb="calrun.zero.apply", who="alice", client="page #2")
 
@@ -30,12 +31,12 @@ ASKED = origin_of("manual", verb="calrun.zero.apply", who="alice", client="page 
 def _connected(kind: type[RtMachine], refuse: str | None = None) -> Iterator[tuple[RtMachine, FakeG474Pty]]:
     """`kind` opened on the real sp2-daemon over a FakeG474Pty that answers each ORIGIN (refused with `refuse` when given)."""
     q0 = CrankIK(rig_of()).solve(np.zeros(6))
-    board = FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
+    board = FakeG474Pty(q0, config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
     board.refuse_origin = refuse
     try:
         machine = kind(board.slave_path, IDENTITY, named(sp2_daemon_binary()), rate_hz=400.0, link_timeout=0.3).open()
         try:
-            assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0)
+            assert wait_until(lambda: machine.qok == QOK_ALL, 3.0)
             yield machine, board
         finally:
             machine.close()
@@ -59,7 +60,7 @@ def _replies(machine: RtMachine) -> list[tuple[str, bool, str]]:
 def test_the_daemons_origin_is_logged_with_its_turns_crc_and_who_asked():
     with _connected(RtMachine) as (machine, board):
         machine.origin({0: 1}, origin=ASKED)
-        assert board.origins == [(1, *(wire.NO_TURN,) * 5)], board.origins  # (legs not named keep their turn)
+        assert board.origins == [(1, *(NO_TURN,) * 5)], board.origins  # (legs not named keep their turn)
         _origin_row(machine)
         assert _replies(machine) == [("origin", True, "ok")]
         assert machine.calib.turns == (1, *IDENTITY.turns[1:])
@@ -69,7 +70,7 @@ def test_a_refused_origin_is_logged_as_refused_and_moves_no_zero():
     with _connected(RtMachine, refuse="origin: not while on") as (machine, board):
         with pytest.raises(ValueError, match="not while on"):
             machine.origin({0: 1}, origin=ASKED)
-        assert board.origins == [(1, *(wire.NO_TURN,) * 5)], board.origins  # (it reached the board, which refused it)
+        assert board.origins == [(1, *(NO_TURN,) * 5)], board.origins  # (it reached the board, which refused it)
         _origin_row(machine)
         assert _replies(machine) == [("origin", False, "origin: not while on")]
         assert machine.calib.turns == IDENTITY.turns
@@ -157,9 +158,9 @@ def test_the_kv_callers_see_the_same_two_outcomes(text, exc):
     stays a ValueError."""
     m = _StubMachine(text)
     with pytest.raises(exc):
-        m.fan(wire.FAN_QUERY)
+        m.fan(FAN_QUERY)
     with pytest.raises(exc):
-        m.motor_power(wire.MPWR_ON)
+        m.motor_power(MPWR_ON)
     assert m.motor_supply() is None
 
 

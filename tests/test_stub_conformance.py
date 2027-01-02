@@ -13,7 +13,7 @@ from pathlib import Path
 
 from hwc.serve.machine import end
 from hwc.serve.machine.live import Live
-from host.rtclient.daemonmachine import DaemonMachine
+from hwc.motor.daemonmachine import DaemonMachine
 from tests import livestub
 
 ROOT = Path(__file__).resolve().parent.parent

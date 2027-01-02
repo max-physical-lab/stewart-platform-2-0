@@ -4,8 +4,8 @@ from typing import Any, cast
 
 import numpy as np
 
-from host.base.linkvocab import Status
-from host.rtclient.protocol import TapeSample
+from hwc.motor.linkvocab import Status
+from hwc.motor.protocol import TapeSample
 from host.served.rtrun import RtRunner
 from tests.emufix import sent_with_status
 from tests.livestub import host_stub, session_stub

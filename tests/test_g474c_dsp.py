@@ -13,7 +13,7 @@ import numpy as np
 
 from hw.drive import ABS_AXIS
 from host.emu import lib as c
-from host.base.fwcfg import const
+from hwc.motor.fwcfg import const
 
 N = 6
 

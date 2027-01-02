@@ -10,10 +10,10 @@ from typing import cast
 import numpy as np
 
 from core import paths
-from host.base import tracking  # the one score of a motion (host/base/tracking.py)
+from host.base import tracking# the one score of a motion (host/base/tracking.py)
 from host.base.machines import const
 from host.base.rigdata import PARK_POSE  # (a park's target)
-from host.link import reads  # the firmware's age past which a read is not where the leg is
+from hwc.motor import reads# the firmware's age past which a read is not where the leg is
 from host.session import policy
 from host.session.holding import HOLDS as holding
 from hwc.client.api import EXPECT, POWER_S, SETTLE

@@ -12,7 +12,7 @@ import numpy as np
 from host.cal import imucal
 from host.calrun.calreads import store
 from host.camera import camproxy
-from host.base.fwcfg import const
+from hwc.motor.fwcfg import const
 from host.machine import espaux
 from host.sense import imumount as IM
 from host.served import realball

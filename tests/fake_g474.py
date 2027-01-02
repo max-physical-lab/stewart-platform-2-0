@@ -13,11 +13,13 @@ import tty
 import numpy as np
 
 from host.emu import lib
-from host.link import wire
-from host.base.linkvocab import LinkClosed
+from hwc.motor import wire
+from hwc.motor.linkvocab import LinkClosed
 from host.emu.ptyio import FdTransport
-from host.base.linkvocab import ACTIONS, STATES, Status
+from hwc.motor.linkvocab import ACTIONS, STATES, Status
 from host.base.machines import STEWART
+from hwc.motor.linkvocab import MPWR_OFF, MPWR_ON, NO_TURN
+from host.base.machines import QOK_ALL
 
 
 @functools.cache
@@ -139,7 +141,7 @@ class FakeG474:
         return wire.StatusMsg(self.seq, st, self.fw, self.cfg, self.tgt, self.ack, self.qok)
 
     def _config(self, m: wire.ConfigCmd) -> None:
-        """CONFIG (host/link/wire.py): accepted only off or booting, unless the test refuses it on purpose."""
+        """CONFIG (hwc/motor/wire.py): accepted only off or booting, unless the test refuses it on purpose."""
         self.configs.append(m)
         self.ack = m.seq
         if self.refuse_config is not None or self.state not in ("off", "booting"):
@@ -157,7 +159,7 @@ class FakeG474:
             self._put(wire.Reply(m.seq, False, f"origin: not while {self.state} with qok {self.qok:#x}"))
             return
         c = self.last_config
-        turns = tuple(c.turns[i] if t == wire.NO_TURN else t for i, t in enumerate(m.turns))
+        turns = tuple(c.turns[i] if t == NO_TURN else t for i, t in enumerate(m.turns))
         self.last_config = wire.ConfigCmd(c.seq, c.addr, c.sign, turns, c.current)
         self.cfg = self.last_config.crc
         self.origin_crcs.append(self.cfg)
@@ -182,7 +184,7 @@ class FakeG474:
             )
         if action == "stop" and self.state == "booting" and self.adopted:
             return None
-        if (why := not_from(self.state, action)) is None and action == "enable" and self.qok != wire.QOK_ALL:
+        if (why := not_from(self.state, action)) is None and action == "enable" and self.qok != QOK_ALL:
             return "enable: legs have no crank angle (qok 0): Release, then reboot the legs"
         return why
 
@@ -224,8 +226,8 @@ class FakeG474:
                 elif isinstance(
                     m, wire.MpwrCmd
                 ):  # the motor supply's switch: a query, or an on/off (the dark start, #512)
-                    if m.level in (wire.MPWR_ON, wire.MPWR_OFF):
-                        self.supply_on = m.level == wire.MPWR_ON
+                    if m.level in (MPWR_ON, MPWR_OFF):
+                        self.supply_on = m.level == MPWR_ON
                     self._put(wire.MpwrState(on=self.supply_on, ms=0, dwell_ms=0, seq=m.seq))
                 elif isinstance(m, wire.PowerCmd):
                     self._power(m)

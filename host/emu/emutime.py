@@ -1,4 +1,4 @@
-"""The emulated machine's time: sim.timescale on an emu session scales its link clock (host/base/clock.py Clock, a file the
+"""The emulated machine's time: sim.timescale on an emu session scales its link clock (hwc/motor/clock.py Clock, a file the
 emulator's process reads: --clock), so the host's tick and the emulator's world run at one scale, and sim.state reports its pause and scale.
 A real machine's time is the world's: none of this."""
 
@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import math
 
-from host.base.clock import MAX_K
+from hwc.motor.clock import MAX_K
 
 
 def timescale(live, page, msg: dict) -> None:

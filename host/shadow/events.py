@@ -13,8 +13,8 @@ from pathlib import Path
 import numpy as np
 
 from core import paths
-from host.link import wire
-from host.base.eventlog import DOWN, UP
+from hwc.motor import wire
+from hwc.motor.eventlog import DOWN, UP
 from host.base.rawread import segments
 from host.base.machines import STEWART
 

@@ -31,7 +31,7 @@ class OnMachine:
 
     def __init__(self, name: str, script: Script, spaces: dict | None = None):
         from host.session.siminproc import assemble
-        from host.base.rate import HOST_HZ
+        from hwc.motor.rate import HOST_HZ
         from host.safety import admission
         from host.safety.guard import Safety
         from host.session.scriptrun import ScriptRun

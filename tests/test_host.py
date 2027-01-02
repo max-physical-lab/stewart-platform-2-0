@@ -79,7 +79,7 @@ def test_the_belief_reads_the_setpoint_the_platform_follows_late(rig_json):
 
 def test_rates_come_from_each_drives_own_reads():
     from host.session.host import Reading
-    from host.base.linkvocab import Status
+    from hwc.motor.linkvocab import Status
 
     r = Reading(np.zeros(2), np.zeros(2), np.zeros(2))
     r = r.update(Status(np.array([0.01, 0.0]), np.array([0.1, 0.0])))  # drive 0 read again, drive 1 not

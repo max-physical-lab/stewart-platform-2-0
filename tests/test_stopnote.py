@@ -1,6 +1,6 @@
 """#777: who stopped the machine is recorded where every POWER is written, and frame.board says it while the machine is stopped."""
 
-from host.link import stopnote
+from hwc.motor import stopnote
 from host.session import powerverb
 from host.session.host import Follow, Hold
 from hwc.serve.control.stops import StopQueue

@@ -4,8 +4,8 @@ from typing import cast
 
 import pytest
 
-from host.base.clock import Clock
-from host.base.eventlog import EventLog
+from hwc.motor.clock import Clock
+from hwc.motor.eventlog import EventLog
 from host.link import calmodel
 from host.session import machsel
 

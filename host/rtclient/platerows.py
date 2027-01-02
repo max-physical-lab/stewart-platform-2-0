@@ -7,10 +7,10 @@ from typing import Any
 
 from core import cpuuse
 from host.base import stallctx
-from host.base.eventlog import EventLog
+from hwc.motor.eventlog import EventLog
 
-from .eventrows import EventRows
-from .protocol import GYRO_STATES
+from hwc.motor.eventrows import EventRows
+from hwc.motor.protocol import GYRO_STATES
 
 
 class PlateRows(EventRows):

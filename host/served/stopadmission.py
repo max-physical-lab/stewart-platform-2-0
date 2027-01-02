@@ -1,5 +1,5 @@
 """The served machine's Stops (host/served/reallive.py owns one, `RealLive.stops`): hwc.serve.control.stops with what a Stop is on this machine:
-the record of who pressed it (host/link/stopnote.py) and the trim freeze a Stop establishes (the daemon's, told to it by the Stop's run before
+the record of who pressed it (hwc/motor/stopnote.py) and the trim freeze a Stop establishes (the daemon's, told to it by the Stop's run before
 the run returns and read back from its telemetry by the runner, #1678). A caller that holds the engine's or the runner's lock takes the
 admission lock inside it, never the reverse (R->S, CAL->S)."""
 
@@ -9,7 +9,7 @@ from typing import Any, Callable, Protocol
 
 from hwc.serve.control import stops
 
-from host.link import stopnote
+from hwc.motor import stopnote
 from host.session.host import FreezeCell
 
 

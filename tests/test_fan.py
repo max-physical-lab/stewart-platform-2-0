@@ -7,15 +7,16 @@ import time
 import pytest
 
 from host.contract.verbtable import VERBS as verbs
-from host.link import wire
+from hwc.motor import wire
 from host.machine import fan
 from tests.emufix import cold_fixture
+from hwc.motor.linkvocab import FAN_LEVEL_MAX
 
 
 def test_level_is_sent_per_mille_of_the_window_and_the_window_is_the_firmwares():
     assert [fan.per_mille(x) for x in (0.0, 0.01, 0.5, 0.95, 1.0)] == [0, 10, 500, 950, 1000]
     assert (
-        wire.FAN_LEVEL_MAX == 1000
+        FAN_LEVEL_MAX == 1000
     )  # (fw_cfg.h FW_FAN_LEVEL_MAX: the host reads it, never copies it; the duty the level is, is the board's answer)
     for bad in (-0.1, 1.01):
         with pytest.raises(ValueError, match="0 <= level <= 1"):

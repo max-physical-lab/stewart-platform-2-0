@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from host.link.calmodel import TURN
-from host.base.linkvocab import LinkError, Status
+from hwc.motor.linkvocab import LinkError, Status
 from space.scene import home_pose
 from tests.livestub import resting_machine
 from host.safety import continuity as c

@@ -32,7 +32,7 @@ from hwc.ops import jsonlog
 from host.session import modegate
 
 if TYPE_CHECKING:
-    from host.base.eventlog import EventLog
+    from hwc.motor.eventlog import EventLog
 
 _LOG = logging.getLogger("host.served.readypush")
 READY_FAILS = 10  # consecutive failures before the pages are told (once per streak)

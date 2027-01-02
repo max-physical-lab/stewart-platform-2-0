@@ -11,7 +11,7 @@ import aiohttp
 import numpy as np
 import pytest
 
-from host.base.linkvocab import LinkError
+from hwc.motor.linkvocab import LinkError
 from host.base.rigdata import PARK_POSE
 from host.served import realpark, realsession
 from host.served.realmove import Go

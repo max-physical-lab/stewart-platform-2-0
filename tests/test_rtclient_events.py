@@ -8,11 +8,11 @@ from typing import Any, cast
 
 import pytest
 
-from host.base.clock import Clock
+from hwc.motor.clock import Clock
 from host.link.calmodel import IDENTITY
-from host.base.eventlog import EventLog
-from host.rtclient.daemonbin import Binary
-from host.rtclient.eventrows import FAULT_TEXT_ROWS
+from hwc.motor.eventlog import EventLog
+from hwc.motor.daemonbin import Binary
+from hwc.motor.eventrows import FAULT_TEXT_ROWS
 from host.rtclient.machine import RtMachine
 from tests.rtstub import rt_machine
 from tests.test_rtclient_health import health_frame
@@ -36,7 +36,7 @@ def _machine():
 
 
 def test_a_telemetry_without_its_link_block_shows_every_link_count_as_none_not_missing():
-    from host.rtclient.protocol import LINK_COUNTS
+    from hwc.motor.protocol import LINK_COUNTS
 
     stats = _Linked().stats
     assert all(k in stats and stats[k] is None for k in (*LINK_COUNTS, "max_gap"))
@@ -133,7 +133,7 @@ def test_a_daemon_stop_outcome_records_who_stopped_the_machine_and_says_it_in_th
     link.stopped, so frame.board and status name it), and the hub log gets the line the link log alone used to keep."""
     import logging
 
-    from host.link import stopnote
+    from hwc.motor import stopnote
 
     _log, m = _machine()
     with caplog.at_level(logging.INFO):
@@ -221,7 +221,7 @@ def test_dropped_events_hand_the_link_back_to_the_snapshot():
 
 
 def _up_frame(link_s: float = float("nan"), t_s: float = float("nan")):
-    from host.rtclient.protocol import FLAG_LINK_UP, Telemetry
+    from hwc.motor.protocol import FLAG_LINK_UP, Telemetry
 
     nan = float("nan")
     return Telemetry(

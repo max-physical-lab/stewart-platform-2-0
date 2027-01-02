@@ -4,7 +4,7 @@
 // The headers are read by the C compiler: a probe program includes them as the firmware does (the machine's `machine.h` by the include path)
 // and prints every number below, per axis where the header writes a function-like macro. A name the headers lack stops the build there, and a
 // float under an integer constant stops it here (40.5 must not become 40).
-// (The Python side's reader is host/base/fwcfg.py; the enums' member names are read from the text, their values by the compiler.)
+// (The Python side's reader is hwc/motor/fwcfg.py; the enums' member names are read from the text, their values by the compiler.)
 
 use std::fmt::Write as _;
 use std::path::PathBuf;
@@ -172,6 +172,7 @@ fn main() -> Result<(), String> {
 
     let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").map_err(|e| e.to_string())?);
     let core = manifest.join("../../../firmware/g474/core");
+    assert!(core.join("fw_cfg.h").is_file(), "firmware/g474/core has no installed hwc core: run uv sync");
     let machine_dir = manifest
         .join("../../../firmware/g474/machines")
         .join(&machine);

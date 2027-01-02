@@ -5,12 +5,12 @@ from dataclasses import replace
 
 import pytest
 
-from host.link import wire
 from host.link.calmodel import Calib
 from host.rtclient.machine import RtMachine
 from tests.fake_g474 import FakeG474
 from tests.rtstub import daemon_binary
 from tests.test_rtclient_e2e import wait_until
+from host.base.machines import QOK_ALL
 
 BASE = Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, 1, -2, 3, 0, 5), (0.0,) * 6)
 NEW = replace(BASE, turns=(0, 1, -2, 3, 0, 6))
@@ -26,7 +26,7 @@ def connected():
             assert wait_until(
                 lambda: (
                     board.last_config is not None
-                    and machine.qok == wire.QOK_ALL
+                    and machine.qok == QOK_ALL
                     and reported_crc(machine) == BASE.config().crc
                 ),
                 WAIT_S,

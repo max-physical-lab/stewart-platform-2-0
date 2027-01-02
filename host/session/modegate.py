@@ -27,7 +27,7 @@ from host.cal.calstore import CalStore
 from host.rules.zeros import DOUBT, REMEDIES, ZeroTrust, trust_of
 from host.machine.timing import BUILT, FILES, FIRMWARE
 from source.assetsfresh import delivery_check
-from host.base.linkvocab import Status
+from hwc.motor.linkvocab import Status
 from host.contract.modereg import MODES, RUNS, TILT_MODES
 
 # code -> what it means (the `why` a missing entry carries unless it says more).

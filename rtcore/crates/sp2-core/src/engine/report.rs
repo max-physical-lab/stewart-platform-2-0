@@ -16,7 +16,7 @@ pub enum Blind {
     Silent = 5,
 }
 
-/// The status the telemetry carries (`code`) and the host names (`host/rtclient/protocol.py` `GYRO_STATES`).
+/// The status the telemetry carries (`code`) and the host names (`hwc/motor/protocol.py` `GYRO_STATES`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GyroState {
     /// Not driven: nothing is compared.

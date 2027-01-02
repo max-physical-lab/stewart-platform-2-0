@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 from host.machine.espaux import Heard
-from host.rtclient.protocol import TapeSample
+from hwc.motor.protocol import TapeSample
 from host.served import realrecord, realsessionrec
 from host.served.rtrun import RtRunner
 from host.session import machsel

@@ -12,14 +12,14 @@ from typing import Any, cast
 
 import pytest
 
-import host.rtclient.daemonmachine as daemon_mod
-from host.base.clock import Clock
-from host.base.linkvocab import LinkError
+import hwc.motor.daemonmachine as daemon_mod
+from hwc.motor.clock import Clock
+from hwc.motor.linkvocab import LinkError
 from host.link.calmodel import IDENTITY
-from host.base.eventlog import EventLog
+from hwc.motor.eventlog import EventLog
 from host.rtclient import env as rtenv
 from host.rtclient.machine import RtMachine
-from host.rtclient.protocol import PROTOCOL, Telemetry
+from hwc.motor.protocol import PROTOCOL, Telemetry
 from host.served.rtrun import RtRunner
 from tests.livestub import host_stub
 from tests.machinestub import MachineStub

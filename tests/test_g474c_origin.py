@@ -1,14 +1,14 @@
-"""ORIGIN over the bytes (host/link/wire.py): the live re-zero of a crank turn on the C firmware's app, off and stopped, never on."""
+"""ORIGIN over the bytes (hwc/motor/wire.py): the live re-zero of a crank turn on the C firmware's app, off and stopped, never on."""
 
 import numpy as np
 
-from host.link import wire
 from host.link.calmodel import Calib
 from tests.test_g474c_app import TURN, go, machine, stream
+from hwc.motor.linkvocab import NO_TURN
 
 
 def test_origin_sets_a_cranks_whole_turn_while_off_or_stopped_and_moves_nothing():
-    """The live re-zero (host/link/wire.py ORIGIN): each named leg's q becomes (its fraction) + k turns, the drives stand where they were,
+    """The live re-zero (hwc/motor/wire.py ORIGIN): each named leg's q becomes (its fraction) + k turns, the drives stand where they were,
     `cfg` is the CRC of the new turns, asking again changes nothing, Enable holds in the new frame; not while on."""
     w, ad, calib, want = machine()
     ad.config(w.p.t, calib)
@@ -16,7 +16,7 @@ def test_origin_sets_a_cranks_whole_turn_while_off_or_stopped_and_moves_nothing(
     assert ad.state == "off"
     q0, th0 = np.array(ad.status(w.p.t)["q"]), w.p.theta.copy()
     k = np.floor(q0 / TURN).astype(int) + np.array([1, -2, 0, 0, 3, -1])
-    none = wire.NO_TURN
+    none = NO_TURN
     r = ad.origin(w.p.t, [k[0], k[1], none, none, k[4], k[5]])  # off: ok
     assert r.ok, r.text
     exp = Calib(calib.legmap, calib.sign, (k[0], k[1], calib.turns[2], calib.turns[3], k[4], k[5]), calib.zero)

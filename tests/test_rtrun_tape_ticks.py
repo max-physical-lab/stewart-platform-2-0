@@ -7,7 +7,7 @@ from typing import Any, cast
 
 import pytest
 
-from host.rtclient.protocol import FLAG_LINK_UP, TapeSample, Telemetry
+from hwc.motor.protocol import FLAG_LINK_UP, TapeSample, Telemetry
 from host.served.rtrun import RtRunner
 from tests.livestub import host_stub
 from tests.machinestub import MachineStub

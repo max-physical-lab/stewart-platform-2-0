@@ -1,5 +1,5 @@
 //! Wire message vocabulary shared between PC and STM32 G474.
-//! Follows `host/link/wire.py`, the wire's one spec owner (`firmware/g474/core/fw_wire.h` is its C end).
+//! Follows `hwc/motor/wire.py`, the wire's one spec owner (`firmware/g474/core/fw_wire.h` is its C end).
 
 use std::f64::consts::TAU;
 
@@ -395,7 +395,7 @@ pub struct DiagRead {
     pub data: Vec<u8>,
 }
 
-/// FDIAG (#1866): what the G474 read of the drive that stopped following F5 (`host/base/linkvocab.py` FollowDiag has the fields). `end` and
+/// FDIAG (#1866): what the G474 read of the drive that stopped following F5 (`hwc/motor/linkvocab.py` FollowDiag has the fields). `end` and
 /// `hold` stay codes: the host names them, and a code only a newer board has is still carried.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FollowDiag {

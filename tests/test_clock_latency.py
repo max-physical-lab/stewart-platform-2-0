@@ -8,7 +8,7 @@ import pytest
 
 from host.clock.latency import LatencyMeter, summary
 from host.clock.registry import Clocks
-from host.base.fwcfg import const
+from hwc.motor.fwcfg import const
 from host.machine.espaux import Heard
 from host.tools import latencyinfo
 from tests.livestub import live_stub

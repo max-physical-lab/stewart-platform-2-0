@@ -2,7 +2,7 @@
 
 A mode is put in place and the daemon told of it in one stretch of the runner's lock. So the daemon hears the orders as the host gave them, whichever thread gave
 them (one socket, and one ring to its tick), and none waits for a loop to come by. Nothing waits under that lock: the socket takes what is sent, or the
-connection is over (host/rtclient/conn.py `_send_raw`).
+connection is over (hwc/motor/conn.py `_send_raw`).
 
 A motion is started in three steps:
 - `ready`, without the lock: the board ends the hold of a host that fell silent, and the daemon takes the whole path, or the cone of a stream.
@@ -28,13 +28,13 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from host.base.linkvocab import LinkError, board_refusal
+from hwc.motor.linkvocab import LinkError, board_refusal
 from host.base.policyhooks import Coned
 from host.base.refused import CAL_LATE
 from hwc.serve.refused import Reason, Refused, refused_for
 from host.link.calmodel import same_zeros
-from host.rtclient.conn import RpcTicket, RtClient, RtError, RtRpcRefused
-from host.rtclient.protocol import CMD_FREEZE_TRIM
+from hwc.motor.conn import RpcTicket, RtClient, RtError, RtRpcRefused
+from hwc.motor.protocol import CMD_FREEZE_TRIM
 from host.rules import zeros
 from host.session import heard
 from host.session.basicmodes import Ends, Hold

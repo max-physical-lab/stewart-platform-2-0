@@ -15,7 +15,7 @@ from typing import Any
 
 import numpy as np
 
-from host.base.linkvocab import Status
+from hwc.motor.linkvocab import Status
 from host.rules.level import ramp, tick_s
 
 # rad: a switch whose difference is larger is not a held tracking residual. A switch happens while the cranks are held (lost: the last

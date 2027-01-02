@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from host.link import wire
+from hwc.motor import wire
 from host.tapes.runlog import Health, Recorder
 
 

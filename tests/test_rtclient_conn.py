@@ -17,12 +17,12 @@ import pytest
 
 from hwc.ops import durable
 from host.link.calmodel import IDENTITY
-from host.rtclient import protocol as proto
-from host.rtclient.conn import RtClient, RtDaemonProcess, RtError
-from host.rtclient.daemonbin import Binary
-from host.rtclient.daemonmachine import silence_s
+from hwc.motor import protocol as proto
+from hwc.motor.conn import RtClient, RtDaemonProcess, RtError
+from hwc.motor.daemonbin import Binary
+from hwc.motor.daemonmachine import silence_s
 from host.rtclient.machine import RtMachine
-from host.rtclient.protocol import Telemetry
+from hwc.motor.protocol import Telemetry
 from host.served.rtrun import RtRunner
 from host.session.basicmodes import Follow
 from tests.livestub import host_stub

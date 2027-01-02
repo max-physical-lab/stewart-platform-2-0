@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import select
 from host.base.fdwrite import WRITE_TIMEOUT, write_within
-from host.base.linkvocab import LinkClosed
+from hwc.motor.linkvocab import LinkClosed
 
 
 class FdTransport:

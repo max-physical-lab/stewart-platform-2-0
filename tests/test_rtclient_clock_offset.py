@@ -11,10 +11,10 @@ from pathlib import Path
 
 import pytest
 
-from host.base.clock import AHEAD, Clock
+from hwc.motor.clock import AHEAD, Clock
 from host.link.calmodel import IDENTITY
-from host.base.eventlog import EventLog
-from host.rtclient.protocol import ENGINE_COUNTS, Telemetry
+from hwc.motor.eventlog import EventLog
+from hwc.motor.protocol import ENGINE_COUNTS, Telemetry
 from tests.rtstub import rt_machine
 
 

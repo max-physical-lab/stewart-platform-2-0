@@ -1,4 +1,4 @@
-"""The whole firmware app (core + USB codec) as the PC sees it, over host/link/wire.py's bytes: the core's scenarios
+"""The whole firmware app (core + USB codec) as the PC sees it, over hwc/motor/wire.py's bytes: the core's scenarios
 (tests/test_g474c_scenarios.py, the host frames quantized as the wire quantizes them; pinned per platform), the CONFIG
 (leg map, signs, turn counts), the unsafe-reset fault, the
 console's X lines, a busy USB pipe. Every STATUS the app sends is checked against the core's own status."""
@@ -13,7 +13,7 @@ from typing import cast
 import numpy as np
 import pytest
 
-from host.link import wire
+from hwc.motor import wire
 from host.link.calmodel import TURN, Calib
 from tests.conftest import cold_clocks
 from tests.g474c.appworld import AppAdapter

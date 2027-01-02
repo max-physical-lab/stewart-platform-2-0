@@ -34,11 +34,11 @@ import numpy as np
 from numpy.typing import NDArray
 
 from . import continuity as c
-from ..link import wire
+from hwc.motor import wire
 from ..rules.zeros import TurnsProvenHolder, end_turns_proven, power_lost
 from ..link.calmodel import TURN, Calib
-from host.base.linkvocab import LinkError
-from host.base.linkvocab import Status
+from hwc.motor.linkvocab import LinkError
+from hwc.motor.linkvocab import Status
 
 HOUSEKEEP = (
     0.1  # s (wall) between housekeeping passes; the file itself is written at most every continuity.MIN_PERIOD_S
@@ -157,7 +157,7 @@ class Keeper:
         self._trail: tuple[float, ...] | None = (
             None  # the last sample that did not jump a turn; None until a pass has judged the file
         )
-        self._jumps = 0  # the link's relabel count at that sample (host/rtclient/daemonmachine.py `jumps`)
+        self._jumps = 0  # the link's relabel count at that sample (hwc/motor/daemonmachine.py `jumps`)
         self.mark: tuple[
             int, ...
         ] = ()  # legs the reference file is yet to be marked in doubt for (the next pass writes it)

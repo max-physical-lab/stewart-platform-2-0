@@ -82,7 +82,7 @@ def test_a_script_is_slowed_to_the_crank_acceleration_cap_and_the_guard_passes_i
     (read at the host's ticks, from rest and back to it) passes the slowed script whatever the ticks' phase."""
     from host.safety import accel
     from host.rules.dynamics import Dynamics
-    from host.base.rate import HOST_HZ
+    from hwc.motor.rate import HOST_HZ
     from core.rig import rig_of
 
     fast = wave.wave([0, 0, 15, 8, 0, 0], 4, 3, 1, 0, 1)

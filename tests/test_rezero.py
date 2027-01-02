@@ -16,7 +16,7 @@ from host.link import calmodel
 from host.calrun import rezero
 from host.cal.calstore import CalStore, Conflict
 from host.calrun.rezero import TURN
-from host.base.linkvocab import LinkError, Status
+from hwc.motor.linkvocab import LinkError, Status
 from tests.calfixtures import check_vc, seed_cal, trusted_row
 from tests.emufix import crude_session, sent_with_status, wait_booted
 from tests.livestub import resting_machine, session_stub
@@ -248,7 +248,7 @@ def test_an_origin_whose_answer_was_lost_leaves_the_journal_open_for_reconcile(s
     landed): the journal stays open naming the new config, Enable is held, the file is unchanged — and reconcile at the next open
     settles it by what the board reports (committed when it holds the new frame, aborted when it holds the file's)."""
     from host.calrun import reconcile
-    from host.rtclient.conn import RtRpcRefused
+    from hwc.motor.conn import RtRpcRefused
 
     path = tmp_path / "cal.json"
     monkeypatch.setenv("SP2_CALIBRATION", str(path))
@@ -292,7 +292,7 @@ def test_an_origin_whose_answer_was_lost_leaves_the_journal_open_for_reconcile(s
 def test_a_rollback_whose_answer_was_lost_leaves_the_journal_open(s, tmp_path, monkeypatch):
     """The operation's ORIGINs land and read wrong, then the rollback ORIGIN's answer is lost: the journal stays open (outcome
     unknown, Enable held) instead of closing as rolled back."""
-    from host.rtclient.conn import RtRpcRefused
+    from hwc.motor.conn import RtRpcRefused
 
     path = tmp_path / "cal.json"
     monkeypatch.setenv("SP2_CALIBRATION", str(path))

@@ -1,5 +1,5 @@
 """The wire of every machine against its own core: what Python encodes the C deframer reads field for field, and what the C encoder sends
-Python reads and writes back byte for byte. The machine definition the codec is shaped by (host/base/fwcfg.py) is the one the core was built with."""
+Python reads and writes back byte for byte. The machine definition the codec is shaped by (hwc/motor/fwcfg.py) is the one the core was built with."""
 
 import ctypes as C
 
@@ -7,10 +7,10 @@ import numpy as np
 import pytest
 
 from host.base import machines
-from host.base.fwcfg import machine
+from hwc.motor.fwcfg import machine
 from host.emu import applib as A
 from host.emu import lib
-from host.link import wire
+from hwc.motor import wire
 
 MACHINES = ("stewart", "gimbal")
 

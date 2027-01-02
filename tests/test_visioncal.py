@@ -18,10 +18,11 @@ from host.calrun import calhandlers, zerocheck
 from host.camera import visioncal, visionwork, visionzero
 from host.cal.calstore import CalStore
 from host.camera.visioncal import VisionCal
-from host.link import wire
+from hwc.motor import wire
 from host.rules.applied import TAU_NOMINAL
 from space.scene import home_pose
 from tests.livestub import host_stub, live_stub, resting_machine, session_stub
+from hwc.motor.linkvocab import LIGHT_LEVEL_MAX, LIGHT_QUERY
 
 
 def _live() -> SimpleNamespace:
@@ -490,13 +491,13 @@ def test_calibration_lights_the_plate_and_restores_its_setting(tmp_path, store, 
 
     def lamp(value):
         nonlocal level
-        if value != wire.LIGHT_QUERY:
+        if value != LIGHT_QUERY:
             writes.append(value)
             level = value
         return wire.LightState(level)
 
     def capture(*_args):
-        assert level == wire.LIGHT_LEVEL_MAX
+        assert level == LIGHT_LEVEL_MAX
         assert profiles == ["calibration"]
         if outcome == "manual_change":
             visioncal.light.set_level(live.session.machine, 0.4)
@@ -517,7 +518,7 @@ def test_calibration_lights_the_plate_and_restores_its_setting(tmp_path, store, 
     vc.thread.start()
     try:
         until(lambda: not vc.busy)
-        assert writes == [wire.LIGHT_LEVEL_MAX, 400 if outcome == "manual_change" else 150]
+        assert writes == [LIGHT_LEVEL_MAX, 400 if outcome == "manual_change" else 150]
         assert profiles == (["calibration"] if outcome == "profile_busy" else ["calibration", "board"])
         assert vc.result is not None and not vc.result["ok"]
         if outcome == "capture_failed":

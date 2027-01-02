@@ -9,7 +9,7 @@ from control.estimator import ball_accel
 
 from plant.ballbody import pivot
 from kin.crank import pose_rotation
-from host.base.rate import HOST_HZ
+from hwc.motor.rate import HOST_HZ
 from host.session.simtrial import Trial, fit_lag
 from plant.plant import Plant
 from evals.scenarios import NAMED, run

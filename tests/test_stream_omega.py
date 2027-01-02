@@ -6,7 +6,7 @@ from host.served.livestate import RecordingState
 import numpy as np
 import pytest
 
-from host.base.rate import HOST_HZ
+from hwc.motor.rate import HOST_HZ
 from host.rules import streamband
 from host.rules.setpoint import OMEGA, StreamFilter
 from host.rules.streamparts import CrankBudget

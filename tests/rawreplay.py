@@ -1,14 +1,14 @@
 """Decode a raw link log's records with the wire codec, one decoder a direction: (t, dir, message). The surviving reader is
-host/base/rawread.py read_raw; the decoder is host/link/wire.py Decoder."""
+host/base/rawread.py read_raw; the decoder is hwc/motor/wire.py Decoder."""
 
 from __future__ import annotations
 
 from pathlib import Path
 from typing import Iterator
 
-from host.base.eventlog import DOWN, UP
+from hwc.motor.eventlog import DOWN, UP
 from host.base.rawread import read_raw
-from host.link import wire
+from hwc.motor import wire
 from host.base.machines import STEWART
 
 

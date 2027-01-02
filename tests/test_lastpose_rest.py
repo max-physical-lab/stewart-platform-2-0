@@ -7,7 +7,7 @@ from typing import Any, cast
 
 import pytest
 
-from host.link import wire
+from hwc.motor import wire
 from host.safety import continuity as c
 from host.safety import lastpose
 from host.safety.lastpose import HOUSEKEEP, Keeper

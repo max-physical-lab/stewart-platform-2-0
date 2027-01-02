@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from host.link import wire
+from hwc.motor import wire
 from tests.fake_g474 import FakeG474
 from tests.test_config_reference import BASE, NEW
 from host.base.machines import STEWART

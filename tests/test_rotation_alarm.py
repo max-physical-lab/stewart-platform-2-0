@@ -12,7 +12,7 @@ import pytest
 
 from host.served import sessionopen
 from host.base.machines import QOK_ALL
-from host.base.linkvocab import LinkError, Status
+from hwc.motor.linkvocab import LinkError, Status
 from host.cal import zerogate
 from host.safety import boardstate, lastpose, powerrules
 from host.safety import continuity as c

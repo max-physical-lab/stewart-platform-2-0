@@ -19,8 +19,8 @@ import pytest
 from host.cal import zerogate
 from host.served import realmodes, realmove, realscripts
 from host.served.realsession import ON_SETTLE_S, STOOD_S, Session, stood
-from host.base.linkvocab import Status
-from host.base.rate import HOST_HZ
+from hwc.motor.linkvocab import Status
+from hwc.motor.rate import HOST_HZ
 from host.base.refused import SETPOINT_MOVED
 from hwc.serve.refused import Refused
 from host.safety import certify

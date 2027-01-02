@@ -7,7 +7,7 @@ import os
 import select
 import time
 
-from host.base.linkvocab import LinkClosed
+from hwc.motor.linkvocab import LinkClosed
 
 WRITE_TIMEOUT = 0.005  # s a write may wait for the pipe (the emulator's pty, and anything not the real port): the tick is 1.25 ms, a CDC write
 # is ~0.1 ms there. The real port is the daemon's (rtcore serial_io.rs: its silence bound is LINK_TIMEOUT_S, 50 ms). Real-port writes (32 link records, 3,625 writes over 2 ms): p50 2.8,

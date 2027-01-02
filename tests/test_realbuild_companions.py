@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from host.camera import visioncal
-from host.base.linkvocab import Status
+from hwc.motor.linkvocab import Status
 from host.rules.opening import Opening
 from host.served import realbuild, relink as relink_mod
 from host.served import reallive

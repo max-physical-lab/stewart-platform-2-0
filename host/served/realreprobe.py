@@ -11,8 +11,8 @@ from dataclasses import dataclass
 import numpy as np
 
 from hwc.ops import jsonlog
-from host.base.fwcfg import const
-from host.base.linkvocab import LinkError, Unanswered
+from hwc.motor.fwcfg import const
+from hwc.motor.linkvocab import LinkError, Unanswered
 from hwc.serve.refused import Refused
 from host.session.ready import NotReady, missing
 from host.safety.powerrules import WaitingLike, wait_refusal

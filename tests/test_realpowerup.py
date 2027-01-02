@@ -10,12 +10,11 @@ import numpy as np
 import pytest
 
 from hwc.serve.refused import Refused
-from host.link import wire
 from host.link.calmodel import IDENTITY
-from host.base.clock import Clock
-from host.base.linkvocab import LinkError, Unanswered
-from host.base.eventlog import EventLog
-from host.base.linkvocab import Status
+from hwc.motor.clock import Clock
+from hwc.motor.linkvocab import LinkError, Unanswered
+from hwc.motor.eventlog import EventLog
+from hwc.motor.linkvocab import Status
 from host.rtclient.machine import RtMachine
 from host.safety import powerview
 from host.safety.powerrules import View
@@ -29,6 +28,7 @@ from tests.fake_g474 import FakeG474
 from tests.livestub import host_stub, live_stub, resting_machine, session_stub
 from tests.rtstub import daemon_binary
 from tests.waiting import holds_within, wait_until
+from host.base.machines import QOK_ALL
 
 NAN = float("nan")
 LEGS = list(range(6))
@@ -398,7 +398,7 @@ def test_a_reboot_that_is_answered_clears_the_count(fake):
     clock = Clock()
     m = RtMachine(fake.device, IDENTITY, daemon_binary(), clock, EventLog(clock=clock), link_timeout=3.0).open()
     try:
-        fake.qok = wire.QOK_ALL & ~1  # leg 0's crank angle is unknown: the only leg the firmware reboots
+        fake.qok = QOK_ALL & ~1  # leg 0's crank angle is unknown: the only leg the firmware reboots
         fake.power_deaf = True
         _await_up(m)
         with pytest.raises(Unanswered):

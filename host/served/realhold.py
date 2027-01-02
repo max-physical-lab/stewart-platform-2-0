@@ -10,7 +10,7 @@ from functools import partial
 import logging
 
 from hwc.ops import jsonlog
-from host.base.linkvocab import LinkError
+from hwc.motor.linkvocab import LinkError
 from host.session.basicmodes import at_rest, cut
 from host.session.modes import Balance
 from host.session.scriptrun import ScriptRun

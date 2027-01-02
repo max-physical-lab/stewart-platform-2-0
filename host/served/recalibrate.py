@@ -28,12 +28,12 @@ import numpy as np
 from hwc.ops import jsonlog
 from host.base import tracking
 from host.base.machines import QOK_ALL
-from host.base.linkvocab import Unanswered
+from hwc.motor.linkvocab import Unanswered
 from host.base.refused import CAL_LATE, PASSING as PASSING_CODES
 from hwc.serve.refused import Refused
 from host.calrun import slipguard
 from host.contract.verbtable import VERBS as verbs
-from host.link import stopnote
+from hwc.motor import stopnote
 from host.rules import zeros
 
 from host.served import realmove, realturn

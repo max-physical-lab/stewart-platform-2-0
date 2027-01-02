@@ -1,4 +1,4 @@
-"""The motor supply's switch: the 24 V to the drives, through the G474's PE4 (firmware/g474/core/fw_mpwr.c; the wire's MPWR and MPWRST: host/link/wire.py).
+"""The motor supply's switch: the 24 V to the drives, through the G474's PE4 (firmware/g474/core/fw_mpwr.c; the wire's MPWR and MPWRST: hwc/motor/wire.py).
 
 `power motor on|off|ask` (host/contract/verbtable.py; served by host/session/powerverb.py) sends one MPWR and returns the state the G474 answers, never what was
 asked. OFF is the strongest stop and is accepted in every state: the G474 takes the drives' silence as the no-reply fault at once. ON is refused by the G474
@@ -12,11 +12,12 @@ The G474 does not sense the supply: `supply()` is the switch as the board last s
 
 from __future__ import annotations
 
-from host.link import wire
+from hwc.motor import wire
 from host.base.machines import const
+from hwc.motor.linkvocab import MPWR_OFF, MPWR_ON, MPWR_QUERY
 
 STATES = ("on", "off", "ask")  # the verb's values (`power motor on|off|ask`)
-LEVEL = {"on": wire.MPWR_ON, "off": wire.MPWR_OFF, "ask": wire.MPWR_QUERY}
+LEVEL = {"on": MPWR_ON, "off": MPWR_OFF, "ask": MPWR_QUERY}
 DWELL_S = float(const("MPWR_DWELL_S"))  # the off-dwell the G474 refuses an ON inside (machine.h FW_MPWR_DWELL_S)
 
 

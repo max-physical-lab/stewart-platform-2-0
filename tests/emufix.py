@@ -11,14 +11,14 @@ import numpy as np
 import pytest
 
 from host.served import sessionopen
-from host.rtclient.protocol import BOARD_STATES
+from hwc.motor.protocol import BOARD_STATES
 from host.safety.accel import guard_readings
 from host.safety.lastpose import Keeper
 from host.served.realsession import Session
 from host.session import machsel
 
 # Link s per wall s asked of every emulated session the tests open, the SIM hub's own rate. A loaded computer needs no lower one: link time
-# never passes the emulator's world (host/base/clock.py AHEAD), so a slow emulator holds the clock and no link-time budget runs out on it,
+# never passes the emulator's world (hwc/motor/clock.py AHEAD), so a slow emulator holds the clock and no link-time budget runs out on it,
 # while a lower rate makes every test sleep the difference on any computer.
 SCALE = float(os.environ.get("SP2_EMU_SCALE", "1.0"))
 
@@ -117,7 +117,7 @@ def sent_with_status(s: Session) -> Iterator[_SentTicks]:
     """Every tick of the daemon while the block runs, each as (q, reads, state), all three from the tick's own tape row. The machine's newest
     status is no substitute: it comes on a stream of its own and can be a tick ahead of the rows it arrives with, so the last tick before the
     board is on would be kept as an on one. That tick sent nothing: with the board not on, q is the engine's angle before the trim
-    (host/rtclient/protocol.py TapeSample.q_cmd), which is off the reads by the calibrated zero. Beside the runner's tap, which it leaves in
+    (hwc/motor/protocol.py TapeSample.q_cmd), which is off the reads by the calibrated zero. Beside the runner's tap, which it leaves in
     place."""
     rows, runner = _SentTicks(s.machine), s.machine.on_tape_cb
 

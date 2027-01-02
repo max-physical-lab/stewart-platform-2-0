@@ -4,7 +4,7 @@ Script: `host/analysis/followfault.py` (`scan`, `window`, `enables`, `plan`, `ta
 
 ## What is recorded, what is not
 
-- The raw link log is the USB wire host to G474 (`host/link/wire.py`), not the CAN bus. It holds Down TARGET (6 crank rad, ~800 Hz) and POWER, Up STATUS (per-leg q from the last 0x31 read, G474 stamp, `tgt` applied count, fault text) and HEALTH (10 Hz counters, tec/rec per bus, per-leg asks/misses/skips/slips/giveups).
+- The raw link log is the USB wire host to G474 (`hwc/motor/wire.py`), not the CAN bus. It holds Down TARGET (6 crank rad, ~800 Hz) and POWER, Up STATUS (per-leg q from the last 0x31 read, G474 stamp, `tgt` applied count, fault text) and HEALTH (10 Hz counters, tec/rec per bus, per-leg asks/misses/skips/slips/giveups).
 - **Not recorded anywhere (tape, link log, event log): F5 frames, F5 replies/status byte, raw 0x31 payload bytes, any 0x39/0x32/0x34/0x90 read before the fault.** Only the converted q, and the firmware's `same` counter (identical 0x31 payloads in a row) inside the fault text.
 - The F5 status byte (0 run fail / 1 starting / 2 complete / 3 end limit) cannot exist in the data: `fw_boot.c` provisions the drives with `8C 00 00` (reply off), so F5 is not answered at all. F5 rate per leg is inferred from `fw_cfg.h` (FW_PATTERN 3, FW_F5N 1, tick 0.995 ms: ~1 F5 per 3 drive ticks, ~270-330/s per leg; reads ~120/s per leg), not measured.
 - The post-fault diagnosis cannot discriminate since 7204f4dd2 (12-14, #953): `fw_fail` sends a hold F5 at the read position before reading 0x35/0x39/0x32, so "command" equals the read and the 0x39 error is ~0 by construction. Before 12-14 the commands were held and 0x39 showed the lag (12-05: -1.24 deg).

@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from host.base.linkvocab import Status, Unanswered
+from hwc.motor.linkvocab import Status, Unanswered
 from host.served import realturn
 from host.served.realpowerup import FAST_PERIOD
 from host.served.realreprobe import Waiting, power_step

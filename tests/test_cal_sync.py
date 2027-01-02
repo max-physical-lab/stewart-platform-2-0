@@ -19,8 +19,8 @@ from hwc.serve.refused import Refused, refused_for
 from host.cal import zerogate
 from tests.poses import HOME
 from host.link.calmodel import COUNT, same_zeros
-from host.rtclient.conn import RtError, RtRpcRefused
-from host.rtclient.protocol import FLAG_LINK_UP, telemetry_bytes, decode_telemetry
+from hwc.motor.conn import RtError, RtRpcRefused
+from hwc.motor.protocol import FLAG_LINK_UP, telemetry_bytes, decode_telemetry
 from host.rules.scriptmath import Script
 from host.served.realmove import Go
 from host.served.rtrun import RtRunner

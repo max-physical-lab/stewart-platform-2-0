@@ -249,7 +249,7 @@ def _tilt(frame: dict) -> dict | None:
 
 
 def _gyro(frame: dict) -> str | None:
-    """The moving-gyro alarm's state while the machine is driven: `watching`, or `blind: <why>` (the daemon's alarm, host/rtclient/protocol.py
+    """The moving-gyro alarm's state while the machine is driven: `watching`, or `blind: <why>` (the daemon's alarm, hwc/motor/protocol.py
     `GYRO_STATES`): a blind alarm catches nothing, so an agent reads it here, not only in the raw telemetry field. None: not driven or not known."""
     state = (frame["host"].get("link") or {}).get("gyro_state")
     return state if isinstance(state, str) and state not in ("idle",) else None

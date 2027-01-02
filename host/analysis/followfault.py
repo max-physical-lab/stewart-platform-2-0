@@ -6,10 +6,10 @@
     uv run python -m host.analysis.followfault plan LINK_JSONL...                 which raw segments hold those Enables (what to fetch)
     uv run python -m host.analysis.followfault tape TAPE [--leg L]                a tape's own view of the same run
 
-What the link records, and what it does not: the raw log is the USB wire between the host and the G474 (host/link/wire.py), not the CAN buses.
+What the link records, and what it does not: the raw log is the USB wire between the host and the G474 (hwc/motor/wire.py), not the CAN buses.
 Down it holds every TARGET (six crank angles, 800 Hz) and POWER; up, every STATUS (each leg's last 0x31 as a crank angle with its G474 stamp, the
 drive states, the fault text), HEALTH (10 Hz counters) and FDIAG (what the drive's registers read at the fault, #1866; the event log's `follow_diag`
-row, host/link/linkwatch.py; no firmware from before it sends one). It holds no F5 frame and no other drive reply: the F5s are made on the G474
+row, hwc/motor/linkwatch.py; no firmware from before it sends one). It holds no F5 frame and no other drive reply: the F5s are made on the G474
 from the TARGETs, and the drives are told `8C 00 00` at boot, so they send no reply to an F5 at all (firmware/g474/core/fw_boot.c; the status byte
 the manual lists never exists in this system). The only per-F5 evidence is the position the drive reached.
 
@@ -33,9 +33,9 @@ import numpy as np
 
 from host.analysis.followscan import LEGS, cmd_plan, cmd_scan
 from host.base import rawread
-from host.base.eventlog import DOWN, HEAD, UP
-from host.link import reads as rd
-from host.link import wire
+from hwc.motor.eventlog import DOWN, HEAD, UP
+from hwc.motor import reads as rd
+from hwc.motor import wire
 from host.shadow.events import raw_base
 from host.tapes.runlog import RunLog
 from host.base.machines import FOLLOW_TRAVEL_DEG, STEWART
@@ -185,7 +185,7 @@ def repeat_runs(q: np.ndarray) -> np.ndarray:
 
 
 def firmware_check(fr: Frames, leg: int, t_from: float, t_to: float) -> list[float]:
-    """Link s at which the firmware's follow check (host/link/reads.py follow_stalls) fires on this leg's recorded reads and targets."""
+    """Link s at which the firmware's follow check (hwc/motor/reads.py follow_stalls) fires on this leg's recorded reads and targets."""
     t, q = fresh_reads(fr, leg)
     k = (t >= t_from) & (t <= t_to)
     g = (fr.tt >= t_from) & (fr.tt <= t_to)

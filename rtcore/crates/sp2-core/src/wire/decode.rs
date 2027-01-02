@@ -1,4 +1,4 @@
-//! Decoder for all PC <-> G474 wire frames (`host/link/wire.py`).
+//! Decoder for all PC <-> G474 wire frames (`hwc/motor/wire.py`).
 
 use crate::AXES;
 

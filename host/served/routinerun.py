@@ -17,7 +17,7 @@ from collections.abc import Collection
 from dataclasses import dataclass
 
 from core import paths
-from host.base.rate import HOST_HZ
+from hwc.motor.rate import HOST_HZ
 from host.routines import store
 from host.routines.model import Routine
 from host.safety import admission

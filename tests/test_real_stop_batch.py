@@ -13,7 +13,7 @@ from typing import Any
 from host.contract.verbtable import VERBS as verbs
 from tests.livestub import double_live, session_stub
 from tests.waiting import Budget
-from host.base.linkvocab import REPLY_TIMEOUT
+from hwc.motor.linkvocab import REPLY_TIMEOUT
 from host.served import reallive
 from host.session import powerverb
 from hwc.serve.control.stops import StopQueue

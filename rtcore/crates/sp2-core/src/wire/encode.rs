@@ -1,4 +1,4 @@
-//! Encoder for all PC <-> G474 wire frames (`host/link/wire.py`).
+//! Encoder for all PC <-> G474 wire frames (`hwc/motor/wire.py`).
 
 use crate::AXES;
 use crate::machine::wire_rad;

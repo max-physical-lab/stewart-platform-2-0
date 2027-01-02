@@ -5,10 +5,10 @@ leaves it held, and only a commit that proves it lifts the hold (#935). The whol
 from types import SimpleNamespace
 from typing import Any, cast
 
-from host.link import wire
 from host.link.calmodel import TURN
 from host.safety import continuity as c
 from host.safety.lastpose import Keeper
+from host.base.machines import QOK_ALL
 
 
 def _machine():
@@ -16,7 +16,7 @@ def _machine():
     calib = SimpleNamespace(sign=[1] * 6, turns=[0] * 6, rev=0)
     m = SimpleNamespace(
         clock=SimpleNamespace(now=lambda: 0.0),
-        qok=wire.QOK_ALL,
+        qok=QOK_ALL,
         lost=None,
         rx=0.0,
         hold_enable=None,
@@ -32,7 +32,7 @@ def test_a_marked_leg_holds_through_a_restart_and_only_its_own_proof_lifts_it(tm
     m = _machine()
     k = Keeper(m, p)
     c.seed_last_pose(
-        p, [0.0] * 6, k.frame(), 1, 0.0, qok=wire.QOK_ALL, doubt=(2,)
+        p, [0.0] * 6, k.frame(), 1, 0.0, qok=QOK_ALL, doubt=(2,)
     )  # the mark a run before this one left
     last = c.read_last_pose(p, k.frame())
     assert last is not None and last.doubt == (2,) and last.q == (0.0,) * 6
@@ -66,7 +66,7 @@ def test_a_marked_leg_holds_through_a_restart_and_only_its_own_proof_lifts_it(tm
 def test_a_commit_of_another_leg_keeps_a_leg_the_continuity_check_found_a_turn_off(tmp_path):
     m = _machine()
     k = Keeper(m, str(tmp_path / "last_pose.json"))
-    c.seed_last_pose(k.path, [0.0] * 6, k.frame(), 1, 0.0, qok=wire.QOK_ALL)
+    c.seed_last_pose(k.path, [0.0] * 6, k.frame(), 1, 0.0, qok=QOK_ALL)
     m.status = lambda: SimpleNamespace(state="stopped", q=[0.0, TURN, 0.0, 0.0, 0.0, 0.0])
     k.check()
     assert k.doubted == (1,)

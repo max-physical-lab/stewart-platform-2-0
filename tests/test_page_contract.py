@@ -24,7 +24,7 @@ from host.session import hostframe, machsel, modectx
 from host.rules import robotjson
 from host.contract.modereg import MODES
 from host.rules.opening import Opening
-from host.machine.silence import HostSilence
+from hwc.motor.silence import HostSilence
 from host.session.policy import REAL_POLICY
 from host.served import reallive
 from tests import built

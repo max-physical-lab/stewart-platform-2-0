@@ -1,5 +1,5 @@
-"""host/link/readhist.py machine_feed: a camera instant (camd's time.monotonic) finds the read the G474 stamped then, through the session's three
-clocks (camera monotonic → link time, host/base/clock.py Clock → G474 time, + θ host/clock/model.py). On the real hub every still said "the plate
+"""hwc/motor/readhist.py machine_feed: a camera instant (camd's time.monotonic) finds the read the G474 stamped then, through the session's three
+clocks (camera monotonic → link time, hwc/motor/clock.py Clock → G474 time, + θ host/clock/model.py). On the real hub every still said "the plate
 moved" and every streamed row "no trusted encoder reads" (11-30): the reads were asked at camd's instants on the G474's clock."""
 
 import time
@@ -8,8 +8,8 @@ from types import SimpleNamespace
 import pytest
 import numpy as np
 
-from host.base.clock import Clock
-from host.link.readhist import BACK, ReadHistory
+from hwc.motor.clock import Clock
+from hwc.motor.readhist import BACK, ReadHistory
 from host.link.sessionfeed import machine_feed
 
 THETA = 1234.5  # s: the G474's clock ahead of the link's (its boot, not the hub's)
@@ -132,7 +132,7 @@ def test_machine_feed_never_pairs_reads_across_sessions():
 def test_why_names_a_missing_link_time_base_instead_of_drifting_per_leg():
     """#1667: with no board clock fit yet θ is unknown (NaN); the why named that state, not a distance from a
     NaN instant per leg (and not the fit's old guessed 0)."""
-    from host.base.fwcfg import const
+    from hwc.motor.fwcfg import const
     from host.clock.model import ClockModel
 
     clock = Clock()

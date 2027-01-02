@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from host.machine import espaux
-from host.link.wire import AuxLine
+from hwc.motor.wire import AuxLine
 from tests.livestub import resting_machine
 from tests.manualclock import ManualClock
 

@@ -6,7 +6,7 @@ the supply's rule (supplywant.py), because the record may have been a deliberate
 
 from __future__ import annotations
 
-from host.link import wire
+from hwc.motor import wire
 from host.machine import light
 from host.safety.lampwant import LampWant
 from host.safety.supplywant import SupplyWant
@@ -16,6 +16,7 @@ from host.session import powerverb
 from tests.emufix import cold_fixture
 from tests.livestub import double_live, session_stub
 from tests.machinestub import MachineStub
+from hwc.motor.linkvocab import LIGHT_QUERY
 
 
 class LampBoard(MachineStub):
@@ -27,7 +28,7 @@ class LampBoard(MachineStub):
         self.sent: list[int] = []
 
     def light(self, level: int) -> wire.LightState:
-        if level != wire.LIGHT_QUERY:
+        if level != LIGHT_QUERY:
             self.level = level
             self.sent.append(level)
         return wire.LightState(level=self.level, seq=0)

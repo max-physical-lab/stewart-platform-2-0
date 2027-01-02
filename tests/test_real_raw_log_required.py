@@ -1,6 +1,6 @@
 """A REAL machine on the rtcore daemon runs with the raw link log or does not start (#1319, rule 13).
 
-The daemon writes the raw log under the session's event-log path (`--raw-base`, host/rtclient/conn.py); an event log with no path has no raw
+The daemon writes the raw log under the session's event-log path (`--raw-base`, hwc/motor/conn.py); an event log with no path has no raw
 base, so a REAL open would run with no raw log and nothing would say so. machsel refuses it, naming the fix, and builds no machine. The
 machine is a recorder: nothing is launched."""
 
@@ -10,8 +10,8 @@ from typing import NoReturn
 
 import pytest
 
-from host.base.clock import Clock
-from host.base.eventlog import EventLog
+from hwc.motor.clock import Clock
+from hwc.motor.eventlog import EventLog
 from host.link import calmodel
 from host.session import machsel
 from tests.calfixtures import GOOD

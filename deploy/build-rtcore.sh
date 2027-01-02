@@ -1,7 +1,7 @@
 #!/bin/sh
 # deploy/build-rtcore.sh [--ship] [--hash] [--bin] [--key-of FILE] [--target aarch64-unknown-linux-gnu]: build and cache the release `sp2-daemon` binary
 # keyed by the machine it is built for (`SP2_BUILD_MACHINE`, a directory of firmware/g474/machines/; "stewart" when unset), the git tree hash of
-# `rtcore/` and the blob of each file in deploy/rtcore-inputs.txt (the files outside rtcore/ that the build reads). The Stewart builds in
+# `rtcore/` and the content hash of each file in deploy/rtcore-inputs.txt (the files outside rtcore/ that the build reads). The Stewart builds in
 # rtcore/target, every other machine in rtcore/target/<machine>.
 # With `--target`, cross-compiles for the Raspberry Pi with zig as the linker (cargo-zigbuild and ziglang, pinned below, fetched by uvx), against
 # glibc 2.36 (Bookworm; newer Pi OS runs it). The key then names the target and both tools too.
@@ -74,8 +74,16 @@ git -C "$root" rev-parse --verify -q "HEAD:firmware/g474/machines/$SP2_BUILD_MAC
 target=$root/rtcore/target
 [ "$SP2_BUILD_MACHINE" = stewart ] || target=$target/$SP2_BUILD_MACHINE
 key_text=$(printf '%s\n%s' "$SP2_BUILD_MACHINE" "$rt_tree")
+committed=
 for input in $inputs; do
-  blob=$(git -C "$root" rev-parse --verify -q "HEAD:$input") || { echo "build-rtcore: cannot resolve HEAD:$input" >&2; exit 1; }
+  case $input in
+  firmware/g474/core/*) # the installed hwc core, outside git: its content is the key's part
+    [ ! -f "$root/tools/core-check.sh" ] || sh "$root/tools/core-check.sh" || exit 1
+    blob=$(git -C "$root" hash-object "$root/$input") || { echo "build-rtcore: cannot read $input" >&2; exit 1; } ;;
+  *)
+    blob=$(git -C "$root" rev-parse --verify -q "HEAD:$input") || { echo "build-rtcore: cannot resolve HEAD:$input" >&2; exit 1; }
+    committed="$committed $input" ;;
+  esac
   key_text=$(printf '%s\n%s' "$key_text" "$blob")
 done
 [ -z "$triple" ] || key_text=$(printf '%s\n%s' "$key_text" "$triple glibc $glibc cargo-zigbuild $zigbuild ziglang $zig")
@@ -96,7 +104,7 @@ if [ "$bin_only" = 1 ]; then
   exit 0
 fi
 
-dirty=$(git -C "$root" status --porcelain -- rtcore $inputs)
+dirty=$(git -C "$root" status --porcelain -- rtcore $committed)
 if [ -n "$dirty" ]; then
   echo "build-rtcore: refusing to cache dirty rtcore/ working tree under HEAD key $key; commit first" >&2
   exit 2

@@ -183,7 +183,7 @@ def main() -> None:
             Intrinsics.from_json(json.loads(a.intrinsics.read_text())),
         )
     else:
-        from . import boardstore as BS  # lazy: defers cv2
+        from . import boardstore as BS# lazy: defers cv2
 
         doc = CalStore(a.calib).read()
         sc = doc.get("board", {}).get("selfcal")

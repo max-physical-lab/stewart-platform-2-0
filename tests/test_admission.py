@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from host.rules.excite import home as stream_home
-from host.base.rate import HOST_HZ
+from hwc.motor.rate import HOST_HZ
 from hwc.serve.refused import Refused
 from host.safety import accel, admission
 from host.safety.admission import in_process

@@ -26,7 +26,7 @@ from host.world.kinds import HIT, STREAM, TTL, check_hit, phrase, resolve, tap
 from host.world.world import nominal
 from host.world import dstream
 from host.world.ballcaps import gesture_caps
-from host.base.rate import HOST_HZ
+from hwc.motor.rate import HOST_HZ
 from hwc.serve.refused import Refused
 from host.world.readout import Readout
 from host.world.response import Response, baseline

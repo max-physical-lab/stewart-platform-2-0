@@ -1,5 +1,5 @@
 """The firmware's USB side (firmware/g474/core/fw_wire.c, fw_app.c) as Python objects: the codec alone and the whole app over bytes.
-Flat wrappers over firmware/g474/test/sim_app.c; the format's other end is host/link/wire.py."""
+Flat wrappers over firmware/g474/test/sim_app.c; the format's other end is hwc/motor/wire.py."""
 
 from __future__ import annotations
 
@@ -11,14 +11,15 @@ from functools import cache
 import numpy as np
 
 from hw import can
-from host.base import fwcfg, machines
-from host.base.fwcfg import MachineDef
-from host.link import wire
-from host.base.linkvocab import N
-from host.base.rate import FIRMWARE_HZ
+from hwc.motor import fwcfg
+from host.base import machines
+from hwc.motor.fwcfg import MachineDef
+from hwc.motor import wire
+from hwc.motor.rate import FIRMWARE_HZ
 
 from . import lib
 from .lib import machine as machine_facts
+from host.base.machines import N
 
 L = lib.L
 vp, dp, u8p = C.c_void_p, C.POINTER(C.c_double), C.c_char_p
@@ -219,7 +220,7 @@ def status_bytes(
     *,
     m: MachineDef,
 ) -> bytes:
-    """What the C encoder makes of host/base/linkvocab.py Status `st` (its drives and state in the firmware's own enums; `st.back` is the heartbeat's)."""
+    """What the C encoder makes of hwc/motor/linkvocab.py Status `st` (its drives and state in the firmware's own enums; `st.back` is the heartbeat's)."""
     dr = drives_c if drives_c is not None else [DRIVE_C[d] for d in st.drives] or [DRIVE_C["off"]] * m.n
     state = state_c if state_c is not None else wire.STATES.index(st.state)
     out = C.create_string_buffer(wire.MAX_FRAME)
@@ -248,7 +249,7 @@ def status_bytes(
 
 
 def health_bytes(h, m: MachineDef) -> bytes:
-    """What the C encoder (fw_wire_health) makes of host/base/linkvocab.py HealthMsg `h`, a layout with its tail."""
+    """What the C encoder (fw_wire_health) makes of hwc/motor/linkvocab.py HealthMsg `h`, a layout with its tail."""
     counts = [
         h.f5_deferred,
         h.f5_clipped,
@@ -299,28 +300,28 @@ def _mpwr_fields(s) -> tuple:
 
 
 def fanst_bytes(f) -> bytes:
-    """FANST's frame as the firmware encodes it (fw_wire_fanst) from host/base/linkvocab.py FanState `f` (its `seq` the FAN it answers)."""
+    """FANST's frame as the firmware encodes it (fw_wire_fanst) from hwc/motor/linkvocab.py FanState `f` (its `seq` the FAN it answers)."""
     out = C.create_string_buffer(wire.MAX_FRAME)
     n = L.sw_fanst(out, f.seq, (C.c_uint32 * 4)(*_fan_fields(f)))
     return out.raw[:n]
 
 
 def lightst_bytes(s) -> bytes:
-    """LIGHTST's frame as the firmware encodes it (fw_wire_lightst) from host/base/linkvocab.py LightState `s`."""
+    """LIGHTST's frame as the firmware encodes it (fw_wire_lightst) from hwc/motor/linkvocab.py LightState `s`."""
     out = C.create_string_buffer(wire.MAX_FRAME)
     n = L.sw_lightst(out, s.seq, s.level)
     return out.raw[:n]
 
 
 def mpwrst_bytes(s) -> bytes:
-    """MPWRST's frame as the firmware encodes it (fw_wire_mpwrst) from host/base/linkvocab.py MpwrState `s` (its `seq` the MPWR it answers)."""
+    """MPWRST's frame as the firmware encodes it (fw_wire_mpwrst) from hwc/motor/linkvocab.py MpwrState `s` (its `seq` the MPWR it answers)."""
     out = C.create_string_buffer(wire.MAX_FRAME)
     n = L.sw_mpwrst(out, s.seq, (C.c_uint32 * 3)(*_mpwr_fields(s)))
     return out.raw[:n]
 
 
 def fdiag_bytes(d) -> bytes:
-    """FDIAG's frame as the firmware encodes it (fw_wire_fdiag) from host/base/linkvocab.py FollowDiag `d`, its six registers in the firmware's order."""
+    """FDIAG's frame as the firmware encodes it (fw_wire_fdiag) from hwc/motor/linkvocab.py FollowDiag `d`, its six registers in the firmware's order."""
     ints = [d.n, d.leg, d.end, d.hold, *(x for r in d.reads for x in (r.code, len(r.data)))]
     reals = [d.t, d.done, d.command, d.read, d.origin, *(x for r in d.reads for x in (r.asked, r.answered))]
     out = C.create_string_buffer(wire.MAX_FRAME)
@@ -484,7 +485,7 @@ class AppC:
         return out
 
     def messages(self) -> list:
-        """The messages the firmware wrote to USB since the last call, decoded by host/link/wire.py's own decoder."""
+        """The messages the firmware wrote to USB since the last call, decoded by hwc/motor/wire.py's own decoder."""
         buf = C.create_string_buffer(1 << 16)
         n = self.L.sa_up(self.h, buf, 1 << 16)
         return self.dec.feed(buf.raw[:n])

@@ -11,9 +11,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from host.base.eventlog import DOWN, UP, EventLog
+from hwc.motor.eventlog import DOWN, UP, EventLog
 from host.emu.process import launch
-from host.link import wire
+from hwc.motor import wire
 from host.rtclient.machine import RtMachine
 from tests.emufix import SCALE, powered
 from tests.rawreplay import replay

@@ -177,11 +177,12 @@ if [ -n "$all" ] || [ -n "$js_changed" ]; then
   step eslint npx --no-install eslint web
 fi
 # firmware/g474 core and src function-size gate (#164, a ratchet: CCN 15 and 50 lines; firmware/g474/whitelizard.txt, whose list may only shrink)
-step lizard uvx lizard==1.26.1 -W firmware/g474/whitelizard.txt firmware/g474/core firmware/g474/src -C 15 -L 50 -w
+step lizard uvx lizard==1.26.1 -W firmware/g474/whitelizard.txt firmware/g474/src -C 15 -L 50 -w
 # rtcore/ Rust fmt + clippy gate when rtcore/ or a file of deploy/rtcore-inputs.txt changed (or --all); single sequential step avoids parallel rustup toolchain races
 rs_inputs=$(grep -v -e '^#' -e '^$' deploy/rtcore-inputs.txt)  # the files outside rtcore/ the daemon's build reads (build key, this gate, rtcore.yml's paths)
 # shellcheck disable=SC2086
-rs_changed=$( { git diff --name-only --no-renames "$base" -- 'rtcore/**' $rs_inputs; git ls-files --others --exclude-standard -- 'rtcore/**' $rs_inputs; } | head -n 1)
+rs_paths="uv.lock $(printf '%s\n' $rs_inputs | grep -v '^firmware/g474/core/')"  # the core comes with the hwc pin
+rs_changed=$( { git diff --name-only --no-renames "$base" -- 'rtcore/**' $rs_paths; git ls-files --others --exclude-standard -- 'rtcore/**' $rs_paths; } | head -n 1)
 if [ -f rtcore/Cargo.toml ] && { [ -n "$all" ] || [ -n "$rs_changed" ]; }; then
   apart
   # a node without cargo fails this gate with the fix (tools/rust_toolchain_check.sh, #1283): a skipped Rust gate is not a pass

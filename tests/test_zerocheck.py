@@ -48,7 +48,7 @@ NEAR_HOME = home_pose() + np.array([0, 0, 10.0, 0, 0, 0])  # rho 0.25: a plate p
 def test_the_bound_near_home_is_half_a_turn_and_elsewhere_clears_the_cameras_own_error():
     assert (
         zerocheck.TURN_DEG == 360 / 16 == MODEL_TURN * 180 / np.pi
-    )  # the gearbox's ratio (host/base/linkvocab.py), not a typed-in turn
+    )  # the gearbox's ratio (hwc/motor/linkvocab.py), not a typed-in turn
     assert zerocheck.SAFE_DEG == zerocheck.TURN_DEG / 2 == 11.25
     assert zerocheck.limit_deg(NEAR_HOME) == zerocheck.SAFE_DEG
     assert zerocheck.limit_deg(OFF_HOME) == zerocheck.limit_deg(None) == zerocheck.OFF_HOME_DEG

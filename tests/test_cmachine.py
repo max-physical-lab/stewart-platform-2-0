@@ -9,13 +9,13 @@ import pytest
 from host.rules.dynamics import Dynamics
 from host.emu.cmachine import CMachine
 from host.base.machines import const
-from host.base.linkvocab import RATIO
 from hw.ball import BALLS
 from plant.plant import Plant
 from host.session.host import Follow, Host
 from host.rules.plan import budget, plan_move
 from host.session.runner import Runner
 from space.scene import ASSETS
+from host.base.machines import RATIO
 
 RATE = 800
 FROM, TO = np.zeros(6), np.array([15, -10, 12, 8, -5, 10.0])

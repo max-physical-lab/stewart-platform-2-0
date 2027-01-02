@@ -14,7 +14,7 @@ from host.session import hostframe, machsel
 from host.served import realcmd, realframe
 from host.served import relink as relink_mod
 from host.machine.absent import AbsentMachine
-from host.base.linkvocab import DiagRefused
+from hwc.motor.linkvocab import DiagRefused
 from host.served.realsession import Session
 from host.served.reallive import RealLive
 from tests.livestub import LeaseStub

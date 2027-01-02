@@ -8,7 +8,7 @@ from collections import deque
 from types import SimpleNamespace
 from typing import cast
 
-from host.link import wire
+from hwc.motor import wire
 from host.machine import espaux
 from host.machine.machine import AuxLink
 from host.sense import imumount as IM
@@ -48,7 +48,7 @@ class Esp:
         return {}
 
     def say(self, text: str) -> None:
-        """A line from the ESP, filed as the link's reader does (host/rtclient/auxlink.py `feed`): into the buffer under the lock, then Heard."""
+        """A line from the ESP, filed as the link's reader does (hwc/motor/auxlink.py `feed`): into the buffer under the lock, then Heard."""
         self._seq = (self._seq + 1) & 0xFFFF
         m = wire.AuxLine(self._seq, text)
         with self.cond:

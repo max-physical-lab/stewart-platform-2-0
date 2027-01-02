@@ -3,7 +3,7 @@ running command (or only ends something) is not; a start a `mode idle` came afte
 
 from __future__ import annotations
 
-from host.base.fwcfg import const
+from hwc.motor.fwcfg import const
 from host.contract.verbtable import VERBS
 from types import SimpleNamespace
 from typing import Any

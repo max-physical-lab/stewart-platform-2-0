@@ -9,7 +9,7 @@ from host.safety import powerrules as R
 from host.safety import powersteps as S
 from host.emu import lib as c
 from host.safety.powerrules import Ctx, View
-from host.base.linkvocab import ACTIONS, STATES
+from hwc.motor.linkvocab import ACTIONS, STATES
 from host.base.machines import QOK_ALL
 
 KINDS = ("emu", "real")

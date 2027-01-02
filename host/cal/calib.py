@@ -13,7 +13,7 @@ the wrong leg or the right one the wrong way, and a wrong turn count swings a cr
      "meta":   {...}}                     # optional: who/when/how it was measured. Read: `fw` (the firmware hash
                                           # the G474 must report: an int or "0x…"; another is refused)
 
-`legmap`, `sign`, `turns` and `current_ma` go to the G474 in a CONFIG frame at every connect (host/link/wire.py: the firmware
+`legmap`, `sign`, `turns` and `current_ma` go to the G474 in a CONFIG frame at every connect (hwc/motor/wire.py: the firmware
 applies them; it reports the CRC it holds, and the host refuses to drive a G474 that holds another); `zero`
 is the host's own (Host.cal). A leg that reads wrong by whole turns (moved while the G474 was off, or calibrated by eye) is re-zeroed live,
 in any state, by host/calrun/rezero.py (ORIGIN: nothing moves; it saves `turns` and `zero`). To change the working current: edit `current_ma`, Release the machine (off), reconnect:

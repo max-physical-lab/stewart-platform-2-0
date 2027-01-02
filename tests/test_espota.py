@@ -16,7 +16,7 @@ import pytest
 
 from host.served import sessionopen
 from host.emu import emulator, espwire
-from host.link import wire
+from hwc.motor import wire
 from host.machine.machine import AuxLink
 from host.machine import espota, espaux
 from host.rtclient.machine import RtMachine
@@ -241,7 +241,7 @@ class _Rows:
 
 
 def test_rtmachine_carries_the_update_through_the_daemon_and_logs_it():
-    """The same update on RtMachine: every line goes to sp2-daemon's `aux` RPC through RtMachine.link (host/rtclient/auxlink.py
+    """The same update on RtMachine: every line goes to sp2-daemon's `aux` RPC through RtMachine.link (hwc/motor/auxlink.py
     `DaemonAuxLink`), the ESP's K and answers come back on it, and the hub log records the confirmed update as `esp_flash` (log:esp_flash,
     rtcore migration, in git history). The daemon is stood in for at its RPC (tests/rtstub.py AuxRtMachine): the RPC itself is
     tests/test_rtclient_e2e.py's."""

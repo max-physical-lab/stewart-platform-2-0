@@ -19,7 +19,7 @@ from hwc.serve.control.lease import LEASE
 
 
 from host.served import realcmd
-from host.base.clock import Clock as LinkClock
+from hwc.motor.clock import Clock as LinkClock
 from host.contract.verbtable import VERBS
 from tests.manualclock import ManualClock
 from tests.livestub import host_stub, live_stub, runner_stub, snapshot_of

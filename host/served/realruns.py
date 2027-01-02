@@ -19,7 +19,7 @@ def verb(live, page, msg: dict) -> None:
 
 
 def delete(live, page, msg: dict) -> None:
-    from . import runfiles  # lazy: the run-files child's worker
+    from . import runfiles# lazy: the run-files child's worker
 
     name = msg.get("name")
 

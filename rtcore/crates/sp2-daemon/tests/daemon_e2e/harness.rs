@@ -141,7 +141,7 @@ pub(super) fn open_pty() -> (RawFd, String) {
     (master, name)
 }
 
-/// The host's link clock file as an emulator's host writes it (host/base/clock.py: segment [version, link0, wall0, scale], progress,
+/// The host's link clock file as an emulator's host writes it (hwc/motor/clock.py: segment [version, link0, wall0, scale], progress,
 /// capacity; 12 native float64s, written under the file's flock), and its link time as the board reads it.
 #[derive(Clone)]
 pub(super) struct ClockFile {
@@ -165,7 +165,7 @@ impl ClockFile {
         link0 + (monotonic_s() - wall0) * scale
     }
 
-    /// Link time goes on at `scale` from where it is (0: held), as host/base/clock.py `set_scale` writes it.
+    /// Link time goes on at `scale` from where it is (0: held), as hwc/motor/clock.py `set_scale` writes it.
     pub(super) fn set_scale(&self, scale: f64) {
         let mut segment = self.segment.lock().unwrap();
         let wall = monotonic_s();

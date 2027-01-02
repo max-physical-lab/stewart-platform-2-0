@@ -1,4 +1,4 @@
-"""Known answers for the wire codec (host/link/wire.py): the CRC's check value, standard COBS vectors (the 254-byte run) and one golden frame
+"""Known answers for the wire codec (hwc/motor/wire.py): the CRC's check value, standard COBS vectors (the 254-byte run) and one golden frame
 per message type (tests/fixtures/wire_frames.json: a C firmware tests against the same file)."""
 
 import json
@@ -9,9 +9,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from host.link import wire, wirefan, wirehealth, wirempwr
-from host.base.linkvocab import Status
+from hwc.motor import wire, wirefan, wirehealth, wirempwr
+from hwc.motor.linkvocab import Status
 from host.base.machines import STEWART
+from hwc.motor.linkvocab import DiagRead, FAN_QUERY, MPWR_OFF, MPWR_ON, MPWR_QUERY
+from hwc.motor.wireframe import cobs_encode
 
 GOLD = json.loads((Path(__file__).parent / "fixtures" / "wire_frames.json").read_text())
 
@@ -37,18 +39,18 @@ def test_crc16_is_ccitt_false_check_value_0x29b1():
 @pytest.mark.parametrize("case", GOLD["cobs"], ids=lambda c: c["name"])
 def test_cobs_matches_the_standard_vectors(case):
     data, enc = bytes.fromhex(case["data"]), bytes.fromhex(case["encoded"])
-    assert wire.cobs_encode(data) == enc and wire.cobs_decode(enc) == data and 0 not in enc
+    assert cobs_encode(data) == enc and wire.cobs_decode(enc) == data and 0 not in enc
 
 
 def test_cobs_254_run_is_canonical_and_the_non_canonical_form_still_decodes():
     run = bytes(range(1, 255))
-    enc = wire.cobs_encode(run)
+    enc = cobs_encode(run)
     assert (
         enc == b"\xff" + run and len(enc) == 255
     )  # (no 0x01 after the full run: the byte-exact form a C encoder writes)
     assert wire.cobs_decode(enc + b"\x01") == run  # (the earlier host encoder's form, still read)
-    assert wire.cobs_encode(run + b"\x00") == b"\xff" + run + b"\x01\x01"
-    assert wire.cobs_decode(wire.cobs_encode(bytes(range(1, 255)) * 3 + b"\x07")) == bytes(range(1, 255)) * 3 + b"\x07"
+    assert cobs_encode(run + b"\x00") == b"\xff" + run + b"\x01\x01"
+    assert wire.cobs_decode(cobs_encode(bytes(range(1, 255)) * 3 + b"\x07")) == bytes(range(1, 255)) * 3 + b"\x07"
 
 
 def _nan(x):
@@ -106,7 +108,7 @@ def _secs(us: int | None) -> float:
 
 def _followdiag(f: dict):
     reads = tuple(
-        wire.DiagRead(r["code"], _secs(r["asked_us"]), _secs(r["answered_us"]), bytes.fromhex(r["data"]))
+        DiagRead(r["code"], _secs(r["asked_us"]), _secs(r["answered_us"]), bytes.fromhex(r["data"]))
         for r in f["reads"]
     )
     return wire.FollowDiag(
@@ -253,11 +255,11 @@ def test_health_of_the_layout_before_the_motor_supply_decodes_with_no_motor_and_
 
 def test_the_motor_supply_frames_decode_field_by_field_and_refuse_a_level_the_firmware_would():
     (c,) = wire.Decoder(STEWART).feed(_golden("mpwr")[1])
-    assert (c.seq, c.level) == (21, wire.MPWR_ON)
+    assert (c.seq, c.level) == (21, MPWR_ON)
     (off,) = wire.Decoder(STEWART).feed(_golden("mpwr_off")[1])
-    assert (off.seq, off.level) == (22, wire.MPWR_OFF)
+    assert (off.seq, off.level) == (22, MPWR_OFF)
     (q,) = wire.Decoder(STEWART).feed(_golden("mpwr_query")[1])
-    assert q.level == wire.MPWR_QUERY == 0xFF
+    assert q.level == MPWR_QUERY == 0xFF
     (s,) = wire.Decoder(STEWART).feed(_golden("mpwrstate")[1])
     assert (s.seq, s.on, s.ms, s.dwell_ms) == (21, True, 1500, 0)
     (o,) = wire.Decoder(STEWART).feed(_golden("mpwrstate_off")[1])
@@ -272,7 +274,7 @@ def test_the_fan_frames_decode_field_by_field_and_refuse_a_level_the_firmware_wo
     (m,) = wire.Decoder(STEWART).feed(raw)
     assert (m.seq, m.level) == (f["seq"], f["level"])
     (q,) = wire.Decoder(STEWART).feed(_golden("fan_query")[1])
-    assert q.level == wire.FAN_QUERY
+    assert q.level == FAN_QUERY
     (st,) = wire.Decoder(STEWART).feed(_golden("fanstate")[1])
     assert (st.seq, st.level, st.pm, st.duty, st.kick) == (13, 500, 145, 160, True)
     for bad in (

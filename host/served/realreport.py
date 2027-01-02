@@ -65,7 +65,7 @@ def report(s: Session) -> dict:
         "fault": st.fault,
         "clearable": st.clearable,
         # the host's silence as its last HEALTH says: quiet while it is live (the drives hold at the measured pose, nothing faulted or released),
-        # why what the machine does and what ends it; quiet null and why "not measured" until a HEALTH has come (host/machine/silence.py)
+        # why what the machine does and what ends it; quiet null and why "not measured" until a HEALTH has come (hwc/motor/silence.py)
         **hostframe.silence_fields(silence),
         "next": realturn.next_commands(steps, waiting, st.back),
         "waiting": waiting,

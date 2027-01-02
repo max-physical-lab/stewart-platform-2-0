@@ -9,8 +9,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host.base.linkvocab import LinkError
-from host.rtclient.conn import RtError, RtRpcRefused
+from hwc.motor.linkvocab import LinkError
+from hwc.motor.conn import RtError, RtRpcRefused
 from host.served import realmove, realstart
 from host.session.host import Hold
 from tests.machinestub import Answer

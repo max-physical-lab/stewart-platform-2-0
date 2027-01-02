@@ -12,10 +12,10 @@ from typing import Any, cast
 
 import pytest
 
-from host.base.linkvocab import LinkError
+from hwc.motor.linkvocab import LinkError
 from host.link.calmodel import TURN  # one whole turn of a drive's count, in crank rad (the single definition)
 from host.rtclient.machine import RtMachine
-from host.rtclient.protocol import FLAG_LINK_UP, Telemetry
+from hwc.motor.protocol import FLAG_LINK_UP, Telemetry
 from host.safety import continuity as c
 from host.safety.lastpose import Keeper
 from tests.test_rtclient_adopt import BASE

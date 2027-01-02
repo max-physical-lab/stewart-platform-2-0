@@ -9,7 +9,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from core import paths
-from host.base.rate import HOST_HZ
+from hwc.motor.rate import HOST_HZ
 from hw.ball import BALLS
 from hw.servo import load
 from source import assetsfresh

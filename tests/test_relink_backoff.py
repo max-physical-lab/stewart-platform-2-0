@@ -10,7 +10,7 @@ import threading
 from types import SimpleNamespace
 
 from host.served import sessionopen
-from host.base.linkvocab import LinkError, PortOpenError
+from hwc.motor.linkvocab import LinkError, PortOpenError
 from host.machine.absent import CAUSES, AbsentMachine
 from host.served import relink as relink_mod
 from host.served.relink import BUG_CAP, LOOK, RESTART_TRIES, Pace, Relink, cause_of

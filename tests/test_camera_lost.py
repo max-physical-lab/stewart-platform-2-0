@@ -16,7 +16,7 @@ import numpy as np
 import pytest
 
 from control.estimator import ball_accel
-from host.base.rate import HOST_HZ
+from hwc.motor.rate import HOST_HZ
 from host.safety.trialmeter import Meter, Trial
 from host.served import realmodes, realsensor, rtrun, realwatch
 from host.served.realsensor import RealSensor

@@ -11,7 +11,7 @@ import pytest
 from host.safety.accel import A_LIM, guard_readings
 from host.session.host import Hold, Host
 from host.rules.level import RAMP, RAMP_ACC, TICK_MAX_S, ramp, tick_s
-from host.base.linkvocab import Status
+from hwc.motor.linkvocab import Status
 
 
 def test_the_ramp_is_speed_and_acceleration_limited_and_stops_on_the_target():

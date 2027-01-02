@@ -33,7 +33,7 @@ fn recorded() -> Vec<StatusMsg> {
         .read_to_end(&mut raw)
         .unwrap();
     let (mut decoder, mut frames, mut at) = (Decoder::new(), Vec::new(), 0);
-    // A record: link time f64, direction u8, length u32, then the bytes (`host/base/eventlog.py` HEAD).
+    // A record: link time f64, direction u8, length u32, then the bytes (`hwc/motor/eventlog.py` HEAD).
     while at + HEADER_LEN <= raw.len() {
         let direction = raw[at + 8];
         let n = u32::from_le_bytes(raw[at + 9..at + HEADER_LEN].try_into().unwrap()) as usize;

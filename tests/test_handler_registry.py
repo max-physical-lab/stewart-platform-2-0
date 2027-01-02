@@ -15,6 +15,7 @@ from host.machine.absent import AbsentMachine
 from host.served import realcmd
 from host.session.policy import REAL_POLICY
 from tests.livestub import LeaseStub, admitted, double_live, session_stub
+from hwc.motor.currents import CURRENT_MAX, CURRENT_MIN
 
 # the page's rows the JS tests build their messages from: tests/verb_rows.json is their pinned copy (regenerate: sh tools/regen.sh)
 ROOT = Path(__file__).resolve().parents[1]
@@ -90,10 +91,9 @@ def test_hello_publishes_bounds_and_defaults_and_the_fixture_is_pinned():
 
 
 def test_the_current_default_is_the_bench_value_and_the_firmware_range():
-    from host.base import currents
-    from host.base import linkvocab as wiremsg
+    from hwc.motor import currents
 
-    assert (currents.CURRENT_MIN, currents.CURRENT_MAX) == (wiremsg.CURRENT_MIN, wiremsg.CURRENT_MAX) == (100, 3000)
+    assert (currents.CURRENT_MIN, currents.CURRENT_MAX) == (CURRENT_MIN, CURRENT_MAX) == (100, 3000)
     assert currents.CURRENT_PAGE_DEFAULT == 1000 and currents.CURRENT_DEFAULT == 3000
 
 

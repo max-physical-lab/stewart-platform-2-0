@@ -1,4 +1,4 @@
-"""The host's copies of the firmware's numbers, pinned to firmware/g474/core/fw_cfg.h (the header's one reader: host/base/fwcfg.py).
+"""The host's copies of the firmware's numbers, pinned to firmware/g474/core/fw_cfg.h (the header's one reader: hwc/motor/fwcfg.py).
 
 A host module that keeps its own value must equal the header's; the firmware's refusals must quote the header's numbers, since
 they are built from the macros (C preprocessing, so the test reads what the compiler sees)."""
@@ -9,14 +9,15 @@ import subprocess
 
 
 from tests import built
-from host.base import currents
-from host.base.rate import FIRMWARE_HZ
-from host.base import linkvocab as wiremsg
-from host.base.fwcfg import CORE
+from hwc.motor import currents
+from hwc.motor.rate import FIRMWARE_HZ
+from hwc.motor import linkvocab as wiremsg
+from hwc.motor.fwcfg import CORE
 from host.base.machines import const
 from host.safety import accel
 from hw import can, drive
 from source.provenance import strip_c
+from host.base.machines import RATIO
 
 SELECTED_BY = ("firmware/g474/*.[ch]",)
 
@@ -41,7 +42,7 @@ def test_the_crank_accel_cap_is_the_hosts_a_lim():
 
 
 def test_the_working_current_bounds_are_the_firmwares():
-    """host/base/currents.py is the owner of the bounds (its docstring forbids imports); the header's FW_CURRENT_MA_* must equal them."""
+    """hwc/motor/currents.py is the owner of the bounds (its docstring forbids imports); the header's FW_CURRENT_MA_* must equal them."""
     assert const("CURRENT_MA_MIN") == currents.CURRENT_MIN
     assert const("CURRENT_MA_MAX") == currents.CURRENT_MAX
     assert const("CURRENT_MA_DEFAULT") == currents.CURRENT_DEFAULT
@@ -71,7 +72,7 @@ def test_the_firmware_refusals_quote_the_header_numbers():
 
 def test_the_drive_and_bus_timings_are_the_firmwares():
     """hw/drive.py and hw/can.py own the drive's and the buses' numbers (the Python model); the header's copies must equal them, and the
-    firmware's tick must be the host's FIRMWARE_HZ (host/base/rate.py)."""
+    firmware's tick must be the host's FIRMWARE_HZ (hwc/motor/rate.py)."""
     assert const("DRIVE_TICK") == drive.DRIVE_TICK
     assert const("REENABLE") == drive.REENABLE
     assert const("NB") == len(can.BUSES)
@@ -134,7 +135,7 @@ def test_the_gear_ratio_is_the_rigs_and_the_firmwares_and_the_hosts():
     """The gearbox ratio has one owner, the rig (rig JSON gearbox.ratio, built by twin/gearbox.py): the header's FW_RATIO (the core's
     copy, which the port cannot read at run time) and the host's RATIO are pinned to it, and every other copy in host/ reads the host's."""
     rig = built.rig()
-    assert const("RATIO") == rig["gearbox"]["ratio"] == wiremsg.RATIO
+    assert const("RATIO") == rig["gearbox"]["ratio"] == RATIO
 
 
 def test_the_whole_turn_refusal_fraction_is_the_firmwares_and_the_hosts_continuity_constant():

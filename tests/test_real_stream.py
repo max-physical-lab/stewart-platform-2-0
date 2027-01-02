@@ -141,7 +141,7 @@ def test_a_session_recording_keeps_each_stream_target_as_it_arrived():
 
 def test_the_platforms_filter_holds_at_home_and_takes_a_stream_there():
     """Regression: on the built assets the real machine's filter has a budget where Stream starts (home) and shapes a 10 mm step."""
-    from host.base.rate import HOST_HZ
+    from hwc.motor.rate import HOST_HZ
     from space.scene import ASSETS
 
     rig = json.loads((ASSETS / "rig.json").read_text())
@@ -174,7 +174,7 @@ def test_the_platforms_stream_holds_the_crank_cap_through_the_runtime_guard(star
     runtime guard reads it (host/safety/accel.py guard_readings) on every tick's IK; the offsets are from home (start/target: mm, deg)."""
     from kin.crank import CrankIK
     from host.safety.accel import A_LIM, guard_readings
-    from host.base.rate import HOST_HZ
+    from hwc.motor.rate import HOST_HZ
     from space.scene import ASSETS
 
     rig = json.loads((ASSETS / "rig.json").read_text())

@@ -13,8 +13,8 @@ import numpy as np
 import pytest
 
 from host.base.rigdata import PARK_POSE
-from host.base.eventlog import EventLog
-from host.rtclient.daemonbin import Binary
+from hwc.motor.eventlog import EventLog
+from hwc.motor.daemonbin import Binary
 from host.rtclient.machine import RtMachine
 from host.served import realpark
 

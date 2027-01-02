@@ -8,10 +8,10 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from host.base.clock import Clock as LinkClock
+from hwc.motor.clock import Clock as LinkClock
 from host.served.rtrun import RtRunner
 from host.served.realsensor import STALE_S, RealSensor, open_sensor
-from host.base.linkvocab import Status
+from hwc.motor.linkvocab import Status
 from tests.manualclock import ManualClock
 from tests.machinestub import MachineStub
 

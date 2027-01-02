@@ -11,9 +11,9 @@ import pytest
 
 from host.served import sessionopen
 from host.link.calmodel import IDENTITY
-from host.base.clock import Clock
-from host.base.eventlog import EventLog
-from host.base.linkvocab import Status
+from hwc.motor.clock import Clock
+from hwc.motor.eventlog import EventLog
+from hwc.motor.linkvocab import Status
 from host.served import realtwin
 from host.served.realsession import Session
 from host.session import machsel
@@ -144,7 +144,7 @@ def test_the_pipe_check_distinguishes_a_reused_descriptor(tmp_path):
 
 
 def test_a_machine_that_fails_to_open_leaves_no_part_behind(monkeypatch, built):
-    from host.base.linkvocab import LinkError
+    from hwc.motor.linkvocab import LinkError
 
     def port_held(*a, **k):
         raise LinkError("already open in another process")

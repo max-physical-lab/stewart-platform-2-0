@@ -14,24 +14,25 @@ import numpy as np
 
 from core import paths, threadqos
 from kin.tilt import TiltCone
-from host.base.rate import HOST_HZ
-from host.link import wire
+from hwc.motor.rate import HOST_HZ
+from hwc.motor import wire
 from host.link.calmodel import Calib
-from host.link.linkwatch import LinkWatch
-from host.base.clock import Clock
+from hwc.motor.linkwatch import LinkWatch
+from hwc.motor.clock import Clock
 from host.base.machines import STEWART
-from host.base.eventlog import EventLog
-from host.base.linkvocab import LinkError, MpwrState
+from hwc.motor.eventlog import EventLog
+from hwc.motor.linkvocab import LinkError, MpwrState
 from host.machine import espaux, espota
 from host.machine.machine import check_enable, enable_held_refusal
 from host.sense.imumount import RANGE as IM_RANGE
 
-from .conn import RtClient, RtError
-from .daemonmachine import DaemonMachine
-from .daemonbin import Binary
-from .health import TELEM_DROPPED, HealthFeed
+from hwc.motor.conn import RtClient, RtError
+from hwc.motor.daemonmachine import DaemonMachine
+from hwc.motor.daemonbin import Binary
+from hwc.motor.health import TELEM_DROPPED, HealthFeed
 from .platerows import PlateRows
 from .turnsproof import TurnsProof
+from hwc.motor.linkvocab import MPWR_QUERY, NO_TURN, config_crc
 
 
 def _cfg_patch(calib: Calib, q_ref: tuple[float | None, ...] | None = None) -> dict[str, Any]:
@@ -132,7 +133,7 @@ class RtMachine(DaemonMachine):
 
     @property
     def expect(self) -> int:
-        return int(wire.config_crc(self.calib.legmap, self.calib.sign, self.calib.turns, self.calib.current_ma))
+        return int(config_crc(self.calib.legmap, self.calib.sign, self.calib.turns, self.calib.current_ma))
 
     @property
     def msg(self) -> wire.StatusMsg | None:
@@ -166,7 +167,7 @@ class RtMachine(DaemonMachine):
 
     def motor_power(self, level: int) -> MpwrState:
         if (
-            level != wire.MPWR_QUERY
+            level != MPWR_QUERY
         ):  # the supply's switch ends the turns-proven state; asking the supply does not (host/rules/zeros.py)
             self.turns_proof.end()
         return super().motor_power(level)
@@ -240,7 +241,7 @@ class RtMachine(DaemonMachine):
             self.log.add("origin", turns=dict(turns), cfg=new.config().crc, **(origin or {}))
             try:
                 text = self._call_rpc(
-                    "origin", {"turns": [turns.get(i, wire.NO_TURN) for i in range(len(self.calib.turns))]}
+                    "origin", {"turns": [turns.get(i, NO_TURN) for i in range(len(self.calib.turns))]}
                 )
             except ValueError as e:
                 # the G474's refusal: the zero did not move, and the log says so after the row above (the reply row)

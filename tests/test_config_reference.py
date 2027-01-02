@@ -9,8 +9,8 @@ from typing import cast
 import pytest
 
 from host.link.calmodel import Calib
-from host.base.clock import Clock
-from host.base.eventlog import EventLog
+from hwc.motor.clock import Clock
+from hwc.motor.eventlog import EventLog
 from host.rtclient.machine import RtMachine
 from host.safety import continuity as c
 from host.safety.lastpose import GateMachine, Keeper

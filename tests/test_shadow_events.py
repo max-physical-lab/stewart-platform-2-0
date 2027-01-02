@@ -9,9 +9,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from host.link import wire
+from hwc.motor import wire
 from host.shadow import events as ev
-from host.base.eventlog import DOWN, UP
+from hwc.motor.eventlog import DOWN, UP
 
 FRAMES = json.loads((Path(__file__).resolve().parent / "fixtures/wire_frames.json").read_text())["frames"]
 KIND = {

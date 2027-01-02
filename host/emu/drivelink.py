@@ -27,7 +27,7 @@ from enum import Enum
 
 import numpy as np
 
-from host.base.fwcfg import const
+from hwc.motor.fwcfg import const
 from hw.drive import PHASE_PAIRS
 
 from .record import Record

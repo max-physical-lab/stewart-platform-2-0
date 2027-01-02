@@ -30,7 +30,7 @@ SINES = (
     (61.0, 0.0, 0.03, 0.0),
     (79.0, 0.0, 0.0, 0.02),
 )  # Hz, heave mm, roll°, pitch° (the stream is FULL times these): past
-# the reads' Nyquist (half their rate: 59.4 Hz measured on the board's default rotation, host/link/reads.py) the model sees what aliases
+# the reads' Nyquist (half their rate: 59.4 Hz measured on the board's default rotation, hwc/motor/reads.py) the model sees what aliases
 
 
 @cache

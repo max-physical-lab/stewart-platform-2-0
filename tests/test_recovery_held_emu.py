@@ -8,12 +8,13 @@ import time
 import numpy as np
 
 from core.rig import rig_of
-from host.link import wire
 from host.link.calmodel import IDENTITY
 from host.rtclient.machine import RtMachine
 from kin.crank import CrankIK
 from tests.rtstub import sp2_daemon_binary
 from tests.test_rtclient_e2e import FakeG474Pty, named, wait_until
+from hwc.motor.linkvocab import config_crc
+from host.base.machines import QOK_ALL
 
 
 def test_a_recovery_the_host_holds_stops_the_board_under_a_cause_of_its_own() -> None:
@@ -21,13 +22,13 @@ def test_a_recovery_the_host_holds_stops_the_board_under_a_cause_of_its_own() ->
     stop tell the two apart."""
     ik = CrankIK(rig_of())
     q0 = ik.solve(np.zeros(6))
-    board = FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
+    board = FakeG474Pty(q0, config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
     try:
         machine = RtMachine(
             board.slave_path, IDENTITY, named(sp2_daemon_binary()), rate_hz=400.0, link_timeout=0.3
         ).open()
         try:
-            assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0)
+            assert wait_until(lambda: machine.qok == QOK_ALL, 3.0)
             machine.power("enable")
             assert wait_until(lambda: machine.status().state == "on", 2.0)
             client = machine.client

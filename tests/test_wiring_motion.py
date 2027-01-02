@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host.base.linkvocab import MOVING
+from hwc.motor.linkvocab import MOVING
 from hwc.serve.refused import Refused
 from host.cal import legmap_pose
 from host.cal.calfile import Outcome

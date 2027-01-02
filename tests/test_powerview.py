@@ -7,7 +7,7 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from host.base.linkvocab import Status
+from hwc.motor.linkvocab import Status
 from host.safety import powerrules as R
 from host.safety import powersteps as S
 from host.safety import powerview

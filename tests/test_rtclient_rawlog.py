@@ -7,11 +7,11 @@ from pathlib import Path
 
 import pytest
 
-from host.base.clock import Clock
-from host.base.eventlog import EventLog, wall_time
-from host.base.linkvocab import LinkError
+from hwc.motor.clock import Clock
+from hwc.motor.eventlog import EventLog, wall_time
+from hwc.motor.linkvocab import LinkError
 from host.link.calmodel import IDENTITY
-from host.rtclient import conn
+from hwc.motor import conn
 from tests.rtstub import rt_machine
 
 # The daemon's stderr pump runs in a thread against the fake proc below: its death must fail
