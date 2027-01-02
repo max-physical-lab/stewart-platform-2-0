@@ -48,6 +48,7 @@ from typing import Any
 from . import closure
 from . import float_env
 from core import paths
+import hwc
 from hwc.ops import durable
 from core.rig import physics
 
@@ -148,16 +149,27 @@ def _holds(name: str, was: str | None, root: Path | None = None) -> bool:
     return content(p) == was
 
 
+HWC = Path(hwc.__file__).resolve().parent
+_INSTALLED = "/site-packages/"
+
+
 def _name(path) -> str:
     """Repo-relative where it can be (a worktree's copy reads as the same input; so does
-    web/assets linked to another checkout's: the name is the path's, not the link's target)."""
+    web/assets linked to another checkout's: the name is the path's, not the link's target). A file of the installed hwc
+    is hwc/<file>: its environment's folder changes with every lock, the file does not."""
     p = Path(os.path.normpath(Path(path).absolute()))
+    if p.is_relative_to(HWC):
+        return p.relative_to(HWC.parent).as_posix()
+    if _INSTALLED + "hwc/" in p.as_posix():  # another environment's
+        return p.as_posix().rpartition(_INSTALLED)[2]
     return p.relative_to(ROOT).as_posix() if p.is_relative_to(ROOT) else str(p.resolve())
 
 
 def _path(f, root: Path | None = None) -> Path:
-    """A file as given, or a recorded repo-relative name, under `root` (default: this checkout)."""
+    """A file as given, or a recorded repo-relative name, under `root` (default: this checkout); hwc's, from the hwc installed here."""
     p = Path(f)
+    if p.parts[0] == "hwc":
+        return HWC.parent / p
     return p if p.is_absolute() else (ROOT if root is None else root) / p
 
 
@@ -237,8 +249,8 @@ def stale(product: str, inputs=None, terms=None, path: Path | None = None) -> li
     entry = read(path).get(product)
     if entry is None:
         return []
-    names = set(entry["inputs"]) if inputs is None else {_name(_path(f)) for f in inputs}
-    was = entry["inputs"]
+    was = {_name(f) if _INSTALLED in f else f: h for f, h in entry["inputs"].items()}
+    names = set(was) if inputs is None else {_name(_path(f)) for f in inputs}
     root = _judged_root(path)
     out = [f for f in sorted(names | set(was)) if f not in names or not _holds(f, was.get(f), root)]
     if terms is not None:

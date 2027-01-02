@@ -53,6 +53,21 @@ def test_repo_inputs_are_named_and_read_from_this_checkout():
     )
 
 
+def test_the_installed_hwcs_file_is_one_input_in_every_environment(at):
+    """A record named it by its environment's folder: the next lock's environment called every table stale (#2285)."""
+    from hwc.motor.emu.servo import SERVO_JSON
+
+    tmp, _ = at
+    e = provenance.record("x.json", "p", "npm run x", ["source/provenance.py"], [SERVO_JSON])
+    assert list(e["inputs"]) == ["hwc/motor/emu/servo.json"]
+    provenance.check("x.json", [SERVO_JSON])
+    gone = "/Users/x/deploy/venv-0/lib/python3.13/site-packages/hwc/motor/emu/servo.json"
+    for was, stale in ((provenance.content(SERVO_JSON), []), ("j1:0", ["hwc/motor/emu/servo.json"])):
+        doc = {"x.json": e | {"inputs": {gone: was}}}
+        (tmp / "provenance.json").write_text(json.dumps(doc))
+        assert provenance.stale("x.json") == provenance.stale("x.json", [SERVO_JSON]) == stale
+
+
 def _stale_limits_record():
     from space import limits
     from space.terms import limits_terms
