@@ -53,7 +53,6 @@ REGISTRY: dict[str, str] = {
     "SP2_DETECT_EVAL": "directory containing the ball detection evaluation clips (default ~/sp2-state/fixtures/detect-eval)",
     "SP2_ENDPOINTS": "ops table path (default deploy/ops.json, schema hwc.ops/1); tests override it",
     "SP2_FELIX_ASSETS": "ship: a felix run gets its own copy of this checkout's web/assets and cad/out instead of links to felix main's, for a job that rewrites them",
-    "SP2_FELIX_HEARTBEAT_S": "seconds between the heartbeats of a live felix run (default 600)",
     "SP2_FELIX_SYNC_S": "time bound in seconds for the felix venv's uv sync (default 900)",
     "SP2_HELDOUT": "the held-out clips the heldout gate checks, checksummed by bench/heldout/SHA256SUMS (default ~/sp2-state/fixtures/detect-heldout)",
     "SP2_HELDOUT_SOURCE": "the recordings the held-out clips were cut from, checksummed by bench/heldout/SOURCES.sha256 (default ~/sp2-state/heldout-src)",

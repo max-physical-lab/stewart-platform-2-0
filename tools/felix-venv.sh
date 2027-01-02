@@ -11,9 +11,8 @@
 # sh tools/felix-venv.sh link-node <cache dir>              — ensure-node, then this checkout's node_modules is a link to that one: what a run's
 #                                                            worktree and a deploy's staged checkout use (the asset build bakes the display model
 #                                                            with node: twin/display.py). A checkout with its own node_modules directory keeps it.
-# sh tools/felix-venv.sh gc <cache dir> [<days>] [--report] — removes the venvs no run has used for <days> (default 2; `ensure` marks each use,
-#                                                            <venv>/.sp2-used) and no process runs from, with their log and build lock;
-#                                                            --report only names them (#349: a report-only gc let 27 venvs fill felix).
+# sh tools/felix-venv.sh gc <cache dir> [<days>] — removes the venvs no run has used for <days> (default 2; `ensure` marks each use,
+#                                                            <venv>/.sp2-used) and no process runs from, with their log and build lock.
 #
 # The wedge surface: every run used to `uv sync` its own worktree (silent, unbounded). Now a gate whose key is stamped uses the venv as it
 # is; a build happens once per key, one at a time (lockf: a waiter says so), so two runs of the same lock never race a venv.
@@ -94,8 +93,8 @@ linked() {  # linked <venv>: a run worktree links its node_modules (a node job's
   done
   return 1
 }
-gc() {  # gc <cache dir> [<days>] [--report]: the venvs unused for <days> and idle go (or, with --report, are named)
-  cache=$1 days=${2:-2} report=${3:-}
+gc() {  # gc <cache dir> [<days>]: the venvs unused for <days> and idle go
+  cache=$1 days=${2:-2}
   [ -d "$cache" ] || { echo "venv gc: no $cache"; return 0; }
   now=$(date +%s)
   for v in "$cache"/*/; do
@@ -106,7 +105,6 @@ gc() {  # gc <cache dir> [<days>] [--report]: the venvs unused for <days> and id
     [ "$age" -ge "$days" ] || continue
     if pgrep -f "$v" >/dev/null 2>&1 || linked "$v"; then echo "venv gc: $v is $age days unused but in use: kept"; continue; fi
     if ! $lockf_cmd -k -s -t 0 "$v.build.lock" true 2>/dev/null; then echo "venv gc: $v is being built: kept"; continue; fi
-    if [ "$report" = --report ]; then echo "venv gc: $v is $age days unused, idle (would be removed)"; continue; fi
     rm -rf "$v" "$v.log" "$v.build.lock" && echo "venv gc: removed $v ($age days unused)"
   done
   return 0

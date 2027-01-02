@@ -34,7 +34,6 @@ merge is the backstop): a dependency no string spells (a computed path).
 
     uv run python -m source.affected [base | a..b] [paths…] [--depth n] [--why]   # test files
     uv run python -m source.affected --stamp     # the products as tested (tools/test-changed.sh)
-    uv run python -m source.affected --heavy <test files>   # exit 0: one loads a machine model (lane); 1: none; 2: an error
     uv run python -m source.affected --c-units [base | a..b] [paths…]   # exit 0: make -C firmware/g474 test runs
 The G474 core's C unit tests are not pytest: any change under firmware/g474/ (added, changed, deleted) selects them, and so
 does a named tests/conftest.py (the nightly whole suite).
@@ -80,7 +79,6 @@ BUILDS = {
         + ("host/session/siminproc.py", "host/session/simulate.py", "host/session/simtrial.py"),
     ),
 }
-HEAVY = {"plant/plant.py", "host/rules/dynamics.py", "space/scene.py", "twin/mjcf.py"}  # MuJoCo models, the meshes
 C_UNITS = "firmware/g474/"  # the G474 core's C unit tests (make -C firmware/g474 test): every file under it
 STAMP = ROOT / ".pytest_cache" / "sp2-products.json"
 JS_IMPORT = re.compile(r"""(?:\bfrom\s*|\bimport\s*\(?\s*)['"](\.{1,2}/[^'"]+)['"]""")
@@ -355,26 +353,6 @@ def select(base: str, extra=(), depth: int = DEPTH, why: bool = False) -> list[s
     return sorted({*out, *smoke})
 
 
-def heavy(tests: list[str]) -> bool:
-    """Whether any of these test files reaches a module that loads a machine model (HEAVY: GBs a process,
-    tools/lane.sh) — else they run beside the lane, ~100 MB each. What the pytest process imports, its
-    fixtures' too (a file a test only names is read, or run by another process: not counted)."""
-    ix = Index(files())
-    fx = fixtures(ix)
-    for t in tests:
-        seen, todo = (
-            set(),
-            [t, *(f for n in _names(ast.parse((ROOT / t).read_text())) for f in fx.get(n, ()) if f.endswith(".py"))],
-        )
-        while todo:
-            if (f := todo.pop()) not in seen and (text := _text(f)) is not None:
-                seen.add(f)
-                todo.extend(ix.imports(f, ast.parse(text)))
-        if HEAVY & seen:
-            return True
-    return False
-
-
 def c_units(base: str, extra=()) -> bool:
     """Whether `make -C firmware/g474 test` is selected: a file under C_UNITS changed, was added or deleted since `base`,
     or a path in `extra` is tests/conftest.py (named as the nightly whole suite runs every test)."""
@@ -386,15 +364,6 @@ def c_units(base: str, extra=()) -> bool:
 def main(argv: list[str]) -> None:
     if argv == ["--stamp"]:
         return stamp()
-    if argv[:1] == [
-        "--heavy"
-    ]:  # tri-state for tools/test-changed.sh: 0 a machine model is loaded, 1 none is, 2 an error (the gate fails)
-        try:
-            picked = heavy(argv[1:])
-        except Exception as e:  # noqa: BLE001 printed on stderr; exit 2 makes the gate fail, never reads as light
-            print(f"source.affected --heavy: {e}", file=sys.stderr)
-            sys.exit(2)
-        sys.exit(0 if picked else 1)
     p = argparse.ArgumentParser(prog="python -m source.affected")
     p.add_argument(
         "base", nargs="?", help="a ref (diff to the working tree) or a..b; default: merge-base with origin/main"

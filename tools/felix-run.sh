@@ -60,8 +60,7 @@ main() {
   # Where a send's time goes: seconds per step, one line once the job is launched (jobdesk keeps it in its ledger)
   lap=$(clock_) steps=
   felix_hold  # (the other Mac down: it says so and fails; no job was started: SP2_RUN_STARTED below)
-  heartbeat_start  # while the run is alive, felix's queue and locks are named every SP2_FELIX_HEARTBEAT_S (600) s on stderr
-  trap 'heartbeat_stop; [ "$launched" = 1 ] || felix_cleanup' EXIT
+  trap '[ "$launched" = 1 ] || felix_cleanup' EXIT
   trap 'cancel_run 2' INT
   trap 'cancel_run 15' TERM
   trap on_hup HUP
@@ -130,8 +129,7 @@ main() {
   venv_log=$(mktemp)
   venv=$(ssh_ "$target" "cd $run && sh tools/felix-venv.sh ensure \$HOME/.cache/sp2-venv" 2>"$venv_log" | tail -n 1) || {
     cat "$venv_log" >&2; rm -f "$venv_log"
-    echo "felix-run: the venv for this uv.lock is not ready on $target_name (see the lines above; $(felix_state_cmd) names felix's queue)" >&2
-    ssh_ "$target" "$(felix_state_cmd)" 2>&1 | sed 's/^/felix-run:   /' >&2 || :
+    echo "felix-run: the venv for this uv.lock is not ready on $target_name (see the lines above; jobdesk board names its queue)" >&2
     exit 1
   }
   rm -f "$venv_log"
@@ -200,7 +198,6 @@ kill_tree() { for _c in $(pgrep -P "$1" 2>/dev/null); do kill_tree "$_c"; done; 
 # on_hup: the terminal went away. The job is untouched (no cancel); the client says so.
 on_hup() {
   trap - HUP
-  heartbeat_stop
   [ -z "${_pump:-}" ] || kill_tree "$_pump"
   [ "$launched" != 1 ] || echo "felix-run: hung up; the job keeps running on $target_name" >&2
   exit 129
@@ -264,31 +261,11 @@ collect() {  # collect <path …>: the named paths of the run worktree, under $b
 cancel_run() {
   trap - INT TERM HUP
   [ -z "${_pump:-}" ] || kill_tree "$_pump"  # the pump: a cancel must not wait for the job's end
-  heartbeat_stop
   if [ "$launched" = 1 ]; then
     rjob cancel "$id" "$1" >/dev/null 2>&1 || echo "$tool: cancel on $target_name failed (felix down?); tools/felix-gc.sh sweeps it" >&2
   fi
   felix_cleanup
   exit $((128 + $1))
-}
-# heartbeat_start / heartbeat_stop: every SP2_FELIX_HEARTBEAT_S (600) s while the run is alive, felix's queue and locks (tools/felix-state.sh) to
-# stderr, one dated line first: a run that waits names what it waits on. A heartbeat that does not reach felix says so.
-felix_state_cmd() {  # the run's own copy of the state dump (its sha, expanded here: the remote shell has no $run); felix main's if the run's is gone
-  echo "sh \"$run/tools/felix-state.sh\" 2>/dev/null || sh ~/$repo/tools/felix-state.sh"
-}
-heartbeat_start() {
-  _hb_every=${SP2_FELIX_HEARTBEAT_S:-600}
-  # its own sleep is a child it waits on (not a foreground sleep): heartbeat_stop kills the sleep too, so no orphan holds the caller's stdout
-  ( trap 'exit 0' TERM
-    while :; do
-      sleep "$_hb_every" & wait $!
-      echo "felix-run: heartbeat $(date +%H:%M:%S) $short on $target_name (run $id)" >&2
-      ssh_ "$target" "$(felix_state_cmd)" 2>&1 | sed 's/^/felix-run:   /' >&2 || echo "felix-run: heartbeat: felix did not answer" >&2
-    done ) &
-  hb_pid=$!
-}
-heartbeat_stop() {  # the sleep goes first (a child of the loop), then the loop: an orphan would hold the caller's pipe open for up to the period
-  [ -z "${hb_pid:-}" ] || { pkill -P "$hb_pid" 2>/dev/null; kill "$hb_pid" 2>/dev/null; } || :
 }
 usage_() { echo "usage: sh tools/felix-run.sh [-m GB] <processes ≥ 1> <ref> '<command>' [path …]" >&2; exit 2; }
 # assets_: web/assets and cad/out into the run worktree: linked to felix main's when their signature is the same AND its judged records
