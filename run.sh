@@ -61,16 +61,20 @@ task() {
   return $rc
 }
 
-# next: print the first task nobody has claimed, after claiming it
+# next: print the first task nobody has claimed, after claiming it; `- stop` when MACHINES (5) others are at work on the list already
 next() {
   git fetch -q origin +refs/heads/cloud/queue:refs/remotes/origin/cloud/queue || return 1
-  taken=$(git ls-remote origin 'refs/heads/cloud/claim-*' | sed 's#.*refs/heads/cloud/claim-##')
-  git show refs/remotes/origin/cloud/queue:queue | grep -v '^#\|^up-' | grep . | while read -r id rest; do
+  refs=$(git ls-remote origin 'refs/heads/cloud/claim-*' 'refs/heads/review/run-*' | sed 's#.*refs/heads/##')
+  taken=$(printf '%s\n' "$refs" | sed -n 's#^cloud/claim-##p')
+  git show refs/remotes/origin/cloud/queue:queue | grep -v '^#\|^up-' | grep . > "$D/list"
+  busy=$(printf '%s\n' "$refs" | awk 'NR == FNR {r[$1] = 1; next} $2 != "stop" && (("cloud/claim-" $1) in r) && !(("review/run-" ($2 == "shard" ? $1 : $4)) in r) {n++} END {print n + 0}' - "$D/list")
+  [ "$busy" -lt "${MACHINES:-5}" ] || { echo '- stop'; return; }
+  while read -r id rest; do
     printf '%s\n' "$taken" | grep -qx -- "$id" && continue
     mark=$(git commit-tree "$(git mktree < /dev/null)" -m "$id taken by $(hostname) $$ at $(date -u +%FT%TZ)")
     push origin "$mark:refs/heads/cloud/claim-$id" 2>/dev/null || continue
     printf '%s %s\n' "$id" "$rest"; break
-  done
+  done < "$D/list"
 }
 
 case $1 in
