@@ -1,5 +1,6 @@
-// The firmware's numbers the host mirrors, for the machine this daemon is built for (`SP2_BUILD_MACHINE`, a directory of firmware/g474/machines/,
-// "stewart" when unset): `OUT_DIR/fw_cfg_gen.rs`, included as `sp2_core::fw_cfg`, and `cfg(machine = "..")`.
+// The machine this daemon is built for (`SP2_BUILD_MACHINE`, "stewart" when unset): the one place that knows where its two halves lie.
+// Its firmware numbers (firmware/g474/machines/<it>/machine.h) become `OUT_DIR/fw_cfg_gen.rs`, included as `sp2_core::fw_cfg`; its Rust
+// (rtcore/machines/<it>/core/) is compiled in as `sp2_core::machine` (`OUT_DIR/machine.rs`). `cfg(machine = "..")` is for tests alone.
 //
 // The headers are read by the C compiler: a probe program includes them as the firmware does (the machine's `machine.h` by the include path)
 // and prints every number below, per axis where the header writes a function-like macro. A name the headers lack stops the build there, and a
@@ -58,8 +59,8 @@ const PER_AXIS: &[(&str, &str)] = &[
     ("Q_HI", "FW_Q_HI_OF(i, 0.0)"),
 ];
 
-/// What only an endless machine's header says: what each axis can follow (`FW_ACCEL_LIM_OF` is then the guard's threshold, over it by
-/// the wire's rounding).
+/// Read when `FW_ENDLESS`: what each axis can follow (`FW_ACCEL_LIM_OF` is then the guard's threshold, over it by the wire's
+/// rounding).
 const ENDLESS_PER_AXIS: (&str, &str) = ("ACCEL", "FW_ACCEL_OF(i)");
 
 /// A C literal's value as the probe printed it (`f`: a floating type, `i`: an integer) for a Rust constant of type `ty`: a float under an
@@ -180,6 +181,11 @@ fn main() -> Result<(), String> {
         .join("../../../firmware/g474/machines")
         .join(&machine);
     let common = manifest.join("../../../firmware/common");
+    let rust = manifest.join("../../machines").join(&machine);
+    let rust = rust
+        .canonicalize()
+        .map_err(|e| format!("{}: {e}", rust.display()))?;
+    println!("cargo::metadata=machine_dir={}", rust.display());
     // (the compiler follows the headers' own includes: any of these directories' files may be read)
     // uv.lock too: another pin may install headers older than the last build
     let pin = manifest.join("../../../uv.lock");
@@ -187,12 +193,6 @@ fn main() -> Result<(), String> {
         println!("cargo::rerun-if-changed={}", dir.display());
     }
     let out_dir = PathBuf::from(std::env::var("OUT_DIR").map_err(|e| e.to_string())?);
-
-    let endless = machine == "gimbal";
-    let per_axis: Vec<_> = PER_AXIS
-        .iter()
-        .chain(endless.then_some(&ENDLESS_PER_AXIS))
-        .collect();
 
     let mut source = String::from("#include <stdio.h>\n");
     let mut texts = std::collections::HashMap::new();
@@ -222,13 +222,19 @@ fn main() -> Result<(), String> {
     for name in &types {
         writeln!(source, "    SHOW(\"{name}\", {name});").map_err(|e| e.to_string())?;
     }
-    for (rust, c) in &per_axis {
+    for (rust, c) in PER_AXIS {
         writeln!(
             source,
             "    for (int i = 0; i < FW_N; i++) SHOW(\"{rust}\", {c});"
         )
         .map_err(|e| e.to_string())?;
     }
+    let (rust_name, c_name) = ENDLESS_PER_AXIS;
+    writeln!(
+        source,
+        "#if FW_ENDLESS\n    for (int i = 0; i < FW_N; i++) SHOW(\"{rust_name}\", {c_name});\n#endif"
+    )
+    .map_err(|e| e.to_string())?;
     source.push_str("    return 0;\n}\n");
 
     let printed = probe(&source, &[core, common, machine_dir], &out_dir)?;
@@ -257,12 +263,15 @@ fn main() -> Result<(), String> {
         )
         .map_err(|e| e.to_string())?;
     }
-    for (rust, c) in &per_axis {
+    for (rust, c) in PER_AXIS.iter().chain([&ENDLESS_PER_AXIS]) {
         let each: Vec<String> = read
             .iter()
             .filter(|v| v.0 == *rust)
             .map(|(_, kind, text)| emit(kind, text, "f64", c))
             .collect::<Result<_, _>>()?;
+        if each.is_empty() {
+            continue;
+        }
         writeln!(
             out,
             "pub const {rust}: [f64; AXES] = [{}];",
@@ -284,7 +293,13 @@ fn main() -> Result<(), String> {
     }
     writeln!(out, "pub const RESET_COUNT: u8 = {};", resets.len()).map_err(|e| e.to_string())?;
     let dest = out_dir.join("fw_cfg_gen.rs");
-    std::fs::write(&dest, out).map_err(|e| format!("{}: {e}", dest.display()))
+    std::fs::write(&dest, out).map_err(|e| format!("{}: {e}", dest.display()))?;
+    let module = format!(
+        "#[path = {:?}]\npub mod {machine};\npub use {machine}::*;\n",
+        rust.join("core/mod.rs")
+    );
+    let dest = out_dir.join("machine.rs");
+    std::fs::write(&dest, module).map_err(|e| format!("{}: {e}", dest.display()))
 }
 
 #[cfg(test)]

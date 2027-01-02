@@ -1,6 +1,6 @@
 """The daemon's rig subset is pinned to the geometry Python reads: every key kin/crank.py's CrankIK takes from the built rig
 (platform.center; per leg joints[0].point/dir, lower, upper, mount.R/t) exists in the Rust structs of
-rtcore/crates/sp2-daemon/src/machine/stewart.rs (RigFile/PlatformSpec/LegSpec/JointSpec/MountSpec) and in the built rig JSON.
+rtcore/machines/stewart/daemon/mod.rs (RigFile/PlatformSpec/LegSpec/JointSpec/MountSpec) and in the built rig JSON.
 
 The daemon reads only that subset by design (it ignores the rest silently, no deny_unknown_fields), so the danger this pins is the
 other direction: a rig rebuild adding or renaming a geometry key Python consumes while the daemon keeps the old geometry. Adding a
@@ -12,7 +12,7 @@ from pathlib import Path
 from core.rig import rig_of
 
 ROOT = Path(__file__).resolve().parent.parent
-RIG_RS = (ROOT / "rtcore/crates/sp2-daemon/src/machine/stewart.rs").read_text()
+RIG_RS = (ROOT / "rtcore/machines/stewart/daemon/mod.rs").read_text()
 CRANK_PY = (ROOT / "kin/crank.py").read_text()
 
 # the JSON keys each Rust struct deserializes (serde renames applied: MountSpec.r is "R")

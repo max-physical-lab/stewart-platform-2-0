@@ -2,16 +2,51 @@
 //! watches beside the guards.
 
 use crate::AXES;
+use crate::clock::ClockModel;
 use crate::engine::pose_filter::PoseFilter;
 use crate::engine::{BlindNote, GyroState, TubeExit};
 use crate::safety::GuardTrip;
 
 use super::Kinematics;
 
+/// No backlash model.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Lash {}
+
+/// No region.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Region {}
+
+impl Region {
+    pub fn new(_home: [f64; 3], _pivot: [f64; 3], _cap_deg: f64) -> Option<Self> {
+        None
+    }
+}
+
+/// No IMU.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum ImuFeed {}
+
+impl ImuFeed {
+    pub fn read(_text: &str, _rx_link_s: Option<f64>) -> Option<Self> {
+        None
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct Plant;
 
 impl Plant {
+    pub(crate) fn new(_lash: Option<Lash>, _clock: ClockModel) -> Self {
+        Self
+    }
+
+    pub(crate) fn set_region(&mut self, _region: Option<Region>) {}
+
+    pub(crate) fn feed_imu(&mut self, feed: ImuFeed, _on: bool) {
+        match feed {}
+    }
+
     pub(crate) fn solve_fk(
         &mut self,
         ik: &Kinematics,

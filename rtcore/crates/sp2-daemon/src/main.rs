@@ -211,7 +211,6 @@ fn run(args: &[String]) -> ExitCode {
         }
     };
 
-    #[cfg(machine = "stewart")]
     let lash = cfg_file.as_ref().and_then(|c| c.build_lash(&ik));
     let serial_cfg = match cfg_file.as_ref() {
         Some(c) => c.into_serial(device, link_timeout_s),
@@ -232,7 +231,6 @@ fn run(args: &[String]) -> ExitCode {
         sock_path,
         serial: serial_cfg,
         ik,
-        #[cfg(machine = "stewart")]
         lash,
         rate_hz,
         clock,

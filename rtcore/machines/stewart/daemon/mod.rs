@@ -1,8 +1,23 @@
-//! The Stewart's rig: six crank legs, read into `CrankIK`.
+//! The daemon's Stewart: six crank legs read into `CrankIK`, their backlash model and the plate IMU's stream (`imu_range`).
+
+mod imu_range;
+
+pub use imu_range::{ImuRange, write_ask};
 
 use serde::Deserialize;
 use sp2_core::AXES;
-use sp2_core::machine::stewart::kin::{CrankIK, LegGeom};
+use sp2_core::machine::stewart::kin::{CrankIK, LashIK, LegGeom};
+
+pub fn check_lash(_set: bool) -> Result<(), String> {
+    Ok(())
+}
+
+pub fn build_lash(deg: Option<[f64; AXES]>, ik: &CrankIK) -> Option<LashIK> {
+    deg.map(|deg| {
+        let rad = core::array::from_fn(|i| deg[i].to_radians());
+        LashIK::new(*ik, rad)
+    })
+}
 
 #[derive(Deserialize)]
 struct RigFile {

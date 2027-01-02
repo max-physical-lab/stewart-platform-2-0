@@ -157,10 +157,7 @@ impl TelemetrySnapshot {
 impl TelemetrySnapshot {
     /// The bits of `flags` a guard's trip sets: 5, tripped; 7, the trip is the gyro guard's.
     pub fn trip_flags(trip: Option<GuardTrip>) -> u8 {
-        #[cfg(machine = "stewart")]
         let gyro = matches!(trip, Some(GuardTrip::GyroResidual { .. }));
-        #[cfg(machine = "gimbal")]
-        let gyro = false;
         (u8::from(trip.is_some()) << 5) | (u8::from(gyro) << 7)
     }
 

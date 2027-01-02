@@ -26,7 +26,7 @@ SCOPE = [
     (re.compile(r"^tests/.*\.py$"), "py"),
     (re.compile(r"^tests/.*\.(mjs|cjs|js|ts)$"), "js"),
     (re.compile(r"^rtcore/.*/tests/.*\.rs$"), "rs"),
-    (re.compile(r"^rtcore/.*/src/.*\.rs$"), "rs-src"),
+    (re.compile(r"^rtcore/(?:.*/src|machines)/.*\.rs$"), "rs-src"),
     (re.compile(r"^firmware/[^/]+/test/ut_[^/]*\.(c|h)$"), "c"),
 ]
 TOP = ["tests", "rtcore", "firmware"]  # git pathspec that covers every SCOPE regex

@@ -2,7 +2,41 @@
 //! gear ratios are the firmware's (`machine.h`) and directions the config's `sign`.
 
 use serde::Deserialize;
-use sp2_core::machine::Kinematics;
+use sp2_core::AXES;
+use sp2_core::machine::{Kinematics, Lash};
+
+use crate::serial_port::PortFd;
+
+pub fn check_lash(set: bool) -> Result<(), String> {
+    if set {
+        return Err("config lash_deg: the gimbal has no backlash model".to_string());
+    }
+    Ok(())
+}
+
+pub fn build_lash(_deg: Option<[f64; AXES]>, _ik: &Kinematics) -> Option<Lash> {
+    None
+}
+
+/// Nothing is kept on over AUX.
+#[derive(Debug, Default)]
+pub struct ImuRange;
+
+impl ImuRange {
+    pub fn new() -> Self {
+        Self
+    }
+
+    pub fn heard(&mut self, _text: &str, _now: f64) {}
+
+    pub fn due(&mut self, _now: f64) -> bool {
+        false
+    }
+}
+
+pub fn write_ask(_port: &PortFd, _seq: &mut u16) -> Result<(), String> {
+    Ok(())
+}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

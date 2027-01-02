@@ -31,7 +31,7 @@ struct Run {
 impl Run {
     fn on(spacing: &'static [f64]) -> Self {
         let mut run = Self {
-            eng: ControlEngine::new(Kinematics, HZ, 8192),
+            eng: ControlEngine::new(Kinematics, None, HZ, 8192),
             turned: Unwrap::default(),
             t: 0.0,
             seq: 0,
