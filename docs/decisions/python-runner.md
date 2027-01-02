@@ -22,7 +22,7 @@ SIM 和 REAL 曾可選不同的執行器。測試可能只驗到 Python 路徑�
 | turnjump | `rtcore/crates/sp2-core/src/safety/turnjump.rs` 判定整圈跳變，RtMachine 回報計數。 |
 | ask | RtMachine 透過 daemon 操作風扇與燈。ESP 命令和更新經 AUX 交給 `host/machine/espaux.py` 和 `host/machine/espota.py`。 |
 | mpwr | RtMachine 的 motor_power 經 daemon 操作馬達電源。 |
-| linklog | `rawlog.rs` 寫原始紀錄，`host/base/eventlog.py` 的 read_raw 讀取分段資料。 |
+| linklog | `rawlog.rs` 寫原始紀錄，`host/base/rawread.py` 的 read_raw 讀取分段資料。 |
 | lagwatch | 接收延遲處理的驗證在遷移清冊的 lag_give_up 與 lag_flush 項（git 歷史）。 |
 | rtt | 往返時間的驗證在遷移清冊的 measurement:rtt 項（git 歷史）。 |
 | slowwrite | 寫入停頓的驗證在遷移清冊的 write_stall、slow_write 與 slow_writes 項（git 歷史）。 |
