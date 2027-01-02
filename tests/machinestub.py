@@ -16,13 +16,13 @@ from typing import Any, cast
 
 import numpy as np
 
-from host.link import wire
-from host.base.linkvocab import Status
+from hwc.motor.linkvocab import Status
 from host.rtclient.machine import RtMachine
+from host.base.machines import QOK_ALL
 
 
 class Answer:
-    """The daemon's answer to one order (host/rtclient/conn.py RpcTicket). `error`: what looking at it raises (RtRpcRefused: refused; RtError: it never
+    """The daemon's answer to one order (hwc/motor/conn.py RpcTicket). `error`: what looking at it raises (RtRpcRefused: refused; RtError: it never
     came). `comes`: not there until this is set."""
 
     def __init__(self, error: Exception | None = None, comes: threading.Event | None = None) -> None:
@@ -43,7 +43,7 @@ class Answer:
 
 
 class DaemonStub:
-    """The daemon's client (host/rtclient/conn.py RtClient) as the host's orders drive it (host/served/orders.py). It takes every order at once, and keeps in
+    """The daemon's client (hwc/motor/conn.py RtClient) as the host's orders drive it (host/served/orders.py). It takes every order at once, and keeps in
     `sent` what it was sent, in order (`target`: a stream's), and in `params` what came with each. `answers`: command -> what its next ones are answered,
     in turn. `on(cmd)` runs as a command is about to go: what lands at that moment."""
 
@@ -88,7 +88,7 @@ class MachineStub(RtMachine):
     lost: Any = None
     client: Any = None  # no daemon client
     reader_failed: Any = None  # no daemon to fail
-    qok: Any = wire.QOK_ALL
+    qok: Any = QOK_ALL
     has_firmware: Any = False
     stats: Any = {}
     expect: Any = 0

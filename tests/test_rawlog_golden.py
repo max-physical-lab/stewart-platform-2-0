@@ -1,4 +1,4 @@
-"""The Rust raw-log writer (rtcore/crates/sp2-daemon/src/rawlog.rs) and host/base/eventlog.py agree on the segment bytes.
+"""The Rust raw-log writer (rtcore/crates/sp2-daemon/src/rawlog.rs) and hwc/motor/eventlog.py agree on the segment bytes.
 
 tests/fixtures/rawlog/ holds the golden segments both sides test against: two records in segment 0 and one in segment 1,
 in the `<dBI` record layout (link time, direction, payload length, payload). The Rust test checks that its writer produces
@@ -13,10 +13,10 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from host.base.eventlog import DOWN, UP
+from hwc.motor.eventlog import DOWN, UP
 from host.base.rawread import read_raw, segments
 from tests.rawreplay import replay
-from host.link import wire
+from hwc.motor import wire
 from tests.allowance import allowed
 from host.base.machines import STEWART
 

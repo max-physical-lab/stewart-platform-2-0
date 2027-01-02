@@ -1,16 +1,16 @@
-"""host/link/linkwatch.py: what the link keeps so that a fault can be explained afterwards, against a hand-fed LinkWatch: health lines on
+"""hwc/motor/linkwatch.py: what the link keeps so that a fault can be explained afterwards, against a hand-fed LinkWatch: health lines on
 change and on the baseline, the boot event, a follow fault's diagnosis."""
 
 import json
 from dataclasses import replace
 from pathlib import Path
 
-from host.link import wire
-from host.base.clock import Clock
-from host.base.eventlog import EventLog
-from host.base.linkvocab import DIAG_ENDS, DIAG_HOLDS
+from hwc.motor import wire
+from hwc.motor.clock import Clock
+from hwc.motor.eventlog import EventLog
+from hwc.motor.linkvocab import DIAG_ENDS, DIAG_HOLDS
 from host.base.machines import STEWART
-from host.link.linkwatch import BASELINE, LinkWatch, row
+from hwc.motor.linkwatch import BASELINE, LinkWatch, row
 
 
 class Clk(Clock):

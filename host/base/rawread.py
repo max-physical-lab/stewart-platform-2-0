@@ -1,4 +1,4 @@
-"""Reads a raw link log back (host/base/eventlog.py writes it): its segments from both disks, as retention moves them one at a time
+"""Reads a raw link log back (hwc/motor/eventlog.py writes it): its segments from both disks, as retention moves them one at a time
 (core/storage.py)."""
 
 from __future__ import annotations
@@ -8,7 +8,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 from core import storage
-from host.base.eventlog import HEAD
+from hwc.motor.eventlog import HEAD
 
 
 def number(base: Path, name: str) -> int | None:

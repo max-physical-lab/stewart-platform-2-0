@@ -6,7 +6,6 @@ from __future__ import annotations
 import numpy as np
 
 from host.base.machines import const
-from host.link import wire
 from host.served.realturn import waiting_view
 from tests.realturn_box import (
     GAP,
@@ -20,6 +19,7 @@ from tests.realturn_box import (
     power_back,
     power_gap,
 )
+from hwc.motor.linkvocab import MPWR_OFF, MPWR_ON
 
 AUTO_REPORT = 0x01  # the setting every boot writes, whatever the drive holds (firmware/g474/core/fw_boot.c)
 OTHER = 4
@@ -60,9 +60,9 @@ def test_a_drive_that_refuses_its_boot_is_rebooted_now_and_then_and_handed_over_
     assert view is not None and view["turns"][str(LEG)].startswith("boot failed") and f"leg {LEG}: " in view["why"]
     assert view["next"] == ["power motor off"]
     m.world.refuse.clear()  # (its cable is mended)
-    m.motor_power(wire.MPWR_OFF)
+    m.motor_power(MPWR_OFF)
     rig.s.clock.sleep(const("MPWR_DWELL_S") + 0.1)
-    m.motor_power(wire.MPWR_ON)
+    m.motor_power(MPWR_ON)
     assert _looks(rig, 10.0) and np.all(np.isfinite(m.status().q))
 
 

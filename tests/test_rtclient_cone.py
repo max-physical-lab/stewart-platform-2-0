@@ -6,15 +6,16 @@ import numpy as np
 import pytest
 
 from core.rig import rig_of
-from host.link import wire
 from host.link.calmodel import IDENTITY
-from host.rtclient.conn import RtRpcRefused
+from hwc.motor.conn import RtRpcRefused
 from host.rtclient.machine import RtMachine
 from host.rtclient.machine import resume_params
 from kin.crank import CrankIK
 from kin.tilt import TiltCone
 from tests.rtstub import sp2_daemon_binary
 from tests.test_rtclient_e2e import FakeG474Pty, named, wait_until
+from hwc.motor.linkvocab import config_crc
+from host.base.machines import QOK_ALL
 
 
 def test_the_cone_is_told_as_it_is_certified() -> None:
@@ -26,13 +27,13 @@ def test_the_cone_is_told_as_it_is_certified() -> None:
 
 def test_the_daemon_takes_a_new_motion_s_cone_and_refuses_what_is_none() -> None:
     q0 = CrankIK(rig_of()).solve(np.zeros(6))
-    board = FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
+    board = FakeG474Pty(q0, config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
     try:
         machine = RtMachine(
             board.slave_path, IDENTITY, named(sp2_daemon_binary()), rate_hz=400.0, link_timeout=0.3
         ).open()
         try:
-            assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), "no STATUS from the board"
+            assert wait_until(lambda: machine.qok == QOK_ALL, 3.0), "no STATUS from the board"
             pivot = np.array([0.0, 0.0, 95.0])
             machine.resume_motion(TiltCone(np.zeros(6), pivot, 20.0))
             machine.resume_motion()

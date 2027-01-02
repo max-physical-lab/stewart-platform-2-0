@@ -49,7 +49,7 @@ def test_a_wave_too_fast_for_the_table_is_refused_with_the_spacing_that_would_ho
 
 def test_brown_acceleration_is_its_paths_not_its_sampling_kinks():
     """#383: brown's path between its NOISE_DT samples is smooth, so the speed rule's peak acceleration (FINE × the tick) is the path's own."""
-    from host.base.rate import HOST_HZ
+    from hwc.motor.rate import HOST_HZ
 
     s = B.brown([36, 36, 22.5, 22.5, 22.5, 27], 2.0, 20, seed=7)
     dt = 1 / (HOST_HZ * scriptmath.FINE)

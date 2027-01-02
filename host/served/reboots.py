@@ -24,7 +24,7 @@ import math
 from collections.abc import Collection
 from dataclasses import dataclass
 
-from host.base.fwcfg import const
+from hwc.motor.fwcfg import const
 from host.safety.supplywant import WINDOW_S
 
 TRIES = 2

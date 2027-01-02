@@ -13,7 +13,7 @@ import pytest
 from host.calrun import rezero
 from host.link.calmodel import Calib
 from host.cal.camnoise import STILL
-from host.base.linkvocab import Status
+from hwc.motor.linkvocab import Status
 from tests.machinestub import MachineStub
 
 

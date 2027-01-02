@@ -1,4 +1,4 @@
-"""host/base/eventlog.py EventLog (#1127): `add` is called from the link's tick and reader, so it never waits on the disk. The file is written
+"""hwc/motor/eventlog.py EventLog (#1127): `add` is called from the link's tick and reader, so it never waits on the disk. The file is written
 by one thread from a bounded queue; the ring keeps every event; what the file could not take is counted."""
 
 import json
@@ -9,8 +9,8 @@ from typing import Any, cast
 
 import pytest
 
-from host.base import eventlog
-from host.base.eventlog import EventLog
+from hwc.motor import eventlog
+from hwc.motor.eventlog import EventLog
 
 
 STALL_S = 10.0  # s a write of the stalled file blocks

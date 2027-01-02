@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from host.camera import visionacquire as acq
-from host.link.readhist import ReadHistory
+from hwc.motor.readhist import ReadHistory
 
 
 class Feed:

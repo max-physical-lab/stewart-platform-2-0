@@ -12,13 +12,13 @@ encoder positions, staggered (controller-g474.md §3, §5; lesson:
 estimate rates from each encoder's own timestamps).
 
 Power (`power(action)`: enable, release, stop, clear) and the machine's
-state come with the status: the firmware's states (host/link/wire.py STATES),
+state come with the status: the firmware's states (hwc/motor/wire.py STATES),
 each drive's, and the fault if any. The host sends crank angles every tick
 whatever the state; the firmware acts on them only while on.
 
 The firmware is the G474's C (firmware/g474/core): on the board, and over the
 MuJoCo plant in host/emu/cmachine.py CMachine (the simulated machine). Its constants are
-fw_cfg.h's (host/base/fwcfg.py const).
+fw_cfg.h's (hwc/motor/fwcfg.py const).
 """
 
 from __future__ import annotations
@@ -30,13 +30,13 @@ from typing import Protocol
 
 from hw.drive import DRIVE_TICK
 
-from host.base.clock import Clock
-from host.base.eventlog import EventLog
+from hwc.motor.clock import Clock
+from hwc.motor.eventlog import EventLog
 from host.base.machines import QOK_ALL, const
-from host.link import wire
+from hwc.motor import wire
 from host.link.calmodel import Calib
-from host.base.linkvocab import MpwrState, Status
-from host.machine.silence import HostSilence
+from hwc.motor.linkvocab import MpwrState, Status
+from hwc.motor.silence import HostSilence
 
 FW_TICK = const("TICK")  # s: the G474's F5 timer
 ACC = 0  # F5 acc: the reference jumps to each target (the host shapes the motion)
@@ -131,7 +131,7 @@ class MachineView(Protocol):
         self,
     ) -> (
         HostSilence | None
-    ): ...  # what the host's silence did, as the board last said it (host/machine/silence.py); None: no fresh HEALTH (not measured)
+    ): ...  # what the host's silence did, as the board last said it (hwc/motor/silence.py); None: no fresh HEALTH (not measured)
 
     @property
     def qok(self) -> int: ...  # STATUS.qok: bit i set = leg i's angle is valid
@@ -157,12 +157,12 @@ class MachineView(Protocol):
         self,
     ) -> (
         tuple | None
-    ): ...  # the last of health() while it is fresh (host/machine/silence.py current); None: none, or a stale one
+    ): ...  # the last of health() while it is fresh (hwc/motor/silence.py current); None: none, or a stale one
 
 
 class AuxLink(Protocol):
     """The link surface the ESP32-C3 tunnel (host/machine/espaux.py, espota.py) reads: the AUX lines, the link's clock, log, lock and
-    command seq. `DaemonAuxLink` (host/rtclient/auxlink.py) is its one implementation."""
+    command seq. `DaemonAuxLink` (hwc/motor/auxlink.py) is its one implementation."""
 
     clock: Clock
     log: EventLog

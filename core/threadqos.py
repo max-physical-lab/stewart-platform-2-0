@@ -84,7 +84,7 @@ def interactive() -> bool:
 
 
 def raised() -> bool:
-    """Whether the calling thread is in the raised class: sp2-daemon, which no hook here reaches, is started to go with it (host/rtclient/conn.py)."""
+    """Whether the calling thread is in the raised class: sp2-daemon, which no hook here reaches, is started to go with it (hwc/motor/conn.py)."""
     return sys.platform == "darwin" and ctypes.CDLL("/usr/lib/libSystem.dylib").qos_class_self() == USER_INITIATED
 
 

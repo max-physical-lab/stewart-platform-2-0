@@ -14,7 +14,7 @@ import pytest
 
 import numpy as np
 
-from host.rtclient.conn import RtError, RtRpcRefused
+from hwc.motor.conn import RtError, RtRpcRefused
 from host.served.rtrun import RtRunner
 from host.served.stopadmission import StopAdmission, TrimFreeze
 from host.session.host import Follow

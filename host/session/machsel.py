@@ -25,8 +25,8 @@ from host.cal import calib as calibration
 from host.link import calmodel
 from host.link import calgeom
 from host.link.calmodel import Calib, CalibrationError
-from host.base.clock import Clock
-from host.base.eventlog import EventLog
+from hwc.motor.clock import Clock
+from hwc.motor.eventlog import EventLog
 from host.rules.opening import Opening
 from host.rtclient import env as rtenv
 from host.rtclient.machine import RtMachine

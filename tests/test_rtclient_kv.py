@@ -12,10 +12,11 @@ from typing import Any
 
 import pytest
 
-from host.link import wire
+from hwc.motor import wire
 from host.link.calmodel import IDENTITY
-from host.rtclient.daemonbin import Binary
+from hwc.motor.daemonbin import Binary
 from host.rtclient.machine import RtMachine
+from hwc.motor.linkvocab import FAN_QUERY, LIGHT_QUERY, MPWR_ON, MPWR_QUERY
 
 
 class _KvMachine(RtMachine):
@@ -37,9 +38,9 @@ def test_complete_replies_read_as_they_did():
             "mpwr": "on=true ms=1200 dwell_ms=0",
         }
     )
-    assert m.light(wire.LIGHT_QUERY) == wire.LightState(level=250, seq=0)
-    assert m.fan(wire.FAN_QUERY) == wire.FanState(level=500, pm=145, duty=160, kick=True, seq=0)
-    assert m.motor_power(wire.MPWR_QUERY) == wire.MpwrState(on=True, ms=1200, dwell_ms=0, seq=0)
+    assert m.light(LIGHT_QUERY) == wire.LightState(level=250, seq=0)
+    assert m.fan(FAN_QUERY) == wire.FanState(level=500, pm=145, duty=160, kick=True, seq=0)
+    assert m.motor_power(MPWR_QUERY) == wire.MpwrState(on=True, ms=1200, dwell_ms=0, seq=0)
     assert m.motor_supply() == "on"
 
 
@@ -60,12 +61,12 @@ def test_complete_replies_read_as_they_did():
 def test_a_reply_missing_a_key_refuses_instead_of_reading_a_default(cmd, reply):
     replies = {cmd: reply, "mpwr": "on=true ms=1 dwell_ms=2"}
     m = _KvMachine(replies)
-    m.motor_power(wire.MPWR_QUERY)  # caches the supply as 'on', through the public surface
+    m.motor_power(MPWR_QUERY)  # caches the supply as 'on', through the public surface
     if cmd == "mpwr":
         replies["mpwr"] = reply
-    call = {"light": lambda: m.light(wire.LIGHT_QUERY), "fan": lambda: m.fan(wire.FAN_QUERY)}.get(cmd)
+    call = {"light": lambda: m.light(LIGHT_QUERY), "fan": lambda: m.fan(FAN_QUERY)}.get(cmd)
     if call is None:
-        call = lambda: m.motor_power(wire.MPWR_QUERY)
+        call = lambda: m.motor_power(MPWR_QUERY)
     with pytest.raises(ValueError, match=cmd):
         call()
     assert m.motor_supply() == "on"  # a refused reply must not overwrite a known supply with a guessed 'off' (#1677)
@@ -85,7 +86,7 @@ def test_a_motor_supply_event_without_a_bool_on_caches_unknown_not_off(ev):
     (None, as on link loss), never a guessed 'off' (or 'on' from a truthy string/int). It must not raise either: handle_event
     runs on the rx thread, where a raise would tear down the socket."""
     m = _KvMachine({"mpwr": "on=true ms=1 dwell_ms=2"})
-    m.motor_power(wire.MPWR_QUERY)  # caches the supply as 'on', through the public surface
+    m.motor_power(MPWR_QUERY)  # caches the supply as 'on', through the public surface
     m.handle_event(ev)
     assert m.motor_supply() is None
 
@@ -103,5 +104,5 @@ def test_a_refused_motor_reply_does_not_cache_off():
     measured off. It stays unknown (None here, nothing said yet)."""
     m = _KvMachine({"mpwr": "ms=1 dwell_ms=2"})
     with pytest.raises(ValueError, match="mpwr"):
-        m.motor_power(wire.MPWR_ON)
+        m.motor_power(MPWR_ON)
     assert m.motor_supply() is None

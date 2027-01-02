@@ -19,10 +19,9 @@ import numpy as np
 from hw.ball import BENCH
 from hw.drive import REPLY_LATE
 from host.base.rigdata import HOME_TOL
-from host.link import wire
-from host.base.fwcfg import const
+from hwc.motor import wire
+from hwc.motor.fwcfg import const
 from host.machine.motorsupply import DWELL_S
-from host.base.linkvocab import RATIO
 from host.link.calmodel import IDENTITY, Calib
 from host.machine.machine import machine_clocks
 
@@ -32,6 +31,8 @@ from . import lib as c
 from .plants import CrudePlant, MjcfPlant, MujocoPlant
 from .record import record
 from . import world as emu_world
+from hwc.motor.linkvocab import MPWR_ON
+from host.base.machines import RATIO
 
 LANDING = 1.5  # s a cold machine is left to fall onto its stops
 FIFO = 3  # the G474's CAN TX FIFO depth per bus (hal_can.c TXQ)
@@ -240,7 +241,7 @@ def switch_on(board: Board, dwelt: bool = False) -> None:
         run_to(
             board, w.p.t + DWELL_S
         )  # the off-dwell first: the core refuses an ON inside it (host/machine/motorsupply.py)
-    app.rx(w.p.t, wire.encode(wire.MpwrCmd(1, wire.MPWR_ON), app.mdef))
+    app.rx(w.p.t, wire.encode(wire.MpwrCmd(1, MPWR_ON), app.mdef))
     w.emit()
     run_to(board, w.p.t + emu_world.UP_ENABLE[1] + const("UP_READY") + 0.25)
 

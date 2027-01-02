@@ -8,7 +8,7 @@ import math
 import numpy as np
 import pytest
 
-from host.base.linkvocab import Status
+from hwc.motor.linkvocab import Status
 from host.served import autorecord, realrecord, realsessionrec
 from host.served.autorecord import LEAD_S, STILL_S, TAIL_S, Motion, Switch
 from host.session import machsel

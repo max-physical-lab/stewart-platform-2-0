@@ -16,7 +16,7 @@ import time
 import numpy as np
 import psutil
 
-from host.base.rate import HOST_HZ
+from hwc.motor.rate import HOST_HZ
 from host.routines import compile as routine_compile
 from host.safety import admission
 from host.safety.guard import Safety

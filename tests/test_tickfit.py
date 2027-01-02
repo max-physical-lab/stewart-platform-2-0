@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 from host.emu.lib import TickC as Tick
-from host.base.fwcfg import const
+from hwc.motor.fwcfg import const
 
 
 class T:  # the fit's constants (fw_cfg.h)

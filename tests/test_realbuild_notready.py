@@ -8,7 +8,7 @@ import pytest
 
 from host.served import sessionopen
 from core import owner
-from host.base.linkvocab import LinkError
+from hwc.motor.linkvocab import LinkError
 from host.rules.opening import Opening
 from host.served import realbuild
 from host.session import machsel

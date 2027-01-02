@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import math
 
-from host.base.rate import HOST_HZ
+from hwc.motor.rate import HOST_HZ
 
 # rad/s: the default, chosen on the page's targets as the filter plays them back (host/rules/playout.py: a staircase drag ~60 Hz and the
 # slider ~30 Hz, jittered; the drives' loop is 250-330 rad/s, ζ 0.3: not binding). Offline (design/motion/2026-12-05-stream/kinks.jsonl, the

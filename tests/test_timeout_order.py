@@ -1,7 +1,7 @@
 """The order of the host's and the G474's timeouts (#1123, #1110 SC3): the host must give up, report or retry before the board holds.
 
 The real link is the daemon's (rtcore sp2-daemon, #1303: the Python link is retired), so the host's numbers are the daemon's constants, read from
-its source as written; the board's is firmware/g474/core/fw_cfg.h, read through host/base/fwcfg.py. Changing one side alone fails here.
+its source as written; the board's is firmware/g474/core/fw_cfg.h, read through hwc/motor/fwcfg.py. Changing one side alone fails here.
 The emulator's link timeout is longer than FW_USB_QUIET on purpose (host/session/machsel.py), so only the real link is judged."""
 
 from __future__ import annotations
@@ -9,9 +9,9 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from host.base.fwcfg import const
-from host.base.linkvocab import REPLY_TIMEOUT
-from host.base.rate import FIRMWARE_HZ
+from hwc.motor.fwcfg import const
+from hwc.motor.linkvocab import REPLY_TIMEOUT
+from hwc.motor.rate import FIRMWARE_HZ
 
 RTCORE_SRC = Path(__file__).resolve().parents[1] / "rtcore" / "crates" / "sp2-daemon" / "src"
 

@@ -12,7 +12,7 @@ import pytest
 
 from bench import catalog
 from host.analysis import followscan
-from host.base.eventlog import EventLog
+from hwc.motor.eventlog import EventLog
 from host.link.calmodel import IDENTITY
 from host.rtclient.machine import RtMachine
 from host.served import realrecord

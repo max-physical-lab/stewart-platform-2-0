@@ -5,7 +5,7 @@ it sent, its setpoint, and the encoders' reads (each drive's G474 stamp and angl
 maps stamps to host time: host/clock/model.py); per camera frame the host time it arrived (`ready`: the host stamps a frame when it receives it) and the pixels (`px`, one row a marker or the
 ball). A frame's exposure time is not known on the real machine (it is the latency being identified): the sim
 adds it as `truth_t` for the tests only. Estimators read `Run`'s arrays, never the host. What a read is, how often and how fresh they come, and whether a drive
-follows are Run's methods (host/link/reads.py holds the definitions once).
+follows are Run's methods (hwc/motor/reads.py holds the definitions once).
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from host.base.machines import FOLLOW_TRAVEL_DEG
-from host.link import reads as rd
+from hwc.motor import reads as rd
 from host.machine.machine import MachineView
 from host.sense.marker import MarkFrame, pad
 from host.tapes import tape as _tape
@@ -50,7 +50,7 @@ BUS_FIELDS = (
 
 @dataclass
 class Health:
-    """The G474's HEALTH frames (10 Hz, host/link/wire.py HealthMsg) over one run: the host time each arrived and the counters as they
+    """The G474's HEALTH frames (10 Hz, hwc/motor/wire.py HealthMsg) over one run: the host time each arrived and the counters as they
     stood, lifetime since its boot (low 32 bits). `present` False: no counts were recorded (the simulation has no G474, or a file from
     before the frames existed): the arrays are empty, never zeros."""
 

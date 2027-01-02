@@ -18,7 +18,7 @@ from pathlib import Path
 import numpy as np
 from scipy import stats
 
-from host.base import eventlog
+from hwc.motor import eventlog
 from host.base.machines import const
 
 LEGS = 6

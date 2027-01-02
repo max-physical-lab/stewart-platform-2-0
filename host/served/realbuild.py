@@ -14,12 +14,12 @@ from hwc.ops import jsonlog
 from host.base import heap, progress
 from core import paths
 from ..cal.calstore import CalStore, Conflict
-from host.base.linkvocab import LinkError
+from hwc.motor.linkvocab import LinkError
 from . import realwarm
 from .emurate import RateGovernor
 from .realpowerup import Powerup
 from host.rules.opening import Opening
-from host.base.rate import HOST_HZ
+from hwc.motor.rate import HOST_HZ
 from . import tickwarm
 from . import sessionopen
 from .realsession import Session

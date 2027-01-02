@@ -228,7 +228,7 @@ fn wire_health_all_ten_additive_tail_lengths_roundtrip() {
 
 #[test]
 fn fan_level_refusal_names_the_level_like_the_python_wire() {
-    // host/link/wirefan.py encode_cmd / decode_cmd word these; the daemon's text
+    // hwc/motor/wirefan.py encode_cmd / decode_cmd word these; the daemon's text
     // reaches the operator (tests/test_fan.py pins "fan level 1001" on both runners).
     let e = encode(&WireMsg::Fan(FanCmd {
         seq: 1,

@@ -150,7 +150,7 @@ impl BoardDaemon {
             ]);
         }
         // stdout to /dev/null, and stderr too unless the test keeps it: a daemon holding the run's output held a job's pipe open for hours
-        // (#1393). A kept stderr is a pipe the test reads (the hub's, host/rtclient/conn.py); the daemon writes too little to fill it.
+        // (#1393). A kept stderr is a pipe the test reads (the hub's, hwc/motor/conn.py); the daemon writes too little to fill it.
         let err = if how == How::Alone {
             Stdio::null()
         } else {

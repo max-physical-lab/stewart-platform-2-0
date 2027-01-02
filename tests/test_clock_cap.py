@@ -1,4 +1,4 @@
-"""The link clock's cap on the emulator's world (host/base/clock.py Clock): unit tests on an injected monotonic time, so nothing here
+"""The link clock's cap on the emulator's world (hwc/motor/clock.py Clock): unit tests on an injected monotonic time, so nothing here
 depends on the wall clock."""
 
 import fcntl
@@ -10,8 +10,8 @@ import time
 
 import pytest
 
-from host.base.fwcfg import const
-from host.base.clock import AHEAD, EMU_HANG, HELD_POLL, HOLD_MAX, PAUSED_POLL, Clock
+from hwc.motor.fwcfg import const
+from hwc.motor.clock import AHEAD, EMU_HANG, HELD_POLL, HOLD_MAX, PAUSED_POLL, Clock
 
 
 class Mono:

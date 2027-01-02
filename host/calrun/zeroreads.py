@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from host.base.linkvocab import LinkError
+from hwc.motor.linkvocab import LinkError
 from host.cal.camnoise import (
     STILL,
 )  # a leg that moved more than this while it was watched is not at rest: no zero is taken from it

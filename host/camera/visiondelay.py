@@ -3,7 +3,7 @@
 The hub's τ is the lamp's (ident/camlatency.py).
 
 A streamed camera row gives the crank angles at its exposure, θ_cam = q_true(t_recv − τ) + noise, and the encoders give q_read(t) on the
-same host clock (host/link/readhist.py), q_read = q_true + the zero's error (a constant per leg). So for the right τ, θ_cam − q_read(t_recv − τ)
+same host clock (hwc/motor/readhist.py), q_read = q_true + the zero's error (a constant per leg). So for the right τ, θ_cam − q_read(t_recv − τ)
 is a constant per leg; for a wrong τ it changes with the motion. The estimate is the least-squares τ: on a grid, each leg's mean removed
 (the constant), Σ r² minimised, refined by a parabola through the minimum. Its 1σ from the curvature of the sum of squares:
 Var(τ̂) = 2σ²/SSE'', σ² = SSE/dof (the same least squares: a white-noise, bias-free reading is the assumption, checked by the residual).
@@ -65,7 +65,7 @@ def estimate(
     step: float = STEP,
 ) -> Lag:
     """τ from the rows: t_recv (N,) host s, theta (N, legs) rad the camera's crank angles, read_at(ts) -> (q, v) the encoders' history
-    (host/link/readhist.py ReadHistory.at): NaN where it has no trusted pair. Rows the encoders cannot cover at every grid τ are dropped."""
+    (hwc/motor/readhist.py ReadHistory.at): NaN where it has no trusted pair. Rows the encoders cannot cover at every grid τ are dropped."""
     t_recv, theta = np.asarray(t_recv, float).reshape(-1), np.asarray(theta, float)
     grid = np.arange(lo, hi + step / 2, step)
     Q, V = [], []

@@ -20,7 +20,7 @@ from control.balancer import ControlSpec
 from host.calrun import zerocheck
 from host.safety import boardstate
 from host.emu import emutime, emuworld
-from host.link import stopnote
+from hwc.motor import stopnote
 
 from host.contract import modereg
 from host.rules import robotjson

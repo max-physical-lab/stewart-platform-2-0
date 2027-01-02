@@ -12,10 +12,11 @@ import tty
 import numpy as np
 import pytest
 
-from host.base import fwcfg, machines
+from hwc.motor import fwcfg
+from host.base import machines
 from host.emu import board as B
 from host.emu.process import launch
-from host.link import wire
+from hwc.motor import wire
 
 RATE = 800.0
 GIMBAL = fwcfg.machine(machines.header("gimbal"))

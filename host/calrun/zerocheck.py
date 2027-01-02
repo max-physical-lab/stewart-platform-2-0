@@ -23,7 +23,6 @@ from typing import Any, Protocol
 
 import numpy as np
 
-from host.base.linkvocab import N
 from host.cal import calib as _calib
 from host.cal.calstore import CalStore, origin_of
 from host.cal.zerogate import check_blocker
@@ -33,6 +32,7 @@ from host.calrun.trusted import trusted_still
 from host.link.calmodel import TURN_DEG
 from host.rules import zeros
 from space.scene import home_pose
+from host.base.machines import N
 
 ACTOR = "host:zerocheck"
 RESTORED_UNREAD = "restored encoder reference needs camera verification"

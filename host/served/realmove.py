@@ -20,12 +20,12 @@ from collections.abc import Callable
 import numpy as np
 
 from host.base import tracking
-from host.base.linkvocab import LinkError
+from hwc.motor.linkvocab import LinkError
 from host.base.poseio import as_pose
 from hwc.serve.refused import Refused, refused_for
 from host.base.rigdata import MOVE_SPEED, PLATFORM
 from host.cal import zerogate
-from host.link.reads import READ_FRESH
+from hwc.motor.reads import READ_FRESH
 from host.rules import zeros
 
 from host.session.scriptrun import ScriptRun

@@ -10,6 +10,6 @@ def test_a_changed_module_brings_its_importers():
 
 
 def test_a_deleted_module_brings_its_importers_and_not_itself():
-    got = scope(["host/link/wire.py", "no/such/module_gone.py"])
+    got = scope(["host/base/machines.py", "no/such/module_gone.py"])
     assert "no/such/module_gone.py" not in got
-    assert any(f.startswith("host/") and f != "host/link/wire.py" for f in got)
+    assert any(f.startswith("host/") and f != "host/base/machines.py" for f in got)

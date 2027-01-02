@@ -10,7 +10,7 @@ import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
-from host.base.linkvocab import LinkError
+from hwc.motor.linkvocab import LinkError
 from host.cal.calstore import CalStore
 from host.session import settle
 from tests.livestub import live_stub

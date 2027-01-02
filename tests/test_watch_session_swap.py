@@ -10,7 +10,7 @@ from typing import Any, cast
 import numpy as np
 
 from host.base import heap
-from host.base.linkvocab import Status
+from hwc.motor.linkvocab import Status
 from host.machine.absent import AbsentMachine
 from host.served import realmove
 from host.served.reallive import RealLive

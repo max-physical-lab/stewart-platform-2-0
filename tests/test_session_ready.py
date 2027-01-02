@@ -14,7 +14,7 @@ from host.session import machsel, ready
 from host.session.host import Reading
 from tests.emufix import SCALE, cold_fixture, powered
 from host.served import realsession
-from host.base.linkvocab import LinkError, Status
+from hwc.motor.linkvocab import LinkError, Status
 from host.rules.opening import Opening
 from host.session.ready import NotReady, await_ready
 from tests.livestub import host_stub, resting_machine, session_stub

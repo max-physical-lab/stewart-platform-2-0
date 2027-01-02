@@ -10,12 +10,12 @@ import time
 
 import pytest
 
-from host.base.clock import EMU_HANG, HOLD_MAX
-from host.base.fwcfg import const
-from host.link.wire import QOK_ALL
+from hwc.motor.clock import EMU_HANG, HOLD_MAX
+from hwc.motor.fwcfg import const
 from host.served.emurate import RateGovernor
 from tests import built, realws
 from tests.emufix import booted_session
+from host.base.machines import QOK_ALL
 
 
 @pytest.fixture

@@ -4,7 +4,7 @@ with the crank angles at ITS exposure, judged, and kept as one row carrying its 
 Computes what the judge does not: every detection as a timed row (crank at its τ-shifted exposure, σ from crank speed), streamed.
 
     t_exp   = t_recv − τ           τ: the store's camera latency (tau_s, tau_sd_s; ident/camlatency.py lamp); until one is measured the nominal latency (the row's tau_known)
-    q, v    = ReadHistory.at(t_exp) the G474's stamped reads around the exposure (host/link/readhist.py); NaN: no trusted pair → not ok
+    q, v    = ReadHistory.at(t_exp) the G474's stamped reads around the exposure (hwc/motor/readhist.py); NaN: no trusted pair → not ok
     e       = judge(q, ids, px)     host/camera/visionwork.py in its child: e = true − q (deg), rms_px (the board model's reprojection)
     σ_row   = |v|max · sqrt(τ_sd² + (E/2)²)   the crank's speed times the time's uncertainty; E: the exposure (its bound: 1/fps);
                                        τ not measured: τ_sd is the estimator's range (visiondelay HI, a bound): a row at rest is trusted
@@ -12,7 +12,7 @@ Computes what the judge does not: every detection as a timed row (crank at its �
 
 ROW_SIGMA_DEG (0.15°: the camera's own still noise, host/cal/camnoise.py) is the speed limit of a streamed row: at 30 °/s it holds with
 δt ≤ 5 ms. The judge runs in its child, one call after another, so rows come out in detection order; each is emitted through `on_row`.
-Camera frames come from camd over HTTP (host/camera/camdfeed.py); crank angles from the machine's stamped reads (host/link/readhist.py ReadFeed,
+Camera frames come from camd over HTTP (host/camera/camdfeed.py); crank angles from the machine's stamped reads (hwc/motor/readhist.py ReadFeed,
 polled faster than the reads come). camd detects at its full rate only while its owner says it needs it (`full`); else the stream takes the
 idle rate, one a second (#491).
 """
@@ -33,7 +33,7 @@ from host.cal.stills import MIN_IDS
 from host.cal.visionlimits import TRUST_PX
 from host.camera import camdfeed
 from host.camera import visiondelay as VD
-from host.link.readhist import ReadFeed, ReadHistory
+from hwc.motor.readhist import ReadFeed, ReadHistory
 
 ROW_SIGMA_DEG = 0.15  # deg: a streamed row's uncertainty limit (the camera's still noise; see the module doc)
 POLL_WAIT = 0.02  # s: a camd call waits this long for the next detection (the crank is read between calls)
@@ -60,7 +60,7 @@ class VisionStream:
         on_session_pose: Callable[[np.ndarray, float, object], None] | None = None,
         on_gap: Callable[[], None] = lambda: None,
     ):
-        """reads: the machine's stamped reads (host/link/readhist.py ReadFeed, started with the stream); on_row(row): each row, in detection
+        """reads: the machine's stamped reads (hwc/motor/readhist.py ReadFeed, started with the stream); on_row(row): each row, in detection
         order. tau_s, tau_sd_s: the camera's offset (none measured: unknown, every row says so); exposure_s: the exposure's bound (s).
         on_pose(pose, t_mono): the plate's pose a judged still gives (the judge's `plate`), at its exposure's monotonic instant.
         full(): whether camd's full rate is needed now, asked before each call; False: the call is `fetch(since, IDLE_WAIT, False)`."""

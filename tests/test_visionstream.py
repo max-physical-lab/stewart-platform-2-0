@@ -10,7 +10,7 @@ from typing import cast
 import numpy as np
 import pytest
 
-from host.link.readhist import ReadFeed
+from hwc.motor.readhist import ReadFeed
 from host.camera.visionstream import ROW_SIGMA_DEG, VisionStream
 from host.base.worker import Worker
 

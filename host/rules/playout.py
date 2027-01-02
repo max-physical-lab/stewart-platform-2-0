@@ -28,7 +28,7 @@ from collections import deque
 
 import numpy as np
 
-from host.base.rate import HOST_HZ
+from hwc.motor.rate import HOST_HZ
 
 # s: the longest delay. The slowest sender's cadence is 33 ms; a longer gap is a pause, not the cadence (1.5 times it), and a target
 # after a pause is played late by at most this

@@ -1,7 +1,7 @@
-//! The daemon's reader of the host's link clock file (`host/base/clock.py` `Clock`, read by a process that did not make it).
+//! The daemon's reader of the host's link clock file (`hwc/motor/clock.py` `Clock`, read by a process that did not make it).
 //!
 //! The host writes the segment and the emulator writes the progress, each under the file's `flock`. This reads both in one
-//! locked read and applies `sp2_core::linkclock::link_time`. The locking follows `host/base/clockfile.py`: a read tries the lock
+//! locked read and applies `sp2_core::linkclock::link_time`. The locking follows `hwc/motor/clockfile.py`: a read tries the lock
 //! once when a value is known and returns the last value read if the lock is held (a writer's few-microsecond section must not
 //! stall the status path). The first read waits `FIRST_WAIT` once; while no value is known, a read that finds the lock held
 //! fails at once (a zero is never a value).
@@ -25,13 +25,13 @@ mod link_time;
 
 pub use link_time::LinkTime;
 
-/// Float64s in the shared file (`host/base/clock.py` `_N`): the segment [0:4], the progress [4:8], the capacity [8:12].
+/// Float64s in the shared file (`hwc/motor/clock.py` `_N`): the segment [0:4], the progress [4:8], the capacity [8:12].
 const FILE_FLOATS: usize = 12;
-/// The segment and the progress, adjacent in the file: the bytes one locked read takes (`host/base/clockfile.py` `read_pair`).
+/// The segment and the progress, adjacent in the file: the bytes one locked read takes (`hwc/motor/clockfile.py` `read_pair`).
 const PAIR_BYTES: usize = 8 * 8;
-/// Wall time between tries for the lock (`host/base/clockfile.py` `LOCK_POLL`).
+/// Wall time between tries for the lock (`hwc/motor/clockfile.py` `LOCK_POLL`).
 const LOCK_POLL: Duration = Duration::from_micros(100);
-/// Wall time a first read waits for the lock (`host/base/clockfile.py` `RECORD_FIRST_WAIT`).
+/// Wall time a first read waits for the lock (`hwc/motor/clockfile.py` `RECORD_FIRST_WAIT`).
 const FIRST_WAIT: Duration = Duration::from_secs(1);
 /// Seconds between two looks that count as watching the file; the rest of a longer gap is the reader's own absence. The threads that
 /// time the link look every few ms, so 1 s covers one the scheduler kept waiting, and it is well under `EMU_HANG`.
@@ -214,7 +214,7 @@ fn unlock(fd: RawFd) {
 }
 
 /// The segment and the progress out of the pair's 8 float64s (native order, as the host writes them). A progress version of
-/// zero is no progress (`host/base/clock.py` `_both`).
+/// zero is no progress (`hwc/motor/clock.py` `_both`).
 fn decode(buf: &[u8; PAIR_BYTES]) -> (Segment, Option<Progress>) {
     let (chunks, _) = buf.as_chunks::<8>();
     let mut v = [0.0_f64; 8];

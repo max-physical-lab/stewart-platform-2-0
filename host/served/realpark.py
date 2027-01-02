@@ -5,7 +5,7 @@ replaces it, and then nothing is released. `release` stays the immediate one (wh
 
 from __future__ import annotations
 
-from host.base.linkvocab import LinkError
+from hwc.motor.linkvocab import LinkError
 from host.base.rigdata import PARK_POSE, at_park
 from . import realmove
 

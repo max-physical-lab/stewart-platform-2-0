@@ -12,12 +12,12 @@ from typing import Any
 import pytest
 
 from core import paths
-from host.base.clock import Clock
-from host.base.eventlog import EventLog
+from hwc.motor.clock import Clock
+from hwc.motor.eventlog import EventLog
 from host.link.calmodel import IDENTITY, Calib
 from host.rtclient import env as rtenv
-from host.rtclient.conn import RtClient
-from host.rtclient.daemonbin import Binary
+from hwc.motor.conn import RtClient
+from hwc.motor.daemonbin import Binary
 from host.rtclient.machine import RtMachine
 from tests import built
 

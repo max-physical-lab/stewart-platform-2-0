@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from host.rtclient.conn import RtRpcRefused
+from hwc.motor.conn import RtRpcRefused
 from host.rtclient.machine import RtMachine
 from tests.test_rtclient_adopt import BASE, NEW, ConfigRuleBoard, open_on_pending
 from tests.test_rtclient_e2e import wait_until

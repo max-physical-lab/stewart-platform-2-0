@@ -14,7 +14,7 @@ import weakref
 
 import numpy as np
 
-from host.base.fwcfg import const
+from hwc.motor.fwcfg import const
 from host.base.refused import HOST_STALLED
 from hwc.serve.refused import Reason
 from host.rules.planning import NULL_MOVE

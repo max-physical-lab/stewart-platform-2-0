@@ -28,8 +28,8 @@ import numpy as np
 from llvmlite import ir
 from numba.extending import intrinsic
 
-from host.base.linkvocab import N
 from source.jitcache import fresh
+from host.base.machines import N
 
 fresh(__file__)
 

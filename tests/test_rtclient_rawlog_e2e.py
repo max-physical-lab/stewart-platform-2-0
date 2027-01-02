@@ -10,15 +10,15 @@ from pathlib import Path
 import numpy as np
 
 from core.rig import rig_of
-from host.base.clock import Clock
-from host.base.eventlog import EventLog, wall_time
+from hwc.motor.clock import Clock
+from hwc.motor.eventlog import EventLog, wall_time
 from host.base.rawread import read_raw, segments
-from host.link import wire
 from host.link.calmodel import IDENTITY
 from host.rtclient.machine import RtMachine
 from kin.crank import CrankIK
 from tests.rtstub import sp2_daemon_binary
 from tests.test_rtclient_e2e import FakeG474Pty, named, wait_until
+from hwc.motor.linkvocab import config_crc
 
 HUB_AHEAD_S = 0.5  # s: the hub's link time starts this long before the daemon's, as on REAL (0.5 to 2.2 s, #1892)
 
@@ -26,7 +26,7 @@ HUB_AHEAD_S = 0.5  # s: the hub's link time starts this long before the daemon's
 def test_a_real_daemon_session_keeps_a_raw_log_whose_clock_rows_map_it_to_wall_time(tmp_path: Path) -> None:
     bin_path = sp2_daemon_binary()
     q0 = CrankIK(rig_of()).solve(np.zeros(6))
-    board = FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
+    board = FakeG474Pty(q0, config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
     path = tmp_path / "link.jsonl"
     log = EventLog(path, Clock(), raw_by_daemon=True)
     time.sleep(HUB_AHEAD_S)

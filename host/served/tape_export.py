@@ -29,7 +29,7 @@ from core import paths
 from core.rig import rig_of
 from host.base import tracking
 from host.safety.ladder import loop_health
-from host.link import reads as rd
+from hwc.motor import reads as rd
 from host.rules import robotjson
 from host.served import runbundle
 from host.rules.rigmap import to_target

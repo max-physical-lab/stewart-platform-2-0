@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from hwc.serve.refused import Refused
-from host.link import wire
+from hwc.motor import wire
 from host.safety import supplywant
 from host.safety.supplywant import SupplyWant
 from host.served import realcmd

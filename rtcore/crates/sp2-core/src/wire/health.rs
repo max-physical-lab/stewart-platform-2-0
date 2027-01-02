@@ -1,5 +1,5 @@
 //! HEALTH frame payload codec with additive tails.
-//! Matches `host/link/wirehealth.py` and `firmware/g474/core/fw_wire.c`.
+//! Matches `hwc/motor/wirehealth.py` and `firmware/g474/core/fw_wire.c`.
 
 use crate::AXES;
 use crate::fw_cfg::{ESP, FAN};

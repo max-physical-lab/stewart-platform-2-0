@@ -11,8 +11,8 @@ from typing import cast
 import numpy as np
 import pytest
 
-from host.base.linkvocab import LinkError, Unanswered
-from host.base.linkvocab import Status
+from hwc.motor.linkvocab import LinkError, Unanswered
+from hwc.motor.linkvocab import Status
 from host.link.calmodel import TURN
 from host.served import realturn
 from host.served.realreprobe import Waiting

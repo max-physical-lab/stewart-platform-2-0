@@ -1,5 +1,5 @@
 """Parity of the follow check across its two implementations: the C core's `follow_check` (firmware/g474/core/fw_reads.c, run
-through the emulator library over the C core) and host/link/reads.py `follow_stalls` on a recorded run.
+through the emulator library over the C core) and hwc/motor/reads.py `follow_stalls` on a recorded run.
 
 One frozen-reads scenario (firmware/g474/test/ut_follow_diag.c's hang, on the emulator's crude plant): every leg sweeps, leg 2's
 drive is then frozen deaf to F5 while the sweep continues, and the C core faults it. The reads the core actually took during the
@@ -13,12 +13,12 @@ import math
 import numpy as np
 
 from host.base import machines
-from host.base.linkvocab import RATIO
 from host.emu import lib as c
 from host.emu.world import World
-from host.link import reads
+from hwc.motor import reads
 from tests.conftest import cold_clocks
 from tests.g474c.world import cal_and_start
+from host.base.machines import RATIO
 
 LEG = 2
 TICK = 1.25e-3  # the host's TARGET spacing (ut_follow_diag.c's stream)

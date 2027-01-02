@@ -6,7 +6,7 @@ machine no longer has), and `cancelled` says which motion was dropped and why, u
 import numpy as np
 
 from tests import built
-from host.base.linkvocab import Status
+from hwc.motor.linkvocab import Status
 from host.session.host import Follow, Hold, Host
 from kin.crank import ZERO
 

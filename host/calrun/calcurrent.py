@@ -16,8 +16,9 @@ from dataclasses import dataclass, replace
 from host.cal import calib as calibio
 from host.cal.calstore import LOCK_WAIT_S, Conflict, origin_of
 from host.calrun.calwrites import _conflict, _no_file, _precheck, _undo
-from host.link import calmodel, wire
+from host.link import calmodel
 from hwc.serve.refused import Refused
+from hwc.motor.currents import CURRENT_MAX, CURRENT_MIN
 
 
 @dataclass(frozen=True)
@@ -49,8 +50,8 @@ def _checked(s, m, ma: list[float]) -> list[int]:
     if state != "off":
         raise Refused(f"the machine is {state}: the G474 takes a current only while off (release first)")
     vals = [int(round(x)) for x in ma]
-    if len(vals) != 6 or not all(wire.CURRENT_MIN <= x <= wire.CURRENT_MAX for x in vals):
-        raise Refused(f"current: six values {wire.CURRENT_MIN}-{wire.CURRENT_MAX} mA")
+    if len(vals) != 6 or not all(CURRENT_MIN <= x <= CURRENT_MAX for x in vals):
+        raise Refused(f"current: six values {CURRENT_MIN}-{CURRENT_MAX} mA")
     return vals
 
 

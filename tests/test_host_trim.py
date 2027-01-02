@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 from host.session.host import Hold, Host
-from host.base.linkvocab import Status
+from hwc.motor.linkvocab import Status
 
 
 def run(host: Host, n: int, mode) -> list:

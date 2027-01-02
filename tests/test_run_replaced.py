@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from host.rtclient.conn import RtRpcRefused
+from hwc.motor.conn import RtRpcRefused
 from host.served import realcmd, realhold, realmodes, realrecord, realsessionrec, runfiles
 from host.served.realmodes import Request
 from host.served.realmove import Go

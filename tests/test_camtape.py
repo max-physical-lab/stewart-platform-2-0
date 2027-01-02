@@ -19,12 +19,12 @@ from core.rig import rig_of
 from host.served import recwrite
 from host.base.worker import Worker
 from host.camera.visionstream import VisionStream
-from host.link.readhist import ReadFeed
+from hwc.motor.readhist import ReadFeed
 from host.sense import marker as MR
 from host.served import realrecord, simcam
 from host.tapes import lineio, tape
 from host.tapes.runlog import Health, RunLog
-from host.base.linkvocab import Status, StatusMsg
+from hwc.motor.linkvocab import Status, StatusMsg
 from tests.livestub import runner_stub
 from host.tapes.tapeout import write_run
 from hw.camera import Frame

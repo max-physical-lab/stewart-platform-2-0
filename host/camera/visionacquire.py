@@ -19,7 +19,7 @@ POLL_WAIT = 0.05  # s: one /detections call waits this long for a new detection;
 
 def acquire(live, frames: int = FRAMES, on_frame=None, tau: float = 0.0) -> dict:
     """One still: examine windows of `frames` detections until one qualifies or the deadline, the window paired with the mean, per leg, of the machine's stamped
-        encoder reads at the window's exposures (arrival − tau; host/link/readhist.py: the status is fed in as it is polled; a leg no frame has a trusted read
+        encoder reads at the window's exposures (arrival − tau; hwc/motor/readhist.py: the status is fed in as it is polled; a leg no frame has a trusted read
         for leaves the window unpaired, and a still cannot run through it).
         -> the still as the worker takes it (q, ids, px, mono, frames), or, when no still of `frames` frames was taken, {seen, corners, paired}:
         whether any frame saw the board, the most corners one saw, and how many frames had the encoders' reads around their exposure (not seen:

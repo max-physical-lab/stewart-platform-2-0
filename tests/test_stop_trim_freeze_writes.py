@@ -12,7 +12,7 @@ from tests.livestub import session_stub
 from tests.trim_freeze_support import drive_host, run
 
 from host.calrun.consistency import CAMERA
-from host.base.linkvocab import Status
+from hwc.motor.linkvocab import Status
 from host.session.host import Hold, Host
 
 

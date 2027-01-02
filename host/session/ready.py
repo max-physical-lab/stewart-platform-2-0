@@ -8,11 +8,11 @@ from __future__ import annotations
 
 import math
 
-from host.link import wire
-from host.base.linkvocab import LinkError
-from host.base.linkvocab import Status
+from hwc.motor.linkvocab import LinkError
+from hwc.motor.linkvocab import Status
 from host.safety.powerview import EncoderReads, fastest_crank
 from host.safety.powerrules import REST  # rad/s of crank: at rest (the firmware's, fw_cfg.h); its one definition
+from host.base.machines import N
 
 
 class NotReady(LinkError):
@@ -27,7 +27,7 @@ class NotReady(LinkError):
 
 def unread(st: Status) -> list[int]:
     """The legs whose encoder read is not valid (q or t not finite: a leg the G474 does not know is NaN)."""
-    return [i for i in range(wire.N) if not (math.isfinite(st.q[i]) and math.isfinite(st.t[i]))]
+    return [i for i in range(N) if not (math.isfinite(st.q[i]) and math.isfinite(st.t[i]))]
 
 
 def missing(st: Status, enc: EncoderReads | None, lost: str | None) -> list[str]:
@@ -56,7 +56,7 @@ def await_ready(s, timeout: float) -> None:
         if not (why := missing(st, enc, lost)):
             return
         legs = unread(st)
-        dark = len(legs) == wire.N and len(why) == 1 and s.machine.motor_supply() == "off"
+        dark = len(legs) == N and len(why) == 1 and s.machine.motor_supply() == "off"
         if dark or s.clock.now() >= end:
             when = ", the motor supply is off" if dark else f" after {timeout:g} s"
             raise NotReady(f"not ready{when}: missing " + "; ".join(why), legs, lost)

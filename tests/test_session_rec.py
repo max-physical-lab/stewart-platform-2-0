@@ -31,7 +31,7 @@ def test_the_length_limit_is_what_the_memory_holds():
     import tracemalloc
     from types import SimpleNamespace
 
-    from host.base.rate import HOST_HZ
+    from hwc.motor.rate import HOST_HZ
     from host.served.realrecord import EVENTS_MAX
     from host.tapes.runlog import Recorder, SentLog
 
@@ -457,7 +457,7 @@ def _watch_live(state: str, host_t: float):
     (its session, machine, host and status built by tests.livestub's builders and linkvocab.Status)."""
     from types import SimpleNamespace
 
-    from host.base.linkvocab import Status
+    from hwc.motor.linkvocab import Status
     from tests.livestub import host_stub, resting_machine, session_stub
 
     machine = resting_machine(status=lambda: Status(np.zeros(6), np.zeros(6), state))

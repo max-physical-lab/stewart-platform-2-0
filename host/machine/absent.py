@@ -11,8 +11,8 @@ import math
 import numpy as np
 
 
-from host.base.linkvocab import Status
-from host.base.linkvocab import DiagRefused
+from hwc.motor.linkvocab import Status
+from hwc.motor.linkvocab import DiagRefused
 
 
 # why no session is open on the device (`AbsentMachine.cause`, sorted by host/served/relink.py cause_of; host/safety/boardstate.py says each to the pages):

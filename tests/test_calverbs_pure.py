@@ -209,7 +209,7 @@ def test_diff_of_a_rev_that_is_not_there_says_which_revs_are(cal_file):
 def test_daemon_calibration_is_published_only_after_both_replies(cal_file, monkeypatch, failure):
     """#1242: a refused origin or a lost reply after origin leaves the last confirmed calibration and blocks Enable."""
     from dataclasses import replace
-    from host.rtclient.conn import RtError, RtRpcRefused
+    from hwc.motor.conn import RtError, RtRpcRefused
     from host.rtclient.machine import RtMachine
 
     old = calibio.load(cal_file)

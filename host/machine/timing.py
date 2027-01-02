@@ -7,10 +7,10 @@ from __future__ import annotations
 from pathlib import Path
 
 from core import paths
-from host.link import usb
+from hwc.motor import usb
 from host.base.machines import const
 from host.machine.machine import DRIFT, FW_TICK, XTAL
-from host.base.rate import HOST_HZ
+from hwc.motor.rate import HOST_HZ
 from hw import can, drive
 from hw.drive import DRIVE_TICK
 from hw.servo import MACHINE_VDC, SERVO_JSON, load
@@ -19,7 +19,7 @@ from source.terms import MACRO_DEFAULT, MULTIRATE_DEFAULTS
 from twin import materials
 
 OUT = paths.delivery_json()
-RATE_INT = round(HOST_HZ)  # the host's tick (host/base/rate.py), integral as delivery JSON has always had it
+RATE_INT = round(HOST_HZ)  # the host's tick (hwc/motor/rate.py), integral as delivery JSON has always had it
 PHASES = 16
 SEEDS = (1, 2, 3)  # the drives' clock draws (machine_clocks); the live tests hold out 4
 SECONDS = 2.5

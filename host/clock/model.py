@@ -20,7 +20,7 @@ import math
 
 class ClockModel:
     """`rise`: s per s a least latency may rise; `rebase`: s an arrival − device time may sit above the least before it is a new device
-    clock (a restart: time from 0), not latency. The caller gives both (the G474's: host/base/fwcfg.py RISE, PLAY_REBASE): nothing
+    clock (a restart: time from 0), not latency. The caller gives both (the G474's: hwc/motor/fwcfg.py RISE, PLAY_REBASE): nothing
     here reads a device's configuration."""
 
     def __init__(self, rise: float, rebase: float):

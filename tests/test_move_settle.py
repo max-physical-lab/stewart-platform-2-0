@@ -13,7 +13,7 @@ import pytest
 
 from host.base import tracking
 from host.served import realmove, realwatch
-from host.base.eventlog import EventLog
+from hwc.motor.eventlog import EventLog
 from tests.livestub import LeaseStub, host_stub, live_stub, resting_machine, runner_stub, session_stub
 
 END = np.array([0.0, 0.0, 37.5, 0.0, 0.0, 0.0])

@@ -1,5 +1,5 @@
 //! The telemetry payload both codecs are held to (#1331): tests/fixtures/ipc_telemetry.json is the frame this daemon writes for the
-//! snapshot it names, and host/rtclient/protocol.py decodes the same bytes (tests/test_rtclient_telemetry_golden.py). The board's clock (each
+//! snapshot it names, and hwc/motor/protocol.py decodes the same bytes (tests/test_rtclient_telemetry_golden.py). The board's clock (each
 //! drive's read time, its now and off, #1327) comes before each leg's relabel count (#1507), then the link's counters and the pose filter's
 //! crank-check counts (#1325), the moving-gyro alarm (#1617), the followed command's age (#1876), the board's firmware id (#1860) and the
 //! trim drops (#1995), the last field: a layout change on either side fails one of the two.
@@ -160,7 +160,7 @@ fn the_daemon_writes_the_golden_telemetry_and_reads_it_back_with_the_boards_conf
 }
 
 /// The golden names the protocol the daemon speaks: a layout change that forgets `PROTOCOL` (the ping reply the host refuses another by,
-/// host/rtclient/daemonmachine.py open) fails here, and the host's test reads the same sentence.
+/// hwc/motor/daemonmachine.py open) fails here, and the host's test reads the same sentence.
 #[test]
 fn the_golden_names_the_protocol_the_daemon_speaks() {
     let doc: serde_json::Value = serde_json::from_str(GOLDEN).expect("the golden parses");

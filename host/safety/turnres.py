@@ -31,9 +31,9 @@ import math
 from dataclasses import dataclass
 
 from host.link.calmodel import TURN
-from host.base.fwcfg import const
-from host.base.linkvocab import QREF_MAX
+from hwc.motor.fwcfg import const
 from host.safety.continuity import whole_turn
+from host.base.machines import QREF_MAX
 
 RETRY_S = (
     2 * const("MISSES") * const("NO_REPLY")

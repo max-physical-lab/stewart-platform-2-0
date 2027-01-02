@@ -13,7 +13,7 @@ from host.cal.visionlimits import TRUST_PX
 from host.cal.stills import MIN_IDS
 from host.camera import visiondelay as VD
 from host.emu.markersensor import MarkerSensor
-from host.link.readhist import ReadHistory
+from hwc.motor.readhist import ReadHistory
 from host.sense.board import VisionBoard
 from host.sense.lens import Lens
 from host.sense.marker import MARKS
@@ -79,7 +79,7 @@ def _judge(rig) -> GeomModel:
 
 
 def _history(run) -> ReadHistory:
-    """The run's encoder reads in production's history (host/link/readhist.py), each leg's distinct reads at their host times (the sim's
+    """The run's encoder reads in production's history (hwc/motor/readhist.py), each leg's distinct reads at their host times (the sim's
     reads already carry the zero error): fed one leg's read at a time, as a status that has only that drive's stamp, so `.at` is
     ReadHistory.at and the read path the production rows use is the one under test."""
     hist = ReadHistory(6)

@@ -12,16 +12,16 @@ import pytest
 
 from host.cal import calib as C
 from host.link import calmodel
-from host.base.clock import Clock
+from hwc.motor.clock import Clock
 from host.calrun import reconcile
-from host.link import wire
-from host.base.linkvocab import Status
+from hwc.motor.linkvocab import Status
 from host.cal.calstore import CalStore
 from host.rtclient.machine import RtMachine
-from host.rtclient.daemonbin import Binary
+from hwc.motor.daemonbin import Binary
 from tests.calfixtures import seed_cal
 from tests.doubtrecorder import DoubtRecorder
 from tests.manualclock import ManualClock
+from host.base.machines import N, QOK_ALL
 
 
 BASE = calmodel.Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, 1, -2, 3, 0, 5), (0.0,) * 6)
@@ -41,7 +41,7 @@ class Fake:
     or refuses."""
 
     def __init__(self, cfg, q, origin_ok=True):
-        self.msg = None if cfg is None else SimpleNamespace(cfg=cfg, qok=wire.QOK_ALL)
+        self.msg = None if cfg is None else SimpleNamespace(cfg=cfg, qok=QOK_ALL)
         self._q, self.origin_ok, self.calib, self.hold_enable, self.origins = (
             np.asarray(q, float),
             origin_ok,
@@ -157,14 +157,14 @@ class _UndoRecorder(DoubtRecorder):
         return self.stub_msg
 
     def status(self) -> Status:
-        return Status(np.zeros(wire.N), self.stub_q, state="off")
+        return Status(np.zeros(N), self.stub_q, state="off")
 
     def adopt(self, calib: calmodel.Calib) -> bool:
         return self.stub_msg is not None and self.stub_msg.cfg == calib.config().crc
 
     def origin(self, turns: dict[int, int], origin: dict[str, Any] | None = None) -> None:
         self.origins.append(dict(turns))
-        self.calib = replace(self.calib, turns=tuple(turns.get(i, self.calib.turns[i]) for i in range(wire.N)))
+        self.calib = replace(self.calib, turns=tuple(turns.get(i, self.calib.turns[i]) for i in range(N)))
 
 
 def test_the_undo_ends_the_turns_proven_state_before_the_zero_write_back(tmp_path):
@@ -174,7 +174,7 @@ def test_the_undo_ends_the_turns_proven_state_before_the_zero_write_back(tmp_pat
     m = _UndoRecorder("/dev/null", BASE, Binary("env", Path("sp2-daemon"), present=False), clock=ManualClock())
     m.calib_states = []
     m.turns_proof.proven = True
-    m.stub_msg, m.stub_q, m.origins = SimpleNamespace(cfg=NEW.config().crc, qok=wire.QOK_ALL), Q_BAD, []
+    m.stub_msg, m.stub_q, m.origins = SimpleNamespace(cfg=NEW.config().crc, qok=QOK_ALL), Q_BAD, []
     out = reconcile.reconcile(m, store, C.load(path))
     assert m.origins == [{5: 4}]
     assert m.calib_states == [

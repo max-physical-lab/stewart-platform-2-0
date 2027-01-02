@@ -8,8 +8,8 @@ import numpy as np
 
 from host.served import sessionopen
 from host.link.calmodel import Calib
-from host.base.linkvocab import Status
-from host.rtclient.protocol import FLAG_LINK_UP, FLAG_ROTATION, FLAG_TRIPPED, Telemetry
+from hwc.motor.linkvocab import Status
+from hwc.motor.protocol import FLAG_LINK_UP, FLAG_ROTATION, FLAG_TRIPPED, Telemetry
 from host.safety import continuity as c
 from host.safety.lastpose import Keeper
 from host.served.rtrun import RtRunner

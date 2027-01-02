@@ -10,8 +10,8 @@ import logging
 from pathlib import Path
 
 from hwc.ops import jsonlog
-from host.link import wire
 from host.safety.supplywant import recorded_value, save_value
+from hwc.motor.linkvocab import LIGHT_LEVEL_MAX
 
 _LOG = logging.getLogger("host.safety.lampwant")
 DEFAULT = 1.0  # the level the camera needs for vision (#1781: 0.5 still gave no corners where 1.0 gave 40)
@@ -54,6 +54,6 @@ class LampWant:
 
     def due(self, board_level: float) -> bool:
         """One look: True when the board's level (LIGHTST) is not the level asked last, per mille for per mille."""
-        return self.want is not None and round(self.want * wire.LIGHT_LEVEL_MAX) != round(
-            board_level * wire.LIGHT_LEVEL_MAX
+        return self.want is not None and round(self.want * LIGHT_LEVEL_MAX) != round(
+            board_level * LIGHT_LEVEL_MAX
         )

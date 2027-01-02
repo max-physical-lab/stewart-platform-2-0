@@ -37,7 +37,7 @@ import numpy as np
 from hwc.ops import jsonlog
 from host.calrun.zerocheck import limit_deg
 from host.link.calmodel import TURN
-from host.base.linkvocab import LinkError
+from hwc.motor.linkvocab import LinkError
 from host.safety import continuity as c
 from host.safety import turnres
 from host.safety.turnres import Pick

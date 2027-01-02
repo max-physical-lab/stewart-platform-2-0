@@ -19,7 +19,6 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from host.link import wire
 from control.estimator import HISTORY
 from core import paths
 from ..safety import certify, powerrules, powerview
@@ -31,9 +30,9 @@ from host.session.host import Hold, Host
 from ..safety.lastpose import Keeper
 from ..safety.lampwant import LampWant
 from ..safety.supplywant import SupplyWant
-from host.base.clock import Clock
-from host.base.eventlog import EventLog
-from host.base.rate import HOST_HZ
+from hwc.motor.clock import Clock
+from hwc.motor.eventlog import EventLog
+from hwc.motor.rate import HOST_HZ
 from host.base.refused import SETPOINT_MOVED
 from hwc.serve.refused import Refused, refused_for
 from .rtrun import RtRunner
@@ -47,6 +46,7 @@ from core.rig import rig_of  # (core/rig.py: the same read the deploy check gate
 from hw.ball import BALLS, BENCH
 from .realsensor import open_sensor
 from host.session.basicmodes import cut
+from host.base.machines import N, QOK_ALL
 
 if TYPE_CHECKING:
     from ..emu.process import EmuProcess
@@ -170,8 +170,8 @@ class Session:
             calib.rev != rev0
         ):  # (after ready: reconcile committed a new calibration, and its angles are the reference of that frame)
             keeper.seed(calib, calib.rev)
-        if boot_truth and self.machine.qok == wire.QOK_ALL:
-            keeper.seed(calib, None, proved=range(wire.N))  # (the boot's reads are the truth: every leg)
+        if boot_truth and self.machine.qok == QOK_ALL:
+            keeper.seed(calib, None, proved=range(N))  # (the boot's reads are the truth: every leg)
         keeper.check()
         keeper.start()
 
@@ -237,7 +237,7 @@ class Session:
                 raise refused_for("enable", late)
         return nothing
 
-    # the power actions the journal rows (a Stop is not one: it has its own note, host/link/stopnote.py, and is never delayed)
+    # the power actions the journal rows (a Stop is not one: it has its own note, hwc/motor/stopnote.py, and is never delayed)
     JOURNALED = ("enable", "release", "clear", "reboot")
 
     def _power_row(self, action: str, by: dict | None, leg: int | None, answer: str) -> None:

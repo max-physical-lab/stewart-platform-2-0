@@ -8,7 +8,7 @@ import logging
 import numpy as np
 import pytest
 
-from host.base.fwcfg import const
+from hwc.motor.fwcfg import const
 from host.client import digest
 from host.served import realturn
 from host.served.realpowerup import FAST_PERIOD

@@ -20,10 +20,10 @@ from hw.ball import BENCH
 from hw.drive import Drive
 from hw.params import HOLD_SOLIMP, HOLD_SOLREF
 from hw.servo import MACHINE_VDC, load, with_vdc
-from host.base.linkvocab import RATIO
 
 from .drivelink import DriveLink
 from .record import Record
+from host.base.machines import RATIO
 
 
 class Plant(Protocol):

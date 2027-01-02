@@ -11,7 +11,7 @@ turns, and so does one calibrated by eye. The operator (or a fixture: "the crank
                                      now reads what it was told, commit (`keep_fraction`: `truth` only picks the whole turn)
     (at open, a dead host's pending operation is settled by host/calrun/reconcile.py from what the G474 holds)
 
-Nothing moves and nothing is written to a drive: the G474 relabels its frame (host/link/wire.py ORIGIN); a drive keeps holding
+Nothing moves and nothing is written to a drive: the G474 relabels its frame (hwc/motor/wire.py ORIGIN); a drive keeps holding
 where it is. Allowed while `off` or `stopped`; a machine that is `on` is stopped first (braked and holding, the same hold),
 and is left stopped: Enable resumes where it stands, in the new frame. A camera-still write (`still_read` given, the zero check and the
 calibrate) is the exception: it refuses while `on` and never stops a held machine — its truth was measured at the still's pose, so the
@@ -43,7 +43,8 @@ from host.calrun import zerocheck, zerojournal, zeroreads
 from host.rules import zeros
 from host.cal.calstore import CalStore, origin_of
 from host.safety.continuity import whole_turn  # the one whole-turn rule (host/safety/turnres.py decides with it too)
-from host.base.linkvocab import N, LinkError
+from hwc.motor.linkvocab import LinkError
+from host.base.machines import N
 
 TOLERANCE = math.radians(
     1.0

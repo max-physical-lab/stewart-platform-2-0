@@ -17,8 +17,8 @@ from typing import NamedTuple
 import numpy as np
 
 from core import paths
-from host.base.fwcfg import const
-from host.base.rate import FIRMWARE_HZ
+from hwc.motor.fwcfg import const
+from hwc.motor.rate import FIRMWARE_HZ
 
 FW = paths.FW_G474
 EXT = "dylib" if sys.platform == "darwin" else "so"

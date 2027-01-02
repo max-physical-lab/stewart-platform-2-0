@@ -691,7 +691,7 @@
               "type": "array"
             },
             "fault": {
-              "description": "the drives' fault in words (host/base/linkvocab.py Status.fault); null: none.",
+              "description": "the drives' fault in words (hwc/motor/linkvocab.py Status.fault); null: none.",
               "type": [
                 "string",
                 "null"
@@ -742,14 +742,14 @@
               ]
             },
             "quiet": {
-              "description": "the host is silent now: the G474 holds every drive at the pose it stands in, nothing faulted and nothing released, until the host is back (host_quiet; host/machine/silence.py). null: not measured, no current HEALTH from the G474 (`why` says so; host/session/hostframe.py silence_fields): never read as not silent.",
+              "description": "the host is silent now: the G474 holds every drive at the pose it stands in, nothing faulted and nothing released, until the host is back (host_quiet; hwc/motor/silence.py). null: not measured, no current HEALTH from the G474 (`why` says so; host/session/hostframe.py silence_fields): never read as not silent.",
               "type": [
                 "boolean",
                 "null"
               ]
             },
             "why": {
-              "description": "while the host's silence lasts: what the machine is doing (holding at the measured pose, not released) and what ends it (a new motion: the stream coming back does not, SC3 #1199) (host/machine/silence.py); null: no silence is live.",
+              "description": "while the host's silence lasts: what the machine is doing (holding at the measured pose, not released) and what ends it (a new motion: the stream coming back does not, SC3 #1199) (hwc/motor/silence.py); null: no silence is live.",
               "type": [
                 "string",
                 "null"
@@ -1085,7 +1085,7 @@
         },
         "targetBy": {},
         "link": {
-          "description": "the board link's counters (host/rtclient/daemonmachine.py `stats`); null: a playback.",
+          "description": "the board link's counters (hwc/motor/daemonmachine.py `stats`); null: a playback.",
           "type": [
             "object",
             "null"

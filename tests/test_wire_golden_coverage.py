@@ -21,7 +21,7 @@ def test_every_wiremsg_variant_has_a_golden_frame():
 
 
 def test_every_power_action_has_a_golden_frame():
-    from host.link.wire import ACTIONS
+    from hwc.motor.wire import ACTIONS
 
     golden_actions = {c["fields"]["action"] for c in GOLD["frames"] if c["fields"]["type"] == "power"}
     assert golden_actions == set(ACTIONS)

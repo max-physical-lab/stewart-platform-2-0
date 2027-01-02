@@ -9,7 +9,7 @@ import numpy as np
 from tests import built
 from tests.trim_freeze_support import drive_host, run
 
-from host.base.linkvocab import Status
+from hwc.motor.linkvocab import Status
 from host.session.host import Host
 from kin.crank import ZERO
 

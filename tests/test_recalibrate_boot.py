@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 
 from host.base.machines import QOK_ALL
-from host.base.linkvocab import LinkError, Unanswered
+from hwc.motor.linkvocab import LinkError, Unanswered
 from host.served import reboots, recalibrate
 from host.served.realreprobe import Waiting
 from host.session.ready import NotReady

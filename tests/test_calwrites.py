@@ -10,7 +10,7 @@ from hwc.serve.refused import Refused
 from host.contract.verbtable import VERBS as verbs
 from tests import calfixtures
 from tests.livestub import session_stub
-from host.base.linkvocab import Status
+from hwc.motor.linkvocab import Status
 from tests.machinestub import MachineStub
 
 cal_file = calfixtures.cal_file  # the shared calibration-file fixture (tests/calfixtures.py)

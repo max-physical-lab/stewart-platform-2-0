@@ -22,7 +22,7 @@ from hwc.serve.qos import set_class
 
 from core import threadqos
 from host.base import lowthread
-from host.rtclient.conn import RtDaemonProcess
+from hwc.motor.conn import RtDaemonProcess
 from tests import built
 from tests.allowance import allowed
 from tests.camd_fakes import LiveSrc

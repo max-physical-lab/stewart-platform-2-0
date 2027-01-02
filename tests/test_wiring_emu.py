@@ -101,7 +101,7 @@ def test_a_swap_of_two_ids_on_the_emulator_fails_their_last_rest_lines(runner):
 
 
 def test_a_muted_drives_read_time_stands_still_while_its_angle_is_still_valid(runner):
-    """#1327: Status.t is each drive's encoder read time (host/base/linkvocab.py), on both runners. A muted drive is read no more, and until
+    """#1327: Status.t is each drive's encoder read time (hwc/motor/linkvocab.py), on both runners. A muted drive is read no more, and until
     the G474 gives up on it (its q still valid, ~1.9 s at this scale) its read time stays at its last read; the daemon once stamped every
     valid drive with its own tick's time, so a silent drive's reads seemed to advance (95 distinct times in a window where the board's
     was one: job 32449)."""

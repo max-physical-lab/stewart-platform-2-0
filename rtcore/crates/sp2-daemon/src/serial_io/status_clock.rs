@@ -123,7 +123,7 @@ mod tests {
     }
 
     /// #1727: the engine's link clock and the status clock drift and restart by the header's numbers, the ones the board's playout and the
-    /// host's clock fit (host/base/fwcfg.py) take: a typed copy fails here once the header changes.
+    /// host's clock fit (hwc/motor/fwcfg.py) take: a typed copy fails here once the header changes.
     #[test]
     fn the_link_clocks_take_the_firmwares_rise_and_rebase() {
         #[cfg(machine = "stewart")]

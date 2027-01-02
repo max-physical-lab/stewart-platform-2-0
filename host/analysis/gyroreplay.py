@@ -25,7 +25,7 @@ from scipy.signal import butter, sosfilt
 from scipy.spatial.transform import Rotation
 
 from host.cal import imudyn as D
-from host.link import reads as rd
+from hwc.motor import reads as rd
 from host.sense import imumount as IM
 from host.tapes import tape as _tape
 from host.tapes.runlog import RunLog

@@ -32,9 +32,9 @@ pub use watch::{DROP_REPORT_S, HealthWatch, QuietEvent, QuietWatch, RawHealth};
 
 /// Bytes of a record header: `<dBI` (link time as f64, direction as u8, payload length as u32), little-endian.
 pub const HEADER_LEN: usize = 13;
-/// Host to board (`host/base/eventlog.py` DOWN).
+/// Host to board (`hwc/motor/eventlog.py` DOWN).
 pub const DOWN: u8 = 0;
-/// Board to host (`host/base/eventlog.py` UP).
+/// Board to host (`hwc/motor/eventlog.py` UP).
 pub const UP: u8 = 1;
 /// Rotation size.
 pub const SEGMENT_BYTES: u64 = 32 << 20;
@@ -53,7 +53,7 @@ const MAX_PAYLOAD: usize = 1 << 20;
 /// Sleep of the writer when the ring is empty.
 const IDLE: Duration = Duration::from_millis(5);
 
-/// Appends one record, byte for byte `host/base/eventlog.py`'s `HEAD.pack(t, direction, len(payload)) + payload`.
+/// Appends one record, byte for byte `hwc/motor/eventlog.py`'s `HEAD.pack(t, direction, len(payload)) + payload`.
 fn encode_into(out: &mut Vec<u8>, t: f64, direction: u8, payload: &[u8]) {
     debug_assert!(payload.len() <= MAX_PAYLOAD);
     out.extend_from_slice(&t.to_le_bytes());
@@ -107,7 +107,7 @@ impl RawStats {
 
 /// The anchor of one segment, taken when it opens: the link time `t` it opened at, with the wall clock `wall` (epoch seconds),
 /// the monotonic clock `mono` and the `scale` link seconds run at per monotonic second, all at the same instant. The host
-/// writes the same pair as its `clock` line (`host/rtclient/eventrows.py` `_on_raw_segment`, #1067).
+/// writes the same pair as its `clock` line (`hwc/motor/eventrows.py` `_on_raw_segment`, #1067).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RawAnchor {
     pub segment: u64,

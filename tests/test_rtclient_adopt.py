@@ -10,9 +10,11 @@ import time
 
 import numpy as np
 
-from host.link import calmodel, wire
+from hwc.motor import wire
+from host.link import calmodel
 from host.rtclient.machine import RtMachine
 from tests.test_rtclient_e2e import FakeG474Pty, named, sp2_daemon_binary, wait_until
+from hwc.motor.linkvocab import config_crc
 
 BASE = calmodel.Calib((1, 2, 3, 4, 5, 6), (1, -1, 1, -1, 1, -1), (0, 1, -2, 3, 0, 5), (0.0,) * 6)
 NEW = calmodel.Calib(
@@ -44,7 +46,7 @@ class ConfigRuleBoard(FakeG474Pty):
             self.answer(msg.seq, False, "the machine is not off or booting: Release first")
             return
         self.configs.append(msg)
-        self.set_board("off", wire.config_crc(msg.addr, msg.sign, msg.turns, msg.current))
+        self.set_board("off", config_crc(msg.addr, msg.sign, msg.turns, msg.current))
         self.answer(msg.seq, True, "ok")
 
 
@@ -93,7 +95,7 @@ def test_after_adopt_a_silent_board_reboot_is_configured_with_the_new_turns():
             assert wait_until(lambda: bool(board.configs), 3.0), "the daemon sent no CONFIG after the board rebooted"
             sent = board.configs[0]
             assert _carries(sent, NEW), "the CONFIG after the reboot does not carry the adopted (new) turns"
-            assert wire.config_crc(sent.addr, sent.sign, sent.turns, sent.current) == NEW.config().crc
+            assert config_crc(sent.addr, sent.sign, sent.turns, sent.current) == NEW.config().crc
         finally:
             m.close()
     finally:

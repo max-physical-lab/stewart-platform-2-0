@@ -17,7 +17,7 @@ from hwc.serve.access import ALLOW
 from host.base.refused import HOST_STALLED, PASSING, SETPOINT_MOVED, START_UNDER_WAY
 from hwc.serve.refused import HOLD_ENDED, Reason, Refused
 from host.cal import zerogate
-from host.rtclient.conn import RtRpcRefused
+from hwc.motor.conn import RtRpcRefused
 from host.safety import certify
 from hwc.ops import appendlog
 from host.served import jobs, realhold, realpark, realwatch

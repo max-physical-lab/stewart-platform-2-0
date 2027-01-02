@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from control.balltests import START_S, program
-from host.base.rate import HOST_HZ
+from hwc.motor.rate import HOST_HZ
 from host.base.steady import SPARE_MAX, travel
 from host.safety.trialmeter import Meter, Trial
 from host.session.host import Host, Mode

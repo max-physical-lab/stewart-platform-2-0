@@ -5,10 +5,10 @@
         EMU_DEVICE=/dev/ttys012      (printed once the machine is built: connect a host to it)
         EMU_CALIB={"turns": [...]}   (the CONFIG's homing turns of where its cranks landed: the host's calibration for it)
 
-The process speaks the G474's USB protocol (host/link/wire.py) on a pty and runs, behind it, the C firmware itself (core + USB codec,
+The process speaks the G474's USB protocol (hwc/motor/wire.py) on a pty and runs, behind it, the C firmware itself (core + USB codec,
 host/emu/board.py) over six SERVO42D models on the CAN buses and the MuJoCo plant (host/emu/plants.py; `--plant crude`: a
 unit inertia on each shaft, for the link's own tests): host <-> pty <-> firmware <-> drives <-> plant. It runs on the wall clock
-(x `timescale`: host/base/clock.py Clock, the same scale the host uses): the world advances to the clock's time between reads and the
+(x `timescale`: hwc/motor/clock.py Clock, the same scale the host uses): the world advances to the clock's time between reads and the
 firmware's bytes go out as it writes them. Cold by default as the live session builds one (lying on its stops, booting to `off`
 when the host's CONFIG comes); `--booted`: on at pose 0.
 
@@ -29,7 +29,7 @@ The world (mujoco plant): `ball <act> [json]` (the hand; needs `--camera-fd N`, 
 frames to fd N: host/emu/camwire.py, read by host/emu/emucam.py) and `disturb <json>` (host/emu/worldwire.py). Each line is answered, once
 it is done, by one on stdout (EMU_ANSWER), and every 1/30 plant s an EMU_WORLD line reports what only a simulation knows.
 
-What it does not model: the USB bus (no latency, jitter or loss beyond the pty's; host/link/usb.py has those for the simulated link),
+What it does not model: the USB bus (no latency, jitter or loss beyond the pty's; hwc/motor/usb.py has those for the simulated link),
 bus-off and error frames (the buses are hw/can.py's); the ESP32-C3 only as host/emu/espwire.py has it (mujoco plant: its plate IMU, gravity and rate); a wiring other than the identity one only by the drive IDs on the legs (`--addr`: the frames of the IDs a swap names reach the other leg's drive; the CONFIG the host gets stays the identity's).
 
 Boundary (docs/entrypoints.md): this is the served stack -- the only prod-identical simulated machine (the SIM hub, the dev hub,
@@ -60,28 +60,29 @@ from dataclasses import replace
 
 
 from hwc.ops import jsonlog
-from host.base.rate import HOST_HZ
+from hwc.motor.rate import HOST_HZ
 from host.emu import board as B
 from host.emu import geomsim
 from host.emu.plants import CrudePlant, MjcfPlant, MujocoPlant
 from host.emu.record import KEEP
 from host.emu.timing import PassTiming
 from host.emu.worldwire import WorldWire
-from host.link import wire
+from hwc.motor import wire
 from host.link.calmodel import TURN
-from host.link.wireframe import cobs_decode, crc16, from_us
-from host.base.linkvocab import LinkClosed
-from host.base.clock import HOLD_MAX, Clock
+from hwc.motor.wireframe import cobs_decode, crc16, from_us
+from hwc.motor.linkvocab import LinkClosed
+from hwc.motor.clock import HOLD_MAX, Clock
 from host.emu.ptyio import FdTransport
 from core.rig import rig_of
 from host.emu.camwire import CamWire
 from host.emu.camwire import parse_ball
 from hw.ball import BENCH
 from host.base.machines import STEWART
+from host.base.machines import N
 
 CHUNK = (
     1 / HOST_HZ
-)  # plant s the world advances between two looks at the pty: one host tick. The hub's link time follows the world while the world lags (host/base/clock.py
+)  # plant s the world advances between two looks at the pty: one host tick. The hub's link time follows the world while the world lags (hwc/motor/clock.py
 # AHEAD), so a coarser step moved it several host periods at once, and the tick loop restarts its schedule from now at a whole period late
 # (host/served/rtrun.py `_loop`: the ticks in between are not run). Measured 12-07, one oscar under 6 busy loops, 20 s of an enabled machine at scale 1:
 # 4 ms: 453 and 460 host ticks per link s of 800 (overruns 3432, 2910); one period: 710 and 726 (1080, 897); the world's pace within 5 %.
@@ -200,10 +201,10 @@ class Emulator:
 
     def _fault(self, a: list[str]) -> None:
         if a[2] == "relabel":
-            if self.board.world.m.n != wire.N:
-                raise ValueError("fault relabel: the Stewart's only (host/link/wire.py reads its STATUS)")
-            if not 0 <= (leg := int(a[1])) < wire.N:
-                raise ValueError(f"fault relabel: leg {leg} is not in 0-{wire.N - 1}")
+            if self.board.world.m.n != N:
+                raise ValueError("fault relabel: the Stewart's only (hwc/motor/wire.py reads its STATUS)")
+            if not 0 <= (leg := int(a[1])) < N:
+                raise ValueError(f"fault relabel: leg {leg} is not in 0-{N - 1}")
             self.relabel[leg] = self.relabel.get(leg, 0) + int(a[3])
         elif a[2] in ("turn", "one_phase"):
             self.board.world.fault(int(a[1]), a[2], k=int(a[3]))
@@ -508,7 +509,7 @@ def _parse(argv) -> argparse.Namespace:
     ap.add_argument(
         "--clock",
         default=None,
-        help="the host's shared clock file (host/base/clock.py Clock path): its link time, its pauses",
+        help="the host's shared clock file (hwc/motor/clock.py Clock path): its link time, its pauses",
     )
     ap.add_argument(
         "--camera-fd",

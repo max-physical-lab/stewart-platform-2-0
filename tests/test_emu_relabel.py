@@ -5,9 +5,9 @@ tests/test_relabel_reach_emu.py."""
 import numpy as np
 import pytest
 
-from host.base.linkvocab import Reply, Status, StatusMsg
+from hwc.motor.linkvocab import Reply, Status, StatusMsg
 from host.emu.emulator import relabelled
-from host.link import wire
+from hwc.motor import wire
 from host.link.calmodel import TURN
 from host.base.machines import STEWART
 

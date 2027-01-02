@@ -67,7 +67,7 @@ def test_the_gate_asks_the_check_while_the_fraction_is_pending(clock, monkeypatc
     before its still, and settling would stop the move partway)."""
     import numpy as np
 
-    from host.base.linkvocab import Status
+    from hwc.motor.linkvocab import Status
     from host.link.calmodel import Calib
     from host.rules import zeros
     from host.session.basicmodes import Hold
@@ -105,7 +105,7 @@ def test_a_refused_drive_while_a_recovery_move_runs_ends_no_proof_and_asks_nothi
 
     import numpy as np
 
-    from host.base.linkvocab import Status
+    from hwc.motor.linkvocab import Status
     from host.link.calmodel import Calib
     from host.rules import zeros
     from tests.livestub import host_stub

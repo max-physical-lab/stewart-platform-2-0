@@ -5,7 +5,7 @@ is found from the spacings; a pause, a repeat, several targets in one tick and a
 import numpy as np
 import pytest
 
-from host.base.rate import HOST_HZ
+from hwc.motor.rate import HOST_HZ
 from host.rules import playout
 from host.rules.playout import HOLD_MAX, WARP
 from host.rules.setpoint import OMEGA, StreamFilter

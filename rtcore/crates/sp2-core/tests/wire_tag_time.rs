@@ -1,4 +1,4 @@
-//! `tag_time` is exactly the time a TARGET's tag reads back as (`host/link/wire.py tag_time`; max-physical-lab/stewart-platform-2-0#1433).
+//! `tag_time` is exactly the time a TARGET's tag reads back as (`hwc/motor/wire.py tag_time`; max-physical-lab/stewart-platform-2-0#1433).
 #![cfg(machine = "stewart")]
 #![allow(clippy::unwrap_used, clippy::panic)]
 

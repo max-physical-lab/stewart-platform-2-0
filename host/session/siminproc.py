@@ -17,7 +17,7 @@ import numpy as np
 
 from host.session.host import Host
 from host.machine.machine import machine_clocks
-from host.base.rate import HOST_HZ
+from hwc.motor.rate import HOST_HZ
 from host.safety.lastpose import Keeper
 from host.session.runner import Runner
 from hw.ball import BENCH
@@ -65,7 +65,7 @@ def assemble(
     `plant`: a plant the caller built (its magnets and clocks are its own; `ball` unused), not yet stepped if booted.
     `level`: (roll, pitch) deg, pose 0's hidden mis-level, before the boot (host/emu/cmachine.py CMachine.level); None: none.
     `events`: [(t, fn(plant))] disturbances (host/session/runner.py). `usb`: False drops the USB model: the host's tick reaches the machine at once
-    (the lumped run, host/session/simtrial.py), True the link of host/link/usb.py. `sensor` is the camera the runner reads (None: none).
+    (the lumped run, host/session/simtrial.py), True the link of hwc/motor/usb.py. `sensor` is the camera the runner reads (None: none).
     The host's calibration is the machine's own (calibrate_host).
     `zero` (crank rad, 6): the encoders' zero error the host is not told, set after that calibration so it never sees it.
     `eager`: a lumped machine (usb False) boots now, before the runner is made, instead of at its first call. Lazily it boots inside the

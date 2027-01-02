@@ -47,7 +47,7 @@ def _judge_here():
 
 def compile_here(gen: str, params: dict):
     """The compile a hub makes (host/served/realroutines.py build), made in this process on this checkout's assets: (the Routine, its recipe, its stamp)."""
-    from host.base.rate import HOST_HZ
+    from hwc.motor.rate import HOST_HZ
     from host.routines import compile as routine_compile
     from host.routines import compiled
     from host.safety import admission

@@ -127,10 +127,8 @@ strict = [
     "host/analysis/runname.py",
     "host/base/__init__.py",
     "host/base/buildid.py",
-    "host/base/currents.py",
     "host/base/lowthread.py",
     "host/base/machines.py",
-    "host/base/rate.py",
     "host/base/rawread.py",
     "host/base/refused.py",
     "host/base/rigdata.py",
@@ -149,16 +147,10 @@ strict = [
     "host/contract/routinerows.py",
     "host/emu/__init__.py",
     "host/link/__init__.py",
-    "host/link/wireframe.py",
     "host/rtclient/__init__.py",
-    "host/rtclient/auxlink.py",
     "host/rtclient/env.py",
-    "host/rtclient/protocol.py",
     "host/rtclient/turnsproof.py",
     "host/served/rtrun.py",
-    "host/link/wirefan.py",
-    "host/link/wirelight.py",
-    "host/link/wirempwr.py",
     "host/machine/__init__.py",
     "host/rules/__init__.py",
     "host/rules/opening.py",
@@ -300,7 +292,7 @@ ignore_names = ["typingctx", "mtime", "mtime_ns", "exc", "no_figure", "size", "c
 
 [tool.uv.sources]
 # hwc (hw-console, the shared browser toolset; a public repo, so a hosted runner installs it with no credentials): pinned by git rev. Bump: docs/workflow.md 〈升 hwc 的 pin〉.
-hwc = { git = "https://github.com/max-physical-lab/hw-console", rev = "12bb2860ebaf2b4a3dcd9f8cf1087b38abffefd9" }
+hwc = { git = "https://github.com/max-physical-lab/hw-console", rev = "3eb076fa28d3ce5f82d767df7d5f0518837b2896" }
 
 [tool.importlinter]
 include_external_packages = true

@@ -25,12 +25,12 @@ from host.calrun import calhandlers, camdctl
 from host.emu import emureset, emutime, emuworld
 from host.session import powerverb, settle, streamverb
 from host.contract.verbtable import VERBS as verbs
-from host.link import stopnote
+from hwc.motor import stopnote
 from hwc.serve.machine import emuadmit, jobs
 from . import idlepark
 from host.machine import espaux, fan as fanmod, light as lightmod
 from host.machine.absent import AbsentMachine
-from host.base.linkvocab import DiagRefused
+from hwc.motor.linkvocab import DiagRefused
 
 from host.served import (
     realball,

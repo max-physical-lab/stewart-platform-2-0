@@ -15,7 +15,6 @@ import numpy as np
 import pytest
 
 from host.emu.cmachine import CMachine
-from host.link import wire
 from host.link.calmodel import TURN
 from host.safety import continuity as c
 from host.served import realreprobe
@@ -38,6 +37,7 @@ from tests.realturn_box import (
     power_gap,
     recover_turn,
 )
+from hwc.motor.linkvocab import MPWR_OFF, MPWR_ON
 
 
 def test_an_unpowered_plate_holds_through_a_power_gap_and_a_moved_one_is_placed_where_it_is_asked(tmp_path):
@@ -110,14 +110,14 @@ def _gap_under_a_running_session(tmp_path, moves: dict[int, float]):
     before = c.read_last_pose(rig.keeper.path, rig.keeper.frame())
     assert before is not None
     m.power("release")
-    m.motor_power(wire.MPWR_OFF)
+    m.motor_power(MPWR_OFF)
     _until(m, lambda: not np.isfinite(m.status().q).any())
     assert not rig.s.await_turns() and rig.s.waiting is None, "drives that are merely unpowered are no ambiguity"
     move_plate(m, moves)
     for _ in range(SETTLE):
         m.step()
     rig.s.clock.sleep(3.0)  # (the switch's off dwell, FW_MPWR_DWELL_S)
-    m.motor_power(wire.MPWR_ON)
+    m.motor_power(MPWR_ON)
     end = m.plant.t + 15.0
     while rig.s.waiting is None:
         assert m.plant.t < end, f"the running session never waited for the leg: {m.status()}"

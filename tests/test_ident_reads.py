@@ -1,4 +1,4 @@
-"""host/link/reads.py through `Run` (host/tapes/runlog.py): what a drive's read is, its rhythm, its age and whether it follows.
+"""hwc/motor/reads.py through `Run` (host/tapes/runlog.py): what a drive's read is, its rhythm, its age and whether it follows.
 
 The real board's run (felix, 2026-11-25, 100 s of the servo stream, firmware's old read rotation): 74 % of its ticks looked like a
 new read to `diff(read_t) > 0`, because `read_t = stamp − theta` and the clock fit's theta moves with every STATUS; the reads were 59.5 Hz,
@@ -9,8 +9,9 @@ import re
 import numpy as np
 import pytest
 
-from host.base import fwcfg, machines
-from host.link import reads
+from hwc.motor import fwcfg
+from host.base import machines
+from hwc.motor import reads
 from host.tapes.runlog import Health, RunLog
 
 TICK = 1 / 800
@@ -96,7 +97,7 @@ def test_follow_stalls_spares_a_lagged_drive_that_follows_a_swing():
 
 
 def test_thresholds_are_the_firmwares():
-    """The header's numbers, read independently of host/base/fwcfg.py (its own parse of each #define line), match host.link.reads."""
+    """The header's numbers, read independently of hwc/motor/fwcfg.py (its own parse of each #define line), match hwc.motor.reads."""
     # the follow thresholds are the machine's (machine.h); the window and freshness are the delivery's (fw_cfg.h)
     text = machines.HEADER.read_text() + fwcfg.CFG.read_text()
     got = {"FOLLOW_WIN": reads.FOLLOW_WIN, "READ_FRESH": reads.READ_FRESH}

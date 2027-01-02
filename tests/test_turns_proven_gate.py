@@ -19,12 +19,11 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from host.base.linkvocab import LinkError, Status
+from hwc.motor.linkvocab import LinkError, Status
 from host.cal import zerogate
 from host.calrun import zerocheck
-from host.link import wire
 from host.link.calmodel import TURN_DEG, Calib
-from host.rtclient.daemonbin import Binary
+from hwc.motor.daemonbin import Binary
 from host.rtclient.machine import RtMachine
 from host.rules import zeros
 from host.safety import continuity as c
@@ -35,6 +34,8 @@ from tests.doubtrecorder import DoubtRecorder
 from tests.livestub import host_stub, live_stub, session_stub
 from tests.manualclock import ManualClock
 from tests.rtstub import rt_machine
+from hwc.motor.linkvocab import MPWR_OFF, MPWR_QUERY
+from host.base.machines import QOK_ALL
 
 TRIP = "leg 3 read jumped a turn under drive"
 DOUBT = "zeros doubted (test)"
@@ -133,11 +134,11 @@ def test_the_rt_machine_ends_the_state_on_power_commands_but_not_on_enable_or_a_
     assert m.turns_proof.proven is False
     m.turns_proof.proven = True
     with pytest.raises(LinkError):
-        m.motor_power(wire.MPWR_OFF)
+        m.motor_power(MPWR_OFF)
     assert m.turns_proof.proven is False
     m.turns_proof.proven = True
     with pytest.raises(LinkError):
-        m.motor_power(wire.MPWR_QUERY)
+        m.motor_power(MPWR_QUERY)
     assert m.turns_proof.proven is True
     m.zeros_unverified = DOUBT
     # Enable is not gated by the zeros (#1559): the daemon's refusal of an Enable with no STATUS is the only one that can follow
@@ -247,7 +248,7 @@ class _Counted:
     """A machine without turns-proven capability, with a mutable STATUS."""
 
     state = "on"
-    qok = wire.QOK_ALL
+    qok = QOK_ALL
     rx = 0.0
     jumps = 0
     lost = None

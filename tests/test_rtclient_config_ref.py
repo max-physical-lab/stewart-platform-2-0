@@ -13,11 +13,12 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
-from host.link import wire
+from hwc.motor import wire
 from host.rtclient.machine import RtMachine
 from host.safety.lastpose import Keeper
 from tests.test_rtclient_adopt import BASE, ConfigRuleBoard
 from tests.test_rtclient_e2e import named, sp2_daemon_binary, wait_until
+from hwc.motor.linkvocab import NO_TURN, config_crc
 
 Q0 = np.array([0.1, -0.1, 0.05, 0.21, -0.05, 0.15])  # the reads at the hub's start
 Q1 = Q0 + np.array([0.0, 0.0, 0.0, 0.3, 0.0, -0.25])  # a rest more than half a turn (0.196 rad) from Q0 on legs 3 and 5
@@ -35,8 +36,8 @@ class MovingBoard(ConfigRuleBoard):
         if not isinstance(msg, wire.OriginCmd):
             super().handle_msg(msg)
             return
-        self.turns = [t if k == wire.NO_TURN else k for t, k in zip(self.turns, msg.turns, strict=True)]
-        self.cfg_crc = wire.config_crc(BASE.legmap, BASE.sign, self.turns, BASE.current_ma)
+        self.turns = [t if k == NO_TURN else k for t, k in zip(self.turns, msg.turns, strict=True)]
+        self.cfg_crc = config_crc(BASE.legmap, BASE.sign, self.turns, BASE.current_ma)
         self.answer(msg.seq, True, "ok")
 
 

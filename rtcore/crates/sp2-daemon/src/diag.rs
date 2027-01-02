@@ -1,5 +1,5 @@
 //! The daemon's one way to say something on stderr (#1393). A failed write is dropped: `eprintln!` panics on one, and stderr fails
-//! exactly when it matters most. The hub reads it through a pipe (host/rtclient/conn.py), so when the hub dies the next write gets EPIPE
+//! exactly when it matters most. The hub reads it through a pipe (hwc/motor/conn.py), so when the hub dies the next write gets EPIPE
 //! (Rust ignores SIGPIPE), and a panic there takes down the thread that was ending the daemon (the sig-watch thread, the IPC thread on
 //! the client's EOF), so the daemon kept the port. #1356 found the same in the raw log's threads.
 

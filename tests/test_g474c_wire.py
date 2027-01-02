@@ -1,6 +1,6 @@
-"""The firmware's USB codec (firmware/g474/core/fw_wire.c) against host/link/wire.py, byte for byte: framing, every message
-the G474 sends (encoders compared), every message it receives (decoders compared on what host/link/wire.py encodes), and
-a corrupted stream. The format is host/link/wire.py's; the C is the second implementation."""
+"""The firmware's USB codec (firmware/g474/core/fw_wire.c) against hwc/motor/wire.py, byte for byte: framing, every message
+the G474 sends (encoders compared), every message it receives (decoders compared on what hwc/motor/wire.py encodes), and
+a corrupted stream. The format is hwc/motor/wire.py's; the C is the second implementation."""
 
 from __future__ import annotations
 
@@ -14,11 +14,13 @@ import zlib
 import numpy as np
 import pytest
 
-from host.link import wire
-from host.base.linkvocab import Status
+from hwc.motor import wire
+from hwc.motor.linkvocab import Status
 from host.emu import applib as A
 from tests.test_wire_golden_frames import GOLD, _msg
 from host.base.machines import STEWART
+from hwc.motor.linkvocab import AUX_NEVER, NONE_US, RESETS
+from hwc.motor.wireframe import cobs_encode
 
 NAN = math.nan
 
@@ -49,7 +51,7 @@ def test_crc16_cobs_and_crc32_are_the_pythons():
         for _ in range(6):
             d = bytes(rng.choice([0, 0, 1, 255]) if rng.random() < 0.5 else rng.randrange(256) for _ in range(n))
             assert A.crc16(d) == wire.crc16(d) and A.crc32(d) == zlib.crc32(d)
-            assert A.cobs_encode(d) == wire.cobs_encode(d) and A.cobs_decode(wire.cobs_encode(d)) == d
+            assert A.cobs_encode(d) == cobs_encode(d) and A.cobs_decode(cobs_encode(d)) == d
     assert A.cobs_decode(b"\x00") is None and A.cobs_decode(b"\x05ab") is None
 
 
@@ -130,7 +132,7 @@ def test_what_the_pc_sends_is_read_the_same():
     assert got.frames == len(msgs) and got.bad == 0
     for m, g in zip(msgs, got.msgs, strict=True):
         if isinstance(m, wire.Target):
-            assert g.type == wire.T_TARGET and g.tag_us == (wire.NONE_US if math.isnan(m.tag) else round(m.tag * 1e6))
+            assert g.type == wire.T_TARGET and g.tag_us == (NONE_US if math.isnan(m.tag) else round(m.tag * 1e6))
             assert [np.float32(x) for x in m.q] == list(g.q)
         elif isinstance(m, wire.PowerCmd):
             assert (g.type, g.seq, g.action, g.leg) == (wire.T_POWER, m.seq, wire.ACTIONS.index(m.action), m.leg or 0)
@@ -211,7 +213,7 @@ def test_a_clock_with_no_exact_500k_is_refused():
     assert A.bittime(25_000_001) is None
 
 
-# ---- the golden frames (tests/fixtures/wire_frames.json: host/link/wire.py's own known answers) ----
+# ---- the golden frames (tests/fixtures/wire_frames.json: hwc/motor/wire.py's own known answers) ----
 @pytest.mark.parametrize("case", GOLD["crc16"], ids=lambda c: f"{len(c['data']) // 2}B")
 def test_crc16_is_the_fixtures(case):
     assert A.crc16(bytes.fromhex(case["data"])) == case["crc"]
@@ -352,7 +354,7 @@ def test_each_golden_frame_is_what_c_encodes_or_decodes(case):
         assert got.frames == 1 and got.bad == 0
         (g,) = got.msgs
         if f["type"] == "target":
-            assert g.tag_us == (wire.NONE_US if f["tag_us"] is None else f["tag_us"]) and [
+            assert g.tag_us == (NONE_US if f["tag_us"] is None else f["tag_us"]) and [
                 np.float32(x) for x in f["q"]
             ] == list(g.q)
         elif f["type"] == "power":
@@ -400,7 +402,7 @@ def test_health_carries_each_buss_tec_and_rec_the_reset_cause_and_the_uptime():
     assert (
         back.giveups == (24, 25, 26, 27, 28, 29)
         and back.reset == 3
-        and wire.RESETS[back.reset] == "watchdog"
+        and RESETS[back.reset] == "watchdog"
         and back.up_ms == 123456
     )
     assert back.turns is None and back.turns_crc is None  # (the layout before the turns tail)
@@ -410,7 +412,7 @@ def test_health_carries_each_buss_tec_and_rec_the_reset_cause_and_the_uptime():
     )  # the turns each origin took and their CRC (fw_turn.c, 2026-11-28)
     assert wire.decode(wire.encode(t, STEWART)[:-1], STEWART).aux is None  # (the layout before the ESP link's tail)
     a = _health(
-        reset=0, up_ms=7, turns=(0, -1, -1, 0, 40, -40), turns_crc=0xDEADBEEF, aux=(1, 2, 3, 4, 5, 6, wire.AUX_NEVER)
+        reset=0, up_ms=7, turns=(0, -1, -1, 0, 40, -40), turns_crc=0xDEADBEEF, aux=(1, 2, 3, 4, 5, 6, AUX_NEVER)
     )
     assert wire.decode(wire.encode(a, STEWART)[:-1], STEWART) == a  # the ESP32-C3 link on USART3 (fw_aux.h, 2026-12-04)
     assert wire.decode(wire.encode(a, STEWART)[:-1], STEWART).fan is None  # (the layout before the fan's tail)
@@ -463,6 +465,6 @@ def test_health_of_the_layout_before_the_reset_cause_still_reads_with_no_cause_a
     with pytest.raises(wire.WireError, match="out of range"):
         wire._decode(
             wire.T_HEALTH,
-            struct.pack("<H5I30I4BBI", 9, 1, 2, 3, 4, 5, *range(30), 1, 2, 3, 4, len(wire.RESETS), 0),
+            struct.pack("<H5I30I4BBI", 9, 1, 2, 3, 4, 5, *range(30), 1, 2, 3, 4, len(RESETS), 0),
             STEWART,
         )

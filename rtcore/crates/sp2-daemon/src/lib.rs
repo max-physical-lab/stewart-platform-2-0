@@ -4,7 +4,7 @@
 // A bare `eprint!`/`eprintln!` panics when stderr is gone (EPIPE once the hub that read it died), and the thread it kills may be the one
 // ending the daemon: every diagnostic goes through `diag::warn` (#1356, #1393, #1523).
 #![deny(clippy::print_stderr)]
-// The same for stdout (#1524): the hub's stdout is the daemon's (host/rtclient/conn.py), so a `print!`/`println!` at run time panics
+// The same for stdout (#1524): the hub's stdout is the daemon's (hwc/motor/conn.py), so a `print!`/`println!` at run time panics
 // the same way once that pipe has no reader.
 #![deny(clippy::print_stdout)]
 
@@ -188,7 +188,7 @@ pub fn run_daemon(opts: DaemonOptions, shutdown: Arc<AtomicBool>) -> io::Result<
     let engine = ControlEngine::new(opts.ik, opts.rate_hz, MAX_TRAJ_SAMPLES);
 
     // Started before the IPC thread: a daemon that answers a ping has its link watch running, which the host logs as the session's
-    // `stall_watch` (host/rtclient/daemonmachine.py open, host/analysis/linkstall.py).
+    // `stall_watch` (hwc/motor/daemonmachine.py open, host/analysis/linkstall.py).
     let watch_handle = link_watch::spawn(
         opts.hub,
         origin,

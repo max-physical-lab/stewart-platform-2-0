@@ -18,7 +18,7 @@ import numpy as np
 import pytest
 
 from host.link.calmodel import IDENTITY
-from host.rtclient.protocol import FLAG_LINK_UP, TapeSample, Telemetry
+from hwc.motor.protocol import FLAG_LINK_UP, TapeSample, Telemetry
 from host.served.rtrun import RtRunner
 from host.session import heard
 from host.session.brake import Brake, stop_mode

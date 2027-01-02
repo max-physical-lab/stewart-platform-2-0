@@ -1,4 +1,4 @@
-"""B6, what a TARGET may ask, over the wire: the app decodes host/link/wire.py bytes and a bad angle is a fault with
+"""B6, what a TARGET may ask, over the wire: the app decodes hwc/motor/wire.py bytes and a bad angle is a fault with
 the reason in the STATUS text (the targets held), a late frame is dropped, a step is cut to the certified speed. The firmware's
 crank envelope must be the one of the certified motion space (motion_space JSON (generated in web/assets/))."""
 
@@ -12,7 +12,7 @@ import struct
 import numpy as np
 import pytest
 
-from host.link import wire
+from hwc.motor import wire
 from host.emu.world import World
 from tests.built import _built
 from tests.test_g474c_app import go, heard, machine, stream
@@ -46,7 +46,7 @@ def test_a_bad_angle_is_a_fault_with_the_reason_in_status_and_the_targets_held(l
     w, ad, want = on_machine()
     q = want.copy()
     q[leg] = value
-    # (host/link/wire.py's own encoder refuses a NaN or Inf: the frame is built by hand, as a broken or hostile sender would)
+    # (hwc/motor/wire.py's own encoder refuses a NaN or Inf: the frame is built by hand, as a broken or hostile sender would)
     ad.rx(w.p.t, wire.frame(wire.T_TARGET, struct.pack("<q6f", round((w.p.t + 1e-3) * 1e6), *q)))
     go(w, 0.01)
     st = ad.status(w.p.t)

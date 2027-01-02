@@ -4,7 +4,7 @@ sends in its finally still reaches the daemon (#1678)."""
 
 import threading
 
-from host.link import stopnote
+from hwc.motor import stopnote
 from host.session import powerverb
 from host.session.host import Follow, Hold
 from tests.livestub import host_stub, live_stub, session_stub, stops_for

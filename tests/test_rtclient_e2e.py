@@ -22,16 +22,16 @@ import pytest
 
 from core import paths
 from core.rig import rig_of
-from host.base.clock import Clock, shared_clock
-from host.base.eventlog import EventLog
-from host.base.linkvocab import FanState, MpwrState
-from host.link import wire
+from hwc.motor.clock import Clock, shared_clock
+from hwc.motor.eventlog import EventLog
+from hwc.motor.linkvocab import FanState, MpwrState
+from hwc.motor import wire
 from host.link.calmodel import IDENTITY
-from host.machine.silence import HostSilence
-from host.rtclient.conn import RtClient, RtDaemonProcess, RtRpcRefused
-from host.rtclient.daemonbin import Binary
+from hwc.motor.silence import HostSilence
+from hwc.motor.conn import RtClient, RtDaemonProcess, RtRpcRefused
+from hwc.motor.daemonbin import Binary
 from host.rtclient.machine import RtMachine
-from host.rtclient.protocol import (
+from hwc.motor.protocol import (
     KIND_BIN_POSE,
     tape_sample_bytes,
     telemetry_bytes,
@@ -49,6 +49,8 @@ from kin.crank import CrankIK
 from tests.livestub import host_stub, runner_stub, session_stub, started
 from tests.rtstub import sp2_daemon_binary
 from host.base.machines import STEWART
+from hwc.motor.linkvocab import config_crc
+from host.base.machines import QOK_ALL
 
 
 def named(path: Path) -> Binary:
@@ -190,7 +192,7 @@ class FakeG474Pty:
             self.origins.append(tuple(msg.turns))
             self.answer(msg.seq, self.refuse_origin is None, self.refuse_origin or "ok")
         elif isinstance(msg, wire.ConfigCmd):
-            self.cfg_crc = wire.config_crc(msg.addr, msg.sign, msg.turns, msg.current)
+            self.cfg_crc = config_crc(msg.addr, msg.sign, msg.turns, msg.current)
             self.cfg_q_ref = msg.q_ref
             self.answer(msg.seq, True, "ok")
         elif isinstance(
@@ -223,7 +225,7 @@ class FakeG474Pty:
         drives = ("on",) * 6 if self.state in ("on", "stopped") else ("off",) * 6
         st = wire.Status(np.full(6, now, dtype=float), self._q.copy(), self.state, drives, self.fault, False, now, 0.0)
         frame = wire.encode(
-            wire.StatusMsg(self._seq, st, self.fw, self.cfg_crc, self._tgt, self._ack, wire.QOK_ALL), STEWART
+            wire.StatusMsg(self._seq, st, self.fw, self.cfg_crc, self._tgt, self._ack, QOK_ALL), STEWART
         )
         if self._write_all(frame, timeout=0.002):
             self.statuses_sent += 1
@@ -305,7 +307,7 @@ def test_rtmachine_and_rtrunner_drive_trajectory_and_tape() -> None:
     rig = rig_of()
     ik = CrankIK(rig)
     q0 = ik.solve(np.zeros(6))
-    board = FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
+    board = FakeG474Pty(q0, config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
     try:
         machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
         runner = RtRunner(Host(rig, 400.0), machine, machine.clock, rate=400.0)
@@ -314,7 +316,7 @@ def test_rtmachine_and_rtrunner_drive_trajectory_and_tape() -> None:
         runner.set_recording(tape_rows, rec)
         runner.start()
         try:
-            assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
+            assert wait_until(lambda: machine.qok == QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
             with runner.lock:
                 machine.power("enable")
             assert wait_until(lambda: machine.status().state == "on", 2.0)
@@ -354,13 +356,13 @@ def test_recovery_camera_deadline_holds_at_the_fake_boards_measured_pose() -> No
     """Exercise the Unix-socket protocol and Rust tick with no Python renewals after the first authorization."""
     ik = CrankIK(rig_of())
     q0 = ik.solve(np.zeros(6))
-    board = FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
+    board = FakeG474Pty(q0, config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
     try:
         machine = RtMachine(
             board.slave_path, IDENTITY, named(sp2_daemon_binary()), rate_hz=400.0, link_timeout=0.3
         ).open()
         try:
-            assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0)
+            assert wait_until(lambda: machine.qok == QOK_ALL, 3.0)
             machine.power("enable")
             assert wait_until(lambda: machine.status().state == "on", 2.0)
             client = machine.client
@@ -403,13 +405,13 @@ def test_an_enable_re_aims_the_hold_where_the_machine_is_and_the_host_counts_it_
     bin_path = sp2_daemon_binary()
     rig = rig_of()
     q0 = CrankIK(rig).solve(np.zeros(6))
-    board = FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
+    board = FakeG474Pty(q0, config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
     try:
         machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
         runner = RtRunner(Host(rig, 400.0), machine, machine.clock, rate=400.0)
         runner.start()
         try:
-            assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
+            assert wait_until(lambda: machine.qok == QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
             assert wait_until(lambda: runner.host.t > 0.0, 3.0), "the runner mirrored no telemetry"
             assert runner.host.resynced == 0, runner.host.resynced
             with runner.lock:
@@ -435,12 +437,12 @@ def test_a_host_silence_hold_ends_only_by_resume_motion_and_the_old_motion_never
     rig = rig_of()
     q0 = CrankIK(rig).solve(np.zeros(6))
     board = FakeG474Pty(
-        q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma), health=True
+        q0, config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma), health=True
     )
     try:
         machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
         try:
-            assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
+            assert wait_until(lambda: machine.qok == QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
             machine.power("enable")
             assert wait_until(lambda: machine.status().state == "on", 2.0)
             client = machine.client
@@ -493,13 +495,13 @@ def test_the_watchdog_leaves_a_run_asked_for_during_a_daemon_hold_to_its_motion(
     bin_path = sp2_daemon_binary()
     q0 = CrankIK(rig_of()).solve(np.zeros(6))
     board = FakeG474Pty(
-        q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma), health=True
+        q0, config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma), health=True
     )
     try:
         machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
         s = SimpleNamespace(machine=machine)
         try:
-            assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
+            assert wait_until(lambda: machine.qok == QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
             machine.power("enable")
             assert wait_until(lambda: machine.status().state == "on", 2.0)
             assert machine.motion_hold() is None
@@ -528,7 +530,7 @@ def test_a_motion_the_board_refuses_never_begins_and_is_asked_once(kind: str) ->
     rig = rig_of()
     q0 = CrankIK(rig).solve(np.zeros(6))
     board = FakeG474Pty(
-        q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma), health=True
+        q0, config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma), health=True
     )
     try:
         machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
@@ -536,7 +538,7 @@ def test_a_motion_the_board_refuses_never_begins_and_is_asked_once(kind: str) ->
         runner = RtRunner(Host(rig, 400.0), machine, machine.clock, rate=400.0, log=log)
         runner.start()
         try:
-            assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
+            assert wait_until(lambda: machine.qok == QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
             with runner.lock:
                 machine.power("enable")
             assert wait_until(lambda: machine.status().state == "on" and runner.host.power == "on", 2.0)
@@ -568,12 +570,12 @@ def test_a_stop_with_the_drives_off_is_answered_and_the_boards_refusal_is_logged
     words, not an error to the caller. The drives stay off. (The Python runner raised the refusal: tests/test_real_emu.py, #1303 drop map.)"""
     bin_path = sp2_daemon_binary()
     q0 = CrankIK(rig_of()).solve(np.zeros(6))
-    board = FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
+    board = FakeG474Pty(q0, config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
     board.stop_reply = "refuse"  # as fw_power.c answers a Stop with nothing to brake: "stop: not while off"
     try:
         machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
         try:
-            assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), "no valid STATUS before the Stop"
+            assert wait_until(lambda: machine.qok == QOK_ALL, 3.0), "no valid STATUS before the Stop"
             assert machine.status().state == "off"
             stops = board.stops_seen
             machine.power("stop")  # answered: no ValueError
@@ -605,13 +607,13 @@ def test_follow_mode_forwarding_and_lock_held_power() -> None:
     bin_path = sp2_daemon_binary()
     rig = rig_of()
     q0 = CrankIK(rig).solve(np.zeros(6))
-    board = FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
+    board = FakeG474Pty(q0, config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
     try:
         machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
         runner = RtRunner(Host(rig, 400.0), machine, machine.clock, rate=400.0)
         runner.start()
         try:
-            assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
+            assert wait_until(lambda: machine.qok == QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
             with runner.lock:
                 machine.power("enable")
             end = time.monotonic() + 2.0
@@ -634,7 +636,7 @@ def test_abrupt_python_disconnect_triggers_daemon_brake() -> None:
     bin_path = sp2_daemon_binary()
     rig = rig_of()
     q0 = CrankIK(rig).solve(np.zeros(6))
-    board = FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
+    board = FakeG474Pty(q0, config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
     proc = RtDaemonProcess(
         binary=bin_path,
         serial_device=board.slave_path,
@@ -684,12 +686,12 @@ def test_120hz_pose_stream_tracks_without_tripping_accel_guard() -> None:
     bin_path = sp2_daemon_binary()
     rig = rig_of()
     q0 = CrankIK(rig).solve(np.zeros(6))
-    board = FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
+    board = FakeG474Pty(q0, config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
     try:
         machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3)
         machine.open()
         try:
-            assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
+            assert wait_until(lambda: machine.qok == QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
             machine.power("enable")
             end = time.monotonic() + 2.0
             while time.monotonic() < end and machine.status().state != "on":
@@ -717,7 +719,7 @@ def test_120hz_pose_stream_tracks_without_tripping_accel_guard() -> None:
 def test_decode_telemetry_preserves_dark_boot_back_mask() -> None:
     """Issue #1216: TelemetrySnapshot packs G474 FW_ST_PINGS + back mask in the alignment byte."""
 
-    from host.rtclient import protocol as proto
+    from hwc.motor import protocol as proto
 
     def pack_with_back(bb: int) -> Telemetry:
         raw = _telemetry(
@@ -777,7 +779,7 @@ def test_aux_sensor_timing_does_not_move_command_replies_before_the_send() -> No
     from host.clock.latency import LatencyMeter
     from host.clock.registry import Clocks
     from host.machine import espaux
-    from host.rtclient.protocol import decode_telemetry
+    from hwc.motor.protocol import decode_telemetry
 
     machine = RtMachine("/dev/null", IDENTITY, named(Path("/bin/true")))
     machine.hear(LatencyMeter(Clocks(0.01, 1.0)))
@@ -808,7 +810,7 @@ def test_aux_sensor_timing_does_not_move_command_replies_before_the_send() -> No
 def test_tape_ticks_before_the_first_link_time_are_counted_not_kept_unseen() -> None:
     """#1327 (rule 13): a tape tick is timed by the link offset its telemetry sets; one that comes before any link time has no host time, so it
     is not kept, and the machine's stats (the frame's host.link) count it. Once a telemetry has carried a link time the same ticks are kept."""
-    from host.rtclient.protocol import TapeSample, decode_telemetry
+    from hwc.motor.protocol import TapeSample, decode_telemetry
     from host.tapes.runlog import Recorder
 
     m = RtMachine("/dev/null", IDENTITY, named(Path("/bin/true")))
@@ -843,7 +845,7 @@ def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
     runner.set_recording(sent, rec)
 
     # #1220: TapeSample batches populate Recorder & SentLog so ServedRecording is writable
-    from host.rtclient.protocol import TapeSample, decode_telemetry
+    from hwc.motor.protocol import TapeSample, decode_telemetry
 
     # (a telemetry first: its link time sets the offset the tape's ticks are timed by, #1327; a tick with none is not kept)
     m.handle_telemetry(
@@ -887,7 +889,7 @@ def test_rtrunner_polls_sensor_records_tape_and_surfaces_board_fault() -> None:
     assert len(seen) == 1
 
     # #1221: to_status surfaces G474 board_fault text when link is up
-    from host.rtclient import protocol as proto
+    from hwc.motor import protocol as proto
 
     snap = proto.decode_telemetry(
         _telemetry(
@@ -966,7 +968,7 @@ def test_a_session_on_the_daemon_logs_that_its_stall_watch_runs() -> None:
     (link_watch.rs), started before the IPC thread that answers the ping: the open that hears the ping logs the line, once."""
     bin_path = sp2_daemon_binary()
     q0 = CrankIK(rig_of()).solve(np.zeros(6))
-    cfg_crc = wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma)
+    cfg_crc = config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma)
     board = FakeG474Pty(q0, cfg_crc)
     try:
         machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
@@ -988,7 +990,7 @@ def test_a_frozen_daemon_logs_its_run_gap_as_a_process_stall_and_a_running_one_l
     big_ms = frozen_s * 1e3 / 2  # half the freeze: a gap this long is the freeze's size
     bin_path = sp2_daemon_binary()
     q0 = CrankIK(rig_of()).solve(np.zeros(6))
-    cfg_crc = wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma)
+    cfg_crc = config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma)
     board = FakeG474Pty(q0, cfg_crc)
     try:
         machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=1.0).open()
@@ -1029,7 +1031,7 @@ def test_the_g474_health_frames_reach_the_host_through_the_daemon() -> None:
     read the board's own counters. Before A3 the frame was never forwarded: both were empty, and the frames read quiet false for nothing."""
     bin_path = sp2_daemon_binary()
     q0 = CrankIK(rig_of()).solve(np.zeros(6))
-    cfg_crc = wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma)
+    cfg_crc = config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma)
     board = FakeG474Pty(q0, cfg_crc, health=True)
     try:
         machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
@@ -1102,7 +1104,7 @@ def test_a_named_leg_reaches_the_g474_through_the_daemon_only_while_its_health_i
     and the G474 takes the q_ref the camera gives (its residue, reference + Δ, agrees with the camera). When the HEALTH stops, no leg is named."""
     bin_path = sp2_daemon_binary()
     q0 = CrankIK(rig_of()).solve(np.zeros(6))
-    cfg_crc = wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma)
+    cfg_crc = config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma)
     board = FakeG474Pty(q0, cfg_crc, health=True)
     try:
         machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
@@ -1141,7 +1143,7 @@ def test_a_fresh_health_reads_fresh_on_the_host_when_the_link_clock_is_not_the_w
     read fresh: a receipt on the link clock counted that lag twice, so every frame read stale."""
     bin_path = sp2_daemon_binary()
     q0 = CrankIK(rig_of()).solve(np.zeros(6))
-    cfg_crc = wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma)
+    cfg_crc = config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma)
     board = FakeG474Pty(q0, cfg_crc, health=True)
     clock_path = shared_clock()
     clk = Clock(path=clock_path)
@@ -1212,7 +1214,7 @@ def test_a_trajectory_the_daemon_drops_on_an_unreadable_link_clock_ends_the_move
     bin_path = sp2_daemon_binary()
     rig = rig_of()
     q0 = CrankIK(rig).solve(np.zeros(6))
-    board = FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
+    board = FakeG474Pty(q0, config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
     clock_path = shared_clock()
     clk = Clock(path=clock_path)
     try:
@@ -1220,7 +1222,7 @@ def test_a_trajectory_the_daemon_drops_on_an_unreadable_link_clock_ends_the_move
             board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3, clock=clk
         ).open()
         try:
-            assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
+            assert wait_until(lambda: machine.qok == QOK_ALL, 3.0), "no valid STATUS before Enable (#1443)"
             machine.power("enable")
             assert wait_until(lambda: machine.status().state == "on", 2.0)
             runs = _DaemonRuns(machine, clk)
@@ -1240,7 +1242,7 @@ def test_a_trajectory_the_daemon_drops_on_an_unreadable_link_clock_ends_the_move
             # and stopped the drives (a link_loss stop), so the next trajectory needs a fresh Enable
             assert wait_until(lambda: machine.status().state == "stopped", 1.0), machine.status().state
             _assert_the_clock_is_named(machine)
-            assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0), (
+            assert wait_until(lambda: machine.qok == QOK_ALL, 3.0), (
                 "no valid STATUS again after the clock came back"
             )
             machine.power("enable")
@@ -1298,12 +1300,12 @@ def test_a_silent_board_on_the_wall_clock_loses_the_link_once_its_silence_passes
     logged `lost` (why, was), then its stop (#1538)."""
     bin_path = sp2_daemon_binary()
     q0 = CrankIK(rig_of()).solve(np.zeros(6))
-    board = FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
+    board = FakeG474Pty(q0, config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
     try:
         machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
         try:
             assert machine.clock.path is None, "not REAL's clock: the daemon was given a clock file"
-            assert wait_until(lambda: machine.qok == wire.QOK_ALL and machine.lost is None, 3.0), machine.lost
+            assert wait_until(lambda: machine.qok == QOK_ALL and machine.lost is None, 3.0), machine.lost
             time.sleep(1.0)  # a talking board: its STATUS keeps the link up, three budgets and more
             downs = [(e.get("reason"), e["t"]) for e in machine.log.events("rt_link_state") if not e.get("up")]
             downs += [(e.get("why"), e["t"]) for e in machine.log.events("lost")]  # (the down edge is `lost`, #1538)
@@ -1330,11 +1332,11 @@ def test_each_change_of_the_boards_state_is_logged_once_as_the_python_links_stat
     STATUS that repeats the state writes none: the rows are three in all, over a board that sent several hundred."""
     bin_path = sp2_daemon_binary()
     q0 = CrankIK(rig_of()).solve(np.zeros(6))
-    board = FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
+    board = FakeG474Pty(q0, config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
     try:
         machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
         try:
-            assert wait_until(lambda: machine.qok == wire.QOK_ALL and machine.lost is None, 3.0), machine.lost
+            assert wait_until(lambda: machine.qok == QOK_ALL and machine.lost is None, 3.0), machine.lost
             machine.power("enable")
             assert wait_until(lambda: machine.status().state == "on", 3.0), "the G474 did not enable"
             machine.power("stop")
@@ -1357,11 +1359,11 @@ def test_a_changed_fault_text_under_the_same_state_is_logged_as_a_fault_text_row
     `fault_text` row with the state; the text the board repeats is none."""
     bin_path = sp2_daemon_binary()
     q0 = CrankIK(rig_of()).solve(np.zeros(6))
-    board = FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
+    board = FakeG474Pty(q0, config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
     try:
         machine = RtMachine(board.slave_path, IDENTITY, named(bin_path), rate_hz=400.0, link_timeout=0.3).open()
         try:
-            assert wait_until(lambda: machine.qok == wire.QOK_ALL and machine.lost is None, 3.0), machine.lost
+            assert wait_until(lambda: machine.qok == QOK_ALL and machine.lost is None, 3.0), machine.lost
             board.state, board.fault = "fault", "leg 3: crank error"
             assert wait_until(lambda: machine.status().state == "fault", 3.0), "the G474 did not fault"
             board.fault = "leg 3: crank error; leg 1: 0x39 error"
@@ -1388,7 +1390,7 @@ def test_the_act_time_gate_reads_the_health_the_release_left_and_sends_only_what
     that stays fresh names it again, and the leg gets the camera's q_ref and its reboot."""
     bin_path = sp2_daemon_binary()
     q0 = CrankIK(rig_of()).solve(np.zeros(6))
-    cfg_crc = wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma)
+    cfg_crc = config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma)
     board = FakeG474Pty(q0, cfg_crc, health=True)
     board.silent_on_release = health_stops_with_release
     try:
@@ -1427,9 +1429,9 @@ def test_the_act_time_gate_reads_the_health_the_release_left_and_sends_only_what
 
 
 def test_a_lost_links_fault_says_link_lost_and_what_the_g474_last_said() -> None:
-    """#1532: the daemon's lost link reads as the Python runner's (host/rtclient/daemonmachine.py status): `link lost: <why> (the G474 last said
+    """#1532: the daemon's lost link reads as the Python runner's (hwc/motor/daemonmachine.py status): `link lost: <why> (the G474 last said
     <state>)`, the daemon's reason and the state of the board's last STATUS while the link was up; before any, the reason alone."""
-    from host.rtclient.protocol import decode_telemetry
+    from hwc.motor.protocol import decode_telemetry
 
     m = RtMachine("/dev/null", IDENTITY, named(Path("/bin/true")))
 
@@ -1467,7 +1469,7 @@ def test_only_the_report_that_ends_a_connection_is_logged_lost_with_what_the_boa
     the reason and the state of the board's last STATUS while up (`was`); an up, or an open or a handshake that failed while the link was
     already down, is `rt_link_state`, never a second loss; after a loss and until the link is up, those failures are the reconnect's
     attempts, `reconnect_failed` (#1544, parity log:reconnect_failed)."""
-    from host.rtclient.protocol import decode_telemetry
+    from hwc.motor.protocol import decode_telemetry
 
     m = RtMachine("/dev/null", IDENTITY, named(Path("/bin/true")))
     up = decode_telemetry(

@@ -21,7 +21,7 @@ import numpy as np
 import pytest
 
 from core.rig import rig_of
-from host.base.rate import HOST_HZ
+from hwc.motor.rate import HOST_HZ
 from host.routines import model as rmodel
 from host.rules.dynamics import model_for
 from host.rules.scriptmath import Script, crank_motion, offsets

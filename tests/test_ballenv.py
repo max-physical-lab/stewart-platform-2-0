@@ -19,7 +19,7 @@ from evals.ballenv import (
     _privileged_names,
     _rail_cost,
 )
-from host.base.rate import HOST_HZ
+from hwc.motor.rate import HOST_HZ
 from hw.ballsample import Range
 
 

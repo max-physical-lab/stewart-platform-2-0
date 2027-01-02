@@ -8,7 +8,7 @@ import threading
 from typing import Any
 
 from tests.poses import HOME
-from host.rtclient.conn import RtRpcRefused
+from hwc.motor.conn import RtRpcRefused
 from hwc.ops import appendlog
 from host.served import jobs
 from hwc.serve.machine import jobs as hwc_jobs

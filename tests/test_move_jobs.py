@@ -13,8 +13,8 @@ import numpy as np
 import pytest
 
 from host.base.buildid import BUILD
-from host.base.clock import Clock
-from host.base.linkvocab import Status
+from hwc.motor.clock import Clock
+from hwc.motor.linkvocab import Status
 from host.base.refused import JOURNAL_LATE, SETPOINT_MOVED
 from hwc.serve.refused import Refused
 from host.base.rigdata import PARK_POSE, PARK_TOL

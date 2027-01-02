@@ -8,11 +8,11 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from host.base.fwcfg import const
+from hwc.motor.fwcfg import const
 from hwc.serve.refused import is_int
-from host.base.currents import CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN
-from host.base.linkvocab import ConfigCmd
-from host.base.linkvocab import MAX_TURNS, N, RATIO
+from hwc.motor.currents import CURRENT_DEFAULT, CURRENT_MAX, CURRENT_MIN
+from hwc.motor.linkvocab import ConfigCmd
+from host.base.machines import MAX_TURNS, N, RATIO
 
 CALIB_VERSION = 1
 TURN = 2 * math.pi / RATIO  # one motor turn, in crank rad: the unit of `turns`

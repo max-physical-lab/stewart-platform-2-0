@@ -9,7 +9,7 @@ import pytest
 
 from core import owner
 from host.cal.calstore import Conflict
-from host.base.linkvocab import LinkError, PortOpenError
+from hwc.motor.linkvocab import LinkError, PortOpenError
 from host.machine.absent import CAUSES, AbsentMachine
 from host.served.relink import cause_of
 from host.client.digest import digest

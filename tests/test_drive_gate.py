@@ -10,7 +10,7 @@ from host.base.refused import HOST_STALLED, LOOK_STALE
 from hwc.serve.refused import refused_for
 from host.cal import zerogate
 from host.calrun import consistency, tiltwatch
-from host.rtclient.protocol import telemetry_bytes, decode_telemetry
+from hwc.motor.protocol import telemetry_bytes, decode_telemetry
 from host.served import rtrun
 from host.session.host import Hold
 from tests.livestub import live_stub, session_stub

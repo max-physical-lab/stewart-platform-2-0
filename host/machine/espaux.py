@@ -17,10 +17,10 @@ from typing import Any
 
 import math
 
-from host.link import wire
+from hwc.motor import wire
 from host.machine.machine import AuxLink
-from host.base.linkvocab import LinkClosed
-from host.base.linkvocab import LinkBusy, LinkError
+from hwc.motor.linkvocab import LinkClosed
+from hwc.motor.linkvocab import LinkBusy, LinkError
 from host.sense.imumount import Range, parse, parse_cfg
 
 LIVE_S = 0.25  # s: a sample heard this recently means the ESP's IMU stream is delivering

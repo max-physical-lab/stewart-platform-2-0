@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 
 from core import paths
-from host.rtclient.daemonbin import Binary
+from hwc.motor.daemonbin import Binary
 
 # Why: only a stuck git may end a lookup. It takes 0.4 s, and 65 s in macOS's background band under load, where a queued
 # deploy runs while the bench is powered; ended there, the deploy is told that the daemon is missing.

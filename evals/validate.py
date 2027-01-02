@@ -20,7 +20,7 @@ import numpy as np
 
 from host.session.host import Hold, Host
 from host.emu.cmachine import CMachine
-from host.base.rate import HOST_HZ
+from hwc.motor.rate import HOST_HZ
 from host.session.runner import Runner
 from host.session import scenarios as sim_scenarios
 from twin.massmodel import mech_model

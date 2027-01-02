@@ -21,13 +21,13 @@ import numpy as np
 import pytest
 
 from host.base import rigdata
-from host.base.fwcfg import const
+from hwc.motor.fwcfg import const
 from host.base.machines import QOK_ALL
-from host.base.linkvocab import MOVING
+from hwc.motor.linkvocab import MOVING
 from host.base.refused import CAL_LATE, HOST_STALLED, LOOK_STALE
 from hwc.serve.refused import Reason, Refused, refused_for
 from host.contract.verbtable import VERBS as verbs
-from host.rtclient.conn import RtRpcRefused
+from hwc.motor.conn import RtRpcRefused
 from host.rules import zeros
 from host.served import jobs, realmove, recalibrate, recallevel, recalwait, realrecord, realscripts
 from host.served.recalwait import Wait

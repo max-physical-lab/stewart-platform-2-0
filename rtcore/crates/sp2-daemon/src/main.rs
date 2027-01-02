@@ -3,7 +3,7 @@
 // A bare `eprint!`/`eprintln!` panics when stderr is gone (EPIPE once the hub that read it died), and the thread it kills may be the one
 // ending the daemon: every diagnostic goes through `sp2_daemon::diag::warn` (#1356, #1393, #1523).
 #![deny(clippy::print_stderr)]
-// The same for stdout (#1524): the hub's stdout is the daemon's (host/rtclient/conn.py), so a `print!`/`println!` at run time panics
+// The same for stdout (#1524): the hub's stdout is the daemon's (hwc/motor/conn.py), so a `print!`/`println!` at run time panics
 // the same way once that pipe has no reader.
 #![deny(clippy::print_stdout)]
 

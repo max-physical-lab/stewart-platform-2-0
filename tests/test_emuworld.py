@@ -17,7 +17,7 @@ from host.emu import emuworld
 from host.world import world
 from host.emu.camwire import TRUTH, CamWire
 from host.emu.process import launch
-from host.base.clock import Clock
+from hwc.motor.clock import Clock
 from tests.livestub import live_stub
 from tests.emufix import SCALE
 

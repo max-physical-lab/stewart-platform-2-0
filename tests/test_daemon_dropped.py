@@ -11,8 +11,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from host.base.eventlog import EventLog
-from host.base.linkvocab import Status
+from hwc.motor.eventlog import EventLog
+from hwc.motor.linkvocab import Status
 from host.rtclient.turnsproof import TurnsProof
 from host.served import realmove, realwatch
 from host.served.realwatch import daemon_dropped

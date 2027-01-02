@@ -11,19 +11,21 @@ import numpy as np
 import pytest
 
 from core.rig import rig_of
-from host.base.clock import Clock
-from host.base.eventlog import EventLog
-from host.link import stopnote, wire
+from hwc.motor.clock import Clock
+from hwc.motor.eventlog import EventLog
+from hwc.motor import stopnote
 from host.link.calmodel import IDENTITY
 from host.rtclient.machine import RtMachine
 from kin.crank import CrankIK
 from tests.rtstub import sp2_daemon_binary
 from tests.test_rtclient_e2e import FakeG474Pty, named, wait_until
+from hwc.motor.linkvocab import config_crc
+from host.base.machines import QOK_ALL
 
 
 def _board() -> FakeG474Pty:
     q0 = CrankIK(rig_of()).solve(np.zeros(6))
-    return FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
+    return FakeG474Pty(q0, config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
 
 
 def _machine(board: FakeG474Pty) -> RtMachine:
@@ -70,7 +72,7 @@ def test_a_stop_the_board_refuses_is_logged_as_stop_refused_with_its_words() -> 
     try:
         m: RtMachine = _machine(board).open()
         try:
-            assert wait_until(lambda: m.qok == wire.QOK_ALL, 3.0), "no valid STATUS (#1443)"
+            assert wait_until(lambda: m.qok == QOK_ALL, 3.0), "no valid STATUS (#1443)"
             board.stop_reply = "refuse"
             m.power("stop")
             assert wait_until(lambda: _rows(m, "stop_refused", "operator"), 2.0), _stop_rows(m)
@@ -88,7 +90,7 @@ def test_public_stop_reports_this_board_refusal_while_internal_stop_still_return
     try:
         m: RtMachine = _machine(board).open()
         try:
-            assert wait_until(lambda: m.qok == wire.QOK_ALL, 3.0)
+            assert wait_until(lambda: m.qok == QOK_ALL, 3.0)
             board.stop_reply = "refuse"
             m.power("stop")  # internal caller keeps the engine ACK contract
             assert wait_until(lambda: _rows(m, "stop_refused", "operator"), 2.0)
@@ -108,7 +110,7 @@ def test_public_stop_reports_no_reply_without_treating_status_as_an_ack() -> Non
     try:
         m: RtMachine = _machine(board).open()
         try:
-            assert wait_until(lambda: m.qok == wire.QOK_ALL, 3.0)
+            assert wait_until(lambda: m.qok == QOK_ALL, 3.0)
             board.stop_reply = "silent"
             with stopnote.confirmed() as confirmation:
                 m.power("stop")
@@ -129,7 +131,7 @@ def test_close_stops_the_board_and_logs_the_stop_before_the_daemon_ends() -> Non
     board = _board()
     try:
         m: RtMachine = _machine(board).open()
-        assert wait_until(lambda: m.qok == wire.QOK_ALL, 3.0), "no valid STATUS (#1443)"
+        assert wait_until(lambda: m.qok == QOK_ALL, 3.0), "no valid STATUS (#1443)"
         m.power("enable")
         assert wait_until(lambda: m.status().state == "on", 2.0)
         m.close()
@@ -148,7 +150,7 @@ def test_a_stop_the_board_never_answers_is_logged_as_stop_failed() -> None:
     try:
         m: RtMachine = _machine(board).open()
         try:
-            assert wait_until(lambda: m.qok == wire.QOK_ALL, 3.0), "no valid STATUS (#1443)"
+            assert wait_until(lambda: m.qok == QOK_ALL, 3.0), "no valid STATUS (#1443)"
             board.stop_reply = "silent"
             m.power("stop")
             assert wait_until(lambda: _rows(m, "stop_failed", "operator"), 2.0), _stop_rows(m)
@@ -168,7 +170,7 @@ def test_the_brake_written_as_the_link_goes_down_is_logged_with_cause_link_loss(
     try:
         m: RtMachine = _machine(board).open()
         try:
-            assert wait_until(lambda: m.qok == wire.QOK_ALL, 3.0), "no valid STATUS (#1443)"
+            assert wait_until(lambda: m.qok == QOK_ALL, 3.0), "no valid STATUS (#1443)"
             board.muted = True
             assert wait_until(lambda: _rows(m, "stop", "link_loss"), 3.0), _stop_rows(m)
             [row] = _rows(m, "stop", "link_loss")
@@ -186,7 +188,7 @@ def test_a_brake_that_cannot_be_written_as_the_link_goes_down_is_logged_as_stop_
     try:
         m: RtMachine = _machine(board).open()
         try:
-            assert wait_until(lambda: m.qok == wire.QOK_ALL, 3.0), "no valid STATUS (#1443)"
+            assert wait_until(lambda: m.qok == QOK_ALL, 3.0), "no valid STATUS (#1443)"
             board.close()
             assert wait_until(lambda: _rows(m, "stop_failed", "link_loss"), 3.0), _stop_rows(m)
             [row] = _rows(m, "stop_failed", "link_loss")

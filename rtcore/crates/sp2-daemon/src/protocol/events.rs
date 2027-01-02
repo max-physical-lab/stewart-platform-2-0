@@ -3,8 +3,8 @@ use sp2_core::AXES;
 use sp2_core::wire::{BUSES, FollowDiag, HealthMsg};
 
 /// One HEALTH frame of the G474 (IpcEvent::Health, #1346 A3): the board's counters and tails as the host reads them. The field names are
-/// wire.HealthMsg's (host/base/linkvocab.py), so the host's `HealthFeed.take` decodes the event as it decodes a frame it reads itself. Lists are
-/// JSON arrays; `fan` and `mpwr` are objects; `ambiguous` is in radians, as host/link/wirehealth.py decodes it.
+/// wire.HealthMsg's (hwc/motor/linkvocab.py), so the host's `HealthFeed.take` decodes the event as it decodes a frame it reads itself. Lists are
+/// JSON arrays; `fan` and `mpwr` are objects; `ambiguous` is in radians, as hwc/motor/wirehealth.py decodes it.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HealthEvent {
     pub seq: u16,
@@ -124,7 +124,7 @@ impl HealthEvent {
 }
 
 /// A follow fault's diagnosis (FDIAG, #1866) as the host reads it: `sp2_core::wire::FollowDiag`'s fields, times in G474 s, angles in crank
-/// degrees, a NaN as null, each register's bytes in hex. The host makes the log's row (host/link/linkwatch.py `diag_of`, `diag_row`).
+/// degrees, a NaN as null, each register's bytes in hex. The host makes the log's row (hwc/motor/linkwatch.py `diag_of`, `diag_row`).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FollowDiagEvent {
     pub n: u16,
@@ -346,7 +346,7 @@ mod tests {
     use super::*;
     use sp2_core::wire::{DiagRead, FanState, MpwrState};
 
-    /// The host matches `board_state` (host/rtclient/eventrows.py `board_state`): the word and the fields are the wire (#1546).
+    /// The host matches `board_state` (hwc/motor/eventrows.py `board_state`): the word and the fields are the wire (#1546).
     #[test]
     fn a_board_state_goes_out_with_its_drives_and_fault() {
         let v = serde_json::to_value(IpcEvent::BoardState {

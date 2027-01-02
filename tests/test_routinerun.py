@@ -101,7 +101,7 @@ def test_a_routine_longer_than_a_recording_holds_is_refused():
 
 def test_the_longest_run_is_what_the_recording_holds():
     """ROUTINE_MAX_S from the one derivation (realrecord.tap_limit_s) over the same budget the session recording's limit is held to."""
-    from host.base.rate import HOST_HZ
+    from hwc.motor.rate import HOST_HZ
 
     assert (
         routinerun.ROUTINE_MAX_S * HOST_HZ * realrecord.TICK_BYTES + realrecord.EVENTS_MAX * realrecord.EVENT_BYTES

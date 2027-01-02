@@ -1,4 +1,4 @@
-"""The PC <-> G474 wire codec (host/link/wire.py): every message round-trips, a stream joined anywhere or corrupted
+"""The PC <-> G474 wire codec (hwc/motor/wire.py): every message round-trips, a stream joined anywhere or corrupted
 anywhere is back in step at the next frame, and the codec's constants are the firmware's."""
 
 import math
@@ -8,12 +8,15 @@ import struct
 import numpy as np
 import pytest
 
-from host.base import fwcfg
+from hwc.motor import fwcfg
 
-from host.link import wire
+from hwc.motor import wire
 from host.link.calmodel import IDENTITY
-from host.base.linkvocab import Status
+from hwc.motor.linkvocab import Status
 from host.base.machines import STEWART
+from hwc.motor.linkvocab import DiagRead, NO_TURN, RESETS, config_crc
+from host.base.machines import QREF_MAX
+from hwc.motor.wireframe import cobs_encode
 
 
 def _status(**kw):
@@ -87,13 +90,13 @@ def test_power_config_and_reply_round_trip():
     )
     assert (
         _roundtrip(cfg) == cfg
-        and cfg.crc == wire.config_crc(cfg.addr, cfg.sign, cfg.turns, cfg.current) != IDENTITY.config().crc
+        and cfg.crc == config_crc(cfg.addr, cfg.sign, cfg.turns, cfg.current) != IDENTITY.config().crc
     )
     assert (
         wire.ConfigCmd(9, cfg.addr, cfg.sign, cfg.turns, (1000,) * 6).crc
         != wire.ConfigCmd(9, cfg.addr, cfg.sign, cfg.turns).crc
     )  # (the current is in the CRC: another current is another config)
-    origin = wire.OriginCmd(5, (2, wire.NO_TURN, -7, 40, wire.NO_TURN, 0))
+    origin = wire.OriginCmd(5, (2, NO_TURN, -7, 40, NO_TURN, 0))
     assert _roundtrip(origin) == origin
     assert _roundtrip(wire.Reply(3, False, "enable: legs [2] are tripped (0x3E): Clear first")) == wire.Reply(
         3, False, "enable: legs [2] are tripped (0x3E): Clear first"
@@ -114,7 +117,7 @@ def test_config_q_ref_is_a_tail_the_legacy_frame_does_not_have():
     for bad in (
         (math.nan,) + (None,) * 5,
         (math.inf,) + (None,) * 5,
-        (wire.QREF_MAX * 1.01,) + (None,) * 5,
+        (QREF_MAX * 1.01,) + (None,) * 5,
         (0.0,) * 5,
     ):
         with pytest.raises(wire.WireError):
@@ -130,7 +133,7 @@ def test_config_q_ref_is_a_tail_the_legacy_frame_does_not_have():
 
 
 def test_a_follow_diagnosis_with_a_leg_a_length_or_a_count_that_cannot_be_is_dropped():
-    reads = (wire.DiagRead(0x39, 1.0, 1.5, b"\x01\x02\x03\x04"), wire.DiagRead(0x34, math.nan, math.nan))
+    reads = (DiagRead(0x39, 1.0, 1.5, b"\x01\x02\x03\x04"), DiagRead(0x34, math.nan, math.nan))
     good = wire.encode(wire.FollowDiag(1, 5, 1, 1, 1.0, 2.0, 0.5, 0.25, 0.125, reads), STEWART)
     payload = wire.cobs_decode(good[:-1])[1:-2]
     head, dec = 34, wire.Decoder(STEWART)
@@ -142,7 +145,7 @@ def test_a_follow_diagnosis_with_a_leg_a_length_or_a_count_that_cannot_be_is_dro
     assert dec.bad == 4 and dec.feed(good)[0].leg == 5
     with pytest.raises(wire.WireError):
         wire.encode(
-            wire.FollowDiag(1, 0, 1, 1, 1.0, 2.0, 0.5, 0.25, 0.125, (wire.DiagRead(0x39, 1.0, 1.5, b"1234567"),)),
+            wire.FollowDiag(1, 0, 1, 1, 1.0, 2.0, 0.5, 0.25, 0.125, (DiagRead(0x39, 1.0, 1.5, b"1234567"),)),
             STEWART,
         )
 
@@ -161,15 +164,15 @@ def test_cobs_round_trips_every_awkward_length_and_zeros():
     for n in [0, 1, 2, 253, 254, 255, 256, 508, 509, 600]:
         for _ in range(5):
             data = bytes(rng.choice([0, 0, 1, 255]) if rng.random() < 0.5 else rng.randrange(256) for _ in range(n))
-            enc = wire.cobs_encode(data)
+            enc = cobs_encode(data)
             assert 0 not in enc and wire.cobs_decode(enc) == data
         data = bytes(range(1, 256)) * 2 if n else b""
-        assert wire.cobs_decode(wire.cobs_encode(data)) == data
+        assert wire.cobs_decode(cobs_encode(data)) == data
 
 
 def _old_cobs_encode(
     data: bytes,
-) -> bytes:  # the pure-Python codec host/link/wireframe.py had until #494: the oracle, kept only here
+) -> bytes:  # the pure-Python codec hwc/motor/wireframe.py had until #494: the oracle, kept only here
     out, block, start, full = bytearray(), bytearray(), 1, False
     for b in data:
         full = False
@@ -230,7 +233,7 @@ def test_the_c_cobs_is_bit_equal_to_the_pure_python_codec_it_replaced():
                 for _ in range(rng.randrange(0, 700))
             )
         enc = _old_cobs_encode(data)
-        assert wire.cobs_encode(data) == enc and wire.cobs_decode(enc) == _old_cobs_decode(enc) == data
+        assert cobs_encode(data) == enc and wire.cobs_decode(enc) == _old_cobs_decode(enc) == data
         raw = bytes(
             rng.randrange(256) if rng.random() < 0.7 else rng.choice([0, 1, 2, 254, 255])
             for _ in range(rng.randrange(0, 40))
@@ -277,7 +280,7 @@ def test_pure_noise_without_a_delimiter_is_dropped_not_buffered_forever():
 
 
 def test_the_codecs_names_are_the_firmwares():
-    """The states, actions, resets and types are read from the headers (host/base/fwcfg.py enum); the drives' names are written in the
+    """The states, actions, resets and types are read from the headers (hwc/motor/fwcfg.py enum); the drives' names are written in the
     wire's own order, so their set is pinned to fw_dv's."""
     assert wire.STATES[:2] == ("booting", "off") and set(wire.ACTIONS) == {
         "enable",
@@ -287,5 +290,5 @@ def test_the_codecs_names_are_the_firmwares():
         "reboot",
         "inject",
     }
-    assert (wire.T_TARGET, wire.T_STATUS, wire.T_HEALTH) == (0x01, 0x81, 0x83) and wire.RESETS[3] == "watchdog"
+    assert (wire.T_TARGET, wire.T_STATUS, wire.T_HEALTH) == (0x01, 0x81, 0x83) and RESETS[3] == "watchdog"
     assert set(wire.DRIVES) == {n for n, _ in fwcfg.enum("fw_core.h", "DV_OFF", "DV_")}

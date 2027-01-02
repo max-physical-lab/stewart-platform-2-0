@@ -14,7 +14,7 @@ drives follow their setpoint that far behind; an encoder zero error is invisible
 The machine reports positions only; each drive's rate is the host's,
 from that drive's last two reads and their own timestamps (`Reading`).
 
-Power: the host acts on the machine's state (Status.state: the G474's, host/link/wire.py STATES). Only while it is "on" does the mode drive
+Power: the host acts on the machine's state (Status.state: the G474's, hwc/motor/wire.py STATES). Only while it is "on" does the mode drive
 the setpoint; otherwise the host follows the encoders (setpoint = the measured pose, crank angles = the reads: what it sends is ignored,
 and a host that resumes starts from the truth). On every transition into "on" the mode becomes Hold(the measured pose)
 (`resynced` counts them). A running motion that such a transition drops is not silent: `cancelled` says which one and why, until a
@@ -39,14 +39,14 @@ from kin.lash import crank_ik
 
 from host.clock.latency import LatencyMeter
 from host.clock.registry import Clocks
-from host.base.fwcfg import const
+from hwc.motor.fwcfg import const
 from host.rules.level import ramp, settle, tick_s
 from host.session import heard
 from host.session.basicmodes import Follow as Follow, Hold  # (Follow: re-exported, its importers name it here)
 from host.session.switch import SourceSwitch, tick as switch_tick
-from host.base.linkvocab import Status
+from hwc.motor.linkvocab import Status
 from host.safety.powerrules import STATES
-from host.base.rate import HOST_HZ
+from hwc.motor.rate import HOST_HZ
 from host.session.posefind import PoseFinder
 
 ENABLE_FROM = STATES[

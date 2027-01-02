@@ -22,10 +22,10 @@ from hwc import wire
 from plant import joints
 from hw.drop import judge_table
 
-from host.base.fwcfg import const
+from hwc.motor.fwcfg import const
 from host.cal import calib
 from host.machine.absent import AbsentMachine
-from host.machine.silence import HEALTH_STALE_S, HostSilence
+from hwc.motor.silence import HEALTH_STALE_S, HostSilence
 from host.contract.verbtable import VERBS as verbs
 from host.safety import powerrules, powersteps, powerview
 from hwc.serve.control.lease import LEASE_RENEW_S
@@ -96,7 +96,7 @@ def block(
     """The frame's host keys of the machine as its host knows it (`st`: the machine's status now; `held`: why Enable is held, the
     machine's hold_enable, its words for the page: which legs and how far: host/safety/lastpose.py; `doubted`: the legs that hold names in
     doubt, as data, so the page need not read them from its words (#392); `motor`: the motor supply switch, 'on'/'off', None: none to tell;
-    `silence`: the machine's host silence (host/machine/silence.py): NO_SILENCE for the simulation; None: not measured yet (silence_fields);
+    `silence`: the machine's host silence (hwc/motor/silence.py): NO_SILENCE for the simulation; None: not measured yet (silence_fields);
     `quiet` and `why` while a silence is live)."""
     enc = h.enc
     return {

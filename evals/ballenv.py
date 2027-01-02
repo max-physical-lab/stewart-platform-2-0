@@ -51,7 +51,7 @@ from control.ctlkernel import tilt_pose
 from control.estimator import KFSpec
 from evals import machines
 from evals.scenarios import run as _scenarios_run
-from host.base.rate import HOST_HZ
+from hwc.motor.rate import HOST_HZ
 from host.base.steady import SPARE_MAX
 from host.base.ballscore import rail_score
 from host.session.simtrial import lag

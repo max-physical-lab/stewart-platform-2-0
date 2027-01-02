@@ -22,7 +22,7 @@ from tests.calfixtures import board_calibrated, verify_zeros
 from tests.emufix import SCALE, powered, restart_keeper, wait_booted
 from tests.waiting import holds_within
 
-ALL = 0x3F  # == host.link.wire.QOK_ALL
+ALL = 0x3F  # == hwc.motor.wire.QOK_ALL
 SEED_TRUTH_LEG3 = math.radians(1.4)  # the leg the bench read at +1.4 deg, the case the MCU reset flipped on the bench
 
 

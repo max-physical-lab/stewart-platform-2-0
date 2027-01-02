@@ -1,4 +1,4 @@
-"""The link's counters on the daemon path (#1325): sp2-daemon's serial thread counts what the Python link counts (host/rtclient/protocol.py
+"""The link's counters on the daemon path (#1325): sp2-daemon's serial thread counts what the Python link counts (hwc/motor/protocol.py
 `LINK_COUNTS`), under the same names, and the telemetry carries them to RtMachine.stats, the frame's host.link. Each count is checked against what
 the fake G474 itself sent and saw, and the close writes the `closed` row with them, as the Python link's close does (parity log:closed)."""
 
@@ -9,13 +9,14 @@ import time
 import numpy as np
 
 from core.rig import rig_of
-from host.link import wire
 from host.link.calmodel import IDENTITY
 from host.rtclient.machine import RtMachine
-from host.rtclient.protocol import ENGINE_COUNTS, LINK_COUNTS
+from hwc.motor.protocol import ENGINE_COUNTS, LINK_COUNTS
 from kin.crank import CrankIK
 from tests.rtstub import sp2_daemon_binary
 from tests.test_rtclient_e2e import FakeG474Pty, named, wait_until
+from hwc.motor.linkvocab import config_crc
+from host.base.machines import QOK_ALL
 
 
 def _quiet(machine: RtMachine, board: FakeG474Pty) -> tuple[int, int]:
@@ -52,7 +53,7 @@ def _check_span(s: dict, ours: int, theirs: int, targets_seen: int) -> None:
 def _connected_span(machine: RtMachine, board: FakeG474Pty) -> dict:
     """Enable, a held pose, Release, with a seq gap and a corrupt frame injected, between two quiet points; the counts are checked against
     the board's own and returned."""
-    assert wait_until(lambda: machine.qok == wire.QOK_ALL, 3.0)
+    assert wait_until(lambda: machine.qok == QOK_ALL, 3.0)
     ours0, board0 = _quiet(machine, board)
     machine.power("enable")
     assert wait_until(lambda: machine.status().state == "on", 2.0)
@@ -82,7 +83,7 @@ def test_the_daemon_counts_what_the_board_sent_and_saw_and_the_close_writes_them
     connected span (between two quiet points: frames the board writes to a port the daemon has closed are lost on the wire, not to the
     count), the TARGETs with the ones the board read, and the close writes the `closed` row with the counts."""
     q0 = CrankIK(rig_of()).solve(np.zeros(6))
-    board = FakeG474Pty(q0, wire.config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
+    board = FakeG474Pty(q0, config_crc(IDENTITY.legmap, IDENTITY.sign, IDENTITY.turns, IDENTITY.current_ma))
     try:
         machine = RtMachine(
             board.slave_path, IDENTITY, named(sp2_daemon_binary()), rate_hz=400.0, link_timeout=0.3

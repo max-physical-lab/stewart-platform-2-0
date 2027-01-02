@@ -41,7 +41,7 @@ os.makedirs(os.environ["SP2_STATE_DIR"], exist_ok=True)
 
 import numpy as np
 from host.base import worker as wk
-from host.base.rate import HOST_HZ
+from hwc.motor.rate import HOST_HZ
 from host.base.rigdata import MOVE_SPEED
 from host.rules.excite import home as stream_home
 from host.safety import certify

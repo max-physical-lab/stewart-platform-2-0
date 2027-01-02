@@ -279,7 +279,7 @@ def test_a_stale_rig_refuses_with_the_judges_line_where_a_test_loads_it_and_wher
     """#1473: the rig JSON is made by the same build as the model (provenance "build"), so the judge that refuses a stale model refuses a stale rig
     too: where a test loads it (tests/built.py) and at the daemon launch every rtcore test goes through (tests/rtstub.py sp2_daemon_binary),
     which reads the rig as the daemon's --rig. A fresh judge lets both through."""
-    from host.rtclient.daemonbin import Binary
+    from hwc.motor.daemonbin import Binary
     from tests import built, rtstub
 
     (tmp_path / "stewart.xml").write_text("<mujoco/>")

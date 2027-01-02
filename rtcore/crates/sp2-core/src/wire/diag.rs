@@ -1,4 +1,4 @@
-//! FDIAG, a follow fault's diagnosis (#1866): its codec (`host/link/wirediag.py` is the Python one).
+//! FDIAG, a follow fault's diagnosis (#1866): its codec (`hwc/motor/wirediag.py` is the Python one).
 
 use crate::AXES;
 

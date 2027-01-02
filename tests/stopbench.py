@@ -22,15 +22,14 @@ import numpy as np
 from core import paths
 from hwc.ops import durable
 from core.rig import rig_of
-from host.base.eventlog import EventLog
+from hwc.motor.eventlog import EventLog
 from host.calrun import zerocheck
 from host.camera.visioncal import VisionCal
-from host.link import wire
 from host.link.calmodel import Calib
-from host.rtclient.conn import RtRpcRefused
-from host.rtclient.daemonbin import Binary
+from hwc.motor.conn import RtRpcRefused
+from hwc.motor.daemonbin import Binary
 from host.rtclient.machine import RtMachine
-from host.rtclient.protocol import FLAG_CLEARABLE, FLAG_LINK_UP, FLAG_TRIM_FROZEN, TapeSample, Telemetry
+from hwc.motor.protocol import FLAG_CLEARABLE, FLAG_LINK_UP, FLAG_TRIM_FROZEN, TapeSample, Telemetry
 from host.safety import certify
 from host.served import realhold, realscripts, realsession, realwatch, recalwait
 from host.served.reallive import RealLive
@@ -42,6 +41,8 @@ from space.scene import home_pose
 from tests.livestub import LeaseStub
 from tests.manualclock import ManualClock
 from tests.waiting import holds_within, wait_until
+from hwc.motor.linkvocab import MPWR_ON, MPWR_QUERY, NO_TURN
+from host.base.machines import QOK_ALL
 
 PAGE, OTHER = 1, 2  # the page whose command is under test, and the page that presses Stop
 # How a Stop comes: the power Stop, the same taken in but run only after the command and its jobs are over (its thread waits for a processor, or for the
@@ -65,7 +66,7 @@ def acting(cmd: str, p: dict) -> str | None:
     """What a word to the daemon does, when it energizes or moves the machine."""
     if cmd == "power" and p["action"] in ("enable", "clear", "reboot"):
         return f"power {p['action']}"
-    if cmd == "mpwr" and p["level"] == wire.MPWR_ON:
+    if cmd == "mpwr" and p["level"] == MPWR_ON:
         return "power motor on"
     return {"start_trajectory": "a path", "start_recovery": "a path", "pose": "a pose"}.get(cmd)
 
@@ -100,10 +101,10 @@ class Daemon:
         elif cmd == "power":
             self.state = "on" if p["action"] == "enable" else "off"
         elif cmd == "mpwr":
-            self.supply = self.supply if p["level"] == wire.MPWR_QUERY else p["level"] == wire.MPWR_ON
+            self.supply = self.supply if p["level"] == MPWR_QUERY else p["level"] == MPWR_ON
             return f"on={'true' if self.supply else 'false'} ms=1 dwell_ms=0"
         elif cmd == "origin":
-            self.turns = [k if k != wire.NO_TURN else self.turns[i] for i, k in enumerate(p["turns"])]
+            self.turns = [k if k != NO_TURN else self.turns[i] for i, k in enumerate(p["turns"])]
         elif cmd == "freeze_trim":
             self.frozen = True
         return "ok"
@@ -141,7 +142,7 @@ class Daemon:
             flags |= FLAG_CLEARABLE
         q = CRANKS
         return Telemetry(
-            t_s=now, state=state, board_state=state, mode_kind="Hold", qok=wire.QOK_ALL, flags=flags, drives=drives, pose=tuple(HOME), q_cmd=q,
+            t_s=now, state=state, board_state=state, mode_kind="Hold", qok=QOK_ALL, flags=flags, drives=drives, pose=tuple(HOME), q_cmd=q,
             q_read=q, theta_s=now, jitter_p50_ms=0.0, jitter_p99_ms=0.0, jitter_max_ms=0.0, ticks=self.ticks, overruns=0, trips=0,
             cfg=self.bench.crc(), t_read=(now,) * 6, board_now_s=now, board_off_s=0.0, link_s=now, relabels=(0,) * 6, fw=1,
         )  # fmt: skip

@@ -9,9 +9,9 @@ import math
 import pytest
 
 from host.link.calmodel import TURN
-from host.base.linkvocab import QREF_MAX
 from host.safety import turnres
 from host.safety.turnres import RETRY_S, pick
+from host.base.machines import QREF_MAX
 
 
 def test_retry_is_two_no_reply_periods_of_misses():

@@ -1,5 +1,5 @@
 """host/rtclient/machine.py: the G474 HEALTH counters that sp2-daemon decodes arrive as `health` events and are logged as the Python link logs
-them (host/link/linkwatch.py: a line on change at most once a second, a baseline each minute, a boot report after each connection). #1272.
+them (hwc/motor/linkwatch.py: a line on change at most once a second, a baseline each minute, a boot report after each connection). #1272.
 The frames are kept for health() and host_silence(), which say "not measured" until one has come (#1346)."""
 
 import dataclasses
@@ -15,18 +15,18 @@ from typing import Any
 
 import pytest
 
-import host.rtclient.health as health_mod
-import host.rtclient.daemonmachine as daemon_mod
+import hwc.motor.health as health_mod
+import hwc.motor.daemonmachine as daemon_mod
 from host.base import stallctx
-from host.base.clock import Clock
-from host.base.eventlog import EventLog
-from host.base.linkvocab import FanState, LinkError, MpwrState
-from host.link import wire
+from hwc.motor.clock import Clock
+from hwc.motor.eventlog import EventLog
+from hwc.motor.linkvocab import FanState, LinkError, MpwrState
+from hwc.motor import wire
 from host.link.calmodel import IDENTITY
-from host.machine import silence
-from host.machine.silence import HostSilence
+from hwc.motor import silence
+from hwc.motor.silence import HostSilence
 from host.rtclient.machine import RtMachine
-from host.rtclient.protocol import (
+from hwc.motor.protocol import (
     KIND_BIN_TAPE,
     KIND_BIN_TELEMETRY,
     KIND_JSON_EVENT,
@@ -41,6 +41,7 @@ from host.served import realturn
 from host.session import hostframe
 from tests.rtstub import rt_machine
 from host.base.machines import STEWART
+from hwc.motor.wirehealth import HEALTH_PERIOD_S, HEALTH_STALE_FRAMES
 
 # the health event sp2-daemon sends with every tail set: the same file its Rust test reads (rtcore/crates/sp2-daemon/src/protocol.rs)
 GOLDEN = Path(__file__).parent / "fixtures" / "ipc_health_event.json"
@@ -449,8 +450,8 @@ def test_a_health_is_current_only_within_the_bound_and_a_nan_clock_is_stale():
 
 def test_the_health_bound_is_three_g474_periods_read_from_the_firmware():
     """FW_HEALTH_TICKS (80 STATUS ticks, fw_app.h) at FW_TICK (1/800 s, fw_cfg.h) is 10 Hz; the bound is three of its periods, named."""
-    assert silence.HEALTH_PERIOD_S == pytest.approx(0.1)
-    assert silence.HEALTH_STALE_FRAMES == 3
+    assert HEALTH_PERIOD_S == pytest.approx(0.1)
+    assert HEALTH_STALE_FRAMES == 3
     assert silence.HEALTH_STALE_S == pytest.approx(0.3)
 
 
