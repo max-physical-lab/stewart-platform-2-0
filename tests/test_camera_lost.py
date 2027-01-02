@@ -16,6 +16,7 @@ import numpy as np
 import pytest
 
 from control.estimator import ball_accel
+from kin.crank import ZERO
 from hwc.motor.rate import HOST_HZ
 from host.safety.trialmeter import Meter, Trial
 from host.served import realmodes, realsensor, rtrun, realwatch
@@ -110,7 +111,7 @@ def test_a_kept_look_lets_go_of_a_camera_that_broke_under_a_run():
     """A reader's hold outlives its look by LINGER_S: on a broken subscription it would keep the next run and the next look off a new one."""
     camd = Camd()
     rs = RealSensor(lazy(camd), cast(Any, None), time.monotonic)
-    _, _, look = tick(rs, HoldMode())
+    _, _, look = tick(rs, HoldMode(ZERO))
     rs.linger(rs.hold(run=False))
     run = rs.hold()
     assert until(lambda: ticked(rs))
@@ -176,7 +177,7 @@ def test_a_camera_that_stops_while_no_mode_drives_on_it_is_in_the_log_once(run):
     """A certification's camera, or a look's (its hold outlives it, and the tick lets go of it): the log has the reason, once for each loss."""
     camd = Camd()
     rs = RealSensor(lazy(camd), cast(Any, None), time.monotonic)
-    _, rows, look = tick(rs, HoldMode())
+    _, rows, look = tick(rs, HoldMode(ZERO))
     row = ("camera_fault", {"why": "camd closed the socket"})
     for _ in range(2):
         hold = rs.hold(run)
@@ -196,7 +197,7 @@ def test_a_camd_that_goes_before_a_frame_time_after_time_is_in_the_log_once_and_
     """One that is started again in a loop would fill the log otherwise: the next row comes after a frame."""
     camd = Camd(mute=True)
     rs = RealSensor(lazy(camd), cast(Any, None), time.monotonic)
-    _, rows, look = tick(rs, HoldMode())
+    _, rows, look = tick(rs, HoldMode(ZERO))
     for _ in range(3):
         hold = rs.hold()
         assert until(lambda: look() or rs.fault is not None)
@@ -622,7 +623,7 @@ def test_a_trial_that_lost_its_camera_ends_there_and_the_next_one_gets_a_new_cam
     "mode, camera, ends",
     [
         (Balancing(), "gone", True),
-        (HoldMode(), "gone", False),
+        (HoldMode(ZERO), "gone", False),
         (Balancing(), None, False),
         (Balancing(), "", False),
     ],
